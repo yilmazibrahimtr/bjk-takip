@@ -539,7 +539,7 @@ function viewAyarlar() {
   <div class="card"><h2 style="margin-top:0">Sezon</h2>${sel('f')}${sel('b')}</div>
   <div class="card"><h2 style="margin-top:0">Veriler</h2>
   <p class="small">Excel dosyalarınız Google Drive’dan her 30 dakikada bir otomatik okunur. Drive’da kaydettiğiniz değişiklik en geç yarım saat içinde burada görünür.</p>
-  <p class="small mute">Son işlem: ${esc(I ? ago(Date.parse(I.updated)) : '–')}${I && I.errors && I.errors.length ? ' · Okunamayan dosya: ' + I.errors.length : ''}</p>
+  <p class="small mute">Son veri değişikliği: ${esc(I ? ago(Date.parse(I.updated)) : '–')}${I && I.errors && I.errors.length ? ' · Okunamayan dosya: ' + I.errors.length : ''}</p>
   ${I && I.errors && I.errors.length ? `<p class="small" style="color:var(--loss)">${I.errors.map(e => esc(e.error)).join('<br>')}</p>` : ''}
   <p class="small mute">${I && I.api && I.api.keySet ? [apiLine('f'), apiLine('b')].filter(Boolean).join('<br>') : 'API-Sports anahtarı tanımlı değil; fikstür ve rakip maç listeleri gösterilmiyor.'}</p>
   <button class="btn" data-refresh="1">Şimdi yenile</button></div>`;
