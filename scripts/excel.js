@@ -464,9 +464,9 @@
       if (!p.sheet) continue;
       const g = await wb.sheet(p.sheet);
       if (!g) continue;
-      // en büyük resim fotoğraftır (logolar küçük)
+      // fotoğraf künye bölümündedir (sol üst, A–F sütunları); sağdaki maç günlüğü logoları sayılmaz
       let ph = null, best = 0;
-      for (let r = 0; r < 40; r++) { const row = g.imgs[r]; if (row) for (let c = 0; c < 14; c++) { const img = row[c]; if (!img || usedAsLogo.has(img)) continue; const b = await wb.media(img); if (b && b.length > best) { best = b.length; ph = img; } } }
+      for (let r = 0; r < 12; r++) { const row = g.imgs[r]; if (row) for (let c = 0; c < 6; c++) { const img = row[c]; if (!img || usedAsLogo.has(img)) continue; const b = await wb.media(img); if (b && b.length > best) { best = b.length; ph = img; } } }
       if (ph && best > 3000) { p.photo = ph; files[ph] = 1; }
     }
     d.logos = logos;
