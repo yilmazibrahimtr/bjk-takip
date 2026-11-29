@@ -29,6 +29,8 @@ class WidgetWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
             applicationContext.getSharedPreferences("bjk", Context.MODE_PRIVATE).edit()
                 .putString("widget", text).putLong("fetched", System.currentTimeMillis()).apply()
             refreshAll(applicationContext)
+            try { WidgetData.downloadImages(applicationContext, org.json.JSONObject(text)) } catch (_: Exception) { }
+            refreshAll(applicationContext)
             Result.success()
         } catch (e: Exception) {
             refreshAll(applicationContext)
@@ -51,8 +53,10 @@ class WidgetWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
 
         fun refreshAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, BjkWidget::class.java))
-            for (id in ids) BjkWidget.render(ctx, mgr, id)
+            for (id in mgr.getAppWidgetIds(ComponentName(ctx, BjkWidget::class.java))) BjkWidget.render(ctx, mgr, id)
+            val list: List<Pair<Class<out ListWidget>, ListWidget>> = listOf(
+                FixtureWidget::class.java to FixtureWidget(), TableWidget::class.java to TableWidget(), LeadersWidget::class.java to LeadersWidget())
+            for ((cls, w) in list) for (id in mgr.getAppWidgetIds(ComponentName(ctx, cls))) w.render(ctx, mgr, id)
         }
     }
 }

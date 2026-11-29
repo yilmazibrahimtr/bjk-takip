@@ -26,6 +26,27 @@ function writeIfChanged(file, obj) {
   return true;
 }
 
+let sharp = null; try { sharp = require('sharp'); } catch (e) { }
+const IMG = path.join(ROOT, 'docs', 'img');
+fs.mkdirSync(IMG, { recursive: true });
+const usedImgs = new Set();
+async function saveImage(bytes, size) {
+  const h = crypto.createHash('sha1').update(bytes).digest('hex').slice(0, 14);
+  const name = `${h}-${size}.png`, out = path.join(IMG, name);
+  usedImgs.add(name);
+  if (!fs.existsSync(out)) {
+    if (sharp) await sharp(Buffer.from(bytes)).resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toFile(out);
+    else fs.writeFileSync(out, Buffer.from(bytes));
+  }
+  return 'img/' + name;
+}
+async function storeImages(d) {
+  const bytes = d.mediaBytes || {}, map = {};
+  const conv = async (p, size) => { if (!p || !bytes[p]) return null; const k = p + size; if (!map[k]) map[k] = await saveImage(bytes[p], size); return map[k]; };
+  for (const k of Object.keys(d.logos || {})) { const v = await conv(d.logos[k], 96); if (v) d.logos[k] = v; else delete d.logos[k]; }
+  for (const pl of d.players) { if (pl.photo) pl.photo = await conv(pl.photo, 160); if (!pl.photo) delete pl.photo; }
+}
+
 async function download(id) {
   if (process.env.LOCAL_DIR) { // test için: LOCAL_DIR/<id>.xlsx
     const p = path.join(process.env.LOCAL_DIR, id + '.xlsx');
@@ -107,32 +128,77 @@ async function fetchApi(sport, seasonLabel, meta) {
   } catch (e) {
     out.error = /do not have access to this season/i.test(e.message)
       ? 'Ücretsiz API planı bu sezona erişim vermiyor. Fikstür için API-Sports’ta ücretli plan gerekiyor.'
-      : e.message;
+      : /invalid api key/i.test(e.message) ? 'API anahtarı geçersiz. dashboard.api-football.com → Account → My Access sayfasındaki anahtarı GitHub’daki API_SPORTS_KEY ayarına yeniden yapıştırın.'
+      : e.message.slice(0, 160);
   }
   return out;
 }
 
 // ---------------- widget özeti ----------------
 const isBJK = s => /be[sş]ikta[sş]/i.test(s || '');
-function tableSnippet(t) {
-  if (!t) return null;
-  const i = t.rows.findIndex(r => isBJK(r.team));
-  if (i < 0) return null;
-  const from = Math.max(0, Math.min(i - 2, t.rows.length - 5));
-  return { name: t.name, rows: t.rows.slice(from, from + 5).map(r => ({ pos: r.pos, team: r.team, p: r.p, w: r.w, d: r.d, l: r.l, pts: r.pts != null ? r.pts : null, me: isBJK(r.team) })) };
+const norm = s => String(s == null ? '' : s).toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
+const num = v => (v == null || v === '' || isNaN(+v) ? null : +v);
+const min2 = s => { const m = /^(\d+):(\d+)/.exec(String(s || '')); return m ? +m[1] + m[2] / 60 : 0; };
+function leaderBoards(d) {
+  const photo = n => { const p = d.players.find(x => norm(x.name) === norm(n)); return p && p.photo ? p.photo : null; };
+  const out = {};
+  if (d.sport === 'futbol') {
+    const agg = {};
+    for (const det of Object.values(d.details || {})) for (const p of det.players) {
+      const a = agg[norm(p.name)] || (agg[norm(p.name)] = { name: p.name, xg: 0, tk: 0, sut: 0, kur: 0, n: 0 });
+      if ((p.s['Dakika'] || 0) > 0) { a.n++; a.xg += p.s['Gol Beklentisi (xG)'] || 0; a.tk += p.s['Top kazanma'] || 0; a.sut += p.s['Toplam Şut'] || 0; a.kur += p.s['Kurtarış sayısı'] || 0; }
+    }
+    const top = (lab, fn, avgFn, minN = 0, dec = 0) => ({ label: lab, rows: d.players.map(p => ({ name: p.name, v: fn(p), avg: avgFn ? avgFn(p) : null, n: p.comp.all.m, photo: p.photo || null }))
+      .filter(x => x.v != null && x.v > 0 && x.n >= minN).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ ...x, v: dec ? +x.v.toFixed(dec) : x.v, avg: x.avg != null ? +x.avg.toFixed(2) : null })) });
+    const A = p => agg[norm(p.name)] || {};
+    out.gol = top('Gol kralı', p => p.comp.all.g, p => p.comp.all.m ? p.comp.all.g / p.comp.all.m : null);
+    out.asist = top('Asist kralı', p => p.comp.all.a, p => p.comp.all.m ? p.comp.all.a / p.comp.all.m : null);
+    out.golasist = top('Gol + asist', p => p.comp.all.g + p.comp.all.a);
+    out.puan = top('Maç puanı ortalaması', p => p.comp.all.ort, null, 5, 2);
+    out.dakika = top('En çok süre', p => p.comp.all.dk);
+    out.xg = top('Gol beklentisi (xG)', p => A(p).xg, null, 0, 2);
+    out.sut = top('Şut', p => A(p).sut);
+    out.topkazanma = top('Top kazanma', p => A(p).tk);
+    out.kurtaris = top('Kurtarış', p => A(p).kur);
+  } else {
+    const top = (lab, key, minN = 1) => ({ label: lab, rows: d.players.map(p => {
+      const gs = p.games.filter(g => min2(g['Dakika']) > 0); const v = gs.reduce((t, g) => t + (num(typeof key === 'function' ? key(g) : g[key]) || 0), 0);
+      return { name: p.name, v: +v.toFixed(1), avg: gs.length ? +(v / gs.length).toFixed(1) : null, n: gs.length, photo: p.photo || null };
+    }).filter(x => x.n >= minN && x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8) });
+    out.sayi = top('Sayı kralı', 'Sayı');
+    out.ribaund = top('Ribaund kralı', 'Total');
+    out.asist = top('Asist kralı', 'AST');
+    out.pir = top('Verimlilik (PIR)', 'PIR');
+    out.ucluk = top('Üçlük isabeti', '3P İsabet');
+    out.topcalma = top('Top çalma', 'STL');
+    out.blok = top('Blok', 'Blocks F');
+    out.dakika = top('En çok süre', g => min2(g['Dakika']));
+  }
+  return out;
 }
-function nextMatches(apiData, n = 3) {
+function results(d, n = 8) {
+  const ms = d.matches.filter(m => m.date).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, n);
+  return ms.map(m => d.sport === 'futbol'
+    ? { date: m.date, rival: m['Rakip'], home: m['Saha'] === 'İç saha', score: `${m['Atılan']}-${m['Yenilen']}`, res: m['Sonuç'], org: m['Organizasyon'], round: m['Tur'] || '', venue: m['Stadyum'] || '' }
+    : { date: m.date, rival: m.rival, home: m.bjkHome, score: `${m.pts}-${m.opp}`, res: m.res, org: m.org, round: m.roundLabel || '', venue: m.venue || '' });
+}
+function nextMatches(apiData, n = 4) {
   if (!apiData || !apiData.teamFixtures) return [];
   const now = Date.now() - 2 * 3600e3;
   return apiData.teamFixtures.filter(f => new Date(f.date) > now && !['FT', 'AET', 'PEN', 'CANC', 'AOT'].includes(f.status)).slice(0, n)
-    .map(f => { const home = f.home.id === apiData.team; return { date: f.date, rival: home ? f.away.name : f.home.name, home, league: f.league.name }; });
+    .map(f => { const home = f.home.id === apiData.team; const o = home ? f.away : f.home; return { date: f.date, rival: o.name, rivalId: o.id, home, league: f.league.name, round: f.league.round || '', venue: f.venue || '' }; });
 }
-function lastMatch(d) {
-  if (!d) return null;
-  const ms = d.matches.filter(m => m.date).sort((a, b) => (a.date < b.date ? 1 : -1));
-  const m = ms[0]; if (!m) return null;
-  if (d.sport === 'futbol') return { date: m.date, rival: m['Rakip'], home: m['Saha'] === 'İç saha', score: `${m['Atılan']}-${m['Yenilen']}`, res: m['Sonuç'], league: m['Organizasyon'] };
-  return { date: m.date, rival: m.rival, home: m.bjkHome, score: `${m.pts}-${m.opp}`, res: m.res, league: m.org };
+function tablesOf(d, apiData) {
+  let t = (d.standings || []).map(x => ({ name: x.name, rows: x.rows.map(r => ({ pos: r.pos, team: r.team, p: r.p, w: r.w, d: r.d, l: r.l, f: r.f, a: r.a, pts: r.pts != null ? r.pts : null })) }));
+  if (!t.length && apiData) t = (apiData.leagues || []).flatMap(l => (l.standings || []).map(g => ({ name: l.name, rows: g.rows })));
+  return t.filter(x => x.rows.some(r => isBJK(r.team)));
+}
+function apiLogos(sport, apiData, logos) {
+  if (!apiData) return;
+  const base = sport === 'futbol' ? 'https://media.api-sports.io/football/teams/' : 'https://media.api-sports.io/basketball/teams/';
+  const add = (id, name) => { const k = norm(name); if (id && k && !logos[k]) logos[k] = base + id + '.png'; };
+  for (const l of apiData.leagues || []) { for (const g of l.standings || []) for (const r of g.rows) add(r.id, r.team); for (const f of l.fixtures || []) { add(f.home.id, f.home.name); add(f.away.id, f.away.name); } }
+  for (const f of apiData.teamFixtures || []) { add(f.home.id, f.home.name); add(f.away.id, f.away.name); }
 }
 
 (async () => {
@@ -145,6 +211,7 @@ function lastMatch(d) {
       const { buf, modified } = await download(id);
       const d = await X.parseExcel(buf, JSZip);
       d.source = id;
+      await storeImages(d);
       d.updated = modified || new Date().toISOString();
       d.hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12);
       const file = `${d.sport}-${d.season || 'sezon'}.json`;
@@ -179,13 +246,18 @@ function lastMatch(d) {
   if (API_KEY) fs.writeFileSync(path.join(OUT, 'api-meta.json'), JSON.stringify(meta));
   log('API çağrısı:', apiCalls);
 
-  const F = current.futbol, B = current.basketbol;
-  const widget = {
-    futbol: F ? { season: F.season, last: lastMatch(F), next: nextMatches(apiOut.futbol), table: tableSnippet(F.standings[0]), leaders: { gol: F.leaders.gol.slice(0, 3), asist: F.leaders.asist.slice(0, 3) } } : null,
-    basketbol: B ? { season: B.season, last: lastMatch(B), next: nextMatches(apiOut.basketbol), table: tableSnippet(B.standings.find(t => /süper lig|bsl/i.test(t.name)) || B.standings[0]), table2: tableSnippet(B.standings.find(t => /euro/i.test(t.name))), leaders: { sayi: B.leaders.sayi.slice(0, 3), ribaund: B.leaders.ribaund.slice(0, 3) } } : null
+  const logos = {};
+  for (const sp of ['futbol', 'basketbol']) if (current[sp]) Object.assign(logos, current[sp].logos || {});
+  for (const sp of ['futbol', 'basketbol']) apiLogos(sp, apiOut[sp], logos);
+  const block = sp => {
+    const d = current[sp]; if (!d) return null;
+    return { season: d.season, results: results(d), next: nextMatches(apiOut[sp]), tables: tablesOf(d, apiOut[sp]), leaders: leaderBoards(d) };
   };
+  const widget = { futbol: block('futbol'), basketbol: block('basketbol'), logos };
   widget.updated = new Date().toISOString();
   writeIfChanged('widget.json', widget);
+  // kullanılmayan eski resimleri sil
+  if (!index.errors.length) for (const f of fs.readdirSync(IMG)) if (!usedImgs.has(f)) fs.unlinkSync(path.join(IMG, f));
   index.api = { futbol: apiOut.futbol ? { checked: apiOut.futbol.checked, error: apiOut.futbol.error } : null, basketbol: apiOut.basketbol ? { checked: apiOut.basketbol.checked, error: apiOut.basketbol.error } : null, keySet: !!API_KEY };
   writeIfChanged('index.json', index);
   if (index.errors.length && !index.seasons.futbol.length && !index.seasons.basketbol.length) process.exit(1);

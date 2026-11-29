@@ -33,5 +33,21 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <receiver android:name=".FixtureWidget" android:exported="false" android:label="@string/widget_fixture_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_fixture" />
+        </receiver>
+        <receiver android:name=".TableWidget" android:exported="false" android:label="@string/widget_table_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_table" />
+        </receiver>
+        <receiver android:name=".LeadersWidget" android:exported="false" android:label="@string/widget_leaders_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_leaders" />
+        </receiver>
+        <activity android:name=".ConfigActivity" android:exported="true" android:theme="@style/ConfigTheme" android:label="Widget ayarı">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
     </application>
 </manifest>

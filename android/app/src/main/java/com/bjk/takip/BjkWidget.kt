@@ -33,18 +33,19 @@ class BjkWidget : AppWidgetProvider() {
                     val j = JSONObject(raw)
                     j.optJSONObject("futbol")?.let { f ->
                         v.setTextViewText(R.id.f_head, "Futbol · " + f.optString("season"))
-                        v.setTextViewText(R.id.f_table, tableLine(f.optJSONObject("table"), true))
+                        v.setTextViewText(R.id.f_table, tableLine(f.optJSONArray("tables")?.optJSONObject(0), true))
                         v.setTextViewText(R.id.f_next, nextOrLast(f))
                         val l = f.optJSONObject("leaders")
-                        v.setTextViewText(R.id.f_lead, "Gol: " + top(l?.optJSONArray("gol")) + "   Asist: " + top(l?.optJSONArray("asist")))
+                        v.setTextViewText(R.id.f_lead, "Gol: " + top(l?.optJSONObject("gol")?.optJSONArray("rows")) + "   Asist: " + top(l?.optJSONObject("asist")?.optJSONArray("rows")))
                     }
                     j.optJSONObject("basketbol")?.let { b ->
                         v.setTextViewText(R.id.b_head, "Basketbol · " + b.optString("season"))
-                        val t2 = b.optJSONObject("table2")
-                        v.setTextViewText(R.id.b_table, tableLine(b.optJSONObject("table"), false) + (if (t2 != null) "   " + tableLine(t2, false) else ""))
+                        val ts = b.optJSONArray("tables")
+                        val line = (0 until (ts?.length() ?: 0)).joinToString("   ") { tableLine(ts!!.optJSONObject(it), false) }
+                        v.setTextViewText(R.id.b_table, line.ifEmpty { "Puan durumu yok" })
                         v.setTextViewText(R.id.b_next, nextOrLast(b))
                         val l = b.optJSONObject("leaders")
-                        v.setTextViewText(R.id.b_lead, "Sayı: " + top(l?.optJSONArray("sayi")) + "   Rib: " + top(l?.optJSONArray("ribaund")))
+                        v.setTextViewText(R.id.b_lead, "Sayı: " + top(l?.optJSONObject("sayi")?.optJSONArray("rows")) + "   Rib: " + top(l?.optJSONObject("ribaund")?.optJSONArray("rows")))
                     }
                     val t = prefs.getLong("fetched", 0L)
                     if (t > 0) v.setTextViewText(R.id.updated, "Güncellendi " + SimpleDateFormat("d MMM HH:mm", tr).format(t))
@@ -89,7 +90,7 @@ class BjkWidget : AppWidgetProvider() {
                 val n = next.getJSONObject(0)
                 return "Sıradaki: " + n.optString("rival") + (if (n.optBoolean("home")) " (İç)" else " (Dep)") + " · " + fmtDate(n.optString("date"))
             }
-            val l = o.optJSONObject("last") ?: return "Fikstür bilgisi yok"
+            val l = o.optJSONArray("results")?.optJSONObject(0) ?: return "Fikstür bilgisi yok"
             return "Son maç: " + l.optString("rival") + " " + l.optString("score") + " " + l.optString("res")
         }
 

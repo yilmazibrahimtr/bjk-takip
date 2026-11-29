@@ -42,20 +42,39 @@
     const ssXml = await rd('xl/sharedStrings.xml');
     const ss = [];
     ssXml.replace(/<si>([\s\S]*?)<\/si>/g, (m, inner) => { ss.push(textOf(inner)); return m; });
+    // Hücre içi resimler (Excel "Hücreye yerleştir"): vm -> xl/media/...
+    const vmImg = [];
+    try {
+      const md = await rd('xl/metadata.xml');
+      if (md) {
+        const fut = []; const fm = /<futureMetadata[^>]*name="XLRICHVALUE"[^>]*>([\s\S]*?)<\/futureMetadata>/.exec(md);
+        if (fm) fm[1].replace(/<bk>([\s\S]*?)<\/bk>/g, (m, b) => { const i = /rvb i="(\d+)"/.exec(b); fut.push(i ? +i[1] : -1); return m; });
+        const vmB = /<valueMetadata[^>]*>([\s\S]*?)<\/valueMetadata>/.exec(md);
+        const vmList = []; if (vmB) vmB[1].replace(/<bk>([\s\S]*?)<\/bk>/g, (m, b) => { const rc = /<rc t="\d+" v="(\d+)"/.exec(b); vmList.push(rc ? +rc[1] : -1); return m; });
+        const struct = []; (await rd('xl/richData/rdrichvaluestructure.xml')).replace(/<s [^>]*>([\s\S]*?)<\/s>/g, (m, b) => { const keys = []; b.replace(/<k n="([^"]+)"/g, (x, n) => { keys.push(n); return x; }); struct.push(keys); return m; });
+        const rvs = []; (await rd('xl/richData/rdrichvalue.xml')).replace(/<rv s="(\d+)"[^>]*>([\s\S]*?)<\/rv>/g, (m, si, b) => { const vals = []; b.replace(/<v[^>]*>([\s\S]*?)<\/v>/g, (x, v) => { vals.push(v); return x; }); const keys = struct[+si] || []; const k = keys.indexOf('_rvRel:LocalImageIdentifier'); rvs.push(k >= 0 ? +vals[k] : -1); return m; });
+        const relIds = []; (await rd('xl/richData/richValueRel.xml')).replace(/<rel [^>]*r:id="([^"]+)"/g, (m, id) => { relIds.push(id); return m; });
+        const rr = {}; (await rd('xl/richData/_rels/richValueRel.xml.rels')).replace(/<Relationship\b([^>]*)\/?>/g, (m, a) => { const id = /Id="([^"]+)"/.exec(a), t = /Target="([^"]+)"/.exec(a); if (id && t) rr[id[1]] = 'xl/' + t[1].replace(/^\.\.\//, '').replace(/^\/?xl\//, ''); return m; });
+        vmList.forEach((fi, i) => { const rv = fut[fi]; const rel = rvs[rv]; const target = rr[relIds[rel]]; vmImg[i + 1] = target || null; });
+      }
+    } catch (e) { /* resim yoksa sorun değil */ }
+    const media = async p => { const f = zip.file(p); return f ? f.async('uint8array') : null; };
     const cache = {};
     async function sheet(name) {
       if (cache[name]) return cache[name];
       const sh = sheets.find(s => s.name === name);
       if (!sh) return null;
       const xml = await rd(sh.path);
-      const grid = [];
+      const grid = []; grid.imgs = [];
       const re = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
       let m;
       while ((m = re.exec(xml))) {
         const attrs = m[1], body = m[2];
-        if (!body) continue;
         const r = /\br="([A-Z]+\d+)"/.exec(attrs);
         if (!r) continue;
+        const vm = /\bvm="(\d+)"/.exec(attrs);
+        if (vm && vmImg[+vm[1]]) { const [c0, r0] = colIdx(r[1]); (grid.imgs[r0] || (grid.imgs[r0] = []))[c0] = vmImg[+vm[1]]; }
+        if (!body) continue;
         const t = (/\bt="([^"]+)"/.exec(attrs) || [])[1];
         let v;
         if (t === 'inlineStr') v = textOf(body);
@@ -75,7 +94,7 @@
       cache[name] = grid;
       return grid;
     }
-    return { names: sheets.map(s => s.name), sheet };
+    return { names: sheets.map(s => s.name), sheet, media, cached: () => Object.keys(cache).map(k => [k, cache[k]]) };
   }
 
   // ---------- yardımcılar ----------
@@ -187,6 +206,7 @@
         if (k2 && v2 != null) b[k2] = v2;
       }
       const prev = S(cell(g, 7, 3)); if (prev) b['OYNADIĞI TAKIMLAR'] = prev;
+      b.__sheet = name;
       bios[normName(name)] = b;
     }
     if (gi) {
@@ -206,6 +226,7 @@
         const key = normName(nm);
         let bio = bios[key];
         if (!bio) { const k2 = Object.keys(bios).find(k => k.includes(key.slice(-6)) && k.slice(0, 3) === key.slice(0, 3)); bio = k2 && bios[k2]; }
+        if (bio) p.sheet = bio.__sheet;
         if (bio) p.bio = { place: S(bio['DOĞUM YERİ']), height: S(bio['BOY']), foot: S(bio['AYAK']), caps: S(bio['MİLLİ MAÇ']), since: serialToISO(bio['SÖZLEŞME BAŞLANGICI']), teams: S(bio['OYNADIĞI TAKIMLAR']), posLong: S(bio['MEVKİ']) };
         out.players.push(p);
       }
@@ -400,6 +421,60 @@
     return { sayi: tot('Sayı'), ribaund: tot('Total'), asist: tot('AST') };
   }
 
+  // ---------- logolar ve oyuncu fotoğrafları ----------
+  async function collectImages(wb, d) {
+    const known = new Map();
+    const add = n => { n = S(n); if (n && n.length > 2) known.set(normName(n), n); };
+    (d.standings || []).forEach(t => t.rows.forEach(r => add(r.team)));
+    d.matches.forEach(m => { add(m['Rakip'] || m.rival); add(m.home); add(m.away); });
+    add('Beşiktaş');
+    const logos = {}, files = {};
+    // aday eşleşmeler: resim -> yanındaki takım adları
+    for (const n of ["SONUÇLAR", "MAÇ SONUÇLARI", "Puan Durumu"]) if (wb.names.includes(n)) await wb.sheet(n);
+    const cand = new Map(); // img -> Map(nameKey -> count)
+    const isTeam = v => { const k = normName(v); return known.has(k) || /be[sş]ikta[sş]/i.test(v); };
+    for (const [name, g] of wb.cached()) {
+      g.imgs.forEach((row, r) => row && row.forEach((img, c) => {
+        if (!img) return;
+        for (const cc of [c + 1, c - 1, c + 2, c - 2]) {
+          const v = S(cell(g, r, cc));
+          if (!v) continue;
+          if (!isTeam(v)) { if (Math.abs(cc - c) === 1) break; else continue; }
+          const k = /be[sş]ikta[sş]/i.test(v) ? 'besiktas' : normName(v);
+          const m = cand.get(img) || new Map(); m.set(k, (m.get(k) || 0) + 1); cand.set(img, m);
+          break;
+        }
+      }));
+    }
+    // birden fazla takımın yanında görünen resim (turnuva logosu vb.) elenir
+    const usedAsLogo = new Set();
+    const tk = k => (known.get(k) || k).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').split(/[^a-z0-9]+/).map(t => t.replace(/spor$/, '')).filter(t => t.length >= 4 && !/^(basket|basketball|club|istanbul)$/.test(t));
+    for (const [img, m] of cand) {
+      const keys = [...m.keys()];
+      if (keys.length > 1) {
+        const first = new Set(tk(keys[0]));
+        const same = keys.every(k => tk(k).some(t => first.has(t)));
+        if (!same) continue;
+      }
+      for (const k of keys) if (!logos[k]) { logos[k] = img; files[img] = 1; }
+    }
+    for (const [img] of cand) usedAsLogo.add(img);
+    // oyuncu fotoğrafları: oyuncu sayfasının sol üst bölümündeki resim
+    for (const p of d.players) {
+      if (!p.sheet) continue;
+      const g = await wb.sheet(p.sheet);
+      if (!g) continue;
+      // en büyük resim fotoğraftır (logolar küçük)
+      let ph = null, best = 0;
+      for (let r = 0; r < 40; r++) { const row = g.imgs[r]; if (row) for (let c = 0; c < 14; c++) { const img = row[c]; if (!img || usedAsLogo.has(img)) continue; const b = await wb.media(img); if (b && b.length > best) { best = b.length; ph = img; } } }
+      if (ph && best > 3000) { p.photo = ph; files[ph] = 1; }
+    }
+    d.logos = logos;
+    const bytes = {};
+    for (const f of Object.keys(files)) { const b = await wb.media(f); if (b) bytes[f] = b; }
+    Object.defineProperty(d, 'mediaBytes', { value: bytes, enumerable: false });
+  }
+
   async function parseExcel(data, JSZipLib) {
     const wb = await openWorkbook(data, JSZipLib);
     let d = null;
@@ -409,6 +484,7 @@
       d.standings = await extractStandings(wb);
       d.season = seasonOf(d.matches.map(m => m.date));
       d.leaders = leaders(d);
+      await collectImages(wb, d);
       return d;
     }
     throw new Error('Bu dosya tanınmadı. Futbol ya da basketbol Excel dosyanızı seçin.');
