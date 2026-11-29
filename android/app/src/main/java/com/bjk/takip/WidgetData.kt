@@ -33,8 +33,8 @@ object WidgetData {
     }
 
     /** Takım adına göre logo yolu (widget.json → logos). */
-    fun logoPath(j: JSONObject?, team: String?): String? {
-        val logos = j?.optJSONObject("logos") ?: return null
+    fun logoPath(j: JSONObject?, team: String?, sport: String = "futbol"): String? {
+        val logos = j?.optJSONObject(if (sport == "basketbol") "logosB" else "logos") ?: return null
         val k = norm(team)
         if (k.isEmpty()) return null
         if (logos.has(k)) return logos.optString(k)
@@ -59,7 +59,7 @@ object WidgetData {
     /** Eksik resimleri indirir (yalnızca bir kez). */
     fun downloadImages(ctx: Context, j: JSONObject) {
         val urls = HashSet<String>()
-        j.optJSONObject("logos")?.let { l -> val it = l.keys(); while (it.hasNext()) urls.add(absUrl(l.optString(it.next()))) }
+        for (key in listOf("logos", "logosB")) j.optJSONObject(key)?.let { l -> val it = l.keys(); while (it.hasNext()) urls.add(absUrl(l.optString(it.next()))) }
         for (sp in listOf("futbol", "basketbol")) {
             val lead = j.optJSONObject(sp)?.optJSONObject("leaders") ?: continue
             val it = lead.keys()

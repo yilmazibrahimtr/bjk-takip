@@ -8,7 +8,12 @@ const n1 = (v, d = 1) => v == null || isNaN(v) ? '–' : (+v).toLocaleString('tr
 const n0 = v => v == null || isNaN(v) ? '–' : Math.round(v).toLocaleString('tr-TR');
 const pct = v => v == null || isNaN(v) ? '–' : '%' + Math.round(v * 100);
 const MON = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
-const dParts = iso => { const d = new Date(iso.length <= 10 ? iso + 'T12:00:00' : iso); return { d: d.getDate(), m: MON[d.getMonth()], y: d.getFullYear(), t: d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }), date: d }; };
+const dParts = iso => {
+  const d = new Date(iso.length <= 10 ? iso + 'T12:00:00' : iso);
+  if (iso.length <= 10) return { d: d.getDate(), m: MON[d.getMonth()], y: d.getFullYear(), t: '', date: d };
+  const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).forEach(x => p[x.type] = x.value);
+  return { d: +p.day, m: MON[+p.month - 1], y: +p.year, t: `${p.hour}:${p.minute}`, date: d };
+};
 const dLong = iso => { const p = dParts(iso); return `${p.d} ${p.m} ${p.y}`; };
 const money = v => v == null || isNaN(v) ? (v ? esc(v) : '–') : (v >= 1e6 ? n1(v / 1e6, v % 1e6 ? 1 : 0) + ' M €' : n0(v / 1e3) + ' B €');
 const ago = t => { if (!t) return ''; const m = Math.round((Date.now() - t) / 6e4); return m < 60 ? m + ' dk önce' : m < 1440 ? Math.round(m / 60) + ' sa önce' : Math.round(m / 1440) + ' gün önce'; };
@@ -36,15 +41,16 @@ async function ensureData(k, force) {
   return DATA[k];
 }
 const LOGOS = {};
-async function ensureLogos() { if (LOGOS.__loaded) return; LOGOS.__loaded = 1; try { const w = await getJSON('data/widget.json?t=' + Math.floor(Date.now() / 6e5)); Object.assign(LOGOS, w.logos || {}); } catch (e) { } }
+const LOGOS_B = {};
+async function ensureLogos() { if (LOGOS.__loaded) return; LOGOS.__loaded = 1; try { const w = await getJSON('data/widget.json?t=' + Math.floor(Date.now() / 6e5)); Object.assign(LOGOS, w.logos || {}); Object.assign(LOGOS_B, w.logosB || {}); } catch (e) { } }
 function logoOf(name) {
-  const k = normName(name); const D = DATA[state.s];
+  const k = normName(name); const D = DATA[state.s]; const G = state.s === 'b' ? LOGOS_B : LOGOS;
   if (D && D.logos && D.logos[k]) return D.logos[k];
-  if (LOGOS[k]) return LOGOS[k];
-  if (isBJK(name)) return (D && D.logos && D.logos.besiktas) || LOGOS.besiktas || null;
+  if (G[k]) return G[k];
+  if (isBJK(name)) return (D && D.logos && D.logos.besiktas) || G.besiktas || null;
   // yakın eşleşme (ör. "Fenerbahçe Tarfin İstanbul" ~ "Fenerbahçe")
   const t = toks(name)[0];
-  if (t) { for (const src of [D && D.logos, LOGOS]) if (src) for (const key in src) if (key !== '__loaded' && t.length >= 4 && key.startsWith(t)) return src[key]; }
+  if (t) { for (const src of [D && D.logos, G]) if (src) for (const key in src) if (key !== '__loaded' && t.length >= 4 && key.startsWith(t)) return src[key]; }
   return null;
 }
 function tlogo(name, cls = 'logo') {

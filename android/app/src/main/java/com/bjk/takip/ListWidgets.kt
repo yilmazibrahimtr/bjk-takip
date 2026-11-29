@@ -127,12 +127,12 @@ class FixtureWidget : ListWidget() {
             val tag = if (sports.size > 1) (if (sp == "futbol") "⚽ " else "🏀 ") else ""
             for (n in arr(b.optJSONArray("next")).filter { ok(it.optString("league")) }.take(if (sports.size > 1) 1 else 2)) {
                 val place = if (n.optBoolean("home")) "İç saha" else "Deplasman"
-                next.add(n.optString("date") to Row(img = WidgetData.logoPath(j, n.optString("rival")) ?: "", title = tag + n.optString("rival"),
+                next.add(n.optString("date") to Row(img = WidgetData.logoPath(j, n.optString("rival"), sp) ?: "", title = tag + n.optString("rival"),
                     sub = listOf(Fmt.date(n.optString("date"), true), n.optString("league"), n.optString("venue").ifEmpty { place }).filter { it.isNotEmpty() }.joinToString(" · "),
                     value = if (n.optBoolean("home")) "İç" else "Dep", highlight = true))
             }
             for (r in arr(b.optJSONArray("results")).filter { ok(it.optString("org")) }.take(6)) {
-                res.add(r.optString("date") to Row(img = WidgetData.logoPath(j, r.optString("rival")) ?: "", title = tag + r.optString("rival") + if (r.optBoolean("home")) " (İç)" else " (Dep)",
+                res.add(r.optString("date") to Row(img = WidgetData.logoPath(j, r.optString("rival"), sp) ?: "", title = tag + r.optString("rival") + if (r.optBoolean("home")) " (İç)" else " (Dep)",
                     sub = listOf(Fmt.date(r.optString("date"), false), r.optString("org"), r.optString("round")).filter { it.isNotEmpty() }.joinToString(" · "),
                     value = r.optString("score"), badge = r.optString("res")))
             }
@@ -159,7 +159,7 @@ class TableWidget : ListWidget() {
             val w = r.optInt("w"); val l = r.optInt("l"); val p = r.optInt("p")
             val f = r.optInt("f"); val a = r.optInt("a"); val av = f - a
             val hasPts = !r.isNull("pts")
-            Row(pos = r.optInt("pos").toString(), img = WidgetData.logoPath(j, r.optString("team")) ?: "", title = r.optString("team"),
+            Row(pos = r.optInt("pos").toString(), img = WidgetData.logoPath(j, r.optString("team"), sport) ?: "", title = r.optString("team"),
                 sub = "O $p · " + (if (sport == "futbol") "G $w B ${r.optInt("d")} M $l" else "G $w M $l") + " · Av " + (if (av > 0) "+$av" else "$av"),
                 value = if (hasPts) r.optInt("pts").toString() else "$w-$l", highlight = WidgetData.norm(r.optString("team")).contains("besiktas"))
         }

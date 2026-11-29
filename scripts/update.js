@@ -247,18 +247,20 @@ function apiLogos(sport, apiData, logos) {
   if (API_KEY) fs.writeFileSync(path.join(OUT, 'api-meta.json'), JSON.stringify(meta));
   log('API çağrısı:', apiCalls);
 
-  const logos = {};
-  for (const sp of ['futbol', 'basketbol']) if (current[sp]) Object.assign(logos, current[sp].logos || {});
-  for (const sp of ['futbol', 'basketbol']) {
+  const logoMap = sp => {
+    const m = {};
+    if (current[sp]) Object.assign(m, current[sp].logos || {});
     const a = apiOut[sp];
-    if (a && a.logos) for (const [n, u] of Object.entries(a.logos)) { const k = norm(n); if (k && !logos[k]) logos[k] = u; }
-    else apiLogos(sp, a, logos);
-  }
+    if (a && a.logos) { for (const [n, url] of Object.entries(a.logos)) { const k = norm(n); if (k && !m[k]) m[k] = url; } }
+    else apiLogos(sp, a, m);
+    return m;
+  };
+  const logos = logoMap('futbol'), logosB = logoMap('basketbol');
   const block = sp => {
     const d = current[sp]; if (!d) return null;
     return { season: d.season, results: results(d), next: nextMatches(apiOut[sp]), tables: tablesOf(d, apiOut[sp]), leaders: leaderBoards(d) };
   };
-  const widget = { futbol: block('futbol'), basketbol: block('basketbol'), logos };
+  const widget = { futbol: block('futbol'), basketbol: block('basketbol'), logos, logosB };
   widget.updated = new Date().toISOString();
   writeIfChanged('widget.json', widget);
   // kullanılmayan eski resimleri sil
