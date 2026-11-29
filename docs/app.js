@@ -409,9 +409,9 @@ function fxRow(f, teamId) {
 }
 function apiNote(k) {
   const st = IDX.v && IDX.v.api && IDX.v.api[SP[k]];
-  if (!IDX.v || !IDX.v.api || !IDX.v.api.keySet) return 'Fikstür bilgisi API-Sports’tan gelir. GitHub’da API_SPORTS_KEY tanımlandığında burada görünür.';
-  if (st && st.error) return 'API: ' + st.error;
   if (!isLatest()) return 'Fikstür yalnızca güncel sezon için gösterilir.';
+  if (st && st.error) return st.error;
+  if (!st) return 'Fikstür verisi henüz alınmadı.';
   return '';
 }
 
@@ -445,7 +445,7 @@ async function viewFikstur() {
     if (mk !== month) { month = mk; html += `<h3>${esc(mk)}</h3>`; }
     html += `<div class="list" style="margin-bottom:8px">${fxRow(f, api.team)}</div>`;
   }
-  return html + `<p class="note">Saatler Türkiye saatiyle. Son kontrol: ${esc(ago(Date.parse(api.checked)))}.</p>`;
+  return html + `<p class="note">Saatler Türkiye saatiyle. Kaynak: ${esc(api.source || 'API')}${state.s === 'b' ? ' (yalnızca EuroLeague; BSL fikstürü bu ücretsiz kaynakta yok)' : ''}. Son kontrol: ${esc(ago(Date.parse(api.checked)))}.</p>`;
 }
 function teamNameFromSlug(slug) {
   for (const t of excelTables()) for (const r of t.rows) if (normName(r.team) === slug) return r.team;
@@ -473,7 +473,7 @@ async function viewRakip() {
   ${pos.length ? `<h2>Puan durumları</h2>${chips(key, pos.map((x, i) => [i, x.t.name]), cur)}${standingsTable(pos[cur].t, { hl: normName(pos[cur].r.team) })}` : ''}
   ${at ? `<h2>Son maçlar</h2><div class="list">${done.slice(-8).reverse().map(f => fxRow(f, at.id)).join('') || '<div class="empty">Maç yok.</div>'}</div>
   <h2>Gelecek maçlar</h2><div class="list">${up.slice(0, 6).map(f => fxRow(f, at.id)).join('') || '<div class="empty">Planlanmış maç yok.</div>'}</div>
-  <p class="note">Maç listeleri Beşiktaş’ın oynadığı turnuvalardan (API-Sports) gelir.</p>` : `<p class="note">${esc(apiNote(state.s) || 'Bu takımın maç listesi API verisinde bulunamadı.')}</p>`}`;
+  <p class="note">Maç listeleri Beşiktaş’ın oynadığı turnuvalardan gelir (${esc((api && api.source) || '')}).</p>` : `<p class="note">${esc(apiNote(state.s) || 'Bu takımın maç listesi API verisinde bulunamadı.')}</p>`}`;
 }
 function apiSplits(api, id) {
   if (!api || !id) return null;
@@ -514,7 +514,7 @@ async function viewKarsilastir() {
   html += `<div class="vs"><span class="s tn">${tlogo('Beşiktaş')}Beşiktaş</span><span class="mute small">vs</span><span class="s o tn" style="justify-content:flex-end">${esc(R.team)}${tlogo(R.team)}</span></div>
   ${sa && sb ? `<div class="vs"><span>${formPills(sa.form)}</span><span class="mute small">form</span><span style="text-align:right">${formPills(sb.form)}</span></div>` : ''}
   ${bars(list)}
-  <p class="note">Kaynak: ${esc(T.name)} tablosu (Excel)${sa && sb ? ', iç saha / deplasman ve form API-Sports' : ''}.</p>
+  <p class="note">Kaynak: ${esc(T.name)} tablosu (Excel)${sa && sb ? ', iç saha / deplasman ve form ' + esc(api.source || '') : ''}.</p>
   <div class="inline"><button class="btn ghost" data-go="${state.s}-rakip-${normName(R.team)}">${esc(R.team)} sayfası</button></div>`;
   return html;
 }
@@ -552,14 +552,14 @@ function playerCompare() {
 function viewAyarlar() {
   const I = IDX.v;
   const sel = k => { const list = (I && I.seasons[SP[k]]) || []; const cur = (DATA[k] && DATA[k].season) || (list[0] && list[0].season); return `<div class="field"><label for="season-${k}">${k === 'f' ? 'Futbol' : 'Basketbol'} sezonu</label><select id="season-${k}">${list.map(x => `<option value="${esc(x.season)}" ${x.season === cur ? 'selected' : ''}>${esc(x.season)} · ${x.matches} maç</option>`).join('')}</select><span class="note">${list.map(x => `${esc(x.season)}: Excel güncellemesi ${esc(x.updated ? dLong(x.updated.slice(0, 10)) : '–')}`).join(' · ')}</span></div>`; };
-  const apiLine = k => { const a = I && I.api && I.api[SP[k]]; return a ? `${k === 'f' ? 'Futbol' : 'Basketbol'}: ${a.error ? 'hata — ' + esc(a.error) : 'son kontrol ' + esc(ago(Date.parse(a.checked)))}` : ''; };
+  const apiLine = k => { const a = I && I.api && I.api[SP[k]]; return a ? `${k === 'f' ? 'Futbol' : 'Basketbol'} (${esc(a.source || '')}): ${a.error ? 'hata — ' + esc(a.error) : 'son kontrol ' + esc(ago(Date.parse(a.checked)))}` : ''; };
   return `<h1>Ayarlar</h1>
   <div class="card"><h2 style="margin-top:0">Sezon</h2>${sel('f')}${sel('b')}</div>
   <div class="card"><h2 style="margin-top:0">Veriler</h2>
   <p class="small">Excel dosyalarınız Google Drive’dan her 30 dakikada bir otomatik okunur. Drive’da kaydettiğiniz değişiklik en geç yarım saat içinde burada görünür.</p>
   <p class="small mute">Son veri değişikliği: ${esc(I ? ago(Date.parse(I.updated)) : '–')}${I && I.errors && I.errors.length ? ' · Okunamayan dosya: ' + I.errors.length : ''}</p>
   ${I && I.errors && I.errors.length ? `<p class="small" style="color:var(--loss)">${I.errors.map(e => esc(e.error)).join('<br>')}</p>` : ''}
-  <p class="small mute">${I && I.api && I.api.keySet ? [apiLine('f'), apiLine('b')].filter(Boolean).join('<br>') : 'API-Sports anahtarı tanımlı değil; fikstür ve rakip maç listeleri gösterilmiyor.'}</p>
+  <p class="small mute">Fikstür kaynakları (ücretsiz): futbol için ESPN, basketbol için EuroLeague.<br>${[apiLine('f'), apiLine('b')].filter(Boolean).join('<br>')}</p>
   <button class="btn" data-refresh="1">Şimdi yenile</button></div>`;
 }
 

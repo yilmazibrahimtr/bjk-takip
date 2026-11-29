@@ -229,26 +229,31 @@ function apiLogos(sport, apiData, logos) {
   }
   for (const k of Object.keys(index.seasons)) index.seasons[k].sort((a, b) => (a.season < b.season ? 1 : -1));
 
-  // API (6 saatte bir ya da elle tetiklendiğinde)
+  // Fikstür: ücretsiz kaynaklar (ESPN futbol, EuroLeague basketbol). USE_API_SPORTS=1 ise API-Sports kullanılır.
+  const FREE = require('./free.js');
   const apiOut = {};
   for (const sport of ['futbol', 'basketbol']) {
     const prev = readJSON(`api-${sport}.json`);
     apiOut[sport] = prev;
-    if (!API_KEY || !current[sport] || !current[sport].season) continue;
-    const age = prev && prev.checked ? (Date.now() - Date.parse(prev.checked)) / 3600e3 : 1e9;
-    if (!FORCE_API && age < API_EVERY_H && prev.season && prev.season.startsWith(current[sport].season.slice(0, 4))) continue;
-    const a = await fetchApi(sport, current[sport].season, meta);
-    // hata olursa eldeki eski veriyi kaybetme
-    if (a.error && prev && prev.teamFixtures && prev.teamFixtures.length) { prev.error = a.error; prev.checked = a.checked; apiOut[sport] = prev; }
-    else apiOut[sport] = a;
-    fs.writeFileSync(path.join(OUT, `api-${sport}.json`), JSON.stringify(apiOut[sport]));
+    if (!current[sport] || !current[sport].season) continue;
+    let a;
+    if (API_KEY && process.env.USE_API_SPORTS === '1') a = await fetchApi(sport, current[sport].season, meta);
+    else a = sport === 'futbol' ? await FREE.espnFootball(current[sport].season, log) : await FREE.euroleague(current[sport].season, log);
+    a.checked = new Date().toISOString();
+    if (a.error && prev && prev.teamFixtures && prev.teamFixtures.length) { prev.error = a.error; prev.checked = a.checked; a = prev; }
+    apiOut[sport] = a;
+    writeIfChanged(`api-${sport}.json`, a);
   }
   if (API_KEY) fs.writeFileSync(path.join(OUT, 'api-meta.json'), JSON.stringify(meta));
   log('API çağrısı:', apiCalls);
 
   const logos = {};
   for (const sp of ['futbol', 'basketbol']) if (current[sp]) Object.assign(logos, current[sp].logos || {});
-  for (const sp of ['futbol', 'basketbol']) apiLogos(sp, apiOut[sp], logos);
+  for (const sp of ['futbol', 'basketbol']) {
+    const a = apiOut[sp];
+    if (a && a.logos) for (const [n, u] of Object.entries(a.logos)) { const k = norm(n); if (k && !logos[k]) logos[k] = u; }
+    else apiLogos(sp, a, logos);
+  }
   const block = sp => {
     const d = current[sp]; if (!d) return null;
     return { season: d.season, results: results(d), next: nextMatches(apiOut[sp]), tables: tablesOf(d, apiOut[sp]), leaders: leaderBoards(d) };
@@ -258,7 +263,8 @@ function apiLogos(sport, apiData, logos) {
   writeIfChanged('widget.json', widget);
   // kullanılmayan eski resimleri sil
   if (!index.errors.length) for (const f of fs.readdirSync(IMG)) if (!usedImgs.has(f)) fs.unlinkSync(path.join(IMG, f));
-  index.api = { futbol: apiOut.futbol ? { checked: apiOut.futbol.checked, error: apiOut.futbol.error } : null, basketbol: apiOut.basketbol ? { checked: apiOut.basketbol.checked, error: apiOut.basketbol.error } : null, keySet: !!API_KEY };
+  const st = a => a ? { checked: a.checked, error: a.error, source: a.source || 'API-Sports' } : null;
+  index.api = { futbol: st(apiOut.futbol), basketbol: st(apiOut.basketbol), keySet: true };
   writeIfChanged('index.json', index);
   if (index.errors.length && !index.seasons.futbol.length && !index.seasons.basketbol.length) process.exit(1);
 })();
