@@ -1,4 +1,5 @@
 name: Veri ve site
+# Excel → JSON → GitHub Pages
 
 on:
   schedule:
