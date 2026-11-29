@@ -17,7 +17,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const log = (...a) => console.log('[bjk]', ...a);
 const readJSON = f => { try { return JSON.parse(fs.readFileSync(path.join(OUT, f), 'utf8')); } catch (e) { return null; } };
-const stable = o => JSON.stringify(o, (k, v) => (k === 'updated' || k === 'checked' ? undefined : v));
+const stable = o => JSON.stringify(o, (k, v) => (k === 'updated' || k === 'checked' || k === 'leaguesChecked' ? undefined : v));
 function writeIfChanged(file, obj) {
   const prev = readJSON(file);
   if (prev && stable(prev) === stable(obj)) { log('değişmedi:', file); return false; }
@@ -238,7 +238,7 @@ function apiLogos(sport, apiData, logos) {
     if (!current[sport] || !current[sport].season) continue;
     let a;
     if (API_KEY && process.env.USE_API_SPORTS === '1') a = await fetchApi(sport, current[sport].season, meta);
-    else a = sport === 'futbol' ? await FREE.espnFootball(current[sport].season, log) : await FREE.euroleague(current[sport].season, log);
+    else a = sport === 'futbol' ? await FREE.espnFootball(current[sport].season, log, prev) : await FREE.euroleague(current[sport].season, log);
     a.checked = new Date().toISOString();
     if (a.error && prev && prev.teamFixtures && prev.teamFixtures.length) { prev.error = a.error; prev.checked = a.checked; a = prev; }
     apiOut[sport] = a;

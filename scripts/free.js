@@ -43,11 +43,7 @@ function trLeague(n) {
   if (/turkish cup|kupa|cup/i.test(n)) return 'Türkiye Kupası';
   return n;
 }
-function seasonRange(seasonLabel) {
-  const y = +String(seasonLabel).slice(0, 4);
-  return [`${y}0701`, `${y + 1}0630`];
-}
-async function espnFootball(seasonLabel, log) {
+async function espnFootball(seasonLabel, log, prev) {
   const out = { sport: 'futbol', source: 'ESPN', season: seasonLabel, team: ESPN_BJK, teamFixtures: [], leagues: [], logos: {}, error: null };
   const addLogo = (t) => { if (t && t.name && t.logo) out.logos[t.name] = t.logo; };
   // Beşiktaş'ın oynanmış ve oynanacak maçları
@@ -59,22 +55,36 @@ async function espnFootball(seasonLabel, log) {
     } catch (e) { log('ESPN takım fikstürü alınamadı:', e.message); }
   }
   out.teamFixtures = [...seen.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
-  // lig/turnuva bazında tüm maçlar (rakip sayfaları ve karşılaştırma için)
-  const [d1, d2] = seasonRange(seasonLabel);
-  const played = new Set(out.teamFixtures.map(f => trLeague(f.league.name)));
-  for (const L of ESPN_LEAGUES) {
-    if (!played.has(L[1]) && L[0] !== 'tur.1') continue;
+  // Rakip takımların maçları (rakip sayfaları ve karşılaştırma için) — 6 saatte bir
+  const fresh = prev && prev.leaguesChecked && (Date.now() - Date.parse(prev.leaguesChecked)) < 6 * 3600e3 && prev.leagues && prev.leagues.length;
+  if (fresh) { out.leagues = prev.leagues; out.leaguesChecked = prev.leaguesChecked; Object.assign(out.logos, prev.logos || {}); }
+  else {
+    const ids = new Set();
     try {
-      const j = await getJSON(`${ESPN}/${L[0]}/scoreboard?dates=${d1}-${d2}&limit=1000`);
-      const fx = (j.events || []).map(ev => espnEvent(ev, L));
-      fx.forEach(f => { addLogo(f.home); addLogo(f.away); f.league = { id: L[0], name: L[1], round: f.league.round }; });
-      out.leagues.push({ id: L[0], name: L[1], standings: [], fixtures: fx.sort((a, b) => (a.date < b.date ? -1 : 1)) });
-    } catch (e) { log('ESPN lig maçları alınamadı:', L[0], e.message); }
-    try {
-      const t = await getJSON(`${ESPN}/${L[0]}/teams`);
+      const t = await getJSON(`${ESPN}/tur.1/teams`);
       const teams = (((t.sports || [])[0] || {}).leagues || [{}])[0].teams || [];
-      for (const x of teams) { const tt = x.team || x; const logo = tt.logos && tt.logos[0] && tt.logos[0].href; if (logo) out.logos[tt.displayName] = logo; }
-    } catch (e) { /* logo listesi zorunlu değil */ }
+      for (const x of teams) { const tt = x.team || x; ids.add(num(tt.id)); const logo = tt.logos && tt.logos[0] && tt.logos[0].href; if (logo) out.logos[tt.displayName] = logo; }
+    } catch (e) { log('ESPN takım listesi alınamadı:', e.message); }
+    out.teamFixtures.forEach(f => { ids.add(f.home.id); ids.add(f.away.id); });
+    ids.delete(ESPN_BJK); ids.delete(null);
+    const all = new Map(out.teamFixtures.map(f => [f.id, f]));
+    for (const id of ids) {
+      for (const q of ['', '?fixture=true']) {
+        try { const j = await getJSON(`${ESPN}/all/teams/${id}/schedule${q}`); for (const ev of j.events || []) { const f = espnEvent(ev); all.set(f.id, f); addLogo(f.home); addLogo(f.away); } }
+        catch (e) { /* tek takım alınamazsa devam */ }
+      }
+    }
+    const byLeague = new Map();
+    for (const f of all.values()) {
+      const nm = trLeague(f.league.name); const L = ESPN_LEAGUES.find(l => l[1] === nm);
+      if (!L) continue;
+      f.league = { id: L[0], name: L[1], round: f.league.round };
+      if (!byLeague.has(L[0])) byLeague.set(L[0], { id: L[0], name: L[1], standings: [], fixtures: [] });
+      byLeague.get(L[0]).fixtures.push(f);
+    }
+    out.leagues = [...byLeague.values()].map(l => ({ ...l, fixtures: l.fixtures.sort((a, b) => (a.date < b.date ? -1 : 1)) }));
+    out.leaguesChecked = new Date().toISOString();
+    log('ESPN rakip maçları:', ids.size, 'takım,', all.size, 'maç');
   }
   // takım fikstüründeki lig adlarını eşitle
   out.teamFixtures.forEach(f => { const L = ESPN_LEAGUES.find(l => l[1] === trLeague(f.league.name)); if (L) f.league = { id: L[0], name: L[1], round: f.league.round }; });

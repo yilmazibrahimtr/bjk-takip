@@ -431,7 +431,7 @@ async function viewPuan() {
   if (!list.length) return `<h1>Puan durumu</h1><div class="empty">Bu sezon için puan tablosu yok.</div>`;
   const key = state.s + 'Tbl', cur = Math.min(+(state.filter[key] || 0), list.length - 1);
   return `<h1>Puan durumu</h1>${chips(key, list.map((t, i) => [i, t.name]), cur)}${standingsTable(list[cur])}
-  <p class="note">Kaynak: ${src === 'excel' ? 'Excel dosyanız' : 'API-Sports'}. Bir takıma dokunarak rakip sayfasını açın.</p>`;
+  <p class="note">Kaynak: ${src === 'excel' ? 'Excel dosyanız' : 'internetten alınan tablo'}. Bir takıma dokunarak rakip sayfasını açın.</p>`;
 }
 async function viewFikstur() {
   const api = isLatest() ? await ensureApi(state.s) : null;
