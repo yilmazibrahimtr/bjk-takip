@@ -26,6 +26,7 @@ import org.json.JSONObject
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private val RC_AUTH = 4711
+    private val RC_PHOTO = 4712
     private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))
 
     /** Web sayfasının çağırdığı köprü: window.Android */
@@ -75,6 +76,26 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun stopTrip() { runOnUiThread { TripService.stop(this@MainActivity) } }
+
+        @JavascriptInterface
+        fun pickCarPhotos() {
+            runOnUiThread {
+                val i = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                try { startActivityForResult(Intent.createChooser(i, "Araç fotoğrafı seç"), RC_PHOTO) } catch (_: Exception) { }
+            }
+        }
+
+        @JavascriptInterface
+        fun getCarPhotos(): String {
+            val arr = JSONArray()
+            photoDir().listFiles()?.filter { it.name.endsWith(".jpg") }?.sortedBy { it.name }?.forEach {
+                arr.put(JSONObject().put("id", it.name).put("src", "data:image/jpeg;base64," + android.util.Base64.encodeToString(it.readBytes(), android.util.Base64.NO_WRAP)))
+            }
+            return arr.toString()
+        }
+
+        @JavascriptInterface
+        fun deleteCarPhoto(id: String) { if (id.matches(Regex("\\d+\\.jpg"))) java.io.File(photoDir(), id).delete() }
 
         @JavascriptInterface
         fun deleteTrips() { try { java.io.File(filesDir, "trips.json").delete() } catch (_: Exception) { } }
@@ -130,8 +151,32 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
+    private fun photoDir() = java.io.File(filesDir, "car").apply { mkdirs() }
+
+    private fun savePhotos(data: Intent?) {
+        val uris = ArrayList<Uri>()
+        data?.clipData?.let { c -> for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) }
+        if (uris.isEmpty()) data?.data?.let { uris.add(it) }
+        Thread {
+            for (u in uris) try {
+                val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+                var sample = 1; while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= 1400) sample *= 2
+                var bmp = contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) } ?: continue
+                // EXIF yönünü uygula
+                val rot = try { contentResolver.openInputStream(u)?.use { androidx.exifinterface.media.ExifInterface(it).rotationDegrees } ?: 0 } catch (_: Exception) { 0 }
+                if (rot != 0) { val m = android.graphics.Matrix(); m.postRotate(rot.toFloat()); bmp = android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true) }
+                val sc = 1400.0 / maxOf(bmp.width, bmp.height)
+                if (sc < 1) bmp = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * sc).toInt(), (bmp.height * sc).toInt(), true)
+                java.io.File(photoDir(), "${System.currentTimeMillis()}.jpg").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }
+            } catch (_: Exception) { }
+            runOnUiThread { web.evaluateJavascript("window.bjkCarPhotosChanged && window.bjkCarPhotosChanged()", null) }
+        }.start()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == RC_PHOTO) { if (resultCode == RESULT_OK) savePhotos(data); return }
         if (requestCode != RC_AUTH) return
         try {
             val res = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)

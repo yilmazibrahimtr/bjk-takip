@@ -177,3 +177,12 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .plate{display:inline-block;margin-top:4px;background:#fff;border:2px solid #111;border-radius:4px;padding:1px 8px;font:700 14px sans-serif;color:#111;width:max-content}
 .c3note{position:absolute;left:14px;right:14px;bottom:6px;margin:0;font-size:11px;color:#555}
 .tripmap{height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-top:10px;background:var(--soft)}
+.car3d.photo{background:#111}
+.cgal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;height:300px}
+.cgal::-webkit-scrollbar{display:none}
+.cgal img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:center}
+.car3d.photo .c3info{background:linear-gradient(180deg,rgba(0,0,0,.6),transparent);left:0;right:0;top:0;padding:12px 14px 26px}
+.car3d.photo .c3info b{color:#fff}.car3d.photo .c3info small{color:#ddd}
+.cdots{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:6px}
+.cdots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45)}.cdots i.on{background:#fff}
+.c3tools{display:flex;gap:8px;margin:-2px 0 10px}.btn.sm{padding:6px 12px;font-size:13px}

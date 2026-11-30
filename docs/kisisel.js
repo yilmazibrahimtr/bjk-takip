@@ -258,8 +258,7 @@
     const upcoming = C.exp.filter(e => e.next && e.next >= today0()).sort((a, b) => a.next - b.next).slice(0, 4);
     const perLab = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay' };
     let html = `<h1>Araç</h1>
-    <div class="car3d"><div id="car3d" class="c3"></div><div class="c3info"><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>
-    <p class="c3note">Stilize, genel bir SUV modeli; aracınızın birebir tasarımı değildir. Döndürmek için sürükleyin.</p></div>
+    ${carHero(I)}
     <div class="kpis two"><div class="kpi"><b>${kmNow ? fmt(kmNow) + ' km' : '–'}</b><span>Kilometre${kmNow ? '' : ' (girilmedi)'}</span></div>
     <div class="kpi"><b>${cons ? fmt(cons.l100, 1) : '–'}</b><span>L / 100 km${cons ? '' : ' (2 tam depo gerekir)'}</span></div>
     <div class="kpi"><b>${money(fuelM, 'KRW')}</b><span>Bu ay yakıt</span></div>
@@ -279,9 +278,26 @@
     ${upcoming.length ? `<h2>Yaklaşan</h2><div class="list">${upcoming.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}: ${esc(e['Açıklama'])}</b><small>${e.next.toLocaleDateString('tr-TR')}</small></div><div class="fv"></div></div>`).join('')}</div>` : ''}
     <h2>Giderler</h2>${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz gider kaydı yok.</div>'}
     <p class="note">Yakıt ve giderler Drive’daki Araç tablosundan gelir. Yolculuk kayıtları yalnızca telefonda tutulur, hiçbir yere gönderilmez.</p>`;
-    setTimeout(() => { draw3d(I).catch(() => { }); if (inApp()) drawMap(TP).catch(() => { }); }, 30);
+    setTimeout(() => { if (document.getElementById('car3d')) draw3d(I).catch(() => { }); if (inApp()) drawMap(TP).catch(() => { }); }, 30);
     return html;
   }
+  function carPhotos() { try { return inApp() && window.Android.getCarPhotos ? JSON.parse(window.Android.getCarPhotos()) : []; } catch (e) { return []; } }
+  window.bjkCarPhotosChanged = () => { if (location.hash === '#arac') { toast('Fotoğraf eklendi'); rerender(); } };
+  function carHero(I) {
+    const P = carPhotos();
+    const info = `<div class="c3info"><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>`;
+    const tools = inApp() && window.Android.pickCarPhotos ? `<div class="c3tools"><button class="btn sm" data-p="carphoto-add">+ Fotoğraf</button>${P.length ? '<button class="btn sm ghost" data-p="carphoto-del">Bu fotoğrafı sil</button>' : ''}</div>` : '';
+    if (P.length) {
+      return `<div class="car3d photo"><div class="cgal" id="cgal">${P.map(x => `<img src="${x.src}" data-id="${esc(x.id)}" alt="Araç fotoğrafı">`).join('')}</div>${info}
+        ${P.length > 1 ? `<div class="cdots">${P.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>${tools}`;
+    }
+    return `<div class="car3d"><div id="car3d" class="c3"></div>${info}
+      <p class="c3note">Genel bir SUV çizimi. Kendi aracınızın fotoğraflarını ekleyince onlar görünür.</p></div>${tools}`;
+  }
+  document.addEventListener('scroll', e => {
+    const g = e.target; if (!g || g.id !== 'cgal') return;
+    const i = Math.round(g.scrollLeft / g.clientWidth); g.parentNode.querySelectorAll('.cdots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  }, true);
   function tripSetup(st) {
     if (!st) return '';
     const ok = st.fine && st.background && st.bluetooth;
@@ -395,6 +411,14 @@
     else if (a === 'refresh-fin') { STATE.fin = null; rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
+    else if (a === 'carphoto-add') { window.Android.pickCarPhotos(); }
+    else if (a === 'carphoto-del') {
+      const g = document.getElementById('cgal'); if (!g) return;
+      const imgs = g.querySelectorAll('img'); const img = imgs[Math.round(g.scrollLeft / g.clientWidth)] || imgs[0];
+      if (!img) return;
+      if (STATE.delArm !== img.dataset.id) { STATE.delArm = img.dataset.id; t.textContent = 'Silmek için tekrar dokunun'; setTimeout(() => { STATE.delArm = null; t.textContent = 'Bu fotoğrafı sil'; }, 4000); return; }
+      STATE.delArm = null; window.Android.deleteCarPhoto(img.dataset.id); toast('Fotoğraf silindi'); rerender();
+    }
     else if (a === 'refresh-car') { STATE.car = null; rerender(); }
     else if (a === 'form-fuel') { STATE.form = 'fuel'; rerender(); }
     else if (a === 'form-cexp') { STATE.form = 'cexp'; rerender(); }
