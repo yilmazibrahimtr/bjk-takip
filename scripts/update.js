@@ -211,7 +211,7 @@ function apiLogos(sport, apiData, logos) {
       const { buf, modified } = await download(id);
       // Drive'daki kopya, en son işlenen sürümden eskiyse (yedekleme gecikmesi) eski veriyi koru
       const old = (readJSON('index.json') || { seasons: {} });
-      const known = Object.values(old.seasons || {}).flat().map(x => readJSON(x.file)).find(x => x && x.source === id);
+      const known = fs.readdirSync(OUT).filter(f => /^(futbol|basketbol)-.*\.json$/.test(f)).map(f => readJSON(f)).filter(x => x && x.source === id && x.matches && x.matches.length).sort((a, b) => (a.updated < b.updated ? 1 : -1))[0];
       if (known && modified && known.updated && modified < known.updated) {
         index.seasons[known.sport].push({ season: known.season, file: `${known.sport}-${known.season || 'sezon'}.json`, updated: known.updated, matches: known.matches.length, players: known.players.length });
         if (!current[known.sport] || (known.season || '') > (current[known.sport].season || '')) current[known.sport] = known;
@@ -221,6 +221,20 @@ function apiLogos(sport, apiData, logos) {
       }
       const d = await X.parseExcel(buf, JSZip);
       d.source = id;
+      // Bozuk/eksik hesaplanmış kayıt: önceki iyi veriyi ezme
+      if (known && known.matches.length && (!d.matches.length || !d.season)) {
+        try {
+          const z = await JSZip.loadAsync(buf); const wb = await z.file('xl/workbook.xml').async('string');
+          const names = [...wb.matchAll(/<sheet [^>]*name="([^"]+)"/g)].map(m => m[1]);
+          let f = 0, v = 0; for (const n of Object.keys(z.files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).slice(0, 6)) { const t = await z.file(n).async('string'); f += (t.match(/<f[ >]/g) || []).length; v += (t.match(/<f[^>]*>[^<]*<\/f><v>/g) || []).length; }
+          log('UYARI', id, 'okunamadı (0 maç / sezon yok) — önceki veri korunuyor. Sayfalar:', names.slice(0, 12).join(' | '), `formül ${f}, değerli ${v}`);
+        } catch (e) { log('UYARI', id, 'okunamadı', e.message); }
+        JSON.stringify(known).replace(/img\/([0-9a-f]+-\d+\.png)/g, (_, f) => { usedImgs.add(f); return _; });
+        index.seasons[known.sport].push({ season: known.season, file: `${known.sport}-${known.season || 'sezon'}.json`, updated: known.updated, matches: known.matches.length, players: known.players.length });
+        if (!current[known.sport] || (known.season || '') > (current[known.sport].season || '')) current[known.sport] = known;
+        index.errors.push({ id, error: 'Excel okunamadı; önceki veri gösteriliyor' });
+        continue;
+      }
       await storeImages(d);
       d.updated = modified || new Date().toISOString();
       d.hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 12);
