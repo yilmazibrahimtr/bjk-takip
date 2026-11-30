@@ -70,7 +70,7 @@ function go(hash) { if (location.hash === '#' + hash) route(); else location.has
 function route() {
   const h = location.hash.slice(1);
   const m = /^([fb])-([a-z]+)(?:-(.+))?$/.exec(h);
-  if (h === 'ayarlar' || h === 'ajanda' || h === 'finans') { state.view = h; state.arg = null; }
+  if (h === 'ayarlar' || h === 'ajanda' || h === 'finans' || h === 'gundem') { state.view = h; state.arg = null; }
   else if (m) { state.s = m[1]; state.view = m[2]; state.arg = m[3] || null; }
   else { state.view = 'maclar'; state.arg = null; }
   try { localStorage.setItem('bjk:sport', state.s); } catch (e) { }
@@ -88,12 +88,12 @@ const ICONS = {
 const TABS = [['maclar', 'Maçlar'], ['puan', 'Puan'], ['fikstur', 'Fikstür'], ['kadro', 'Kadro'], ['karsilastir', 'Kıyasla']];
 const PARENT = { mac: 'maclar', oyuncu: 'kadro', rakip: 'puan' };
 
-const PERSONAL = new Set(['ajanda', 'finans', 'ayarlar']);
+const PERSONAL = new Set(['ajanda', 'finans', 'gundem', 'ayarlar']);
 function shell() {
   const cur = PARENT[state.view] || state.view;
   const personal = PERSONAL.has(state.view);
-  $('#seg').innerHTML = [['f', 'Futbol'], ['b', 'Basketbol']].map(([k, l]) => `<button type="button" data-sport="${k}" aria-pressed="${state.s === k && !personal}">${l}</button>`).join('')
-    + [['ajanda', 'Ajanda'], ['finans', 'Finans']].map(([k, l]) => `<button type="button" data-go="${k}" aria-pressed="${state.view === k}">${l}</button>`).join('');
+  $('#seg').innerHTML = [['f', 'Futbol'], ['b', 'Basket']].map(([k, l]) => `<button type="button" data-sport="${k}" aria-pressed="${state.s === k && !personal}">${l}</button>`).join('')
+    + [['ajanda', 'Ajanda'], ['finans', 'Finans'], ['gundem', 'Gündem']].map(([k, l]) => `<button type="button" data-go="${k}" aria-pressed="${state.view === k}">${l}</button>`).join('');
   $('#nav').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}" ${cur === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}</button>`).join('');
   document.querySelector('nav.nav').style.display = personal ? 'none' : '';
   document.body.classList.toggle('personal', personal);
@@ -581,7 +581,8 @@ const VIEWS = {
   oyuncu: () => state.s === 'f' ? viewOyuncuF() : viewOyuncuB(),
   puan: viewPuan, fikstur: viewFikstur, rakip: viewRakip, karsilastir: viewKarsilastir, ayarlar: viewAyarlar,
   ajanda: () => window.BJKP ? window.BJKP.ajanda() : '<div class="empty">Yükleniyor…</div>',
-  finans: () => window.BJKP ? window.BJKP.finans() : '<div class="empty">Yükleniyor…</div>'
+  finans: () => window.BJKP ? window.BJKP.finans() : '<div class="empty">Yükleniyor…</div>',
+  gundem: () => window.BJKP ? window.BJKP.gundem() : '<div class="empty">Yükleniyor…</div>'
 };
 window.bjkRender = () => render();
 

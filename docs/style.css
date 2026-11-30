@@ -153,3 +153,19 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .pform{margin:0 0 14px}.pform .field{margin:8px 0}
 .fcard.noimg{grid-template-columns:minmax(0,1fr) auto}
 .kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.two b{font-size:clamp(20px,6vw,28px)}
+.seg button{font-size:15px;padding:0 2px}
+.cblocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:420px){.cblocks{grid-template-columns:minmax(0,1fr)}}
+.cblock{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}.cblock h3{margin:0 0 6px;color:var(--ink)}
+.crow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14.5px}.crow b{font:700 17px "Barlow Condensed",sans-serif;white-space:nowrap}
+.crow.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
+.spend{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}.spend h3{margin:0 0 10px;color:var(--ink)}
+.sp-top{display:grid;grid-template-columns:140px minmax(0,1fr);gap:14px;align-items:center}
+.donut{width:140px;height:140px;border-radius:50%;display:grid;place-items:center;position:relative}
+.donut span{width:88px;height:88px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center;line-height:1.1}
+.donut b{font:700 15px "Barlow Condensed",sans-serif}.donut small{font-size:11px;color:var(--mute)}
+.sp-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13.5px;padding:2px 0}.sp-row i{width:12px;height:12px;border-radius:3px}
+.sp-bars{margin-top:12px}.sp-bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.sp-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sp-bar div{height:8px;background:var(--soft);border-radius:4px}.sp-bar i{display:block;height:100%;border-radius:4px}.sp-bar b{font:600 14px "Barlow Condensed",sans-serif;white-space:nowrap}
+.hero.news{background-image:none}
+.hl{padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}.hl:last-child{border-bottom:0}

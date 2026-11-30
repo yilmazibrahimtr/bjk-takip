@@ -149,22 +149,39 @@
   async function viewFinans() {
     let F;
     try { F = await loadFin(); } catch (e) { return `<h1>Finans</h1>${errCard(e)}`; }
-    const net = cur => F.cards.filter(c => c['Para birimi'] === cur && c['Güncel bakiye / borç (tahmini)'] !== '').reduce((t, c) => t + (c['Tür'] === 'Kredi kartı' ? -1 : 1) * (+c['Güncel bakiye / borç (tahmini)'] || 0), 0);
-    const tr = net('TRY'), kr = net('KRW');
-    const total = F.tryKrw ? kr + tr * F.tryKrw : null;
+    const sumBy = (cur, credit) => F.cards.filter(c => c['Para birimi'] === cur && (c['Tür'] === 'Kredi kartı') === credit && c['Güncel bakiye / borç (tahmini)'] !== '').reduce((t, c) => t + (+c['Güncel bakiye / borç (tahmini)'] || 0), 0);
+    const block = (title, cur) => { const bal = sumBy(cur, false), debt = sumBy(cur, true); return `<div class="cblock"><h3>${title}</h3><div class="crow"><span>Hesaplardaki bakiye</span><b>${money(bal, cur)}</b></div><div class="crow"><span>Kredi kartı borcu</span><b class="${debt > 0 ? 'neg' : ''}">${debt > 0 ? '−' : ''}${money(debt, cur)}</b></div><div class="crow tot"><span>Net</span><b class="${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</b></div></div>`; };
     const pend = F.inc.filter(x => x['Durum'] === 'Bekleniyor');
-    const pendSure = pend.filter(x => x['Kesinlik'] === 'Kesin').reduce((t, x) => t + (+x['₩ karşılığı'] || 0), 0);
     const grp = ['Türkiye', 'Kore'].map(u => `<h2>${u}</h2><div class="list">${F.cards.filter(c => c['Ülke'] === u).map(cardRow).join('')}</div>`).join('');
     const recent = F.exp.slice(0, 15);
     return `<h1>Finans</h1>
-    <div class="kpis two"><div class="kpi"><b>${money(tr, 'TRY')}</b><span>Türkiye net</span></div><div class="kpi"><b>${money(kr, 'KRW')}</b><span>Kore net</span></div>
-    <div class="kpi"><b>${total == null ? '–' : money(total, 'KRW')}</b><span>Toplam (₩)</span></div><div class="kpi"><b>${money(pendSure, 'KRW')}</b><span>Kesin beklenen gelir</span></div></div>
+    <div class="cblocks">${block('Türkiye (₺)', 'TRY')}${block('Kore (₩)', 'KRW')}</div>
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button><button class="btn ghost" data-p="form-bal">+ Bakiye</button><button class="btn ghost" data-p="refresh-fin">Yenile</button></div>
     ${STATE.form === 'exp' ? expForm(F) : STATE.form === 'bal' ? balForm(F) : ''}
+    ${spendCharts(F)}
     ${grp}
     ${pend.length ? `<h2>Beklenen gelirler</h2><div class="list">${pend.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'])}</b><small>${esc([typeof x['Beklenen tarih'] === 'number' ? serialDate(x['Beklenen tarih']).toLocaleDateString('tr-TR') : 'tarih belli değil', x['Kesinlik']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="pos">+${x['Para birimi'] === 'USD' ? fmt(x['Tutar']) + ' $' : money(x['Tutar'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(x['₩ karşılığı'], 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : ''}
     <h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama yok.</div>'}
     <p class="note">Kaynak: Google Drive’daki Harcamalar tablosu. Kur: 1 ₺ = ${F.tryKrw ? fmt(F.tryKrw, 2) : '–'} ₩${F.usdKrw ? ' · 1 $ = ' + fmt(F.usdKrw, 0) + ' ₩' : ''}.</p>`;
+  }
+  const PAL = ['#111111', '#d7141e', '#2f6db5', '#e0a100', '#178a4c', '#8a4fbf', '#e2627d', '#5a8f9e', '#a86b2d', '#7a7a74'];
+  function spendCharts(F) {
+    const now = new Date(); const months = [0, 1, 2].map(k => new Date(now.getFullYear(), now.getMonth() - k, 1));
+    const sel = STATE.spendMonth || 0; const m0 = months[sel], m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1);
+    const inM = F.exp.filter(x => x.d >= m0 && x.d < m1);
+    const part = (cur, label) => {
+      const rows = inM.filter(x => x['Para birimi'] === cur);
+      const by = {}; rows.forEach(x => { const k = x['Kategori'] || 'Diğer'; by[k] = (by[k] || 0) + (+x['Tutar (kart para birimi)'] || 0); });
+      const list = Object.entries(by).sort((a, b) => b[1] - a[1]); const tot = list.reduce((t, [, v]) => t + v, 0);
+      if (!tot) return `<div class="spend"><h3>${label}</h3><p class="note">Bu ay kayıtlı harcama yok.</p></div>`;
+      let acc = 0; const stops = list.map(([, v], i) => { const a = acc / tot * 360; acc += v; return `${PAL[i % PAL.length]} ${a}deg ${acc / tot * 360}deg`; }).join(',');
+      return `<div class="spend"><h3>${label}</h3><div class="sp-top"><div class="donut" style="background:conic-gradient(${stops})"><span><b>${money(tot, cur)}</b><small>toplam</small></span></div>
+      <div class="sp-list">${list.map(([k, v], i) => `<div class="sp-row"><i style="background:${PAL[i % PAL.length]}"></i><span>${esc(k)}</span><b>${Math.round(v / tot * 100)}%</b></div>`).join('')}</div></div>
+      <div class="sp-bars">${list.map(([k, v], i) => `<div class="sp-bar"><span>${esc(k)}</span><div><i style="width:${v / list[0][1] * 100}%;background:${PAL[i % PAL.length]}"></i></div><b>${money(v, cur)}</b></div>`).join('')}</div></div>`;
+    };
+    return `<h2>Harcama dağılımı</h2><div class="chips">${months.map((m, i) => `<button class="chip" data-p="spendm" data-v="${i}" aria-pressed="${i === sel}">${AY[m.getMonth()]} ${m.getFullYear()}</button>`).join('')}</div>
+    ${part('KRW', 'Kore (₩)')}${part('TRY', 'Türkiye (₺)')}
+    <p class="note">Harcamalar kartın para biriminde, ülkelere göre ayrı gösterilir. Tek seferlik büyük kalemler (ör. hastane) oranları etkiler.</p>`;
   }
   const activeCards = F => F.cards.filter(c => c['Durum'] !== 'Kapalı');
   function expForm(F) {
@@ -209,6 +226,9 @@
     else if (a === 'refresh-fin') { STATE.fin = null; rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
+    else if (a === 'spendm') { STATE.spendMonth = +t.dataset.v; rerender(); }
+    else if (a === 'refresh-news') { STATE.news = null; rerender(); }
+    else if (a === 'news-old') { STATE.newsIdx = +t.dataset.v; rerender(); window.scrollTo(0, 0); }
     else if (a === 'form-cal') { STATE.form = 'cal'; rerender(); }
     else if (a === 'form-exp') { STATE.form = 'exp'; rerender(); }
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
@@ -228,5 +248,24 @@
     finally { STATE.busy = false; }
   });
 
-  window.BJKP = { ajanda: viewAjanda, finans: viewFinans };
+  // ---------- GÜNDEM ----------
+  async function viewGundem() {
+    try {
+      if (!STATE.news) { const [r] = await read(IDS.cal, ["'Gündem arşivi'!A1:G400"], 'FORMATTED_VALUE'); STATE.news = objs(r).list.filter(x => x['Tarih']).reverse(); }
+    } catch (e) { return `<h1>Seoul Gündem</h1>${errCard(e)}`; }
+    const L = STATE.news;
+    if (!L.length) return `<h1>Seoul Gündem</h1><div class="card"><b>Henüz sayı yok</b><p class="small mute">Seoul Gündem her sabah 08:30 civarında hazırlanıp buraya eklenecek.</p><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
+    const i = Math.min(STATE.newsIdx || 0, L.length - 1), n = L[i];
+    const lines = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+    return `<h1>Seoul Gündem</h1>
+    <div class="hero news"><div class="meta"><span>${esc(n['Tarih'])}</span><span>Sayı ${esc(n['Sayı'])}</span></div><div class="nm" style="font-size:26px;margin:8px 0">${esc(n['Manşet'])}</div>
+    ${n['PDF'] ? `<a class="btn" style="display:inline-flex;align-items:center;background:#fff;color:#111;border-color:#fff;text-decoration:none" href="${esc(n['PDF'])}">PDF’yi aç</a>` : '<span class="small">PDF yok</span>'}</div>
+    ${lines(n['Piyasa özeti']).length ? `<h2>Piyasa</h2><div class="card">${lines(n['Piyasa özeti']).map(x => `<div class="crow"><span>${esc(x)}</span></div>`).join('')}</div>` : ''}
+    <h2>Başlıklar</h2><div class="card">${lines(n['Başlıklar']).map(x => /^#/.test(x) ? `<h3>${esc(x.replace(/^#+\s*/, ''))}</h3>` : `<div class="hl">${esc(x.replace(/^[-•]\s*/, ''))}</div>`).join('')}</div>
+    ${n['Not'] ? `<p class="note">${esc(n['Not'])}</p>` : ''}
+    <h2>Önceki sayılar</h2><div class="list">${L.map((x, k) => `<button class="row" data-p="news-old" data-v="${k}" ${k === i ? 'aria-current="true"' : ''}><span class="d"><b>${esc(String(x['Tarih']).split('.')[0])}</b>${esc(AY[(+String(x['Tarih']).split('.')[1] || 1) - 1].slice(0, 3))}</span><span class="t">${esc(x['Manşet'])}<small>Sayı ${esc(x['Sayı'])}</small></span><span></span></button>`).join('')}</div>
+    <div class="inline" style="margin-top:12px"><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
+  }
+
+  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem };
 })();
