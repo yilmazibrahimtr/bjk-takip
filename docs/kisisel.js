@@ -3,7 +3,7 @@
    Bu dosyada kişisel veri yoktur; veriler yalnızca telefonda, oturum sırasında belleğe alınır. */
 (function () {
   'use strict';
-  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0' };
+  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc' };
   const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -217,6 +217,175 @@
     STATE.fin = null; STATE.form = null; toast('Bakiye kaydedildi');
   }
 
+
+  // ---------- ARAÇ ----------
+  const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Yüklenemedi: ' + src)); document.head.appendChild(s); });
+  const loadCss = href => { if (!document.querySelector(`link[href="${href}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); } };
+  async function loadCar(force) {
+    if (STATE.car && !force) return STATE.car;
+    const [a, y, g, l] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:K601', 'Giderler!A1:I401', 'Listeler!A1:A30']);
+    const info = {}; a.slice(1).forEach(r => { if (r[0]) info[r[0]] = r[1] == null ? '' : r[1]; });
+    const Y = objs(y), G = objs(g);
+    const fuel = Y.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((p, q) => p.d - q.d || (+p['Km sayacı'] || 0) - (+q['Km sayacı'] || 0));
+    const exp = G.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']), next: typeof o['Sonraki tarih'] === 'number' ? serialDate(o['Sonraki tarih']) : null })).sort((p, q) => q.d - p.d);
+    STATE.car = { info, Y, G, fuel, exp, types: l.slice(1).map(x => x[0]).filter(Boolean) };
+    return STATE.car;
+  }
+  function consumption(fuel) { // tam depodan tam depoya L/100 km
+    const full = fuel.filter(f => f['Tam depo'] === 'Evet' && +f['Km sayacı']);
+    if (full.length < 2) return null;
+    const a = full[full.length - 2], b = full[full.length - 1];
+    const lit = fuel.filter(f => f.d > a.d || (f.d - a.d === 0 && f !== a && +f['Km sayacı'] > +a['Km sayacı'])).filter(f => f.d <= b.d && f !== a).reduce((t, f) => t + (+f['Litre'] || 0), 0);
+    const km = +b['Km sayacı'] - +a['Km sayacı'];
+    return km > 0 && lit > 0 ? { l100: lit / km * 100, km, lit } : null;
+  }
+  function trips() { try { return inApp() && window.Android.getTrips ? JSON.parse(window.Android.getTrips()) : []; } catch (e) { return []; } }
+  function tripStatus() { try { return inApp() && window.Android.getTripStatus ? JSON.parse(window.Android.getTripStatus()) : null; } catch (e) { return null; } }
+  window.bjkTripStatusChanged = () => { if (location.hash === '#arac') rerender(); };
+  const periodStart = p => { const d = today0(); if (p === 'hafta') { const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); } else if (p === 'ay') d.setDate(1); return d; };
+  async function viewArac() {
+    let C;
+    try { C = await loadCar(); } catch (e) { return `<h1>Araç</h1>${errCard(e)}`; }
+    const I = C.info, st = tripStatus(), per = STATE.tripPer || 'hafta';
+    const T = trips(), from = +periodStart(per), TP = T.filter(t => t.start >= from).sort((a, b) => b.start - a.start);
+    const sum = k => TP.reduce((t, x) => t + (+x[k] || 0), 0);
+    const kmFuel = Math.max(0, ...C.fuel.map(f => +f['Km sayacı'] || 0));
+    const kmNow = kmFuel || (+I['Başlangıç kilometresi'] || 0) ? Math.max(kmFuel, +I['Başlangıç kilometresi'] || 0) : null;
+    const m0 = new Date(today0().getFullYear(), today0().getMonth(), 1);
+    const fuelM = C.fuel.filter(f => f.d >= m0).reduce((t, f) => t + (+f['Tutar (₩)'] || 0), 0);
+    const priced = C.fuel.filter(f => +f['Litre'] && +f['Tutar (₩)']); const lastP = priced.length ? priced[priced.length - 1] : null;
+    const cons = consumption(C.fuel);
+    const upcoming = C.exp.filter(e => e.next && e.next >= today0()).sort((a, b) => a.next - b.next).slice(0, 4);
+    const perLab = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay' };
+    let html = `<h1>Araç</h1>
+    <div class="car3d"><div id="car3d" class="c3"></div><div class="c3info"><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>
+    <p class="c3note">Stilize, genel bir SUV modeli; aracınızın birebir tasarımı değildir. Döndürmek için sürükleyin.</p></div>
+    <div class="kpis two"><div class="kpi"><b>${kmNow ? fmt(kmNow) + ' km' : '–'}</b><span>Kilometre${kmNow ? '' : ' (girilmedi)'}</span></div>
+    <div class="kpi"><b>${cons ? fmt(cons.l100, 1) : '–'}</b><span>L / 100 km${cons ? '' : ' (2 tam depo gerekir)'}</span></div>
+    <div class="kpi"><b>${money(fuelM, 'KRW')}</b><span>Bu ay yakıt</span></div>
+    <div class="kpi"><b>${lastP ? fmt(+lastP['Tutar (₩)'] / +lastP['Litre']) + ' ₩' : '–'}</b><span>Son litre fiyatı</span></div></div>
+    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button><button class="btn ghost" data-p="refresh-car">Yenile</button></div>
+    ${STATE.form === 'fuel' ? fuelForm(C) : STATE.form === 'cexp' ? cexpForm(C) : ''}
+    <h2>Sürüşler</h2>`;
+    if (!inApp()) html += '<div class="card"><p class="small">Yolculuk kaydı yalnızca Android uygulamasında çalışır.</p></div>';
+    else {
+      html += `<div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
+      <div class="kpis"><div class="kpi"><b>${TP.length}</b><span>Yolculuk</span></div><div class="kpi"><b>${fmt(sum('km'), 1)}</b><span>km</span></div><div class="kpi"><b>${Math.floor(sum('min') / 60)} sa ${Math.round(sum('min') % 60)} dk</b><span>Yolda</span></div><div class="kpi"><b>${TP.length ? fmt(TP.reduce((t, x) => t + x.avgKmh * x.km, 0) / (sum('km') || 1)) : '–'}</b><span>Ort. km/s</span></div></div>
+      <div id="tripmap" class="tripmap"></div>
+      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start); return `<div class="fcard noimg"><div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))}</b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${perLab[per]} kayıtlı yolculuk yok.</div>`}`;
+      html += tripSetup(st);
+    }
+    html += `<h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(f['Tutar (₩)'], 'KRW')}</b>${f['₩ / litre'] ? `<small>${fmt(f['₩ / litre'])} ₩/L</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}
+    ${upcoming.length ? `<h2>Yaklaşan</h2><div class="list">${upcoming.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}: ${esc(e['Açıklama'])}</b><small>${e.next.toLocaleDateString('tr-TR')}</small></div><div class="fv"></div></div>`).join('')}</div>` : ''}
+    <h2>Giderler</h2>${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz gider kaydı yok.</div>'}
+    <p class="note">Yakıt ve giderler Drive’daki Araç tablosundan gelir. Yolculuk kayıtları yalnızca telefonda tutulur, hiçbir yere gönderilmez.</p>`;
+    setTimeout(() => { draw3d(I).catch(() => { }); if (inApp()) drawMap(TP).catch(() => { }); }, 30);
+    return html;
+  }
+  function tripSetup(st) {
+    if (!st) return '';
+    const ok = st.fine && st.background && st.bluetooth;
+    const row = (lab, good, hint) => `<div class="crow"><span>${lab}</span><b class="${good ? 'pos' : 'neg'}">${good ? '✓' : hint || '✗'}</b></div>`;
+    let devs = '';
+    if (STATE.pickCar) {
+      let L = []; try { L = JSON.parse(window.Android.listBtDevices()); } catch (e) { }
+      devs = `<div class="list" style="margin-top:8px">${L.length ? L.map(d => `<button class="row" data-p="setcar" data-a="${esc(d.addr)}" data-n="${esc(d.name)}"><span class="d"><b>🚗</b></span><span class="t">${esc(d.name)}<small>${esc(d.addr)}</small></span><span></span></button>`).join('') : '<div class="empty">Eşleşmiş Bluetooth cihazı bulunamadı. Önce Bluetooth iznini verin ve telefonu araca bir kez eşleyin.</div>'}</div>`;
+    }
+    return `<h2>Otomatik kayıt</h2><div class="card">
+      ${row('Konum izni', st.fine)}${row('Konum: “Her zaman izin ver”', st.background, 'ayarlardan')}${row('Bluetooth izni', st.bluetooth)}${row('Bildirim izni', st.notify)}
+      ${row('Araç Bluetooth’u', !!st.carName, 'seçilmedi')}${st.carName ? `<p class="small mute" style="margin:4px 0">Seçili: ${esc(st.carName)}</p>` : ''}
+      ${row('Şu an kayıt', st.recording, 'kapalı')}
+      <div class="inline" style="margin-top:10px">${!ok ? '<button class="btn" data-p="perm">İzinleri ver</button>' : ''}<button class="btn ghost" data-p="pickcar">${st.carName ? 'Aracı değiştir' : 'Aracı seç'}</button>
+      ${st.recording ? '<button class="btn ghost" data-p="tripstop">Kaydı durdur</button>' : '<button class="btn ghost" data-p="tripstart">Elle başlat</button>'}</div>${devs}
+      <p class="note">Telefon seçtiğiniz aracın Bluetooth’una bağlanınca kayıt kendiliğinden başlar, bağlantı kopunca biter. Kayıt sürerken bildirim çubuğunda “Yolculuk kaydediliyor” görünür.</p></div>`;
+  }
+  async function drawMap(TP) {
+    const el = document.getElementById('tripmap'); if (!el) return;
+    loadCss('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
+    await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+    if (!window.L || !document.getElementById('tripmap')) return;
+    const map = L.map(el, { zoomControl: true, attributionControl: true });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+    const all = [];
+    TP.forEach((t, i) => { if (!t.pts || t.pts.length < 2) return; const line = L.polyline(t.pts, { color: i === 0 ? '#d7141e' : '#111', weight: 4, opacity: i === 0 ? .95 : .55 }).addTo(map); all.push(...t.pts); });
+    if (all.length) map.fitBounds(all, { padding: [20, 20] }); else map.setView([37.5665, 126.978], 11);
+  }
+  // Genel, stilize SUV (marka/model tasarımı değil)
+  async function draw3d(I) {
+    const el = document.getElementById('car3d'); if (!el) return;
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
+    if (!window.THREE || !document.getElementById('car3d')) return;
+    const W = el.clientWidth, H = el.clientHeight;
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(35, W / H, 0.1, 100); cam.position.set(6.2, 2.6, 6.2); cam.lookAt(0, 0.6, 0);
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.setSize(W, H); el.appendChild(r.domElement);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.9)); const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(5, 8, 4); scene.add(dl);
+    const paint = new THREE.MeshStandardMaterial({ color: 0xb3a48f, metalness: 0.35, roughness: 0.45 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1d1d1d, metalness: 0.2, roughness: 0.6 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x223040, metalness: 0.6, roughness: 0.15 });
+    const car = new THREE.Group();
+    const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); car.add(b); return b; };
+    box(4.5, 0.9, 1.9, paint, 0, 0.85, 0);          // gövde
+    box(4.55, 0.25, 1.95, dark, 0, 0.42, 0);         // alt koruma
+    const cab = box(2.7, 0.75, 1.75, paint, -0.25, 1.65, 0); // kabin
+    box(2.72, 0.55, 1.77, glass, -0.25, 1.62, 0).scale.set(1, 1, 1.002); // camlar (şerit)
+    box(0.06, 0.62, 1.5, glass, 1.13, 1.6, 0);       // ön cam
+    box(1.2, 0.05, 1.6, dark, -0.4, 2.06, 0);        // tavan rayı
+    box(0.05, 0.14, 1.5, dark, 2.26, 0.95, 0);       // ön ızgara
+    box(0.05, 0.08, 0.5, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x777777 }), 2.27, 1.12, 0.62);
+    box(0.05, 0.08, 0.5, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x777777 }), 2.27, 1.12, -0.62);
+    box(0.05, 0.1, 1.7, new THREE.MeshStandardMaterial({ color: 0xaa1111, emissive: 0x440000 }), -2.27, 1.12, 0);
+    const wheelG = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 28); const rimM = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 0.8, roughness: 0.3 });
+    [[1.45, 0.98], [1.45, -0.98], [-1.45, 0.98], [-1.45, -0.98]].forEach(([x, z]) => { const w = new THREE.Mesh(wheelG, dark); w.rotation.x = Math.PI / 2; w.position.set(x, 0.42, z); car.add(w); const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 20), rimM); rim.rotation.x = Math.PI / 2; rim.position.set(x, 0.42, z); car.add(rim); });
+    if (I['Plaka']) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 64); g.strokeStyle = '#111'; g.lineWidth = 4; g.strokeRect(2, 2, 252, 60); g.fillStyle = '#111'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(I['Plaka']), 128, 34);
+      const pm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }); [[2.285, 0], [-2.285, Math.PI]].forEach(([x, ry]) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.16), pm); p.position.set(x, 0.72, 0); p.rotation.y = ry + Math.PI / 2; car.add(p); }); }
+    scene.add(car);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(3.6, 48), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.12 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+    let rot = 0.6, drag = null, auto = true;
+    el.addEventListener('pointerdown', e => { drag = e.clientX; auto = false; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', e => { if (drag != null) { rot += (e.clientX - drag) * 0.01; drag = e.clientX; } });
+    el.addEventListener('pointerup', () => { drag = null; });
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (function loop() { if (!document.body.contains(el)) return; if (auto && !reduce) rot += 0.004; car.rotation.y = rot; r.render(scene, cam); requestAnimationFrame(loop); })();
+  }
+  function fuelForm(C) {
+    return `<form class="card pform" data-form="fuel">
+      <div class="sel2">${field('Tarih', `<input type="date" name="date" required value="${ymd(new Date())}">`)}${field('Km sayacı', '<input name="km" inputmode="numeric" placeholder="ör. 12345">')}</div>
+      <div class="sel2">${field('Litre', '<input name="lit" inputmode="decimal" placeholder="ör. 42,5">')}${field('Tutar (₩)', '<input name="amount" inputmode="numeric" required placeholder="ör. 72000">')}</div>
+      <div class="sel2">${field('Tam depo', '<select name="full"><option>Evet</option><option>Hayır</option></select>')}${field('İstasyon', '<input name="station" placeholder="ör. SK Enerji">')}</div>
+      ${field('Kart', `<input name="card" value="${esc(C.info['Yakıt kartı'] || '')}">`)}
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="toexp" checked> Harcamalar tablosuna da “Yakıt” olarak ekle</label>
+      <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>`;
+  }
+  function cexpForm(C) {
+    return `<form class="card pform" data-form="cexp">
+      <div class="sel2">${field('Tarih', `<input type="date" name="date" required value="${ymd(new Date())}">`)}${field('Tür', `<select name="type">${C.types.map(t => `<option>${esc(t)}</option>`).join('')}</select>`)}</div>
+      ${field('Açıklama', '<input name="desc">')}
+      <div class="sel2">${field('Tutar (₩)', '<input name="amount" inputmode="numeric">')}${field('Sonraki tarih (hatırlatma)', '<input type="date" name="next">')}</div>
+      ${field('Not', '<input name="note">')}
+      <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>`;
+  }
+  async function saveFuel(f) {
+    const amount = num(f.amount.value); if (!amount) throw new Error('Tutar okunamadı');
+    const C = await loadCar(true); const row = firstEmpty(C.Y.list, 'Tarih');
+    const v = { 'Tarih': trDate(f.date.value), 'Tutar (₩)': amount, 'Tam depo': f.full.value, 'İstasyon': f.station.value.trim(), 'Kart': f.card.value.trim(), 'Kaynak': 'Telefon' };
+    if (f.km.value) v['Km sayacı'] = num(f.km.value); if (f.lit.value) v['Litre'] = num(f.lit.value);
+    await write(IDS.car, cellsFor('Yakıt', C.Y.h, row, v));
+    if (f.toexp.checked) {
+      const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h); const r2 = firstEmpty(H.list, 'Tarih');
+      await write(IDS.fin, cellsFor('Harcamalar', H.h, r2, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kategori': 'Yakıt', 'Kart / hesap': f.card.value.trim(), 'Tutar (kart para birimi)': amount, 'Kaynak': 'Elle', 'Not': 'Araç sekmesinden' }));
+      STATE.fin = null;
+    }
+    STATE.car = null; STATE.form = null; toast('Yakıt kaydedildi');
+  }
+  async function saveCexp(f) {
+    const C = await loadCar(true); const row = firstEmpty(C.G.list, 'Tarih');
+    const v = { 'Tarih': trDate(f.date.value), 'Tür': f.type.value, 'Açıklama': f.desc.value.trim(), 'Not': f.note.value.trim() };
+    if (f.amount.value) v['Tutar (₩)'] = num(f.amount.value); if (f.next.value) v['Sonraki tarih'] = trDate(f.next.value);
+    await write(IDS.car, cellsFor('Giderler', C.G.h, row, v));
+    STATE.car = null; STATE.form = null; toast('Gider kaydedildi');
+  }
+
   // ---------- olaylar ----------
   const rerender = () => window.bjkRender && window.bjkRender();
   document.addEventListener('click', e => {
@@ -226,6 +395,15 @@
     else if (a === 'refresh-fin') { STATE.fin = null; rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
+    else if (a === 'refresh-car') { STATE.car = null; rerender(); }
+    else if (a === 'form-fuel') { STATE.form = 'fuel'; rerender(); }
+    else if (a === 'form-cexp') { STATE.form = 'cexp'; rerender(); }
+    else if (a === 'tripper') { STATE.tripPer = t.dataset.v; rerender(); }
+    else if (a === 'perm') { window.Android.requestTripPermissions(); }
+    else if (a === 'pickcar') { STATE.pickCar = !STATE.pickCar; rerender(); }
+    else if (a === 'setcar') { window.Android.setCar(t.dataset.a, t.dataset.n); STATE.pickCar = false; toast('Araç seçildi: ' + t.dataset.n); rerender(); }
+    else if (a === 'tripstart') { window.Android.startTrip(); setTimeout(rerender, 800); }
+    else if (a === 'tripstop') { window.Android.stopTrip(); setTimeout(rerender, 1500); }
     else if (a === 'spendm') { STATE.spendMonth = +t.dataset.v; rerender(); }
     else if (a === 'refresh-news') { STATE.news = null; rerender(); }
     else if (a === 'news-old') { STATE.newsIdx = +t.dataset.v; rerender(); window.scrollTo(0, 0); }
@@ -243,6 +421,8 @@
       if (f.dataset.form === 'cal') await saveCal(f);
       else if (f.dataset.form === 'exp') await saveExp(f);
       else if (f.dataset.form === 'bal') await saveBal(f);
+      else if (f.dataset.form === 'fuel') await saveFuel(f);
+      else if (f.dataset.form === 'cexp') await saveCexp(f);
       rerender();
     } catch (err) { toast('Kaydedilemedi: ' + (err.message || err)); if (btn) { btn.disabled = false; btn.textContent = 'Kaydet'; } }
     finally { STATE.busy = false; }
@@ -267,5 +447,5 @@
     <div class="inline" style="margin-top:12px"><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
   }
 
-  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem };
+  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac };
 })();

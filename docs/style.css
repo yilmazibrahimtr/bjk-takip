@@ -169,3 +169,11 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .sp-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sp-bar div{height:8px;background:var(--soft);border-radius:4px}.sp-bar i{display:block;height:100%;border-radius:4px}.sp-bar b{font:600 14px "Barlow Condensed",sans-serif;white-space:nowrap}
 .hero.news{background-image:none}
 .hl{padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}.hl:last-child{border-bottom:0}
+.seg{overflow-x:auto;scrollbar-width:none}.seg button{flex:1 0 auto;min-width:62px}
+.car3d{background:linear-gradient(180deg,#e9e4dc,#cfc6b8);border-radius:18px;overflow:hidden;position:relative;margin-bottom:10px}
+:root[data-theme=dark] .car3d,@media (prefers-color-scheme:dark){.car3d{background:linear-gradient(180deg,#2a2723,#171614)}}
+.c3{height:230px;touch-action:pan-y;cursor:grab}
+.c3info{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:2px}.c3info b{font:700 22px "Barlow Condensed",sans-serif;color:#111}.c3info small{color:#444;font-size:13px}
+.plate{display:inline-block;margin-top:4px;background:#fff;border:2px solid #111;border-radius:4px;padding:1px 8px;font:700 14px sans-serif;color:#111;width:max-content}
+.c3note{position:absolute;left:14px;right:14px;bottom:6px;margin:0;font-size:11px;color:#555}
+.tripmap{height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-top:10px;background:var(--soft)}
