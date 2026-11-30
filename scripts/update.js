@@ -215,6 +215,7 @@ function apiLogos(sport, apiData, logos) {
       if (known && modified && known.updated && modified < known.updated) {
         index.seasons[known.sport].push({ season: known.season, file: `${known.sport}-${known.season || 'sezon'}.json`, updated: known.updated, matches: known.matches.length, players: known.players.length });
         if (!current[known.sport] || (known.season || '') > (current[known.sport].season || '')) current[known.sport] = known;
+        JSON.stringify(known).replace(/img\/([0-9a-f]+-\d+\.png)/g, (_, f) => { usedImgs.add(f); return _; });
         log('eski kopya atlandı:', id, modified, '<', known.updated);
         continue;
       }
@@ -265,6 +266,30 @@ function apiLogos(sport, apiData, logos) {
     return m;
   };
   const logos = logoMap('futbol'), logosB = logoMap('basketbol');
+  // Excel'deki takım adları (ör. "Bayer 04 Leverkusen", "Midjtjylland") farklı yazıldığında en yakın logoyu bağla
+  const ALIAS = { praha: 'prague', munchen: 'munich', koln: 'cologne', sevilla: 'seville', napoli: 'naples', roma: 'roma', lisboa: 'lisbon', bialystok: 'bialystok', lyonnais: 'lyon', saint: 'st' };
+  const DROP = new Set(['fc', 'sk', 'sc', 'cf', 'ac', 'as', 'afc', 'rsc', 'gnk', 'hnk', 'tc', 'sf', 'sfk', 'fk', 'kv', 'bk', 'if', 'ik', 'royale', 'royal', 'red', 'bull', 'olympique', 'de', 'of', 'the', 'club', 'calcio', 'cp', 'sv', 'vfb', 'vfl', 'tsg', 'ssc', 'ud', 'cd', 'rc', 'osc', 'aek', 'ofi', 'pfc', 'nk', 'jk', 'bb', 'sad', '04', '05', '1899', '1907', '1909', '1910', 'kulubu', 'spor', 'kulubu']);
+  const fold = s => String(s || '').toLocaleLowerCase('tr').replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/ß/g, 'ss').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+  const core = s => fold(s).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean).map(w => ALIAS[w] || w).filter(w => !DROP.has(w) || w === 'spor').filter(w => w !== 'spor').join('');
+  const lev = (a, b) => { if (Math.abs(a.length - b.length) > 3) return 9; let p = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[b.length]; };
+  const resolveNames = (sp, map) => {
+    const names = new Set();
+    const d = current[sp], a = apiOut[sp];
+    if (d) { d.matches.forEach(m => names.add(m['Rakip'] || m.rakip)); (d.standings || []).forEach(t => t.rows.forEach(r => names.add(r.team))); }
+    if (a) { (a.teamFixtures || []).forEach(f => { names.add(f.home.name); names.add(f.away.name); }); (a.leagues || []).forEach(l => (l.standings || []).forEach(g => g.rows.forEach(r => names.add(r.team)))); }
+    const cores = Object.entries(a && a.logos ? Object.fromEntries(Object.entries(a.logos).map(([n, u]) => [n, u])) : {}).map(([n, u]) => [core(n), u]).concat(Object.entries(map).map(([k, u]) => [core(k), u])).filter(x => x[0].length >= 3);
+    let added = 0; const miss = [];
+    for (const n of names) {
+      const k = norm(n); if (!k || map[k]) continue;
+      const c = core(n); if (c.length < 3) continue;
+      let hit = cores.find(x => x[0] === c);
+      if (!hit && c.length >= 5) hit = cores.find(x => x[0].length >= 5 && Math.min(x[0].length, c.length) / Math.max(x[0].length, c.length) >= 0.6 && (x[0].includes(c) || c.includes(x[0])));
+      if (!hit && c.length >= 6) { let bd = 9; for (const x of cores) { const dd = lev(c, x[0]); if (dd < bd) { bd = dd; hit = dd <= 2 ? x : hit; } } }
+      if (hit) { map[k] = hit[1]; added++; } else miss.push(n);
+    }
+    log(`logo eşleştirme (${sp}): +${added}`, miss.length ? 'eksik: ' + miss.join(', ') : '');
+  };
+  resolveNames('futbol', logos); resolveNames('basketbol', logosB);
   const block = sp => {
     const d = current[sp]; if (!d) return null;
     return { season: d.season, results: results(d), next: nextMatches(apiOut[sp]), tables: tablesOf(d, apiOut[sp]), leaders: leaderBoards(d) };

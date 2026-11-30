@@ -65,6 +65,14 @@ async function espnFootball(seasonLabel, log, prev) {
       const teams = (((t.sports || [])[0] || {}).leagues || [{}])[0].teams || [];
       for (const x of teams) { const tt = x.team || x; ids.add(num(tt.id)); const logo = tt.logos && tt.logos[0] && tt.logos[0].href; if (logo) out.logos[tt.displayName] = logo; }
     } catch (e) { log('ESPN takım listesi alınamadı:', e.message); }
+    // Avrupa kupaları ve büyük ligler: yalnızca logo için takım listeleri (rakip ve puan tablosu logoları)
+    for (const lg of ['uefa.europa', 'uefa.champions', 'uefa.europa.conf', 'eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'por.1', 'ned.1', 'bel.1', 'aut.1', 'sco.1', 'gre.1', 'cze.1', 'den.1', 'nor.1', 'swe.1', 'sui.1', 'pol.1', 'cro.1', 'srb.1', 'hun.1', 'tur.2', 'svk.1', 'arm.1', 'cyp.1', 'isr.1', 'rou.1', 'bul.1', 'ukr.1', 'svn.1', 'fin.1']) {
+      try {
+        const t = await getJSON(`${ESPN}/${lg}/teams`);
+        const teams = (((t.sports || [])[0] || {}).leagues || [{}])[0].teams || [];
+        for (const x of teams) { const tt = x.team || x; const logo = tt.logos && tt.logos[0] && tt.logos[0].href; if (logo) for (const n of [tt.displayName, tt.shortDisplayName, tt.name, tt.location]) if (n && !out.logos[n]) out.logos[n] = logo; }
+      } catch (e) { /* lig yoksa geç */ }
+    }
     out.teamFixtures.forEach(f => { ids.add(f.home.id); ids.add(f.away.id); });
     ids.delete(ESPN_BJK); ids.delete(null);
     const all = new Map(out.teamFixtures.map(f => [f.id, f]));

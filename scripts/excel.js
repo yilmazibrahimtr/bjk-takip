@@ -128,6 +128,50 @@
       .replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
   }
 
+  // Excel'deki gol/asist toplamları isim yazım farkı yüzünden 0 kalabiliyor; gol listesinden yeniden say
+  function lev(a, b) {
+    const m = a.length, n = b.length; if (Math.abs(m - n) > 3) return 9;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+    return prev[n];
+  }
+  function nameKey(s) { return S(s).split(/\s+/).map(normName).filter(Boolean).sort().join(' '); }
+  function findPlayer(players, raw) {
+    const k = nameKey(raw); if (!k || k.length < 3) return null;
+    let best = null, bd = 9;
+    for (const p of players) { const d = lev(k, nameKey(p.name)); if (d < bd) { bd = d; best = p; } }
+    return bd <= Math.max(1, Math.floor(k.length / 8)) ? best : null;
+  }
+  function compOf(org) {
+    const o = normName(org);
+    if (/super|lig$/.test(o) && !/avrupa|uefa|europa|sampiyon|konferans/.test(o)) return 'sl';
+    if (/avrupa|uefa|europa|sampiyon|konferans/.test(o)) return 'uel';
+    if (/kupa/.test(o)) return 'tk';
+    return null;
+  }
+  function reconcileGoals(out) {
+    if (!out.goals.length || !out.players.length) return;
+    const byNo = {}; out.matches.forEach(m => { byNo[m.No] = compOf(m['Organizasyon']); });
+    const cnt = new Map();
+    const bump = (p, comp, k) => { if (!p || !comp) return; const c = cnt.get(p) || {}; c[comp] = c[comp] || { g: 0, a: 0 }; c[comp][k]++; cnt.set(p, c); };
+    for (const g of out.goals) {
+      if (!g.bjk) continue;
+      const comp = byNo[g.match];
+      bump(findPlayer(out.players, g.scorer), comp, 'g');
+      const n = S(g.note).replace(/[()]/g, '').trim();
+      if (n && !/^(pen|penalt[iı]|k\.?k\.?|kendi kalesine)$/i.test(n)) bump(findPlayer(out.players, n), comp, 'a');
+    }
+    for (const [p, c] of cnt) {
+      let fixed = false;
+      for (const comp of Object.keys(c)) {
+        const x = p.comp[comp] || (p.comp[comp] = { m: 0, dk: 0, g: 0, a: 0, ort: null });
+        for (const k of ['g', 'a']) if (c[comp][k] > (x[k] || 0)) { x[k] = c[comp][k]; fixed = true; }
+      }
+      if (fixed && p.comp.all) for (const k of ['g', 'a']) p.comp.all[k] = Math.max(p.comp.all[k] || 0, ['sl', 'uel', 'tk'].reduce((t, cc) => t + ((p.comp[cc] || {})[k] || 0), 0));
+      if (fixed) p.fixedFromGoals = true;
+    }
+  }
+
   // ---------- FUTBOL ----------
   async function extractFootball(wb) {
     const out = { sport: 'futbol', matches: [], goals: [], details: {}, players: [], updated: new Date().toISOString() };
@@ -231,6 +275,7 @@
         out.players.push(p);
       }
     }
+    reconcileGoals(out);
     return out;
   }
 
