@@ -133,3 +133,23 @@ td .tn{gap:6px}td .logo{width:20px;height:20px}
 .bigph{position:absolute;right:0;bottom:0;height:100%;max-height:170px;object-fit:contain;object-position:bottom right;opacity:.95}
 .phero .meta,.phero .nm{position:relative;max-width:64%}
 .hero .teams{margin-bottom:12px}
+/* kişisel bölümler */
+body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
+.seg button{font-size:16px}
+.ev{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.ev .tm{font:700 18px/1.1 "Barlow Condensed",sans-serif}.ev .tm small{display:block;font-size:14px;color:var(--mute);font-weight:600}
+.ev .bd b{display:block;line-height:1.25}.ev .bd small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.ev.clash{border-color:var(--loss);background:color-mix(in srgb,var(--loss) 8%,var(--card))}
+.ev.cancel .bd b{text-decoration:line-through;color:var(--mute)}
+.pl-link{display:inline-block;margin-top:3px;font-size:14px;color:var(--ink);text-decoration:none;border-bottom:1px dotted var(--mute)}
+.fcard{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.fcard.wait{opacity:.6}
+.fcard .cimg{width:72px;height:auto;max-height:72px;object-fit:contain;border-radius:6px}
+.fcard .limg{width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff;display:block}
+.fcard .fb b{display:block;line-height:1.2}.fcard .fb small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.fcard .fv{text-align:right;white-space:nowrap}.fcard .fv b{font:700 18px "Barlow Condensed",sans-serif;display:block}.fcard .fv small{color:var(--mute);font-size:12px}
+.neg{color:var(--loss)}.pos{color:var(--win)}
+.lbar{height:6px;border-radius:3px;background:var(--soft);margin-top:6px;overflow:hidden}.lbar i{display:block;height:100%;border-radius:3px}
+.pform{margin:0 0 14px}.pform .field{margin:8px 0}
+.fcard.noimg{grid-template-columns:minmax(0,1fr) auto}
+.kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.two b{font-size:clamp(20px,6vw,28px)}

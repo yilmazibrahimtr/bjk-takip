@@ -70,7 +70,7 @@ function go(hash) { if (location.hash === '#' + hash) route(); else location.has
 function route() {
   const h = location.hash.slice(1);
   const m = /^([fb])-([a-z]+)(?:-(.+))?$/.exec(h);
-  if (h === 'ayarlar') { state.view = 'ayarlar'; state.arg = null; }
+  if (h === 'ayarlar' || h === 'ajanda' || h === 'finans') { state.view = h; state.arg = null; }
   else if (m) { state.s = m[1]; state.view = m[2]; state.arg = m[3] || null; }
   else { state.view = 'maclar'; state.arg = null; }
   try { localStorage.setItem('bjk:sport', state.s); } catch (e) { }
@@ -88,10 +88,15 @@ const ICONS = {
 const TABS = [['maclar', 'Maçlar'], ['puan', 'Puan'], ['fikstur', 'Fikstür'], ['kadro', 'Kadro'], ['karsilastir', 'Kıyasla']];
 const PARENT = { mac: 'maclar', oyuncu: 'kadro', rakip: 'puan' };
 
+const PERSONAL = new Set(['ajanda', 'finans', 'ayarlar']);
 function shell() {
   const cur = PARENT[state.view] || state.view;
-  $('#seg').innerHTML = [['f', 'Futbol'], ['b', 'Basketbol']].map(([k, l]) => `<button type="button" data-sport="${k}" aria-pressed="${state.s === k && state.view !== 'ayarlar'}">${l}</button>`).join('');
+  const personal = PERSONAL.has(state.view);
+  $('#seg').innerHTML = [['f', 'Futbol'], ['b', 'Basketbol']].map(([k, l]) => `<button type="button" data-sport="${k}" aria-pressed="${state.s === k && !personal}">${l}</button>`).join('')
+    + [['ajanda', 'Ajanda'], ['finans', 'Finans']].map(([k, l]) => `<button type="button" data-go="${k}" aria-pressed="${state.view === k}">${l}</button>`).join('');
   $('#nav').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}" ${cur === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}</button>`).join('');
+  document.querySelector('nav.nav').style.display = personal ? 'none' : '';
+  document.body.classList.toggle('personal', personal);
 }
 let renderId = 0;
 async function render() {
@@ -99,7 +104,7 @@ async function render() {
   const id = ++renderId, el = $('#main');
   const V = VIEWS[state.view] || VIEWS.maclar;
   try {
-    if (state.view !== 'ayarlar') { el.innerHTML = '<div class="empty"><span class="spin"></span> Yükleniyor…</div>'; await Promise.all([ensureData(state.s), ensureLogos()]); }
+    if (!PERSONAL.has(state.view)) { el.innerHTML = '<div class="empty"><span class="spin"></span> Yükleniyor…</div>'; await Promise.all([ensureData(state.s), ensureLogos()]); }
     if (id !== renderId) return;
     const html = V();
     if (html && typeof html.then === 'function') {
@@ -574,8 +579,11 @@ const VIEWS = {
   mac: () => state.s === 'f' ? viewMacF() : viewMacB(),
   kadro: () => state.s === 'f' ? viewKadroF() : viewKadroB(),
   oyuncu: () => state.s === 'f' ? viewOyuncuF() : viewOyuncuB(),
-  puan: viewPuan, fikstur: viewFikstur, rakip: viewRakip, karsilastir: viewKarsilastir, ayarlar: viewAyarlar
+  puan: viewPuan, fikstur: viewFikstur, rakip: viewRakip, karsilastir: viewKarsilastir, ayarlar: viewAyarlar,
+  ajanda: () => window.BJKP ? window.BJKP.ajanda() : '<div class="empty">Yükleniyor…</div>',
+  finans: () => window.BJKP ? window.BJKP.finans() : '<div class="empty">Yükleniyor…</div>'
 };
+window.bjkRender = () => render();
 
 // ---------- olaylar ----------
 document.addEventListener('click', e => {
