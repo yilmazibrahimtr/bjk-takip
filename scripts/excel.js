@@ -187,7 +187,7 @@
       const team = []; let sec = '';
       for (let r = 4; r < Math.min(g.length, 80); r++) {
         const a = cell(g, r, bcol), lab = S(cell(g, r, bcol + 2)), b = cell(g, r, bcol + 4);
-        if (!lab && typeof a === 'string' && a.trim()) { sec = S(a); continue; }
+        if (!lab && typeof a === 'string' && a.trim()) { sec = S(a).replace(/^[\s▍▌▎▐|•·–—-]+/u, '').trim(); continue; }
         if (lab && (num(a) != null || num(b) != null)) team.push({ sec, k: lab, b: num(a), r: num(b) });
       }
       out.details[date] = { sheet: name, source: S(cell(g, 2, 0)).replace(/^Kaynak\s*·\s*/, '').split(' ')[0], venue: S(cell(g, 2, 10)), players, team };

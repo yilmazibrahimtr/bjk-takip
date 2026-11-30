@@ -209,6 +209,15 @@ function apiLogos(sport, apiData, logos) {
     const id = typeof src === 'string' ? src : src.id;
     try {
       const { buf, modified } = await download(id);
+      // Drive'daki kopya, en son işlenen sürümden eskiyse (yedekleme gecikmesi) eski veriyi koru
+      const old = (readJSON('index.json') || { seasons: {} });
+      const known = Object.values(old.seasons || {}).flat().map(x => readJSON(x.file)).find(x => x && x.source === id);
+      if (known && modified && known.updated && modified < known.updated) {
+        index.seasons[known.sport].push({ season: known.season, file: `${known.sport}-${known.season || 'sezon'}.json`, updated: known.updated, matches: known.matches.length, players: known.players.length });
+        if (!current[known.sport] || (known.season || '') > (current[known.sport].season || '')) current[known.sport] = known;
+        log('eski kopya atlandı:', id, modified, '<', known.updated);
+        continue;
+      }
       const d = await X.parseExcel(buf, JSZip);
       d.source = id;
       await storeImages(d);
