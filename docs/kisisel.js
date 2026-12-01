@@ -138,19 +138,19 @@
   const shortD = n => { const d = serialDate(n); return `${d.getDate()} ${AYK[d.getMonth()]} ${d.getFullYear()}`; };
   function cardExtra(c) {
     const F = STATE.fin || {}, cur = c['Para birimi'], name = c['Kart / hesap'];
-    const due = (F.dues || []).find(x => x['Kart'] === name);
+    const dl = (F.dues || []).filter(x => x['Kart'] === name).slice(0, 2), due = dl[0];
     const ins = (F.inst || []).filter(x => x['Kart'] === name && +x['Kalan taksit'] > 0);
     if (!due && !ins.length) return '';
     const inPr = ins.reduce((t, x) => t + (+x['Kalan anapara'] || 0), 0);
     const debt = +c['Güncel bakiye / borç (tahmini)'] || 0;
     let h = '<div class="cx">';
-    if (due) h += `<div class="crow"><span>Bu ay ödenecek · ${shortD(due['Son ödeme tarihi'])}</span><b class="neg">${money(due['Tutar'], cur)}</b></div>`;
+    dl.forEach((d, i) => { h += `<div class="crow${i ? ' sub' : ''}"><span>${i ? 'Sonraki ödeme' : 'Bu ay ödenecek'} · ${shortD(d['Son ödeme tarihi'])}</span><b class="${i ? '' : 'neg'}">${money(d['Tutar'], cur)}</b></div>`; });
     h += `<div class="crow"><span>Genel borç (limitte duran)</span><b>${money(debt, cur)}</b></div>`;
     if (inPr) h += `<div class="crow sub"><span>· taksitlerin kalan anaparası</span><b>${money(inPr, cur)}</b></div><div class="crow sub"><span>· taksit dışı borç</span><b>${money(Math.max(0, debt - inPr), cur)}</b></div>`;
     for (const x of ins) {
       const n = +x['Taksit sayısı'], p = +x['Ödenen taksit'];
       h += `<div class="inst"><div class="crow"><span>📅 ${esc(x['Açıklama'])}</span><b>${p}/${n}</b></div><div class="lbar"><i style="width:${p / n * 100}%;background:var(--ink)"></i></div>
-        <small>Aylık ${money(x['Aylık ödeme (faiz dahil)'] || x['Aylık anapara'], cur)} · kalan ${x['Kalan taksit']} taksit, ${money(x['Kalan ödeme (faiz dahil)'] || x['Kalan anapara'], cur)} · son taksit ${typeof x['Son taksit'] === 'number' ? shortD(x['Son taksit']) : '–'}${+x['Toplam faiz'] ? ` · toplam faiz ≈ ${money(x['Toplam faiz'], cur)}` : ''}</small></div>`;
+        <small>Aylık ${money(x['Aylık ödeme (faiz dahil)'] || x['Aylık anapara'], cur)} · kalan ${x['Kalan taksit']} taksit, anapara ${money(x['Kalan anapara'], cur)} · son taksit ${typeof x['Son taksit'] === 'number' ? shortD(x['Son taksit']) : '–'}${+x['Toplam faiz'] ? ` · toplam faiz ≈ ${money(x['Toplam faiz'], cur)}` : ''}</small></div>`;
     }
     return h + '</div>';
   }
