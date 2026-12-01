@@ -359,3 +359,7 @@ body[data-view=ayarlar] main>h1::after{-webkit-mask-image:url("data:image/svg+xm
 .gyear{font:700 13px "Barlow Condensed",sans-serif;color:var(--acc)}
 .gq{color:color-mix(in srgb,var(--acc) 70%,var(--mute))!important}
 @media (prefers-reduced-motion:reduce){.gcar .gimg img{transition:none}}
+.gtrade{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);display:grid;gap:6px}
+.gtr span{display:block;font-size:11.5px;color:var(--mute)}.gtr b{font:700 18px/1.1 "Barlow Condensed",sans-serif}
+.gtr small{margin-top:1px!important}.gtr .gnowv{color:color-mix(in srgb,var(--acc) 75%,var(--mute))!important}
+.gtr.diff{display:flex;justify-content:space-between;align-items:baseline}
