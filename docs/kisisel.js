@@ -297,12 +297,13 @@
     const fuelM = C.fuel.filter(f => f.d >= m0).reduce((t, f) => t + (+f['Tutar (₩)'] || 0), 0);
     const priced = C.fuel.filter(f => +f['Litre'] && +f['Tutar (₩)']); const lastP = priced.length ? priced[priced.length - 1] : null;
     const cons = consumption(C.fuel);
+    const ks = carStats(C, T, cons);
     const upcoming = C.exp.filter(e => e.next && e.next >= today0()).sort((a, b) => a.next - b.next).slice(0, 4);
     const perLab = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay' };
     let html = `<h1>Araç</h1>
-    ${carHero(I)}
-    <div class="kpis two"><div class="kpi"><b>${kmNow ? fmt(kmNow) + ' km' : '–'}</b><span>Kilometre${kmNow ? '' : ' (girilmedi)'}</span></div>
-    <div class="kpi"><b>${cons ? fmt(cons.l100, 1) : '–'}</b><span>L / 100 km${cons ? '' : ' (2 tam depo gerekir)'}</span></div>
+    ${carHero(I, ks)}
+    <div class="kpis two"><div class="kpi"><b>${fmt(ks.cityKm, 1)} km</b><span>Şehir içi (kayıtlı yolculuklar)</span></div>
+    <div class="kpi"><b>${fmt(ks.interKm, 1)} km</b><span>Şehirlerarası (kayıtlı yolculuklar)</span></div>
     <div class="kpi"><b>${money(fuelM, 'KRW')}</b><span>Bu ay yakıt</span></div>
     <div class="kpi"><b>${lastP ? fmt(+lastP['Tutar (₩)'] / +lastP['Litre']) + ' ₩' : '–'}</b><span>Son litre fiyatı</span></div></div>
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button><button class="btn ghost" data-p="refresh-car">Yenile</button></div>
@@ -312,8 +313,9 @@
     else {
       html += `<div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
       <div class="kpis"><div class="kpi"><b>${TP.length}</b><span>Yolculuk</span></div><div class="kpi"><b>${fmt(sum('km'), 1)}</b><span>km</span></div><div class="kpi"><b>${Math.floor(sum('min') / 60)} sa ${Math.round(sum('min') % 60)} dk</b><span>Yolda</span></div><div class="kpi"><b>${TP.length ? fmt(TP.reduce((t, x) => t + x.avgKmh * x.km, 0) / (sum('km') || 1)) : '–'}</b><span>Ort. km/s</span></div></div>
+      <div class="split"><div><i class="dot c"></i>Şehir içi <b>${fmt(TP.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div><div><i class="dot x"></i>Şehirlerarası <b>${fmt(TP.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div></div>
       <div id="tripmap" class="tripmap"></div>
-      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start); return `<div class="fcard noimg"><div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))}</b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${perLab[per]} kayıtlı yolculuk yok.</div>`}`;
+      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start); return `<div class="fcard noimg"><div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${perLab[per]} kayıtlı yolculuk yok.</div>`}`;
       html += tripSetup(st);
     }
     html += `<h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(f['Tutar (₩)'], 'KRW')}</b>${f['₩ / litre'] ? `<small>${fmt(f['₩ / litre'])} ₩/L</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}
@@ -325,16 +327,46 @@
   }
   function carPhotos() { try { return inApp() && window.Android.getCarPhotos ? JSON.parse(window.Android.getCarPhotos()) : []; } catch (e) { return []; } }
   window.bjkCarPhotosChanged = () => { if (location.hash === '#arac') { toast('Fotoğraf eklendi'); rerender(); } };
-  function carHero(I) {
+  const cityOf = (t, w) => (w === 'from' ? t.fromCity : t.toCity) || String((w === 'from' ? t.from : t.to) || '').split(',').pop().trim();
+  function isInter(t) {
+    const a = cityOf(t, 'from'), b = cityOf(t, 'to');
+    if (a && b && a.toLocaleLowerCase('tr') !== b.toLocaleLowerCase('tr')) return true;
+    return (+t.km || 0) >= 40 && (+t.avgKmh || 0) >= 55;
+  }
+  const serialDT = v => typeof v === 'number' ? new Date((v - 25569) * 864e5 + new Date().getTimezoneOffset() * 6e4) : parseTr(v);
+  function carStats(C, T, cons) {
+    const I = C.info, base = +I['Başlangıç kilometresi'] || 0, t0 = +serialDT(I['Kilometre kayıt zamanı']) || 0;
+    const after = T.filter(t => t.start >= t0);
+    const tripKm = after.reduce((a, t) => a + (+t.km || 0), 0);
+    const logKm = Math.max(0, ...C.fuel.map(f => +f['Km sayacı'] || 0));
+    const km = Math.max(base + tripKm, logKm) || null;
+    // son yakıt alımı gösterge kaydından sonraysa "son yakıttan beri" sıfırdan sayılır
+    const lastFuel = C.fuel.filter(f => +f['Litre']).slice(-1)[0];
+    const fuelAfter = lastFuel && +lastFuel.d >= t0 - 864e5;
+    let sinceKm = +I['Son yakıttan beri km'] || 0;
+    if (fuelAfter) sinceKm = after.filter(t => t.start >= +lastFuel.d).reduce((a, t) => a + (+t.km || 0), 0);
+    else sinceKm += tripKm;
+    const lifeG = +I["Ortalama tüketim (0 km'den beri)"] || null, sinceG = +I['Ortalama tüketim (son yakıttan beri)'] || null;
+    // iki tam depodan sonra: ömür boyu ortalamayı gösterge + yakıt defteriyle birleştir
+    let life = lifeG, lifeSrc = 'gösterge';
+    if (cons && lifeG && base) { const L0 = lifeG * base / 100; life = (L0 + cons.lit) / (base + cons.km) * 100; lifeSrc = 'gösterge + yakıt defteri'; }
+    const since = cons ? cons.l100 : (fuelAfter ? null : sinceG), sinceSrc = cons ? 'son iki tam depo' : 'gösterge';
+    const all = T;
+    return { km, tripKm, sinceKm, life, lifeSrc, since, sinceSrc,
+      cityKm: all.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), interKm: all.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0) };
+  }
+  function carHero(I, ks) {
     const P = carPhotos();
+    const strip = ks ? `<div class="c3stats"><div><b>${ks.km ? fmt(ks.km) : '–'}</b><span>km</span></div>
+      <div><b>${ks.life ? fmt(ks.life, 1) : '–'}</b><span>L/100 km · 0 km'den beri</span></div>
+      <div><b>${ks.since ? fmt(ks.since, 1) : '–'}</b><span>L/100 km · son yakıttan beri${ks.sinceKm ? ' (' + fmt(ks.sinceKm, 0) + ' km)' : ''}</span></div></div>` : '';
     const info = `<div class="c3info"><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>`;
     const tools = inApp() && window.Android.pickCarPhotos ? `<div class="c3tools"><button class="btn sm" data-p="carphoto-add">+ Fotoğraf</button>${P.length ? '<button class="btn sm ghost" data-p="carphoto-del">Bu fotoğrafı sil</button>' : ''}</div>` : '';
     if (P.length) {
-      return `<div class="car3d photo"><div class="cgal" id="cgal">${P.map(x => `<img src="${x.src}" data-id="${esc(x.id)}" alt="Araç fotoğrafı">`).join('')}</div>${info}
+      return `<div class="car3d photo"><div class="cgal" id="cgal">${P.map(x => `<img src="${x.src}" data-id="${esc(x.id)}" alt="Araç fotoğrafı">`).join('')}</div>${info}${strip}
         ${P.length > 1 ? `<div class="cdots">${P.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>${tools}`;
     }
-    return `<div class="car3d"><div id="car3d" class="c3"></div>${info}
-      <p class="c3note">Genel bir SUV çizimi. Kendi aracınızın fotoğraflarını ekleyince onlar görünür.</p></div>${tools}`;
+    return `<div class="car3d"><div id="car3d" class="c3"></div>${info}${strip}</div>${tools}`;
   }
   document.addEventListener('scroll', e => {
     const g = e.target; if (!g || g.id !== 'cgal') return;

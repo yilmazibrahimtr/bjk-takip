@@ -1,6 +1,6 @@
 // Ağ öncelikli önbellek: çevrimdışıyken son görülen veriler açılır.
-const C = 'bjk-v14';
-self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'app.js?v=14', 'kisisel.js?v=9', 'style.css?v=9', 'manifest.webmanifest', 'icon-192.png']))); self.skipWaiting(); });
+const C = 'bjk-v15';
+self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'app.js?v=15', 'kisisel.js?v=9', 'style.css?v=9', 'manifest.webmanifest', 'icon-192.png']))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);

@@ -15,6 +15,12 @@ object TripStore {
     @Synchronized
     fun all(ctx: Context): JSONArray = try { JSONArray(file(ctx).readText()) } catch (e: Exception) { JSONArray() }
 
+    private fun city(ctx: Context, lat: Double, lng: Double): String = try {
+        @Suppress("DEPRECATION")
+        val a = Geocoder(ctx, Locale("tr")).getFromLocation(lat, lng, 1)?.firstOrNull()
+        a?.locality ?: a?.subAdminArea ?: a?.adminArea ?: ""
+    } catch (e: Exception) { "" }
+
     private fun place(ctx: Context, lat: Double, lng: Double): String = try {
         @Suppress("DEPRECATION")
         val a = Geocoder(ctx, Locale("tr")).getFromLocation(lat, lng, 1)?.firstOrNull()
@@ -44,6 +50,8 @@ object TripStore {
             .put("maxKmh", Math.round(maxV * 3.6))
             .put("from", place(ctx, pts.first()[0], pts.first()[1]))
             .put("to", place(ctx, pts.last()[0], pts.last()[1]))
+            .put("fromCity", city(ctx, pts.first()[0], pts.first()[1]))
+            .put("toCity", city(ctx, pts.last()[0], pts.last()[1]))
             .put("toLat", pts.last()[0]).put("toLng", pts.last()[1])
             .put("pts", arr)
         val list = all(ctx)
