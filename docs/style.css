@@ -338,3 +338,12 @@ body[data-view=ayarlar] main>h1::after{-webkit-mask-image:url("data:image/svg+xm
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.dot.c{background:var(--acc)}.dot.x{background:#3D7BFD}
 .ttag{display:inline-block;font:600 11px/1 Barlow,sans-serif;padding:3px 7px;border-radius:999px;vertical-align:2px;margin-left:4px}
 .ttag.c{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}.ttag.x{background:rgba(61,123,253,.16);color:#3D7BFD}
+.offcmp .chips{padding-bottom:6px}
+.ocmp{padding:8px 0;border-top:1px solid var(--line)}.ocmp:first-of-type{border-top:0}
+.oc-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:14px}
+.oc-h b{font:700 18px "Barlow Condensed",sans-serif;white-space:nowrap}.oc-h b small{font:500 12px Barlow,sans-serif;color:var(--mute)}
+.oc-t{height:8px;border-radius:4px;background:var(--soft);margin-top:6px;overflow:hidden}
+.oc-t i{display:block;height:100%;border-radius:4px;background:color-mix(in srgb,var(--mute) 55%,var(--soft))}
+.ocmp.me .oc-t i{background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.ocmp.me .oc-h span{font-weight:700}
+.oc-d{display:block;margin-top:4px;font-size:12.5px;font-weight:600}

@@ -308,6 +308,7 @@
     <div class="kpi"><b>${lastP ? fmt(+lastP['Tutar (₩)'] / +lastP['Litre']) + ' ₩' : '–'}</b><span>Son litre fiyatı</span></div></div>
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button><button class="btn ghost" data-p="refresh-car">Yenile</button></div>
     ${STATE.form === 'fuel' ? fuelForm(C) : STATE.form === 'cexp' ? cexpForm(C) : ''}
+    ${officialBlock(I, ks, T)}
     <h2>Sürüşler</h2>`;
     if (!inApp()) html += '<div class="card"><p class="small">Yolculuk kaydı yalnızca Android uygulamasında çalışır.</p></div>';
     else {
@@ -354,6 +355,31 @@
     const all = T;
     return { km, tripKm, sinceKm, life, lifeSrc, since, sinceSrc,
       cityKm: all.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), interKm: all.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0) };
+  }
+
+  // KGM resmî tüketim (KGM 2026/27 Torres kataloğu, km/L): [karma, şehir içi, şehirlerarası]
+  const TORRES_OFF = { '2WD17': { l: '2WD · 17"', v: [11.0, 10.0, 12.4] }, '2WD18': { l: '2WD · 18/20"', v: [10.9, 9.9, 12.3] }, '4WD': { l: '4WD', v: [10.2, 9.1, 11.8] } };
+  const kmL2L = x => 100 / x;
+  function officialBlock(I, ks, T) {
+    const pref = String(I['Versiyon (çekiş / jant)'] || '').toUpperCase();
+    const auto = /4WD/.test(pref) ? '4WD' : /1[89]|20/.test(pref) ? '2WD18' : /17/.test(pref) ? '2WD17' : null;
+    const key = STATE.torVar || auto || '2WD17';
+    const [comb, city, hwy] = TORRES_OFF[key].v.map(kmL2L);
+    const mine = ks.life || ks.since;
+    if (!mine) return '';
+    const cityKm = ks.cityKm, interKm = ks.interKm, tot = cityKm + interKm;
+    const exp = tot > 5 ? (cityKm * city + interKm * hwy) / tot : null;
+    const rows = [['Resmî şehir içi', city], ['Resmî karma', comb], ['Resmî şehirlerarası', hwy]];
+    if (exp) rows.unshift([`Sizin sürüş karışımınız için beklenen (%${Math.round(cityKm / tot * 100)} şehir içi)`, exp]);
+    const max = Math.max(mine, ...rows.map(r => r[1])) * 1.08;
+    const bar = (lab, v, me) => { const d = mine - v, pct = d / v * 100;
+      return `<div class="ocmp${me ? ' me' : ''}"><div class="oc-h"><span>${esc(lab)}</span><b>${fmt(v, 1)} <small>L/100 km · ${fmt(100 / v, 1)} km/L</small></b></div>
+      <div class="oc-t"><i style="width:${v / max * 100}%"></i></div>${me ? '' : `<small class="oc-d ${d > 0 ? 'neg' : 'pos'}">${d > 0 ? '+' : ''}${fmt(d, 1)} L/100 km · ${d > 0 ? '%' + fmt(pct, 0) + ' fazla' : '%' + fmt(-pct, 0) + ' az'}</small>`}</div>`; };
+    return `<h2>Resmî değerlerle karşılaştırma</h2><div class="card offcmp">
+      <div class="chips">${Object.entries(TORRES_OFF).map(([k, o]) => `<button class="chip" data-p="torvar" data-v="${k}" aria-pressed="${k === key}">${esc(o.l)}</button>`).join('')}</div>
+      ${bar('Sizin ortalamanız (' + (ks.life ? "0 km'den beri" : 'son yakıttan beri') + ')', mine, true)}
+      ${rows.map(r => bar(r[0], r[1])).join('')}
+      <p class="note">Resmî değerler KGM kataloğundaki ölçümlerdir (8 ileri otomatik, 1.5 T-GDI). Kısa ve trafikte geçen yolculuklar, kış ve klima tüketimi artırır; ortalama hızınız 19 km/s olduğu için en anlamlı kıyas şehir içi değeridir.</p></div>`;
   }
   function carHero(I, ks) {
     const P = carPhotos();
@@ -633,6 +659,7 @@
       STATE.docDel = null;
       gapi(`${DRIVE}/${t.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ trashed: true }) }).then(() => { STATE.docs = null; toast('Çöp kutusuna taşındı'); rerender(); }).catch(err => toast(err.message));
     }
+    else if (a === 'torvar') { STATE.torVar = t.dataset.v; rerender(); }
     else if (a === 'carphoto-add') { window.Android.pickCarPhotos(); }
     else if (a === 'carphoto-del') {
       const g = document.getElementById('cgal'); if (!g) return;
