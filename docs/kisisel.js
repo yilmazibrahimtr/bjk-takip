@@ -403,7 +403,7 @@
   }
   function historyBlock(C) {
     if (!C.old || !C.old.length) return '';
-    const items = [...C.old, { 'Dönem': '2026 –', 'Marka': 'KGM', 'Model': C.info['Marka / model'] ? String(C.info['Marka / model']).replace(/^KGM\s*/i, '') : 'Torres', 'Model yılı': C.info['Model yılı'], 'Motor': C.info['Motor'], 'Renk': C.info['Renk'], _now: true }];
+    const items = [...C.old, { 'Dönem': '20.10.2026 – bugün', 'Marka': 'KGM', 'Model': C.info['Marka / model'] ? String(C.info['Marka / model']).replace(/^KGM\s*/i, '') : 'Torres', 'Model yılı': C.info['Model yılı'], 'Motor': C.info['Motor'], 'Renk': C.info['Renk'], _now: true }];
     setTimeout(() => document.querySelectorAll('img[data-drive]').forEach(im => driveImg(im.dataset.drive).then(u => { im.src = u; im.classList.add('on'); }).catch(() => { })), 40);
     return `<h2>Araç geçmişim</h2><div class="garage">${items.map(x => `<article class="gcar${x._now ? ' now' : ''}">
       <div class="gimg">${x['Görsel'] ? `<img data-drive="${esc(x['Görsel'])}" alt="${esc(x['Marka'] + ' ' + x['Model'])}">` : '<span class="gnow">Şimdiki aracım</span>'}</div>
