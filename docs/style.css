@@ -199,6 +199,6 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .nbody{font-size:15.5px;line-height:1.55;word-break:break-word}.nbody a{color:inherit;text-decoration:underline}.noteview small{display:block;margin-top:14px;font-size:12px;opacity:.65}
 .noteform .ntitle{width:100%;box-sizing:border-box;font-size:18px;font-weight:700;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:inherit;margin-bottom:8px}
 .noteform textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:inherit;resize:vertical;margin-bottom:6px}
-.fcard{flex-wrap:wrap}.cx{flex:1 0 100%;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px}
+.cx{grid-column:1/-1;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px}
 .cx .crow{display:flex;justify-content:space-between;gap:8px;padding:3px 0}.cx .crow.sub{opacity:.7;font-size:12px;padding-left:6px}
 .cx .inst{margin-top:8px}.cx .inst small{display:block;opacity:.75;margin-top:4px;line-height:1.4}
