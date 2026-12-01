@@ -667,9 +667,9 @@ async function playerRanks() {
     const cand = all.filter(p => p.team === bjkT).map(p => ({ p, sc: samePerson(me.name, p.name) })).sort((a, b) => b.sc - a.sc)[0];
     if (!cand || cand.sc < 0.5) continue;
     const items = [];
-    STS.forEach(st => { const { L } = rankList(all, st); const x = L.find(y => y.p === cand.p); if (x) items.push({ k: st[1].replace(/ \(.*\)$/, ''), r: x.r, n: L.length, v: st[4] ? st[4](x.v) : (st[3] === 'rate' ? n1(x.v) : n0(x.v)) }); });
+    STS.filter(st => st[0] !== 'm').forEach(st => { const { L } = rankList(all, st); const x = L.find(y => y.p === cand.p); if (x) items.push({ k: st[1].replace(/ \(.*\)$/, ''), r: x.r, n: L.length, v: st[4] ? st[4](x.v) : (st[3] === 'rate' ? n1(x.v) : n0(x.v)) }); });
     if (!items.length) continue;
-    items.sort((a, b) => a.r / a.n - b.r / b.n);
+    items.sort((a, b) => a.r - b.r || a.r / a.n - b.r / b.n);
     out += `<h3 class="rkh">${esc(label)}</h3><div class="rkgrid">${items.slice(0, 8).map(i => `<div class="rk ${i.r <= 3 ? 'top3' : i.r <= 10 ? 'top10' : ''}"><b>${i.r}.</b><span>${esc(i.k)}</span><small>${esc(i.v)} · ${i.n} oyuncu</small></div>`).join('')}</div>`;
   }
   return out ? `<h2>Ligde sırası</h2>${out}<p class="note">En iyi olduğu istatistikler önce. ${state.s === 'f' ? 'ESPN' : 'EuroLeague'} verileri; tüm sıralamalar Kıyasla › Ligde sıralama ekranında.</p>` : '';
