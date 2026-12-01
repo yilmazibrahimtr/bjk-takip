@@ -121,7 +121,7 @@
   // ---------- FİNANS ----------
   async function loadFin(force) {
     if (STATE.fin && !force) return STATE.fin;
-    const [k, h, g, kur, l, tk, od] = await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I100", 'Kurlar!A1:B10', 'Listeler!A1:A40', 'Taksitler!A1:N50', 'Ödemeler!A1:E200']).catch(async e => { const r = await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I100", 'Kurlar!A1:B10', 'Listeler!A1:A40']); return [...r, [], []]; });
+    const [k, h, g, kur, l, tk, od] = await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I100", 'Kurlar!A1:B10', 'Listeler!A1:A40', 'Taksitler!A1:N50', "'Ödemeler'!A1:E200"]).catch(async e => { const r = await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I100", 'Kurlar!A1:B10', 'Listeler!A1:A40']); return [...r, [], []]; });
     const [kf] = await read(IDS.fin, ['Kartlar!A1:A40'], 'FORMULA');
     const K = objs(k), H = objs(h), G = objs(g);
     const logo = i => { const m = /IMAGE\("([^"]+)"/i.exec((kf[i + 1] || [])[0] || ''); return m ? m[1] : ''; };
@@ -189,8 +189,8 @@
   }
   async function viewFinans() {
     let F;
-    try { F = await loadFin(); } catch (e) { const vatH = await vatBlock();
-    return `<h1>Finans</h1>${errCard(e)}`; }
+    try { F = await loadFin(); } catch (e) { return `<h1>Finans</h1>${errCard(e)}`; }
+    const vatH = await vatBlock().catch(() => '');
     const sumBy = (cur, credit) => F.cards.filter(c => c['Para birimi'] === cur && (c['Tür'] === 'Kredi kartı') === credit && c['Güncel bakiye / borç (tahmini)'] !== '').reduce((t, c) => t + (+c['Güncel bakiye / borç (tahmini)'] || 0), 0);
     const block = (title, cur) => { const bal = sumBy(cur, false), debt = sumBy(cur, true); return `<div class="cblock"><h3>${title}</h3><div class="crow"><span>Hesaplardaki bakiye</span><b>${money(bal, cur)}</b></div><div class="crow"><span>Kredi kartı borcu</span><b class="${debt > 0 ? 'neg' : ''}">${debt > 0 ? '−' : ''}${money(debt, cur)}</b></div><div class="crow tot"><span>Net</span><b class="${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</b></div></div>`; };
     const pend = F.inc.filter(x => x['Durum'] === 'Bekleniyor');
