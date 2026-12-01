@@ -97,7 +97,33 @@ async function espnFootball(seasonLabel, log, prev) {
   // takım fikstüründeki lig adlarını eşitle
   out.teamFixtures.forEach(f => { const L = ESPN_LEAGUES.find(l => l[1] === trLeague(f.league.name)); if (L) f.league = { id: L[0], name: L[1], round: f.league.round }; });
   if (!out.teamFixtures.length) out.error = 'ESPN’den fikstür alınamadı.';
+  try { Object.assign(out, await espnPlayers(prev, log)); } catch (e) { log('ESPN oyuncu istatistikleri alınamadı:', e.message); }
   return out;
+}
+
+// ---------------- ESPN oyuncu istatistikleri (Süper Lig + Avrupa Ligi, tüm takımlar) ----------------
+const PSTAT = { appearances: 'm', subIns: 'sub', totalGoals: 'g', goalAssists: 'a', totalShots: 'sh', shotsOnTarget: 'sot', yellowCards: 'yc', redCards: 'rc', foulsCommitted: 'fc', foulsSuffered: 'fs', offsides: 'off', saves: 'sv', goalsConceded: 'ga', shotsFaced: 'sf', ownGoals: 'og' };
+async function espnPlayers(prev, log) {
+  const fresh = prev && prev.playersChecked && (Date.now() - Date.parse(prev.playersChecked)) < 6 * 3600e3 && prev.players && prev.players.length;
+  if (fresh) return { players: prev.players, playersChecked: prev.playersChecked };
+  const players = [];
+  for (const [lg, lgName] of [['tur.1', 'Süper Lig'], ['uefa.europa', 'UEFA Avrupa Ligi']]) {
+    let teams = [];
+    try { const t = await getJSON(`${ESPN}/${lg}/teams`); teams = (((t.sports || [])[0] || {}).leagues || [{}])[0].teams || []; } catch (e) { log('ESPN takım listesi (' + lg + '):', e.message); continue; }
+    for (const x of teams) {
+      const tt = x.team || x;
+      try {
+        const r = await getJSON(`${ESPN}/${lg}/teams/${tt.id}/roster`);
+        for (const a of r.athletes || []) {
+          const o = { lg: lgName, team: tt.displayName, teamId: num(tt.id), name: pick(a.displayName, a.fullName), pos: (a.position && pick(a.position.abbreviation, a.position.name)) || '', no: a.jersey || '' };
+          for (const c of (((a.statistics || {}).splits || {}).categories || [])) for (const st of c.stats || []) if (PSTAT[st.name]) o[PSTAT[st.name]] = num(st.value) || 0;
+          if ((o.m || 0) + (o.sub || 0) > 0) players.push(o);
+        }
+      } catch (e) { /* tek takım alınamazsa devam */ }
+    }
+  }
+  log('ESPN oyuncu istatistikleri:', players.length, 'oyuncu');
+  return players.length ? { players, playersChecked: new Date().toISOString() } : { players: (prev && prev.players) || [], playersChecked: prev && prev.playersChecked };
 }
 
 // ---------------- EuroLeague basketbol ----------------
@@ -128,6 +154,25 @@ async function euroleague(seasonLabel, log) {
       if (k) { out.team = /be[sş]ikta[sş]/i.test(k.home.name) ? k.home.id : k.away.id; out.teamFixtures = list.filter(f => f.home.id === out.team || f.away.id === out.team); }
     }
   } catch (e) { out.error = 'EuroLeague verisi alınamadı: ' + e.message; log(out.error); }
+  // Tüm takımların oyuncu ve takım istatistikleri (maç başı ortalama)
+  const EL3 = 'https://api-live.euroleague.net/v3/competitions/E/statistics';
+  const q = `seasonMode=Single&seasonCode=E${y}&statisticMode=PerGame&limit=600`;
+  try {
+    const j = await getJSON(`${EL3}/players/traditional?${q}`);
+    out.players = (j.players || j.data || []).map(r => { const pl = r.player || {}, tm = pl.team || r.team || {};
+      return { lg: 'EuroLeague', team: pick(tm.name, tm.tvCodes, tm.code), teamCode: tm.code, name: pl.name, img: pl.imageUrl, m: num(r.gamesPlayed), gs: num(r.gamesStarted), min: num(r.minutesPlayed), pts: num(r.pointsScored),
+        p2m: num(r.twoPointersMade), p2a: num(r.twoPointersAttempted), p3m: num(r.threePointersMade), p3a: num(r.threePointersAttempted), ftm: num(r.freeThrowsMade), fta: num(r.freeThrowsAttempted),
+        or: num(r.offensiveRebounds), dr: num(r.defensiveRebounds), reb: num(r.totalRebounds), ast: num(r.assists), stl: num(r.steals), to: num(r.turnovers), blk: num(r.blocks), pf: num(r.foulsCommited), fd: num(r.foulsDrawn), pir: num(r.pir) }; })
+      .filter(p => p.name && p.m);
+    log('EuroLeague oyuncu istatistikleri:', out.players.length);
+  } catch (e) { log('EuroLeague oyuncu istatistikleri alınamadı:', e.message); }
+  try {
+    const j = await getJSON(`${EL3}/teams/traditional?${q}`);
+    out.teamStats = (j.teams || j.data || []).map(r => { const tm = r.team || {};
+      return { team: tm.name, code: tm.code, m: num(r.gamesPlayed), pts: num(r.pointsScored), p2m: num(r.twoPointersMade), p2a: num(r.twoPointersAttempted), p3m: num(r.threePointersMade), p3a: num(r.threePointersAttempted), ftm: num(r.freeThrowsMade), fta: num(r.freeThrowsAttempted), or: num(r.offensiveRebounds), dr: num(r.defensiveRebounds), reb: num(r.totalRebounds), ast: num(r.assists), stl: num(r.steals), to: num(r.turnovers), blk: num(r.blocks), pf: num(r.foulsCommited), pir: num(r.pir) }; })
+      .filter(t => t.team);
+    log('EuroLeague takım istatistikleri:', out.teamStats.length);
+  } catch (e) { log('EuroLeague takım istatistikleri alınamadı:', e.message); }
   if (!out.error && !out.teamFixtures.length) out.error = 'EuroLeague verisinde Beşiktaş maçı bulunamadı.';
   return out;
 }
