@@ -121,7 +121,7 @@
   // ---------- FİNANS ----------
   async function loadFin(force) {
     if (STATE.fin && !force) return STATE.fin;
-    const [k, h, g, kur, l] = await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I100", 'Kurlar!A1:B10', 'Listeler!A1:A40']);
+    const [k, h, g, kur, l, tk, od] = await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I100", 'Kurlar!A1:B10', 'Listeler!A1:A40', 'Taksitler!A1:N50', 'Ödemeler!A1:E200']).catch(async e => { const r = await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I100", 'Kurlar!A1:B10', 'Listeler!A1:A40']); return [...r, [], []]; });
     const [kf] = await read(IDS.fin, ['Kartlar!A1:A40'], 'FORMULA');
     const K = objs(k), H = objs(h), G = objs(g);
     const logo = i => { const m = /IMAGE\("([^"]+)"/i.exec((kf[i + 1] || [])[0] || ''); return m ? m[1] : ''; };
@@ -129,8 +129,30 @@
     const kv = {}; kur.forEach(r => { if (r[0]) kv[r[0]] = r[1]; });
     const tryKrw = +kv['Kullanılan kur'] || +kv['1 TL = ? won (canlı)'] || null, usdKrw = +kv['1 USD = ? won (canlı)'] || null;
     const exp = H.list.filter(o => typeof o['Tarih'] === 'number' && o['Tutar (kart para birimi)'] !== '').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((a, b) => b.d - a.d);
-    STATE.fin = { cards, H, exp, inc: G.list.filter(x => x['Açıklama']), tryKrw, usdKrw, cats: l.slice(1).map(x => x[0]).filter(Boolean) };
+    const inst = objs(tk || []).list.filter(x => x['Kart'] && x['Kalan taksit'] !== '');
+    const dues = objs(od || []).list.filter(x => x['Kart'] && x['Durum'] !== 'Ödendi' && typeof x['Son ödeme tarihi'] === 'number').map(x => ({ ...x, d: serialDate(x['Son ödeme tarihi']) })).sort((a, b) => a.d - b.d);
+    STATE.fin = { cards, H, exp, inst, dues, inc: G.list.filter(x => x['Açıklama']), tryKrw, usdKrw, cats: l.slice(1).map(x => x[0]).filter(Boolean) };
     return STATE.fin;
+  }
+  const AYK = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+  const shortD = n => { const d = serialDate(n); return `${d.getDate()} ${AYK[d.getMonth()]} ${d.getFullYear()}`; };
+  function cardExtra(c) {
+    const F = STATE.fin || {}, cur = c['Para birimi'], name = c['Kart / hesap'];
+    const due = (F.dues || []).find(x => x['Kart'] === name);
+    const ins = (F.inst || []).filter(x => x['Kart'] === name && +x['Kalan taksit'] > 0);
+    if (!due && !ins.length) return '';
+    const inPr = ins.reduce((t, x) => t + (+x['Kalan anapara'] || 0), 0);
+    const debt = +c['Güncel bakiye / borç (tahmini)'] || 0;
+    let h = '<div class="cx">';
+    if (due) h += `<div class="crow"><span>Bu ay ödenecek · ${shortD(due['Son ödeme tarihi'])}</span><b class="neg">${money(due['Tutar'], cur)}</b></div>`;
+    h += `<div class="crow"><span>Genel borç (limitte duran)</span><b>${money(debt, cur)}</b></div>`;
+    if (inPr) h += `<div class="crow sub"><span>· taksitlerin kalan anaparası</span><b>${money(inPr, cur)}</b></div><div class="crow sub"><span>· taksit dışı borç</span><b>${money(Math.max(0, debt - inPr), cur)}</b></div>`;
+    for (const x of ins) {
+      const n = +x['Taksit sayısı'], p = +x['Ödenen taksit'];
+      h += `<div class="inst"><div class="crow"><span>📅 ${esc(x['Açıklama'])}</span><b>${p}/${n}</b></div><div class="lbar"><i style="width:${p / n * 100}%;background:var(--ink)"></i></div>
+        <small>Aylık ${money(x['Aylık ödeme (faiz dahil)'] || x['Aylık anapara'], cur)} · kalan ${x['Kalan taksit']} taksit, ${money(x['Kalan ödeme (faiz dahil)'] || x['Kalan anapara'], cur)} · son taksit ${typeof x['Son taksit'] === 'number' ? shortD(x['Son taksit']) : '–'}${+x['Toplam faiz'] ? ` · toplam faiz ≈ ${money(x['Toplam faiz'], cur)}` : ''}</small></div>`;
+    }
+    return h + '</div>';
   }
   function cardRow(c) {
     const credit = c['Tür'] === 'Kredi kartı', cur = c['Para birimi'];
@@ -144,7 +166,7 @@
       ${img ? `<img class="${wide ? 'cimg' : 'limg'}" src="${esc(img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<span class="limg"></span>'}
       <div class="fb"><b>${esc(c['Kart / hesap'])}</b><small>${esc([c['Tür'], waiting ? 'bekleniyor' : '', credit && c['Son ödeme günü'] ? 'son ödeme ayın ' + c['Son ödeme günü'] + '’i' : ''].filter(Boolean).join(' · '))}</small>
       ${credit && limit ? `<div class="lbar"><i style="width:${pct * 100}%;background:${pct >= .8 ? 'var(--loss)' : 'var(--ink)'}"></i></div><small>Kalan limit ${money(c['Kalan limit'], cur)} / ${money(limit, cur)}</small>` : ''}</div>
-      <div class="fv">${cur0 === '' ? '<span class="mute">–</span>' : `<b class="${credit && +cur0 > 0 ? 'neg' : ''}">${credit && +cur0 > 0 ? '−' : ''}${money(Math.abs(+cur0), cur)}</b>`}<small>${credit ? 'borç' : 'bakiye'}</small></div></div>`;
+      <div class="fv">${cur0 === '' ? '<span class="mute">–</span>' : `<b class="${credit && +cur0 > 0 ? 'neg' : ''}">${credit && +cur0 > 0 ? '−' : ''}${money(Math.abs(+cur0), cur)}</b>`}<small>${credit ? 'borç' : 'bakiye'}</small></div>${credit ? cardExtra(c) : ''}</div>`;
   }
   async function viewFinans() {
     let F;
