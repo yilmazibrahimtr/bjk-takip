@@ -347,3 +347,15 @@ body[data-view=ayarlar] main>h1::after{-webkit-mask-image:url("data:image/svg+xm
 .ocmp.me .oc-t i{background:linear-gradient(90deg,var(--acc),var(--acc2))}
 .ocmp.me .oc-h span{font-weight:700}
 .oc-d{display:block;margin-top:4px;font-size:12.5px;font-weight:600}
+/* araç geçmişi: yatay kaydırmalı garaj şeridi */
+.garage{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;scrollbar-width:none}
+.garage::-webkit-scrollbar{display:none}
+.gcar{flex:0 0 72%;max-width:280px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.gcar .gimg{height:120px;background:linear-gradient(180deg,#fff,#EEF1F5);display:grid;place-items:center}
+.gcar .gimg img{width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .3s}.gcar .gimg img.on{opacity:1}
+.gcar.now .gimg{background:linear-gradient(150deg,var(--acc2),var(--acc))}.gnow{color:#fff;font:700 18px "Barlow Condensed",sans-serif}
+.gbody{padding:10px 12px 12px}.gbody b{display:block;font:700 19px/1.1 "Barlow Condensed",sans-serif;margin-top:2px}
+.gbody small{display:block;color:var(--mute);font-size:12.5px;margin-top:3px;line-height:1.35}
+.gyear{font:700 13px "Barlow Condensed",sans-serif;color:var(--acc)}
+.gq{color:color-mix(in srgb,var(--acc) 70%,var(--mute))!important}
+@media (prefers-reduced-motion:reduce){.gcar .gimg img{transition:none}}

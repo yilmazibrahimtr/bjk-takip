@@ -17,7 +17,7 @@ object TripStore {
 
     private fun city(ctx: Context, lat: Double, lng: Double): String = try {
         @Suppress("DEPRECATION")
-        val a = Geocoder(ctx, Locale("tr")).getFromLocation(lat, lng, 1)?.firstOrNull()
+        val a = Geocoder(ctx, Locale.KOREAN).getFromLocation(lat, lng, 1)?.firstOrNull()
         a?.locality ?: a?.subAdminArea ?: a?.adminArea ?: ""
     } catch (e: Exception) { "" }
 

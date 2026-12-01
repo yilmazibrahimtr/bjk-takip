@@ -265,12 +265,12 @@
   const loadCss = href => { if (!document.querySelector(`link[href="${href}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); } };
   async function loadCar(force) {
     if (STATE.car && !force) return STATE.car;
-    const [a, y, g, l] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:K601', 'Giderler!A1:I401', 'Listeler!A1:A30']);
+    const [a, y, g, l, ea] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:K601', 'Giderler!A1:I401', 'Listeler!A1:A30', "'Eski araçlar'!A1:L30"]);
     const info = {}; a.slice(1).forEach(r => { if (r[0]) info[r[0]] = r[1] == null ? '' : r[1]; });
     const Y = objs(y), G = objs(g);
     const fuel = Y.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((p, q) => p.d - q.d || (+p['Km sayacı'] || 0) - (+q['Km sayacı'] || 0));
     const exp = G.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']), next: typeof o['Sonraki tarih'] === 'number' ? serialDate(o['Sonraki tarih']) : null })).sort((p, q) => q.d - p.d);
-    STATE.car = { info, Y, G, fuel, exp, types: l.slice(1).map(x => x[0]).filter(Boolean) };
+    STATE.car = { info, Y, G, fuel, exp, old: objs(ea || []).list.filter(x => x['Marka']), types: l.slice(1).map(x => x[0]).filter(Boolean) };
     return STATE.car;
   }
   function consumption(fuel) { // tam depodan tam depoya L/100 km
@@ -321,6 +321,7 @@
     }
     html += `<h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(f['Tutar (₩)'], 'KRW')}</b>${f['₩ / litre'] ? `<small>${fmt(f['₩ / litre'])} ₩/L</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}
     ${upcoming.length ? `<h2>Yaklaşan</h2><div class="list">${upcoming.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}: ${esc(e['Açıklama'])}</b><small>${e.next.toLocaleDateString('tr-TR')}</small></div><div class="fv"></div></div>`).join('')}</div>` : ''}
+    ${historyBlock(C)}
     <h2>Giderler</h2>${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz gider kaydı yok.</div>'}
     <p class="note">Yakıt ve giderler Drive’daki Araç tablosundan gelir. Yolculuk kayıtları yalnızca telefonda tutulur, hiçbir yere gönderilmez.</p>`;
     setTimeout(() => { if (document.getElementById('car3d')) draw3d(I).catch(() => { }); if (inApp()) drawMap(TP).catch(() => { }); }, 30);
@@ -329,11 +330,9 @@
   function carPhotos() { try { return inApp() && window.Android.getCarPhotos ? JSON.parse(window.Android.getCarPhotos()) : []; } catch (e) { return []; } }
   window.bjkCarPhotosChanged = () => { if (location.hash === '#arac') { toast('Fotoğraf eklendi'); rerender(); } };
   const cityOf = (t, w) => (w === 'from' ? t.fromCity : t.toCity) || String((w === 'from' ? t.from : t.to) || '').split(',').pop().trim();
-  function isInter(t) {
-    const a = cityOf(t, 'from'), b = cityOf(t, 'to');
-    if (a && b && a.toLocaleLowerCase('tr') !== b.toLocaleLowerCase('tr')) return true;
-    return (+t.km || 0) >= 40 && (+t.avgKmh || 0) >= 55;
-  }
+  // Kural: varış ya da çıkış yeri Seul dışında bir '-시' (si) şehriyse şehirlerarası; gerisi şehir içi
+  const isSiCity = c => { c = String(c || '').trim(); if (!c) return false; if (/^서울|^seul|^seoul/i.test(c)) return false; return /시$/.test(c) || /[- ]si$/i.test(c); };
+  function isInter(t) { return isSiCity(cityOf(t, 'to')) || isSiCity(cityOf(t, 'from')); }
   const serialDT = v => typeof v === 'number' ? new Date((v - 25569) * 864e5 + new Date().getTimezoneOffset() * 6e4) : parseTr(v);
   function carStats(C, T, cons) {
     const I = C.info, base = +I['Başlangıç kilometresi'] || 0, t0 = +serialDT(I['Kilometre kayıt zamanı']) || 0;
@@ -363,7 +362,7 @@
   function officialBlock(I, ks, T) {
     const pref = String(I['Versiyon (çekiş / jant)'] || '').toUpperCase();
     const auto = /4WD/.test(pref) ? '4WD' : /1[89]|20/.test(pref) ? '2WD18' : /17/.test(pref) ? '2WD17' : null;
-    const key = STATE.torVar || auto || '2WD17';
+    const key = auto || '2WD17';
     const [comb, city, hwy] = TORRES_OFF[key].v.map(kmL2L);
     const mine = ks.life || ks.since;
     if (!mine) return '';
@@ -376,10 +375,29 @@
       return `<div class="ocmp${me ? ' me' : ''}"><div class="oc-h"><span>${esc(lab)}</span><b>${fmt(v, 1)} <small>L/100 km · ${fmt(100 / v, 1)} km/L</small></b></div>
       <div class="oc-t"><i style="width:${v / max * 100}%"></i></div>${me ? '' : `<small class="oc-d ${d > 0 ? 'neg' : 'pos'}">${d > 0 ? '+' : ''}${fmt(d, 1)} L/100 km · ${d > 0 ? '%' + fmt(pct, 0) + ' fazla' : '%' + fmt(-pct, 0) + ' az'}</small>`}</div>`; };
     return `<h2>Resmî değerlerle karşılaştırma</h2><div class="card offcmp">
-      <div class="chips">${Object.entries(TORRES_OFF).map(([k, o]) => `<button class="chip" data-p="torvar" data-v="${k}" aria-pressed="${k === key}">${esc(o.l)}</button>`).join('')}</div>
+      <p class="small mute" style="margin:0 0 4px">${esc('Torres 1.5 T-GDI · ' + TORRES_OFF[key].l)}${auto ? '' : ' (versiyon tabloya girilene kadar varsayılan)'}</p>
       ${bar('Sizin ortalamanız (' + (ks.life ? "0 km'den beri" : 'son yakıttan beri') + ')', mine, true)}
       ${rows.map(r => bar(r[0], r[1])).join('')}
       <p class="note">Resmî değerler KGM kataloğundaki ölçümlerdir (8 ileri otomatik, 1.5 T-GDI). Kısa ve trafikte geçen yolculuklar, kış ve klima tüketimi artırır; ortalama hızınız 19 km/s olduğu için en anlamlı kıyas şehir içi değeridir.</p></div>`;
+  }
+  const IMGC = {};
+  async function driveImg(id) {
+    if (IMGC[id]) return IMGC[id];
+    const t = await getToken();
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, { headers: { Authorization: 'Bearer ' + t } });
+    if (!r.ok) throw new Error('görsel ' + r.status);
+    return (IMGC[id] = URL.createObjectURL(await r.blob()));
+  }
+  function historyBlock(C) {
+    if (!C.old || !C.old.length) return '';
+    const items = [...C.old, { 'Dönem': '2026 –', 'Marka': 'KGM', 'Model': C.info['Marka / model'] ? String(C.info['Marka / model']).replace(/^KGM\s*/i, '') : 'Torres', 'Model yılı': C.info['Model yılı'], 'Motor': C.info['Motor'], 'Renk': C.info['Renk'], _now: true }];
+    setTimeout(() => document.querySelectorAll('img[data-drive]').forEach(im => driveImg(im.dataset.drive).then(u => { im.src = u; im.classList.add('on'); }).catch(() => { })), 40);
+    return `<h2>Araç geçmişim</h2><div class="garage">${items.map(x => `<article class="gcar${x._now ? ' now' : ''}">
+      <div class="gimg">${x['Görsel'] ? `<img data-drive="${esc(x['Görsel'])}" alt="${esc(x['Marka'] + ' ' + x['Model'])}">` : '<span class="gnow">Şimdiki aracım</span>'}</div>
+      <div class="gbody"><span class="gyear">${esc(x['Dönem'])}</span><b>${esc(x['Marka'] + ' ' + x['Model'])}</b>
+      <small>${esc([x['Model yılı'] && x['Model yılı'] + ' model', x['Renk']].filter(Boolean).join(' · '))}</small>
+      <small>${esc([x['Motor'], x['Yakıt'], x['Vites']].filter(Boolean).join(' · '))}</small>
+      ${x['Donanım paketi'] ? `<small><b>Paket:</b> ${esc(x['Donanım paketi'])}</small>` : x['O yılın paketleri'] ? `<small class="gq">Paket? ${esc(x['O yılın paketleri'])}</small>` : ''}</div></article>`).join('')}</div>`;
   }
   function carHero(I, ks) {
     const P = carPhotos();
