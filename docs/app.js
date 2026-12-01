@@ -513,9 +513,10 @@ function apiSplits(api, id, lgName) {
 }
 async function viewKarsilastir() {
   const mode = state.filter.cmpMode || 'takim';
-  const top = `<h1>Karşılaştırma</h1>${chips('cmpMode', [['takim', 'Takım'], ['oyuncu', 'Beşiktaş içi'], ['dis', 'Diğer takımların oyuncuları']], mode)}`;
+  const top = `<h1>Karşılaştırma</h1>${chips('cmpMode', [['takim', 'Takım'], ['oyuncu', 'Beşiktaş içi'], ['dis', 'Diğer takımların oyuncuları'], ['sira', 'Ligde sıralama']], mode)}`;
   if (mode === 'oyuncu') return top + playerCompare();
   if (mode === 'dis') return top + await outsideCompare();
+  if (mode === 'sira') return top + await rankView();
   const tabs = excelTables().filter(t => t.rows.some(r => isBJK(r.team)));
   if (!tabs.length) return top + '<div class="empty">Bu sezon için puan tablosu olmadığından takım karşılaştırması yapılamıyor.</div>';
   const slug = state.arg || state.filter.cmpTeam || '';
@@ -614,6 +615,66 @@ async function outsideCompare() {
   return html + `<div class="vs"><span class="s tn">${tlogo('Beşiktaş')}${esc(A.name)}</span><span class="mute small">vs</span><span class="s o tn" style="justify-content:flex-end">${esc(Bp.name)}${tlogo(ot)}</span></div>${bars(rows)}
     <p class="note">${bb ? 'EuroLeague resmî istatistikleri, maç başı ortalama.' : 'ESPN istatistikleri (' + esc(lg) + '). Tüm takımlar için aynı kaynak kullanıldığından kıyas adildir; Excel’deki ayrıntılı veriler (xG, ikili mücadele vb.) yalnızca Beşiktaş için var.'} Veriler birkaç saatte bir yenilenir.</p>`;
 }
+// ---------- ligde sıralama ----------
+const RANK_STATS = {
+  f: [
+    ['g', 'Gol', p => p.g || 0], ['a', 'Asist', p => p.a || 0], ['ga', 'Gol + asist', p => (p.g || 0) + (p.a || 0)],
+    ['gapm', 'Gol + asist / maç', p => fGp(p) ? ((p.g || 0) + (p.a || 0)) / fGp(p) : null, 'rate', v => n1(v, 2)],
+    ['sh', 'Şut', p => p.sh || 0], ['sot', 'İsabetli şut', p => p.sot || 0],
+    ['shpm', 'Şut / maç', p => fGp(p) ? (p.sh || 0) / fGp(p) : null, 'rate', v => n1(v, 2)],
+    ['acc', 'Şut isabeti', p => (p.sh || 0) >= 5 ? p.sot / p.sh : null, 'rate', v => pct(v)],
+    ['fs', 'Faul yaptırma', p => p.fs || 0], ['m', 'Oynanan maç', p => fGp(p)],
+    ['sv', 'Kurtarış (kaleci)', p => fGk(p) ? p.sv || 0 : null], ['gapg', 'Yenilen gol / maç (kaleci, az olan önde)', p => fGk(p) && fGp(p) ? (p.ga || 0) / fGp(p) : null, 'rate', v => n1(v, 2), true],
+    ['fc', 'Yapılan faul', p => p.fc || 0], ['yc', 'Sarı kart', p => p.yc || 0]
+  ],
+  b: [
+    ['pir', 'PIR', p => p.pir, 'rate'], ['pts', 'Sayı', p => p.pts, 'rate'], ['reb', 'Ribaund', p => p.reb, 'rate'], ['ast', 'Asist', p => p.ast, 'rate'],
+    ['stl', 'Top çalma', p => p.stl, 'rate'], ['blk', 'Blok', p => p.blk, 'rate'], ['or', 'Hücum ribaundu', p => p.or, 'rate'], ['min', 'Dakika', p => p.min, 'rate'],
+    ['p3', '3 sayı %', p => p.p3a * p.m >= 10 ? p.p3m / p.p3a : null, 'rate', v => pct(v)], ['p2', '2 sayı %', p => p.p2a * p.m >= 15 ? p.p2m / p.p2a : null, 'rate', v => pct(v)],
+    ['ft', 'Serbest atış %', p => p.fta * p.m >= 10 ? p.ftm / p.fta : null, 'rate', v => pct(v)], ['fd', 'Faul aldırma', p => p.fd, 'rate'], ['to', 'Top kaybı (az olan önde)', p => p.to, 'rate', null, true]
+  ]
+};
+function fGp(p) { return (p.m || 0) + (p.sub || 0); }
+function fGk(p) { return /^G|Goalkeeper/i.test(p.pos || ''); }
+function rankList(all, st) {
+  const [, , fn, kind, , low] = st;
+  const games = p => state.s === 'b' ? (p.m || 0) : fGp(p);
+  const maxG = Math.max(0, ...all.map(games));
+  const minG = kind === 'rate' ? Math.max(2, Math.ceil(maxG * 0.4)) : 1;
+  const L = all.filter(p => games(p) >= minG).map(p => ({ p, v: fn(p) })).filter(x => x.v != null && isFinite(x.v) && (low || kind === 'rate' || x.v > 0));
+  L.sort((a, b) => low ? a.v - b.v : b.v - a.v);
+  let r = 0; L.forEach((x, i) => { if (i === 0 || x.v !== L[i - 1].v) r = i + 1; x.r = r; });
+  return { L, minG };
+}
+async function rankView() {
+  const api = isLatest() ? await ensureApi(state.s) : null;
+  const bb = state.s === 'b';
+  const comps = bb ? [['EuroLeague', 'EuroLeague']] : [['Süper Lig', 'Süper Lig'], ['UEFA Avrupa Ligi', 'Avrupa Ligi']];
+  const lg = state.filter['olg' + state.s] || comps[0][0];
+  const all = ((api && api.players) || []).filter(p => p.lg === lg);
+  const head = bb ? '' : chips('olg' + state.s, comps, lg);
+  if (!all.length) return head + `<div class="empty">Ligdeki oyuncu istatistikleri henüz yüklenmedi. Veriler birkaç saatte bir yenilenir; biraz sonra tekrar bakın.</div>`;
+  const bjkT = bestMatch('Beşiktaş', [...new Set(all.map(p => p.team))]);
+  const isMe = p => p.team === bjkT;
+  const STS = RANK_STATS[state.s];
+  const sk = STS.find(x => x[0] === state.filter['rk' + state.s]) || STS[0];
+  const fmt = v => sk[4] ? sk[4](v) : (sk[3] === 'rate' ? n1(v) : n0(v));
+  const { L, minG } = rankList(all, sk);
+  const mine = L.filter(x => isMe(x.p));
+  // her BJK oyuncusunun en iyi sıraları
+  const best = {};
+  STS.forEach(st => { const R = rankList(all, st).L; R.forEach(x => { if (!isMe(x.p) || x.r > 10) return; (best[x.p.name] = best[x.p.name] || []).push({ k: st[1], r: x.r, n: R.length }); }); });
+  const bestRows = Object.entries(best).map(([n, a]) => ({ n, a: a.sort((x, y) => x.r - y.r) })).sort((x, y) => x.a[0].r - y.a[0].r || y.a.length - x.a.length);
+  const row = x => `<tr class="${isMe(x.p) ? 'me' : ''}"><td>${x.r}</td><td><span class="tn">${tlogo(isMe(x.p) ? 'Beşiktaş' : x.p.team)}${esc(x.p.name)}</span></td><td class="mute">${esc(isMe(x.p) ? 'Beşiktaş' : x.p.team)}</td><td><b>${fmt(x.v)}</b></td></tr>`;
+  const top = L.slice(0, 10);
+  const extra = mine.filter(x => !top.includes(x));
+  let html = head + `<div class="field"><label for="rkStat">İstatistik</label><select id="rkStat">${STS.map(x => `<option value="${x[0]}" ${x === sk ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>`;
+  html += `<h2>Beşiktaş oyuncularının sırası</h2>` + (mine.length ? `<div class="tbl"><table><thead><tr><th>Sıra</th><th>Oyuncu</th><th>${esc(sk[1])}</th></tr></thead><tbody>${mine.map(x => `<tr class="me"><td>${x.r}. <span class="mute small">/ ${L.length}</span></td><td>${esc(x.p.name)}</td><td><b>${fmt(x.v)}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Bu istatistikte sıralamaya giren Beşiktaş oyuncusu yok.</div>`);
+  html += `<h2>${esc(lg)} ilk 10</h2><div class="tbl"><table><thead><tr><th>#</th><th>Oyuncu</th><th>Takım</th><th>${esc(sk[1])}</th></tr></thead><tbody>${top.map(row).join('')}${extra.length ? `<tr><td colspan="4" class="mute small">…</td></tr>` + extra.map(row).join('') : ''}</tbody></table></div>`;
+  if (bestRows.length) html += `<h2>Beşiktaş'tan ilk 10'a girenler</h2><div class="tbl"><table><thead><tr><th>Oyuncu</th><th>İlk 10'da olduğu istatistikler</th></tr></thead><tbody>${bestRows.map(b => `<tr class="me"><td>${esc(b.n)}</td><td>${b.a.map(a => `${esc(a.k)} <b>${a.r}.</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`;
+  html += `<p class="note">${bb ? 'EuroLeague resmî istatistikleri, maç başı ortalama.' : 'ESPN istatistikleri (' + esc(lg) + ').'} ${sk[3] === 'rate' ? `Ortalama ve yüzde sıralamalarına en az ${minG} maç oynayan oyuncular girer.` : 'Toplam değerler.'} Eşit değerdeki oyuncular aynı sırayı paylaşır. ${bb ? 'BSL için ücretsiz kaynak olmadığından yalnızca EuroLeague sıralanır.' : ''}</p>`;
+  return html;
+}
 function playerCompare() {
   const isF = state.s === 'f', D = isF ? DATA.f : DATA.b;
   if (!D) return noData(state.s);
@@ -701,6 +762,7 @@ document.addEventListener('change', e => {
   if (t.id === 'cmpTeam') { state.filter.cmpTeam = t.value; return go(state.s + '-karsilastir' + (t.value ? '-' + t.value : '')); }
   if (t.id === 'pA' || t.id === 'pB') { state.filter[(t.id === 'pA' ? 'pa' : 'pb') + state.s] = t.value; return render(); }
   if (t.id === 'oA' || t.id === 'oB') { state.filter[(t.id === 'oA' ? 'oa' : 'ob') + state.s] = t.value; return render(); }
+  if (t.id === 'rkStat') { state.filter['rk' + state.s] = t.value; return render(); }
   if (t.id === 'oT') { state.filter['ot' + state.s] = t.value; state.filter['ob' + state.s] = 0; return render(); }
 });
 
