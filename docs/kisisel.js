@@ -3,7 +3,7 @@
    Bu dosyada kişisel veri yoktur; veriler yalnızca telefonda, oturum sırasında belleğe alınır. */
 (function () {
   'use strict';
-  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0' };
+  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0', vat: '1JISw7JmyJPSOuh6cSnmybBDJSDMw5utgwtXn0R2NNDY' };
   const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -136,6 +136,25 @@
   }
   const AYK = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
   const shortD = n => { const d = serialDate(n); return `${d.getDate()} ${AYK[d.getMonth()]} ${d.getFullYear()}`; };
+  async function loadVat() {
+    if (STATE.vat) return STATE.vat;
+    const [q, y] = await read(IDS.vat, ['Özet!A4:J12', 'Özet!A14:H16']);
+    STATE.vat = { q: objs(q).list, y: objs(y).list }; return STATE.vat;
+  }
+  async function vatBlock() {
+    let V; try { V = await loadVat(); } catch (e) { return ''; }
+    const coll = V.q.find(x => x['Durum'] === 'TOPLANIYOR') || V.q.find(x => x['Durum'] === 'BAŞLAMADI');
+    const yr = coll ? String(coll['Yıl']) : String(new Date().getFullYear());
+    const Y = V.y.find(x => String(x['Yıl']) === yr) || {};
+    const bar = (v, max) => `<div class="lbar"><i style="width:${Math.min(100, (+v || 0) / max * 100)}%;background:var(--ink)"></i></div>`;
+    const pend = V.q.filter(x => ['BEKLİYOR', 'YAPILDI?'].includes(x['Durum']));
+    return `<h2>Vergi iadesi</h2><div class="card vat">
+      <div class="crow"><span><b>${esc(yr)}</b> harcama</span><b>${money(Y['Toplam harcama'] || 0, 'KRW')} / 20.000.000 ₩</b></div>${bar(Y['Toplam harcama'], 20000000)}
+      <div class="crow"><span>Beklenen iade</span><b>${money(Y['Beklenen iade (limitli)'] || 0, 'KRW')} / 2.000.000 ₩</b></div>${bar(Y['Beklenen iade (limitli)'], 2000000)}
+      ${coll ? `<div class="crow" style="margin-top:8px"><span>${esc(coll['Yıl'] + ' ' + coll['Çeyrek'])} (${esc(coll['Dönem'])}) · ${coll['Fiş sayısı'] || 0} fiş</span><b>KDV ${money(coll['KDV'] || 0, 'KRW')}</b></div><small class="mute">Başvuru: ${esc(coll['Başvuru tarihi'])}</small>` : ''}
+      ${pend.map(x => `<div class="crow sub"><span>${esc(x['Yıl'] + ' ' + x['Çeyrek'])} · ${esc(String(x['Durum']).replace('?', ''))}</span><b>KDV ${money(x['KDV'] || 0, 'KRW')}</b></div>`).join('')}
+    </div>`;
+  }
   function cardExtra(c) {
     const F = STATE.fin || {}, cur = c['Para birimi'], name = c['Kart / hesap'];
     const dl = (F.dues || []).filter(x => x['Kart'] === name).slice(0, 2), due = dl[0];
@@ -170,7 +189,8 @@
   }
   async function viewFinans() {
     let F;
-    try { F = await loadFin(); } catch (e) { return `<h1>Finans</h1>${errCard(e)}`; }
+    try { F = await loadFin(); } catch (e) { const vatH = await vatBlock();
+    return `<h1>Finans</h1>${errCard(e)}`; }
     const sumBy = (cur, credit) => F.cards.filter(c => c['Para birimi'] === cur && (c['Tür'] === 'Kredi kartı') === credit && c['Güncel bakiye / borç (tahmini)'] !== '').reduce((t, c) => t + (+c['Güncel bakiye / borç (tahmini)'] || 0), 0);
     const block = (title, cur) => { const bal = sumBy(cur, false), debt = sumBy(cur, true); return `<div class="cblock"><h3>${title}</h3><div class="crow"><span>Hesaplardaki bakiye</span><b>${money(bal, cur)}</b></div><div class="crow"><span>Kredi kartı borcu</span><b class="${debt > 0 ? 'neg' : ''}">${debt > 0 ? '−' : ''}${money(debt, cur)}</b></div><div class="crow tot"><span>Net</span><b class="${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</b></div></div>`; };
     const pend = F.inc.filter(x => x['Durum'] === 'Bekleniyor');
@@ -181,7 +201,7 @@
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button><button class="btn ghost" data-p="form-bal">+ Bakiye</button><button class="btn ghost" data-p="refresh-fin">Yenile</button></div>
     ${STATE.form === 'exp' ? expForm(F) : STATE.form === 'bal' ? balForm(F) : ''}
     ${spendCharts(F)}
-    ${grp}
+    ${grp}${vatH}
     ${pend.length ? `<h2>Beklenen gelirler</h2><div class="list">${pend.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'])}</b><small>${esc([typeof x['Beklenen tarih'] === 'number' ? serialDate(x['Beklenen tarih']).toLocaleDateString('tr-TR') : 'tarih belli değil', x['Kesinlik']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="pos">+${x['Para birimi'] === 'USD' ? fmt(x['Tutar']) + ' $' : money(x['Tutar'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(x['₩ karşılığı'], 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : ''}
     <h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama yok.</div>'}
     <p class="note">Kaynak: Google Drive’daki Harcamalar tablosu. Kur: 1 ₺ = ${F.tryKrw ? fmt(F.tryKrw, 2) : '–'} ₩${F.usdKrw ? ' · 1 $ = ' + fmt(F.usdKrw, 0) + ' ₩' : ''}.</p>`;
@@ -558,7 +578,7 @@
     const t = e.target.closest('[data-p]'); if (!t) return;
     const a = t.dataset.p;
     if (a === 'refresh-cal') { STATE.cal = null; rerender(); }
-    else if (a === 'refresh-fin') { STATE.fin = null; rerender(); }
+    else if (a === 'refresh-fin') { STATE.fin = null; STATE.vat = null; rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
     else if (a === 'note-new') { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); }

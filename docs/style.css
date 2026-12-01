@@ -202,3 +202,4 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .cx{grid-column:1/-1;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px}
 .cx .crow{display:flex;justify-content:space-between;gap:8px;padding:3px 0}.cx .crow.sub{opacity:.7;font-size:12px;padding-left:6px}
 .cx .inst{margin-top:8px}.cx .inst small{display:block;opacity:.75;margin-top:4px;line-height:1.4}
+.vat .crow{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:14px}.vat .crow.sub{font-size:12px;opacity:.7}.vat .lbar{margin:2px 0 6px}
