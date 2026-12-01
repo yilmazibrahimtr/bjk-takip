@@ -524,7 +524,7 @@
     const tags = ['Tümü', ...[...new Set(N.items.map(o => String(o['Etiket']).trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))];
     const L = N.items.filter(o => (tag === 'Tümü' || String(o['Etiket']).trim() === tag) && (!q || (o['Başlık'] + ' ' + o['İçerik'] + ' ' + o['Etiket']).toLocaleLowerCase('tr').includes(q)))
       .sort((a, b) => (b['Sabit'] === 'Evet') - (a['Sabit'] === 'Evet') || b.t - a.t);
-    const card = o => { const c = NOTE_COLORS[o['Renk']] || ''; const body = String(o['İçerik']); return `<button class="note${c ? ' tinted' : ''}" data-p="note-open" data-id="${esc(o['ID'])}" style="${c ? `background:${c}` : ''}">
+    const card = o => { const c = NOTE_COLORS[o['Renk']] || ''; const body = String(o['İçerik']); return `<button class="ncard${c ? ' tinted' : ''}" data-p="note-open" data-id="${esc(o['ID'])}" style="${c ? `background:${c}` : ''}">
       ${o['Sabit'] === 'Evet' ? '<span class="pin">📌</span>' : ''}${o['Başlık'] ? `<b>${esc(o['Başlık'])}</b>` : ''}<p>${esc(body.length > 220 ? body.slice(0, 220) + '…' : body).replace(/\n/g, '<br>')}</p>
       <small>${esc([o['Etiket'], o['Güncelleme'] || o['Oluşturma']].filter(Boolean).join(' · '))}</small></button>`; };
     setTimeout(() => { const i = document.getElementById('noteq'); if (i) i.oninput = () => { STATE.noteQ = i.value; clearTimeout(STATE._nq); STATE._nq = setTimeout(() => { rerender(); setTimeout(() => { const j = document.getElementById('noteq'); if (j) { j.focus(); j.setSelectionRange(j.value.length, j.value.length); } }, 30); }, 300); }; }, 30);

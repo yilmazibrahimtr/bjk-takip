@@ -85,6 +85,17 @@ const ICONS = {
   kadro: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.4-.4 4.4 1 5 4.8"/>',
   karsilastir: '<path d="M7 4v16M17 4v16M3 9h8M13 15h8"/>'
 };
+const SEG_ICONS = {
+  f: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/><path d="M12 3v4.5M20.6 9.3l-5 .8M17.3 19.4l-3.1-5.1M6.7 19.4l3.1-5.1M3.4 9.3l5 .8"/>',
+  b: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/>',
+  ajanda: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h3v3H8z"/>',
+  finans: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3.5"/><rect x="3.5" y="8.5" width="17" height="11" rx="2.5"/><path d="M16 14h.01"/><path d="M20.5 12h-3.5a2 2 0 0 0 0 4h3.5"/>',
+  gundem: '<path d="M5 4.5h11.5V19a1.5 1.5 0 0 0 1.5 1.5H6.5A1.5 1.5 0 0 1 5 19z"/><path d="M16.5 9H19v10a1.5 1.5 0 0 1-3 0"/><path d="M8 8.5h5.5M8 12h5.5M8 15.5h3.5"/>',
+  arac: '<path d="M4 15.5V12l2-5h12l2 5v3.5"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.5" r="1.6"/><circle cx="16.5" cy="18.5" r="1.6"/><path d="M6.5 11.5h11"/>',
+  notlar: '<path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 20z"/><path d="M15 3.5V8h4"/><path d="M9 12h6M9 15.5h4"/>',
+  kasa: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.5"/>',
+  ayarlar: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+};
 const TABS = [['maclar', 'Maçlar'], ['puan', 'Puan'], ['fikstur', 'Fikstür'], ['kadro', 'Kadro'], ['karsilastir', 'Kıyasla']];
 const PARENT = { mac: 'maclar', oyuncu: 'kadro', rakip: 'puan' };
 
@@ -92,8 +103,12 @@ const PERSONAL = new Set(['ajanda', 'finans', 'gundem', 'arac', 'notlar', 'kasa'
 function shell() {
   const cur = PARENT[state.view] || state.view;
   const personal = PERSONAL.has(state.view);
-  $('#seg').innerHTML = [['f', 'Futbol'], ['b', 'Basket']].map(([k, l]) => `<button type="button" data-sport="${k}" aria-pressed="${state.s === k && !personal}">${l}</button>`).join('')
-    + [['ajanda', 'Ajanda'], ['finans', 'Finans'], ['gundem', 'Gündem'], ['arac', 'Araç'], ['notlar', 'Notlar'], ['kasa', 'Kasa']].map(([k, l]) => `<button type="button" data-go="${k}" aria-pressed="${state.view === k}">${l}</button>`).join('');
+  const segIc = k => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[k]}</svg>`;
+  $('#seg').innerHTML = [['f', 'Futbol'], ['b', 'Basket']].map(([k, l]) => `<button type="button" data-sport="${k}" aria-pressed="${state.s === k && !personal}">${segIc(k)}<span>${l}</span></button>`).join('')
+    + '<i class="segsep" aria-hidden="true"></i>'
+    + [['ajanda', 'Ajanda'], ['finans', 'Finans'], ['gundem', 'Gündem'], ['arac', 'Araç'], ['notlar', 'Notlar'], ['kasa', 'Kasa']].map(([k, l]) => `<button type="button" data-go="${k}" aria-pressed="${state.view === k}">${segIc(k)}<span>${l}</span></button>`).join('');
+  document.body.dataset.view = state.view; document.body.dataset.sport = personal ? '' : state.s;
+  const act = $('#seg [aria-pressed=true]'); if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest', inline: 'center' });
   $('#nav').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}" ${cur === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}</button>`).join('');
   document.querySelector('nav.nav').style.display = personal ? 'none' : '';
   document.body.classList.toggle('personal', personal);

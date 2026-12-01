@@ -191,10 +191,10 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .doc a.fb{color:inherit;text-decoration:none;min-width:0}.doc a.fb b{word-break:break-word}
 .mini{border:1px solid var(--line);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;font-size:12px}
 .notes{columns:2;column-gap:10px}
-.note{display:block;width:100%;break-inside:avoid;margin:0 0 10px;text-align:left;border:1px solid var(--line);background:var(--soft);color:inherit;border-radius:14px;padding:12px;font:inherit;position:relative}
-.note b{display:block;font-size:15px;margin-bottom:4px;padding-right:18px}.note p{margin:0;font-size:13.5px;line-height:1.4;word-break:break-word}
-.note small{display:block;margin-top:8px;font-size:11px;opacity:.65}.pin{position:absolute;top:8px;right:8px;font-size:13px}
-.note.tinted,.noteview.tinted{color:#111;border-color:transparent}
+.ncard{display:block;width:100%;break-inside:avoid;margin:0 0 10px;text-align:left;border:1px solid var(--line);background:var(--soft);color:inherit;border-radius:14px;padding:12px;font:inherit;position:relative}
+.ncard b{display:block;font-size:15px;margin-bottom:4px;padding-right:18px}.ncard p{margin:0;font-size:13.5px;line-height:1.4;word-break:break-word}
+.ncard small{display:block;margin-top:8px;font-size:11px;opacity:.65}.pin{position:absolute;top:8px;right:8px;font-size:13px}
+.ncard.tinted,.noteview.tinted{color:#111;border-color:transparent}
 .noteview{position:relative;border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:16px}.noteview h1{margin:0 0 10px;font-size:22px;padding-right:20px}
 .nbody{font-size:15.5px;line-height:1.55;word-break:break-word}.nbody a{color:inherit;text-decoration:underline}.noteview small{display:block;margin-top:14px;font-size:12px;opacity:.65}
 .noteform .ntitle{width:100%;box-sizing:border-box;font-size:18px;font-weight:700;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:inherit;margin-bottom:8px}
@@ -203,3 +203,123 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .cx .crow{display:flex;justify-content:space-between;gap:8px;padding:3px 0}.cx .crow.sub{opacity:.7;font-size:12px;padding-left:6px}
 .cx .inst{margin-top:8px}.cx .inst small{display:block;opacity:.75;margin-top:4px;line-height:1.4}
 .vat .crow{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:14px}.vat .crow.sub{font-size:12px;opacity:.7}.vat .lbar{margin:2px 0 6px}
+
+/* ===================== Görsel yenileme v13 =====================
+   Fikir: Boğaz gecesi lacivert zemin; her bölümün kendi mücevher rengi var
+   (futbol zümrüt, basket kehribar, ajanda safir, finans altın, gündem lal,
+   araç latte bronz, notlar ametist, kasa turkuaz). Renk, hangi bölümde
+   olduğunuzu anlatır; süs için kullanılmaz. Başlıkta forma çubukları
+   lacivert üstünde ince bir iz olarak kalır. */
+:root{
+  --navy:#0B1120;--navy2:#16203A;
+  --bg:light-dark(#F3F5F9,#0D1322);--card:light-dark(#FFFFFF,#151D31);--soft:light-dark(#EBEFF5,#1C2640);
+  --ink:light-dark(#121826,#EEF2F8);--mute:light-dark(#5F6B80,#8E9AB2);--line:light-dark(#DFE4EC,#26314D);
+  --gold:#D9A441;--gold2:#F3D28A;
+  --win:light-dark(#0F9D63,#34D399);--loss:light-dark(#D93A4A,#FB7185);--draw:light-dark(#8B93A6,#7C879E);
+  --acc:#1FA971;--acc2:#7EE2B8;
+  --shadow:0 1px 0 light-dark(rgba(16,24,40,.04),rgba(0,0,0,.2)),0 8px 24px -12px light-dark(rgba(16,24,40,.18),rgba(0,0,0,.6));
+  --bjk:var(--ink);--opp:light-dark(#C3CAD6,#3A4664);
+}
+body[data-sport=f]{--acc:#1FA971;--acc2:#7EE2B8}
+body[data-sport=b]{--acc:#F08A24;--acc2:#FFC98A}
+body[data-view=ajanda]{--acc:#3D7BFD;--acc2:#9EC0FF}
+body[data-view=finans]{--acc:#C9932F;--acc2:#F3D28A}
+body[data-view=gundem]{--acc:#E0465A;--acc2:#FFA3AE}
+body[data-view=arac]{--acc:#B07F52;--acc2:#E8C6A2}
+body[data-view=notlar]{--acc:#8B6CF6;--acc2:#C9B8FF}
+body[data-view=kasa]{--acc:#12A594;--acc2:#7FE3D6}
+body[data-view=ayarlar]{--acc:#64748B;--acc2:#CBD5E1}
+body{font-variant-numeric:tabular-nums}
+
+/* başlık: lacivert gece, çok ince forma çubukları, altta bölüm rengi şerit */
+header.top{background:var(--navy);background-image:
+  radial-gradient(120% 140% at 85% -40%,color-mix(in srgb,var(--acc) 38%,transparent),transparent 60%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 26px),
+  linear-gradient(180deg,var(--navy2),var(--navy));
+  padding-bottom:0;box-shadow:0 1px 0 rgba(255,255,255,.06)}
+header.top::after{content:"";display:block;height:3px;background:linear-gradient(90deg,var(--acc),var(--acc2),var(--acc));max-width:none}
+.brand{font:700 23px/1 "Barlow Condensed",sans-serif;letter-spacing:.2px;color:#fff}
+.brand .mark{width:34px;height:34px;flex:none}
+.iconbtn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px}
+.iconbtn:hover{background:rgba(255,255,255,.12)}
+
+/* bölüm rafı: ikonlu karolar */
+.seg{background:none;border-radius:0;padding:12px 2px 12px;gap:6px;margin-top:6px;scroll-snap-type:x proximity}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:0 0 auto;min-width:64px;min-height:62px;padding:8px 8px 6px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  color:#AEB8CE;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);font:600 13px/1 Barlow,sans-serif;scroll-snap-align:center;transition:background .2s,color .2s,transform .2s}
+.seg button svg{width:22px;height:22px}
+.seg button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.seg button[aria-pressed=true]{color:#0B1120;background:linear-gradient(160deg,var(--acc2),var(--acc));border-color:transparent;box-shadow:0 6px 18px -6px var(--acc)}
+.seg .segsep{flex:none;width:1px;margin:10px 2px;background:rgba(255,255,255,.14)}
+@media (prefers-reduced-motion:reduce){.seg button{transition:none}}
+
+/* sayfa başlıkları: bölüm ikonu karo içinde */
+main>h1{display:flex;align-items:center;gap:12px;font-size:30px;letter-spacing:.2px;margin:6px 0 14px}
+body.personal main>h1::before{content:"";flex:none;width:40px;height:40px;border-radius:12px;background:linear-gradient(160deg,var(--acc2),var(--acc));
+  -webkit-mask-size:24px;mask-size:24px;-webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+h2{display:flex;align-items:center;gap:8px;font-size:20px;margin:24px 0 10px}
+h2::before{content:"";width:4px;height:18px;border-radius:2px;background:linear-gradient(180deg,var(--acc2),var(--acc))}
+
+/* yüzeyler */
+.card,.row,.fcard,.ev,.kpi,.cblock,.spend,.pl,.tbl,.ncard,.noteview{background:var(--card);border-color:var(--line);box-shadow:var(--shadow)}
+.card{border-radius:18px}
+.row,.fcard,.ev,.pl{border-radius:16px}
+.row:hover,.pl:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.kpis{gap:10px}
+.kpi{border-radius:16px;padding:12px;position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;inset:auto -20% -60% auto;width:70%;aspect-ratio:1;border-radius:50%;background:radial-gradient(color-mix(in srgb,var(--acc) 22%,transparent),transparent 70%)}
+.kpi b{color:var(--ink)}
+.cblock{border-radius:18px;padding:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 10%,var(--card)),var(--card) 60%)}
+.cblock h3{font:700 17px "Barlow Condensed",sans-serif;letter-spacing:.2px}
+.crow.tot b{font-size:20px}
+.pos{color:var(--win)}.neg{color:var(--loss)}
+
+/* düğmeler ve çipler bölüm rengini alır */
+.btn{background:var(--acc);border-color:var(--acc);color:#fff;border-radius:12px;box-shadow:0 6px 16px -8px var(--acc)}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:var(--card);color:var(--ink);border-color:var(--line);box-shadow:none}
+.chip{background:var(--card);border-color:var(--line)}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.iconbtn:focus-visible,.seg button:focus-visible,.nav button:focus-visible,.chip:focus-visible,.btn:focus-visible,.row:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+
+/* alt sekme çubuğu */
+nav.nav{background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.nav button[aria-current=page]{color:var(--acc)}
+.nav button[aria-current=page] svg{stroke:var(--acc)}
+
+/* maç ekranları: skor kartı lacivert, bölüm rengi parıltı */
+.hero{border-radius:22px;background:var(--navy);background-image:
+  radial-gradient(90% 120% at 100% 0%,color-mix(in srgb,var(--acc) 35%,transparent),transparent 60%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,transparent 1px 30px),
+  linear-gradient(160deg,var(--navy2),var(--navy));box-shadow:0 18px 40px -20px rgba(11,17,32,.7)}
+.hero .meta{color:#B7C1D6}
+.pl .no{background:linear-gradient(160deg,var(--navy2),var(--navy));color:var(--acc2)}
+.spark i{background:color-mix(in srgb,var(--acc) 55%,var(--soft))}.spark i.hi{background:var(--acc)}
+.bars .track i.a{background:var(--acc)}
+tr.me td{background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.r.G,.r.W{background:var(--win)}.r.M,.r.L{background:var(--loss)}
+.lbar{background:var(--soft)}
+.lbar i{background:linear-gradient(90deg,var(--acc),var(--acc2))!important}
+.fcard .lbar i[style*="var(--loss)"]{background:linear-gradient(90deg,#E11D48,#FB7185)!important}
+
+/* kişisel bölümler */
+.ev{border-left:4px solid var(--acc)}
+.ev.clash{border-left-color:var(--loss)}
+.fcard .limg{box-shadow:0 0 0 1px var(--line)}
+.donut span{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.vaultcard{background:linear-gradient(150deg,color-mix(in srgb,var(--acc) 16%,var(--card)),var(--card) 65%)}
+.ncard{border-radius:16px}
+.search{background:var(--card);border-color:var(--line);border-radius:12px;min-height:44px}
+.field input,.field select,.noteform textarea,.noteform .ntitle{background:var(--card);border-color:var(--line)}
+.field input:focus,.field select:focus,.search:focus,.noteform textarea:focus{outline:2px solid color-mix(in srgb,var(--acc) 60%,transparent);outline-offset:1px}
+.toast{background:var(--navy);color:#fff;border:1px solid color-mix(in srgb,var(--acc) 50%,transparent);box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
+.empty{color:var(--mute)}
+.spin{border-color:var(--line);border-top-color:var(--acc)}
+body[data-view=ajanda] main>h1::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223.5%22%20y%3D%225%22%20width%3D%2217%22%20height%3D%2215.5%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M3.5%2010h17M8%203v4M16%203v4%22/%3E%3Cpath%20d%3D%22M8%2014h3v3H8z%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223.5%22%20y%3D%225%22%20width%3D%2217%22%20height%3D%2215.5%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M3.5%2010h17M8%203v4M16%203v4%22/%3E%3Cpath%20d%3D%22M8%2014h3v3H8z%22/%3E%3C/svg%3E")}
+body[data-view=finans] main>h1::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207.5A2.5%202.5%200%200%201%206.5%205H18v3.5%22/%3E%3Crect%20x%3D%223.5%22%20y%3D%228.5%22%20width%3D%2217%22%20height%3D%2211%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M16%2014h.01%22/%3E%3Cpath%20d%3D%22M20.5%2012h-3.5a2%202%200%200%200%200%204h3.5%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207.5A2.5%202.5%200%200%201%206.5%205H18v3.5%22/%3E%3Crect%20x%3D%223.5%22%20y%3D%228.5%22%20width%3D%2217%22%20height%3D%2211%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M16%2014h.01%22/%3E%3Cpath%20d%3D%22M20.5%2012h-3.5a2%202%200%200%200%200%204h3.5%22/%3E%3C/svg%3E")}
+body[data-view=gundem] main>h1::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%204.5h11.5V19a1.5%201.5%200%200%200%201.5%201.5H6.5A1.5%201.5%200%200%201%205%2019z%22/%3E%3Cpath%20d%3D%22M16.5%209H19v10a1.5%201.5%200%200%201-3%200%22/%3E%3Cpath%20d%3D%22M8%208.5h5.5M8%2012h5.5M8%2015.5h3.5%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%204.5h11.5V19a1.5%201.5%200%200%200%201.5%201.5H6.5A1.5%201.5%200%200%201%205%2019z%22/%3E%3Cpath%20d%3D%22M16.5%209H19v10a1.5%201.5%200%200%201-3%200%22/%3E%3Cpath%20d%3D%22M8%208.5h5.5M8%2012h5.5M8%2015.5h3.5%22/%3E%3C/svg%3E")}
+body[data-view=arac] main>h1::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2015.5V12l2-5h12l2%205v3.5%22/%3E%3Cpath%20d%3D%22M3%2015.5h18v2.5H3z%22/%3E%3Ccircle%20cx%3D%227.5%22%20cy%3D%2218.5%22%20r%3D%221.6%22/%3E%3Ccircle%20cx%3D%2216.5%22%20cy%3D%2218.5%22%20r%3D%221.6%22/%3E%3Cpath%20d%3D%22M6.5%2011.5h11%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2015.5V12l2-5h12l2%205v3.5%22/%3E%3Cpath%20d%3D%22M3%2015.5h18v2.5H3z%22/%3E%3Ccircle%20cx%3D%227.5%22%20cy%3D%2218.5%22%20r%3D%221.6%22/%3E%3Ccircle%20cx%3D%2216.5%22%20cy%3D%2218.5%22%20r%3D%221.6%22/%3E%3Cpath%20d%3D%22M6.5%2011.5h11%22/%3E%3C/svg%3E")}
+body[data-view=notlar] main>h1::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203.5h9l4%204V20a.5.5%200%200%201-.5.5h-12A.5.5%200%200%201%206%2020z%22/%3E%3Cpath%20d%3D%22M15%203.5V8h4%22/%3E%3Cpath%20d%3D%22M9%2012h6M9%2015.5h4%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203.5h9l4%204V20a.5.5%200%200%201-.5.5h-12A.5.5%200%200%201%206%2020z%22/%3E%3Cpath%20d%3D%22M15%203.5V8h4%22/%3E%3Cpath%20d%3D%22M9%2012h6M9%2015.5h4%22/%3E%3C/svg%3E")}
+body[data-view=kasa] main>h1::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%224.5%22%20y%3D%2210.5%22%20width%3D%2215%22%20height%3D%2210%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M8%2010.5V8a4%204%200%200%201%208%200v2.5%22/%3E%3Cpath%20d%3D%22M12%2014.5v2.5%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%224.5%22%20y%3D%2210.5%22%20width%3D%2215%22%20height%3D%2210%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M8%2010.5V8a4%204%200%200%201%208%200v2.5%22/%3E%3Cpath%20d%3D%22M12%2014.5v2.5%22/%3E%3C/svg%3E")}
+body[data-view=ayarlar] main>h1::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22/%3E%3Cpath%20d%3D%22M12%202.8v2.4M12%2018.8v2.4M2.8%2012h2.4M18.8%2012h2.4M5.5%205.5l1.7%201.7M16.8%2016.8l1.7%201.7M5.5%2018.5l1.7-1.7M16.8%207.2l1.7-1.7%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22/%3E%3Cpath%20d%3D%22M12%202.8v2.4M12%2018.8v2.4M2.8%2012h2.4M18.8%2012h2.4M5.5%205.5l1.7%201.7M16.8%2016.8l1.7%201.7M5.5%2018.5l1.7-1.7M16.8%207.2l1.7-1.7%22/%3E%3C/svg%3E")}
