@@ -501,9 +501,10 @@ async function viewRakip() {
   <h2>Gelecek maçlar</h2><div class="list">${up.slice(0, 6).map(f => fxRow(f, at.id)).join('') || '<div class="empty">Planlanmış maç yok.</div>'}</div>
   <p class="note">Maç listeleri Beşiktaş’ın oynadığı turnuvalardan gelir (${esc((api && api.source) || '')}).</p>` : `<p class="note">${esc(apiNote(state.s) || 'Bu takımın maç listesi API verisinde bulunamadı.')}</p>`}`;
 }
-function apiSplits(api, id) {
+function apiSplits(api, id, lgName) {
   if (!api || !id) return null;
-  const fx = apiFixturesOf(api, id).filter(isDone);
+  let fx = apiFixturesOf(api, id).filter(isDone);
+  if (lgName && state.s === 'f') fx = fx.filter(f => f.league && f.league.id === (isEuro(lgName) ? 'uefa.europa' : 'tur.1'));
   if (!fx.length) return null;
   const h = fx.filter(f => f.home.id === id), a = fx.filter(f => f.away.id === id);
   const w = l => l.filter(f => resOf(f, id) === 'G').length;
@@ -536,7 +537,7 @@ async function viewKarsilastir() {
   const api = isLatest() ? await ensureApi(state.s) : null;
   const teams = apiTeams(api);
   const ab = bestMatch('Beşiktaş', teams, t => t.name), ar = bestMatch(R.team, teams, t => t.name);
-  const sa = apiSplits(api, ab && ab.id), sb = apiSplits(api, ar && ar.id);
+  const sa = apiSplits(api, ab && ab.id, T.name), sb = apiSplits(api, ar && ar.id, T.name);
   const xs = teamExtra(api, T.name, B, R);
   if (xs) list.push(...xs.rows.map(r => X2(r[0], x => x === B ? r[1] : r[2], r[3], r[4])));
   if (sa && sb) list.push(X2('İç saha galibiyet', r => r === B ? sa.homeW : sb.homeW), X2('Deplasman galibiyet', r => r === B ? sa.awayW : sb.awayW), ...(!bb ? [X2('Gol yemediği maç', r => r === B ? sa.cs : sb.cs), X2('Gol atamadığı maç', r => r === B ? sa.fts : sb.fts, null, true)] : []));
