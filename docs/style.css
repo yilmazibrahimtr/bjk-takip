@@ -363,3 +363,14 @@ body[data-view=ayarlar] main>h1::after{-webkit-mask-image:url("data:image/svg+xm
 .gtr span{display:block;font-size:11.5px;color:var(--mute)}.gtr b{font:700 18px/1.1 "Barlow Condensed",sans-serif}
 .gtr small{margin-top:1px!important}.gtr .gnowv{color:color-mix(in srgb,var(--acc) 75%,var(--mute))!important}
 .gtr.diff{display:flex;justify-content:space-between;align-items:baseline}
+
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+.rkh{margin:14px 0 8px;font-size:14px;color:var(--mute);font-weight:600}
+.rkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.rk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;box-shadow:var(--shadow)}
+.rk b{font-size:22px;line-height:1.1}
+.rk span{font-size:13px;font-weight:600}
+.rk small{font-size:11.5px;color:var(--mute)}
+.rk.top10{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.rk.top3{background:color-mix(in srgb,var(--acc) 14%,var(--card));border-color:var(--acc)}
+.rk.top3 b{color:var(--acc)}
