@@ -168,7 +168,7 @@
   function spendCharts(F) {
     const now = new Date(); const months = [0, 1, 2].map(k => new Date(now.getFullYear(), now.getMonth() - k, 1));
     const sel = STATE.spendMonth || 0; const m0 = months[sel], m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1);
-    const inM = F.exp.filter(x => x.d >= m0 && x.d < m1);
+    const inM = F.exp.filter(x => x.d >= m0 && x.d < m1 && x['Kategori'] !== 'Para transferi');
     const part = (cur, label) => {
       const rows = inM.filter(x => x['Para birimi'] === cur);
       const by = {}; rows.forEach(x => { const k = x['Kategori'] || 'Diğer'; by[k] = (by[k] || 0) + (+x['Tutar (kart para birimi)'] || 0); });
