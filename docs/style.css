@@ -190,3 +190,12 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .search{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:inherit;font-size:15px;margin-bottom:8px}
 .doc a.fb{color:inherit;text-decoration:none;min-width:0}.doc a.fb b{word-break:break-word}
 .mini{border:1px solid var(--line);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;font-size:12px}
+.notes{columns:2;column-gap:10px}
+.note{display:block;width:100%;break-inside:avoid;margin:0 0 10px;text-align:left;border:1px solid var(--line);background:var(--soft);color:inherit;border-radius:14px;padding:12px;font:inherit;position:relative}
+.note b{display:block;font-size:15px;margin-bottom:4px;padding-right:18px}.note p{margin:0;font-size:13.5px;line-height:1.4;word-break:break-word}
+.note small{display:block;margin-top:8px;font-size:11px;opacity:.65}.pin{position:absolute;top:8px;right:8px;font-size:13px}
+.note.tinted,.noteview.tinted{color:#111;border-color:transparent}
+.noteview{position:relative;border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:16px}.noteview h1{margin:0 0 10px;font-size:22px;padding-right:20px}
+.nbody{font-size:15.5px;line-height:1.55;word-break:break-word}.nbody a{color:inherit;text-decoration:underline}.noteview small{display:block;margin-top:14px;font-size:12px;opacity:.65}
+.noteform .ntitle{width:100%;box-sizing:border-box;font-size:18px;font-weight:700;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:inherit;margin-bottom:8px}
+.noteform textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:inherit;resize:vertical;margin-bottom:6px}

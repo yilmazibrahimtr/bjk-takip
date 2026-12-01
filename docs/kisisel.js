@@ -3,7 +3,7 @@
    Bu dosyada kişisel veri yoktur; veriler yalnızca telefonda, oturum sırasında belleğe alınır. */
 (function () {
   'use strict';
-  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz' };
+  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0' };
   const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -460,6 +460,76 @@
     STATE.docPending = null; STATE.docs = null; toast('Belge yüklendi');
   }
 
+
+  // ---------- NOTLAR ----------
+  const NOTE_COLORS = { 'Yok': '', 'Sarı': '#f6e7a8', 'Yeşil': '#cfe9c8', 'Mavi': '#cfe0f5', 'Pembe': '#f5d0dc', 'Turuncu': '#f8d9b8', 'Gri': '#dddddd' };
+  const nowTr = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  const parseTr = s => { const m = String(s || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/); return m ? new Date(+m[3], m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : new Date(0); };
+  const txt = v => "'" + String(v == null ? '' : v);
+  async function loadNotes(force) {
+    if (STATE.notes && !force) return STATE.notes;
+    const [r] = await read(IDS.notes, ['Notlar!A1:H2000'], 'FORMATTED_VALUE');
+    const N = objs(r);
+    N.items = N.list.filter(o => String(o['Başlık']).trim() || String(o['İçerik']).trim()).map(o => ({ ...o, t: parseTr(o['Güncelleme'] || o['Oluşturma']) }));
+    STATE.notes = N; return N;
+  }
+  const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>');
+  async function viewNotlar() {
+    let N;
+    try { N = await loadNotes(); } catch (e) { return `<h1>Notlar</h1>${errCard(e)}`; }
+    if (STATE.noteEdit) return noteEditor(N);
+    const q = (STATE.noteQ || '').toLocaleLowerCase('tr'), tag = STATE.noteTag || 'Tümü';
+    const tags = ['Tümü', ...[...new Set(N.items.map(o => String(o['Etiket']).trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))];
+    const L = N.items.filter(o => (tag === 'Tümü' || String(o['Etiket']).trim() === tag) && (!q || (o['Başlık'] + ' ' + o['İçerik'] + ' ' + o['Etiket']).toLocaleLowerCase('tr').includes(q)))
+      .sort((a, b) => (b['Sabit'] === 'Evet') - (a['Sabit'] === 'Evet') || b.t - a.t);
+    const card = o => { const c = NOTE_COLORS[o['Renk']] || ''; const body = String(o['İçerik']); return `<button class="note${c ? ' tinted' : ''}" data-p="note-open" data-id="${esc(o['ID'])}" style="${c ? `background:${c}` : ''}">
+      ${o['Sabit'] === 'Evet' ? '<span class="pin">📌</span>' : ''}${o['Başlık'] ? `<b>${esc(o['Başlık'])}</b>` : ''}<p>${esc(body.length > 220 ? body.slice(0, 220) + '…' : body).replace(/\n/g, '<br>')}</p>
+      <small>${esc([o['Etiket'], o['Güncelleme'] || o['Oluşturma']].filter(Boolean).join(' · '))}</small></button>`; };
+    setTimeout(() => { const i = document.getElementById('noteq'); if (i) i.oninput = () => { STATE.noteQ = i.value; clearTimeout(STATE._nq); STATE._nq = setTimeout(() => { rerender(); setTimeout(() => { const j = document.getElementById('noteq'); if (j) { j.focus(); j.setSelectionRange(j.value.length, j.value.length); } }, 30); }, 300); }; }, 30);
+    return `<h1>Notlar</h1>
+      <div class="inline" style="margin-bottom:10px"><button class="btn" data-p="note-new">+ Yeni not</button><button class="btn ghost" data-p="note-refresh">Yenile</button></div>
+      <input class="search" id="noteq" placeholder="Notlarda ara" value="${esc(STATE.noteQ || '')}">
+      ${tags.length > 1 ? `<div class="chips">${tags.map(t => `<button class="chip" data-p="note-tag" data-v="${esc(t)}" aria-pressed="${t === tag}">${esc(t)}</button>`).join('')}</div>` : ''}
+      ${L.length ? `<div class="notes">${L.map(card).join('')}</div>` : `<div class="empty">${N.items.length ? 'Sonuç yok.' : 'Henüz not yok.'}</div>`}
+      <p class="note">Notlar Drive’daki gizli “Notlar” tablosunda durur. Bana sohbette “not al: …” yazarsanız ben de ekleyebilirim.</p>`;
+  }
+  function noteEditor(N) {
+    const id = STATE.noteEdit, o = id === 'new' ? {} : (N.items.find(x => String(x['ID']) === String(id)) || {});
+    const tags = [...new Set(N.items.map(x => String(x['Etiket']).trim()).filter(Boolean))];
+    const view = id !== 'new' && !STATE.noteEditing;
+    if (view) {
+      const c = NOTE_COLORS[o['Renk']] || '';
+      return `<div class="inline" style="margin-bottom:10px"><button class="btn ghost" data-p="note-back">← Notlar</button><button class="btn" data-p="note-editmode">Düzenle</button></div>
+        <article class="noteview${c ? ' tinted' : ''}" style="${c ? `background:${c}` : ''}">${o['Sabit'] === 'Evet' ? '<span class="pin">📌</span>' : ''}<h1>${esc(o['Başlık'] || 'Not')}</h1><div class="nbody">${linkify(o['İçerik'])}</div>
+        <small>${esc([o['Etiket'], 'Oluşturma: ' + (o['Oluşturma'] || '–'), 'Güncelleme: ' + (o['Güncelleme'] || '–')].filter(Boolean).join(' · '))}</small></article>
+        <div class="inline" style="margin-top:12px"><button class="btn ghost" data-p="note-pin">${o['Sabit'] === 'Evet' ? 'Sabitlemeyi kaldır' : '📌 Üste sabitle'}</button><button class="btn ghost" data-p="note-copy">Kopyala</button><button class="btn ghost" data-p="note-del">${STATE.noteDel ? 'Silmek için tekrar dokunun' : 'Sil'}</button></div>`;
+    }
+    return `<form class="card pform noteform" data-form="note">
+      <input name="title" class="ntitle" placeholder="Başlık" value="${esc(o['Başlık'] || '')}">
+      <textarea name="body" rows="12" placeholder="Notunuz…">${esc(o['İçerik'] || '')}</textarea>
+      <div class="sel2">${field('Etiket', `<input name="tag" list="ntags" value="${esc(o['Etiket'] || '')}" placeholder="ör. İş, Ev, Fikir"><datalist id="ntags">${tags.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`)}
+      ${field('Renk', `<select name="color">${Object.keys(NOTE_COLORS).map(k => `<option ${k === (o['Renk'] || 'Yok') ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}</div>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="pin" ${o['Sabit'] === 'Evet' ? 'checked' : ''}> Üste sabitle</label>
+      <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="${id === 'new' ? 'note-back' : 'note-viewmode'}">Vazgeç</button></div></form>`;
+  }
+  async function saveNote(f) {
+    const N = await loadNotes(true), id = STATE.noteEdit;
+    if (!f.title.value.trim() && !f.body.value.trim()) throw new Error('Not boş');
+    const ex = id === 'new' ? null : N.items.find(x => String(x['ID']) === String(id));
+    const row = ex ? ex._row : firstEmpty(N.list, 'ID');
+    const nid = ex ? String(ex['ID']) : String(Date.now()), now = nowTr();
+    const v = { 'ID': txt(nid), 'Başlık': txt(f.title.value.trim()), 'İçerik': txt(f.body.value.replace(/\s+$/, '')), 'Etiket': txt(f.tag.value.trim()), 'Sabit': f.pin.checked ? 'Evet' : 'Hayır', 'Renk': f.color.value, 'Güncelleme': txt(now) };
+    if (!ex) v['Oluşturma'] = txt(now);
+    await write(IDS.notes, cellsFor('Notlar', N.h, row, v));
+    STATE.notes = null; STATE.noteEdit = nid; STATE.noteEditing = false; toast('Not kaydedildi');
+  }
+  async function noteAction(a) {
+    const N = await loadNotes(), o = N.items.find(x => String(x['ID']) === String(STATE.noteEdit)); if (!o) return;
+    if (a === 'pin') { await write(IDS.notes, cellsFor('Notlar', N.h, o._row, { 'Sabit': o['Sabit'] === 'Evet' ? 'Hayır' : 'Evet' })); STATE.notes = null; }
+    if (a === 'del') { await write(IDS.notes, cellsFor('Notlar', N.h, o._row, Object.fromEntries(N.h.map(k => [k, ''])))); STATE.notes = null; STATE.noteEdit = null; toast('Not silindi'); }
+    rerender();
+  }
+
   // ---------- olaylar ----------
   const rerender = () => window.bjkRender && window.bjkRender();
   document.addEventListener('click', e => {
@@ -469,6 +539,16 @@
     else if (a === 'refresh-fin') { STATE.fin = null; rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
+    else if (a === 'note-new') { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); }
+    else if (a === 'note-open') { STATE.noteEdit = t.dataset.id; STATE.noteEditing = false; STATE.noteDel = false; rerender(); window.scrollTo(0, 0); }
+    else if (a === 'note-back') { STATE.noteEdit = null; STATE.noteEditing = false; rerender(); }
+    else if (a === 'note-editmode') { STATE.noteEditing = true; rerender(); }
+    else if (a === 'note-viewmode') { STATE.noteEditing = false; rerender(); }
+    else if (a === 'note-refresh') { STATE.notes = null; rerender(); }
+    else if (a === 'note-tag') { STATE.noteTag = t.dataset.v; rerender(); }
+    else if (a === 'note-pin') { noteAction('pin').catch(err => toast(err.message)); }
+    else if (a === 'note-copy') { const o = (STATE.notes && STATE.notes.items || []).find(x => String(x['ID']) === String(STATE.noteEdit)); if (o && navigator.clipboard) navigator.clipboard.writeText((o['Başlık'] ? o['Başlık'] + '\n\n' : '') + o['İçerik']).then(() => toast('Kopyalandı'), () => toast('Kopyalanamadı')); }
+    else if (a === 'note-del') { if (!STATE.noteDel) { STATE.noteDel = true; t.textContent = 'Silmek için tekrar dokunun'; setTimeout(() => { STATE.noteDel = false; t.textContent = 'Sil'; }, 4000); return; } STATE.noteDel = false; noteAction('del').catch(err => toast(err.message)); }
     else if (a === 'vault') { window.Android.openVault(); }
     else if (a === 'doc-add') { window.Android.pickDocument(); }
     else if (a === 'doc-cancel') { STATE.docPending = null; rerender(); }
@@ -516,6 +596,7 @@
       else if (f.dataset.form === 'fuel') await saveFuel(f);
       else if (f.dataset.form === 'cexp') await saveCexp(f);
       else if (f.dataset.form === 'doc') await saveDoc(f);
+      else if (f.dataset.form === 'note') await saveNote(f);
       rerender();
     } catch (err) { toast('Kaydedilemedi: ' + (err.message || err)); if (btn) { btn.disabled = false; btn.textContent = 'Kaydet'; } }
     finally { STATE.busy = false; }
@@ -540,5 +621,5 @@
     <div class="inline" style="margin-top:12px"><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
   }
 
-  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa };
+  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar };
 })();
