@@ -765,7 +765,7 @@ window.bjkRender = () => render();
 
 // ---------- olaylar ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-go],[data-sport],[data-tab],[data-chip],[data-refresh],[data-player],#gear');
+  const t = e.target.closest('[data-go],button[data-sport],[data-tab],[data-chip],[data-refresh],[data-player],#gear');
   if (!t) return;
   if (t.id === 'gear') return go('ayarlar');
   if (t.dataset.go) return go(t.dataset.go);
