@@ -27,7 +27,8 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private val RC_AUTH = 4711
     private val RC_PHOTO = 4712
-    private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"))
+    private val RC_DOC = 4713
+    private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
 
     /** Web sayfasının çağırdığı köprü: window.Android */
     inner class Bridge {
@@ -96,6 +97,17 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun deleteCarPhoto(id: String) { if (id.matches(Regex("\\d+\\.jpg"))) java.io.File(photoDir(), id).delete() }
+
+        @JavascriptInterface
+        fun openVault() { runOnUiThread { startActivity(Intent(this@MainActivity, VaultActivity::class.java)) } }
+
+        @JavascriptInterface
+        fun pickDocument() {
+            runOnUiThread {
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                try { startActivityForResult(i, RC_DOC) } catch (_: Exception) { }
+            }
+        }
 
         @JavascriptInterface
         fun deleteTrips() { try { java.io.File(filesDir, "trips.json").delete() } catch (_: Exception) { } }
@@ -174,9 +186,29 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun sendDoc(u: Uri) {
+        Thread {
+            try {
+                var name = "belge"; var size = -1L
+                contentResolver.query(u, null, null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        val ni = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME); if (ni >= 0) name = c.getString(ni) ?: name
+                        val si = c.getColumnIndex(android.provider.OpenableColumns.SIZE); if (si >= 0) size = c.getLong(si)
+                    }
+                }
+                if (size > 25L * 1024 * 1024) { runOnUiThread { web.evaluateJavascript("window.bjkDocError && window.bjkDocError('Dosya 25 MB\\'tan büyük')", null) }; return@Thread }
+                val mime = contentResolver.getType(u) ?: "application/octet-stream"
+                val b = contentResolver.openInputStream(u)?.use { it.readBytes() } ?: return@Thread
+                val b64 = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
+                runOnUiThread { web.evaluateJavascript("window.bjkDocPicked && window.bjkDocPicked(" + JSONObject.quote(name) + "," + JSONObject.quote(mime) + "," + JSONObject.quote(b64) + ")", null) }
+            } catch (e: Exception) { runOnUiThread { web.evaluateJavascript("window.bjkDocError && window.bjkDocError('Dosya okunamadı')", null) } }
+        }.start()
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == RC_PHOTO) { if (resultCode == RESULT_OK) savePhotos(data); return }
+        if (requestCode == RC_DOC) { if (resultCode == RESULT_OK) data?.data?.let { sendDoc(it) }; return }
         if (requestCode != RC_AUTH) return
         try {
             val res = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)

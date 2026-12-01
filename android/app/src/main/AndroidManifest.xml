@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
         android:allowBackup="true"
@@ -63,6 +64,7 @@
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
+        <activity android:name=".VaultActivity" android:exported="false" android:theme="@style/AppTheme" android:label="Kasa" android:windowSoftInputMode="adjustResize" />
         <service android:name=".TripService" android:exported="false" android:foregroundServiceType="location" />
     </application>
 </manifest>

@@ -3,7 +3,7 @@
    Bu dosyada kişisel veri yoktur; veriler yalnızca telefonda, oturum sırasında belleğe alınır. */
 (function () {
   'use strict';
-  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc' };
+  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz' };
   const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -402,6 +402,64 @@
     STATE.car = null; STATE.form = null; toast('Gider kaydedildi');
   }
 
+
+  // ---------- KASA: şifre kasası (yerel, Android) + belgeler (Drive, gizli klasör) ----------
+  const DOC_KATS = ['Kimlik / pasaport', 'Diplomatik / resmi', 'Sağlık', 'Banka / finans', 'Araç', 'Ev / kira', 'Sözleşme', 'Eğitim / iş', 'Diğer'];
+  const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+  async function loadDocs(force) {
+    if (STATE.docs && !force) return STATE.docs;
+    const q = encodeURIComponent(`'${IDS.docs}' in parents and trashed=false`);
+    const j = await gapi(`${DRIVE}?q=${q}&pageSize=300&orderBy=modifiedTime desc&fields=files(id,name,mimeType,size,modifiedTime,webViewLink,appProperties)`);
+    STATE.docs = j.files || []; return STATE.docs;
+  }
+  const docIcon = m => /pdf/.test(m) ? '📄' : /image/.test(m) ? '🖼️' : /sheet|excel/.test(m) ? '📊' : /word|document/.test(m) ? '📝' : /zip|compressed/.test(m) ? '🗜️' : '📎';
+  const kb = n => !n ? '' : n > 1048576 ? fmt(n / 1048576, 1) + ' MB' : fmt(n / 1024) + ' KB';
+  async function viewKasa() {
+    const hasVault = inApp() && window.Android.openVault;
+    let html = `<h1>Kasa</h1>
+    <div class="card vaultcard"><div><b>🔒 Şifre kasası</b><small>Kartlar, uygulama ve sosyal medya hesapları. Ana şifre ya da parmak iziyle açılır; yalnızca bu telefonda, şifreli durur.</small></div>
+    ${hasVault ? '<button class="btn" data-p="vault">Kasayı aç</button>' : `<p class="small mute">${inApp() ? 'Kasa için uygulamanın yeni sürümünü kurun.' : 'Kasa yalnızca Android uygulamasında açılır.'}</p>`}</div>
+    <h2>Belgeler</h2>`;
+    let D;
+    try { D = await loadDocs(); } catch (e) { return html + errCard(e); }
+    const kat = STATE.docKat || 'Tümü', q = (STATE.docQ || '').toLocaleLowerCase('tr');
+    const katOf = f => (f.appProperties && f.appProperties.kat) || 'Diğer';
+    const used = ['Tümü', ...DOC_KATS.filter(k => D.some(f => katOf(f) === k))];
+    const L = D.filter(f => (kat === 'Tümü' || katOf(f) === kat) && (!q || f.name.toLocaleLowerCase('tr').includes(q)));
+    html += `<div class="inline" style="margin-bottom:10px">${inApp() && window.Android.pickDocument ? '<button class="btn" data-p="doc-add">+ Belge yükle</button>' : ''}<button class="btn ghost" data-p="doc-refresh">Yenile</button></div>
+    ${STATE.docPending ? docForm() : ''}
+    <input class="search" id="docq" placeholder="Belge ara" value="${esc(STATE.docQ || '')}">
+    <div class="chips">${used.map(k => `<button class="chip" data-p="dockat" data-v="${esc(k)}" aria-pressed="${k === kat}">${esc(k)}</button>`).join('')}</div>
+    ${L.length ? `<div class="list">${L.map(f => `<div class="fcard noimg doc"><a class="fb" href="${esc(f.webViewLink)}" target="_blank" rel="noopener"><b>${docIcon(f.mimeType)} ${esc(f.name)}</b><small>${esc([katOf(f), new Date(f.modifiedTime).toLocaleDateString('tr-TR'), kb(+f.size)].filter(Boolean).join(' · '))}</small></a>
+      <div class="fv"><button class="mini" data-p="doc-del" data-id="${esc(f.id)}" data-n="${esc(f.name)}">${STATE.docDel === f.id ? 'Emin misiniz?' : 'Sil'}</button></div></div>`).join('')}</div>`
+      : `<div class="empty">${D.length ? 'Sonuç yok.' : 'Henüz belge yok. “+ Belge yükle” ile telefonunuzdan ekleyin ya da bilgisayardan Drive’daki Kişisel › Belgeler klasörüne atın.'}</div>`}
+    <p class="note">Belgeler Google Drive’daki gizli “Kişisel › Belgeler” klasöründe durur; yalnızca siz erişebilirsiniz. Silinen belge Drive çöp kutusuna gider, 30 gün içinde geri alınabilir.</p>`;
+    setTimeout(() => { const i = document.getElementById('docq'); if (i) i.oninput = () => { STATE.docQ = i.value; clearTimeout(STATE._dq); STATE._dq = setTimeout(() => { rerender(); setTimeout(() => { const j = document.getElementById('docq'); if (j) { j.focus(); j.setSelectionRange(j.value.length, j.value.length); } }, 30); }, 350); }; }, 30);
+    return html;
+  }
+  function docForm() {
+    const p = STATE.docPending, base = p.name.replace(/\.[^.]+$/, ''), ext = (p.name.match(/\.[^.]+$/) || [''])[0];
+    return `<form class="card pform" data-form="doc">
+      <p class="small" style="margin:0 0 6px">${docIcon(p.mime)} ${esc(p.name)} · ${kb(Math.round(p.b64.length * 0.75))}</p>
+      ${field('Belge adı', `<input name="name" value="${esc(base)}" required><input type="hidden" name="ext" value="${esc(ext)}">`)}
+      ${field('Kategori', `<select name="kat">${DOC_KATS.map(k => `<option>${esc(k)}</option>`).join('')}</select>`)}
+      <div class="inline"><button class="btn" type="submit">Yükle</button><button class="btn ghost" type="button" data-p="doc-cancel">Vazgeç</button></div></form>`;
+  }
+  window.bjkDocPicked = (name, mime, b64) => { STATE.docPending = { name, mime, b64 }; rerender(); };
+  window.bjkDocError = m => toast(m);
+  async function saveDoc(f) {
+    const p = STATE.docPending; if (!p) return;
+    const t = await getToken();
+    const bin = atob(p.b64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const meta = { name: f.name.value.trim() + f.ext.value, parents: [IDS.docs], appProperties: { kat: f.kat.value } };
+    const body = new FormData();
+    body.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+    body.append('file', new Blob([bytes], { type: p.mime }));
+    const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + t }, body });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.error && j.error.message) || 'Yükleme hatası ' + r.status); }
+    STATE.docPending = null; STATE.docs = null; toast('Belge yüklendi');
+  }
+
   // ---------- olaylar ----------
   const rerender = () => window.bjkRender && window.bjkRender();
   document.addEventListener('click', e => {
@@ -411,6 +469,16 @@
     else if (a === 'refresh-fin') { STATE.fin = null; rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
+    else if (a === 'vault') { window.Android.openVault(); }
+    else if (a === 'doc-add') { window.Android.pickDocument(); }
+    else if (a === 'doc-cancel') { STATE.docPending = null; rerender(); }
+    else if (a === 'doc-refresh') { STATE.docs = null; rerender(); }
+    else if (a === 'dockat') { STATE.docKat = t.dataset.v; rerender(); }
+    else if (a === 'doc-del') {
+      if (STATE.docDel !== t.dataset.id) { STATE.docDel = t.dataset.id; t.textContent = 'Emin misiniz?'; setTimeout(() => { if (STATE.docDel === t.dataset.id) { STATE.docDel = null; t.textContent = 'Sil'; } }, 4000); return; }
+      STATE.docDel = null;
+      gapi(`${DRIVE}/${t.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ trashed: true }) }).then(() => { STATE.docs = null; toast('Çöp kutusuna taşındı'); rerender(); }).catch(err => toast(err.message));
+    }
     else if (a === 'carphoto-add') { window.Android.pickCarPhotos(); }
     else if (a === 'carphoto-del') {
       const g = document.getElementById('cgal'); if (!g) return;
@@ -447,6 +515,7 @@
       else if (f.dataset.form === 'bal') await saveBal(f);
       else if (f.dataset.form === 'fuel') await saveFuel(f);
       else if (f.dataset.form === 'cexp') await saveCexp(f);
+      else if (f.dataset.form === 'doc') await saveDoc(f);
       rerender();
     } catch (err) { toast('Kaydedilemedi: ' + (err.message || err)); if (btn) { btn.disabled = false; btn.textContent = 'Kaydet'; } }
     finally { STATE.busy = false; }
@@ -471,5 +540,5 @@
     <div class="inline" style="margin-top:12px"><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
   }
 
-  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac };
+  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa };
 })();
