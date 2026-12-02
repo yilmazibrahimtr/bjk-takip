@@ -5,5 +5,12 @@
     "1NdLLpQEHJs4y9fZV6hY6sMA4Ek8rf5k6",
     "1-j5EO32QVSvcOB8VqUMYeiufDDQ-lSHg"
   ],
-  "not": "Masaüstündeki klasörlerin Google Drive yedek kopyaları (Bilgisayarlar)"
+  "not": "Masaüstündeki klasörlerin Google Drive yedek kopyaları (Bilgisayarlar)",
+  "leagues": {
+    "sl": "1dagMD6aMVSMqIIPWWY4LB-sAwP9OmvMl",
+    "uel": "1VgsdMxBMy8EgcnyV-zpf3zwCgI3u-Tae",
+    "el": "",
+    "bsl": ""
+  },
+  "leaguesNot": "Lig istatistik dosyaları: sl=Süper Lig, uel=Avrupa Ligi, el=EuroLeague, bsl=Basketbol Süper Ligi (Drive dosya kimliği, bağlantıya sahip herkes okuyabilir)"
 }

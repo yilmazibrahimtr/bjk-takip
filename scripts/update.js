@@ -271,6 +271,28 @@ function apiLogos(sport, apiData, logos) {
   if (API_KEY) fs.writeFileSync(path.join(OUT, 'api-meta.json'), JSON.stringify(meta));
   log('API çağrısı:', apiCalls);
 
+  // Lig istatistik dosyaları (Süper Lig, Avrupa Ligi, EuroLeague, BSL) — kullanıcının Excel'leri
+  const LG = require('./leagues.js');
+  const LSRC = SOURCES.leagues || {};
+  for (const [file, keys] of [['lig-futbol.json', ['sl', 'uel']], ['lig-basketbol.json', ['el', 'bsl']]]) {
+    const prev = readJSON(file) || {};
+    const outL = { ...prev };
+    for (const k of keys) {
+      const id = LSRC[k]; if (!id) continue;
+      try {
+        const { buf, modified } = await download(id);
+        if (prev[k] && prev[k].modified && modified && modified < prev[k].modified) { log('Lig dosyası eski kopya, atlandı:', k); continue; }
+        const d = await LG.parseLeague(buf, JSZip);
+        const ok = d.kind === 'futbol' ? d.teams.length > 0 : d.players.length > 0;
+        if (!ok) { log('Lig dosyası boş okundu, önceki veri korunuyor:', k); continue; }
+        d.modified = modified || new Date().toISOString();
+        outL[k] = d;
+        log('Lig dosyası okundu:', k, d.title || '', d.note || '');
+      } catch (e) { log('Lig dosyası okunamadı:', k, e.message); }
+    }
+    writeIfChanged(file, outL);
+  }
+
   const logoMap = sp => {
     const m = {};
     if (current[sp]) Object.assign(m, current[sp].logos || {});

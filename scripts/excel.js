@@ -535,6 +535,6 @@
     throw new Error('Bu dosya tanınmadı. Futbol ya da basketbol Excel dosyanızı seçin.');
   }
 
-  G.BJKExcel = { parseExcel, serialToISO, normName, seasonOf };
+  G.BJKExcel = { parseExcel, serialToISO, normName, seasonOf, openWorkbook };
   if (typeof module !== 'undefined') module.exports = G.BJKExcel;
 })(typeof window !== 'undefined' ? window : globalThis);
