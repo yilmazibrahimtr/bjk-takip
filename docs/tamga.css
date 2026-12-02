@@ -1,0 +1,17 @@
+/* TAMGA development branding: isolated from the existing sports UI. */
+:root { --tamga-silver:#aeb4bb; --tamga-obsidian:#090b0e; }
+.tamga-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 42%,#1a2027 0%,#090b0e 58%,#050608 100%);color:#e1e3e6;opacity:1;transition:opacity .55s ease,visibility .55s ease}
+.tamga-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.tamga-splash-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(86vw,380px);text-align:center}
+.tamga-symbol{width:min(45vw,172px);height:auto;overflow:visible;filter:drop-shadow(0 12px 19px #0008)}
+.tamga-symbol .tamga-stroke{fill:none;stroke:url(#tamga-metal);stroke-width:11;stroke-linecap:square;stroke-linejoin:miter;stroke-dasharray:310;stroke-dashoffset:310;animation:tamga-draw 1.3s cubic-bezier(.2,.7,.2,1) forwards}
+.tamga-symbol .tamga-stroke:nth-of-type(2){animation-delay:.25s}
+.tamga-symbol .tamga-moon{opacity:0;transform-origin:50% 50%;animation:tamga-appear .75s 1.05s forwards}
+.tamga-wordmark{margin:26px 0 0;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:clamp(42px,12vw,68px);letter-spacing:.17em;padding-left:.17em;color:#c1c6cc;opacity:0;animation:tamga-rise .7s 1.3s forwards}
+.tamga-tagline{margin:10px 0 0;color:#9da4ad;font-size:clamp(11px,3vw,14px);font-style:italic;letter-spacing:.035em;opacity:0;animation:tamga-rise .7s 1.75s forwards}
+.tamga-skip{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:24px;background:transparent;border:1px solid #717982;color:#cbd0d5;border-radius:20px;padding:8px 16px;font:inherit;font-size:12px;cursor:pointer}
+.tamga-brand-mark{width:32px;height:32px;display:inline-block;vertical-align:middle}
+@keyframes tamga-draw{to{stroke-dashoffset:0}}
+@keyframes tamga-appear{from{opacity:0;transform:scale(.75)}to{opacity:1;transform:scale(1)}}
+@keyframes tamga-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.tamga-symbol .tamga-stroke{animation:none;stroke-dashoffset:0}.tamga-symbol .tamga-moon,.tamga-wordmark,.tamga-tagline{animation:none;opacity:1}.tamga-splash{transition:none}}
