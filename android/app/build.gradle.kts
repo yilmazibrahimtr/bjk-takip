@@ -15,23 +15,8 @@ android {
         versionName = "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
-    signingConfigs {
-        create("kisisel") {
-            storeFile = rootProject.file("bjk.keystore")
-            storePassword = "bjktakip"
-            keyAlias = "bjk"
-            keyPassword = "bjktakip"
-        }
-    }
-
     buildTypes {
-        getByName("release") {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("kisisel")
-        }
-        getByName("debug") {
-            signingConfig = signingConfigs.getByName("kisisel")
-        }
+        getByName("release") { isMinifyEnabled = false }
     }
 
     compileOptions {
