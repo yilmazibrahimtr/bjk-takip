@@ -715,7 +715,8 @@ async function playerRanks() {
   }
   return out ? `<h2>Ligde sırası</h2>${out}<p class="note">En iyi olduğu istatistikler önce. ${state.s === 'f' ? 'Lig dosyanızdaki ilk 10 listeleri (SofaScore) ve ESPN' : 'Lig dosyalarınız (EuroLeague, BSL)'} verileri; tüm sıralamalar Kıyasla › Ligde sıralama ekranında.</p>` : '';
 }
-function leaderTitle(k) { const t = String(k || '').toLocaleLowerCase('tr'); return t.charAt(0).toLocaleUpperCase('tr') + t.slice(1).replace(/\bxg\b/g, 'xG').replace(/\bxa\b/g, 'xA').replace(/\bxgot\b/g, 'xGOT').replace(/km\/s/g, 'km/sa'); }
+const LEADER_T = { 'GOL': 'Gol', 'ASIST': 'Asist', 'GOL + ASIST': 'Gol + asist', 'REYTING': 'Reyting', 'XG (BEKLENEN GOL)': 'xG (beklenen gol)', 'XA (BEKLENEN ASIST)': 'xA (beklenen asist)', 'ŞUT': 'Şut', 'İSABETLI ŞUT': 'İsabetli şut', 'YARATILAN NET FIRSAT': 'Yaratılan net fırsat', 'KILIT PAS': 'Kilit pas', 'İSABETLI PAS': 'İsabetli pas', 'BAŞARILI ÇALIM': 'Başarılı çalım', 'TOP KAPMA': 'Top kapma', 'PAS ARASI': 'Pas arası', 'UZAKLAŞTIRMA': 'Uzaklaştırma', 'KURTARIŞ (KALECI)': 'Kurtarış (kaleci)', 'GOL YEMEDEN (KALECI)': 'Gol yemeden (kaleci)', 'KURTARILAN GOL (KALECI, XGOT FARKI)': 'Kurtarılan gol (kaleci, xGOT farkı)', 'GOL SIKLIĞI (DAKIKA/GOL)': 'Gol sıklığı (dakika/gol)', 'KAÇIRILAN NET FIRSAT': 'Kaçırılan net fırsat', 'SARI KART': 'Sarı kart', 'KOŞU (KM / 90 DK)': 'Koşu (km / 90 dk)', 'SPRINT (90 DK BAŞINA)': 'Sprint (90 dk başına)', 'EN YÜKSEK HIZ (KM/S)': 'En yüksek hız (km/sa)' };
+function leaderTitle(k) { k = String(k || '').trim(); if (LEADER_T[k]) return LEADER_T[k]; const t = k.toLocaleLowerCase('tr'); return t.charAt(0).toLocaleUpperCase('tr') + t.slice(1); }
 function leaderVal(v) { return typeof v === 'number' ? (Number.isInteger(v) ? n0(v) : n1(v, v < 10 ? 2 : 1)) : String(v == null ? '' : v); }
 function rankSelect(STS, cur, LD) {
   const o = (v, l) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
