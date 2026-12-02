@@ -1,3 +1,43 @@
-{"name":"Kafkas Kartalı","short_name":"Kafkas Kartalı","start_url":"./","scope":"./","display":"standalone","background_color":"#0b0b0b","theme_color":"#0b0b0b","lang":"tr",
-"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}],
-"shortcuts":[{"name":"Fikstür","url":"./#f-fikstur"},{"name":"Puan durumu","url":"./#f-puan"},{"name":"Basketbol","url":"./#b-maclar"}]}
+{
+  "name": "TAMGA",
+  "short_name": "TAMGA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0b0b",
+  "theme_color": "#0b0b0b",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Fikstür",
+      "url": "./#f-fikstur"
+    },
+    {
+      "name": "Puan durumu",
+      "url": "./#f-puan"
+    },
+    {
+      "name": "Basketbol",
+      "url": "./#b-maclar"
+    }
+  ],
+  "description": "OTAĞ: kişisel yaşam ve spor takip merkezi"
+}
