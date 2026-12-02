@@ -93,10 +93,42 @@ async function basketball(wb) {
   return out;
 }
 
+// Takım künyeleri: "Kulüp Bilgileri" + "Kadro ve Teknik Heyet" (her iki spor için aynı biçim)
+async function clubsAndRosters(wb, out) {
+  const K = await wb.sheet('Kulüp Bilgileri');
+  const kh = K ? findHeader(K, ['Takım', 'Şehir']) : -1;
+  if (kh >= 0) {
+    const h = K[kh].map(S), ix = k => h.findIndex(x => x.replace(/[¹²³]/g, '') === k);
+    const g = (row, k) => { const i = ix(k); return i < 0 ? '' : S(row[i]); };
+    out.clubs = [];
+    for (let r = kh + 1; r < K.length; r++) {
+      const row = K[r]; if (!row || !S(row[0])) continue;
+      out.clubs.push({ team: S(row[0]), full: g(row, 'Tam ad / kulüp adı'), city: g(row, 'Şehir'), league: g(row, 'Ulusal / bölgesel lig'), founded: g(row, 'Kuruluş'), venue: g(row, 'Stadyum / salon'), history: g(row, 'Tarihçe'), honours: g(row, 'Öne çıkan başarılar'), coach: g(row, 'Teknik sorumlu') });
+    }
+  }
+  const R = await wb.sheet('Kadro ve Teknik Heyet');
+  const rh = R ? findHeader(R, ['Takım', 'Grup', 'Ad soyad']) : -1;
+  if (rh >= 0) {
+    const h = R[rh].map(S), ix = k => h.indexOf(k);
+    out.roster = [];
+    for (let r = rh + 1; r < R.length; r++) {
+      const row = R[r]; if (!row || !S(row[ix('Takım')]) || !S(row[ix('Ad soyad')])) continue;
+      const o = { team: S(row[ix('Takım')]), name: S(row[ix('Ad soyad')]), role: S(row[ix('Görev / pozisyon')]), staff: /teknik|idari/i.test(S(row[ix('Grup')])) ? 1 : 0 };
+      const c = S(row[ix('Ülke')]); if (c) o.c = c;
+      const no = N(row[ix('Forma no')]); if (no != null) o.no = no;
+      const age = N(row[ix('Yaş')]); if (age != null) o.age = age;
+      const hh = N(row[ix('Boy (cm)')]); if (hh != null) o.h = hh;
+      out.roster.push(o);
+    }
+  }
+}
+
 async function parseLeague(buf, JSZip) {
   const wb = await X.openWorkbook(buf, JSZip);
-  if (wb.names.includes('MAÇ VERİSİ')) return football(wb);
-  if (wb.names.includes('Oyuncu Maç Verisi')) return basketball(wb);
+  let out = null;
+  if (wb.names.includes('MAÇ VERİSİ')) out = await football(wb);
+  else if (wb.names.includes('Oyuncu Maç Verisi')) out = await basketball(wb);
+  if (out) { await clubsAndRosters(wb, out); return out; }
   throw new Error('Tanınmayan lig dosyası: ' + wb.names.slice(0, 5).join(', '));
 }
 module.exports = { parseLeague };
