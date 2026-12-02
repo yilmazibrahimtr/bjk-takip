@@ -87,9 +87,9 @@ function go(hash) { if (location.hash === '#' + hash) route(); else location.has
 function route() {
   const h = location.hash.slice(1);
   const m = /^([fb])-([a-z]+)(?:-(.+))?$/.exec(h);
-  if (h === 'ayarlar' || h === 'ajanda' || h === 'finans' || h === 'gundem' || h === 'arac' || h === 'kasa' || h === 'notlar') { state.view = h; state.arg = null; }
+  if (h === 'otag' || h === 'ayarlar' || h === 'ajanda' || h === 'finans' || h === 'gundem' || h === 'arac' || h === 'kasa' || h === 'notlar') { state.view = h; state.arg = null; }
   else if (m) { state.s = m[1]; state.view = m[2]; state.arg = m[3] || null; }
-  else { state.view = 'maclar'; state.arg = null; }
+  else { state.view = 'otag'; state.arg = null; }
   try { localStorage.setItem('bjk:sport', state.s); } catch (e) { }
   render();
 }
@@ -116,12 +116,12 @@ const SEG_ICONS = {
 const TABS = [['maclar', 'Maçlar'], ['puan', 'Puan'], ['fikstur', 'Fikstür'], ['kadro', 'Kadro'], ['karsilastir', 'Kıyasla']];
 const PARENT = { mac: 'maclar', oyuncu: 'kadro', rakip: 'puan' };
 
-const PERSONAL = new Set(['ajanda', 'finans', 'gundem', 'arac', 'notlar', 'kasa', 'ayarlar']);
+const PERSONAL = new Set(['otag', 'ajanda', 'finans', 'gundem', 'arac', 'notlar', 'kasa', 'ayarlar']);
 function shell() {
   const cur = PARENT[state.view] || state.view;
   const personal = PERSONAL.has(state.view);
   const segIc = k => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[k]}</svg>`;
-  $('#seg').innerHTML = [['f', 'Futbol'], ['b', 'Basket']].map(([k, l]) => `<button type="button" data-sport="${k}" aria-pressed="${state.s === k && !personal}">${segIc(k)}<span>${l}</span></button>`).join('')
+  $('#seg').innerHTML = '<button type="button" data-go="otag" aria-pressed="'+(state.view === 'otag')+'"><span>⌂</span><span>OTAĞ</span></button>' + [['f', 'Futbol'], ['b', 'Basket']].map(([k, l]) => `<button type="button" data-sport="${k}" aria-pressed="${state.s === k && !personal}">${segIc(k)}<span>${l}</span></button>`).join('')
     + '<i class="segsep" aria-hidden="true"></i>'
     + [['ajanda', 'Ajanda'], ['finans', 'Finans'], ['gundem', 'Gündem'], ['arac', 'Araç'], ['notlar', 'Notlar'], ['kasa', 'Kasa']].map(([k, l]) => `<button type="button" data-go="${k}" aria-pressed="${state.view === k}">${segIc(k)}<span>${l}</span></button>`).join('');
   document.body.dataset.view = state.view; document.body.dataset.sport = personal ? '' : state.s;
@@ -839,6 +839,7 @@ function viewAyarlar() {
 }
 
 const VIEWS = {
+  otag: () => window.TAMGA && window.TAMGA.otag ? window.TAMGA.otag() : '<div class="empty">OTAĞ yükleniyor…</div>',
   maclar: () => state.s === 'f' ? viewMaclarF() : viewMaclarB(),
   mac: () => state.s === 'f' ? viewMacF() : viewMacB(),
   kadro: () => state.s === 'f' ? viewKadroF() : viewKadroB(),
@@ -886,6 +887,6 @@ document.addEventListener('change', e => {
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 // Android uygulaması geri tuşu için
-window.bjkBack = () => { if (state.view !== 'maclar' || location.hash.length > 1) { history.back(); return true; } return false; };
+window.bjkBack = () => { if (state.view !== 'otag') { go('otag'); return true; } return false; };
 route();
 }
