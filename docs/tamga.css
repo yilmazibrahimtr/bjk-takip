@@ -15,3 +15,10 @@
 @keyframes tamga-appear{from{opacity:0;transform:scale(.75)}to{opacity:1;transform:scale(1)}}
 @keyframes tamga-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.tamga-symbol .tamga-stroke{animation:none;stroke-dashoffset:0}.tamga-symbol .tamga-moon,.tamga-wordmark,.tamga-tagline{animation:none;opacity:1}.tamga-splash{transition:none}}
+
+/* B4 artwork replaces the provisional vector once uploaded to docs/img. */
+.tamga-symbol:has(.tamga-b4-splash){width:min(86vw,360px)}
+.tamga-b4-splash{display:block;width:100%;height:auto;object-fit:contain}
+.tamga-symbol:has(.tamga-b4-splash) svg{display:none}
+.tamga-symbol:has(.tamga-b4-splash)~.tamga-wordmark,
+.tamga-symbol:has(.tamga-b4-splash)~.tamga-tagline{display:none}
