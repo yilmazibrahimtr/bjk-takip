@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Kafkas Kartalı</string>
-    <string name="widget_name">Kafkas Kartalı özeti</string>
+    <string name="app_name">TAMGA</string>
+    <string name="widget_name">TAMGA özeti</string>
     <string name="widget_desc">Puan durumu, sıradaki maçlar ve takım liderleri</string>
-    <string name="widget_fixture_name">Kafkas Kartalı · Fikstür</string>
+    <string name="widget_fixture_name">TAMGA · Fikstür</string>
     <string name="widget_fixture_desc">Son sonuçlar ve sıradaki maçlar</string>
-    <string name="widget_table_name">Kafkas Kartalı · Puan durumu</string>
+    <string name="widget_table_name">TAMGA · Puan durumu</string>
     <string name="widget_table_desc">Seçtiğiniz ligin puan tablosu</string>
-    <string name="widget_leaders_name">Kafkas Kartalı · Sezonun enleri</string>
+    <string name="widget_leaders_name">TAMGA · Sezonun enleri</string>
     <string name="widget_leaders_desc">Gol, asist, sayı, ribaund ve diğer liderler</string>
 </resources>
