@@ -87,3 +87,12 @@
 @media (max-width: 660px) {
   .seyir-date-range { grid-template-columns: 1fr; }
 }
+
+.seyir-people-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; min-width: 0; }
+.seyir-people-fields p { grid-column: 1 / -1; margin: 0; }
+.seyir-people-fields label { display: grid; align-content: start; gap: 7px; font-size: 13px; font-weight: 600; }
+.seyir-people-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.seyir-people-list li { color: #e7edf3; background: #34404b; border-radius: 12px; font-size: .875rem; padding: 5px 9px; overflow-wrap: anywhere; max-width: 100%; }
+@media (max-width: 520px) {
+  .seyir-people-fields { grid-template-columns: 1fr; }
+}

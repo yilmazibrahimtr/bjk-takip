@@ -112,10 +112,17 @@
 
   function merge(archive) {
     return transact([TRIPS, PHOTOS], 'readwrite', async (trips, photos) => {
-      const result = { trips: 0, photos: 0, kept: 0, skippedPhotos: 0 };
+      const result = { trips: 0, photos: 0, kept: 0, skippedPhotos: 0, peopleAdded: 0 };
       for (const trip of archive.trips) {
-        if (await request(trips.getKey(trip.id))) result.kept++;
-        else {
+        const existing = await request(trips.get(trip.id));
+        if (existing) {
+          result.kept++;
+          const merged = root.TAMGA.seyirArchive.mergePeople(existing, trip);
+          if (merged.added) {
+            await request(trips.put(merged.trip));
+            result.peopleAdded += merged.added;
+          }
+        } else {
           await request(trips.add(trip));
           result.trips++;
         }

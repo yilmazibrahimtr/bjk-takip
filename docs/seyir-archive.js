@@ -11,6 +11,7 @@
   const MAX_LEGACY = 64 * MIB;
   const MAX_PHOTO = 15 * MIB;
   const PURPOSES = ['gorev', 'turistik', 'festival', 'diger'];
+  const PEOPLE_FIELDS = ['companions', 'visitedPeople'];
   const dates = root.TAMGA.seyirDates;
   const IMAGES = {
     jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
@@ -33,6 +34,39 @@
     return value;
   }
 
+  function peopleList(names) {
+    if (!Array.isArray(names)) throw invalid();
+    const seen = new Set();
+    const people = [];
+    for (const name of names) {
+      if (typeof name !== 'string' || /[\r\n]/.test(name)) throw invalid();
+      const display = name.trim();
+      if (!display) continue;
+      const key = display.normalize('NFC').toLocaleLowerCase('tr-TR');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      people.push(display);
+    }
+    return people;
+  }
+
+  const parsePeople = text => peopleList(text.split(/\r\n?|\n/));
+
+  function mergePeople(existing, incoming) {
+    const trip = { ...existing };
+    let added = 0;
+    for (const field of PEOPLE_FIELDS) {
+      if (!incoming[field]?.length) continue;
+      const previous = existing[field] || [];
+      const people = peopleList([...previous, ...incoming[field]]);
+      if (people.length > previous.length) {
+        trip[field] = people;
+        added += people.length - previous.length;
+      }
+    }
+    return { trip, added };
+  }
+
   function tripData(row) {
     if (!row || !['yurtici', 'yurtdisi'].includes(row.scope) ||
         !Array.isArray(row.purposes) || row.purposes.length > PURPOSES.length ||
@@ -49,6 +83,11 @@
     if (row.mapRegion != null) {
       if (typeof row.mapRegion !== 'string' || !/^(?:\d{2}|[A-Z0-9]{3})$/.test(row.mapRegion)) throw invalid();
       trip.mapRegion = row.mapRegion;
+    }
+    for (const field of PEOPLE_FIELDS) {
+      if (!Object.prototype.hasOwnProperty.call(row, field)) continue;
+      const people = peopleList(row[field]);
+      if (people.length) trip[field] = people;
     }
     return trip;
   }
@@ -135,5 +174,5 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.seyirArchive = { MIME, MAX_PHOTO, pack, unpack, photoType };
+  root.TAMGA.seyirArchive = { MIME, MAX_PHOTO, pack, unpack, photoType, parsePeople, mergePeople };
 })(globalThis);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import '../docs/seyir-dates.js';
 import '../docs/seyir-archive.js';
 
-const { pack, unpack, photoType, MAX_PHOTO } = globalThis.TAMGA.seyirArchive;
+const { pack, unpack, photoType, parsePeople, mergePeople, MAX_PHOTO } = globalThis.TAMGA.seyirArchive;
 const trip = {
   id: 'trip-old', city: 'Seul 🎞', country: 'Güney Kore', scope: 'yurtdisi',
   start: '2020-05-01', end: '2020-05-05', purposes: ['festival', 'gorev'],
@@ -49,4 +49,22 @@ test('rejects duplicate ids, orphaned photos and oversized photos', () => {
   assert.throws(() => pack({ trips: [trip], photos: [{ ...photo, blob: new Blob([new Uint8Array(MAX_PHOTO + 1)]) }] }), /geçersiz/);
   assert.equal(photoType('', 'Samsung Galeri.HEIC'), 'image/heic');
   assert.equal(photoType('text/html', 'example.html'), '');
+});
+
+test('exports two optional people lists with names intact and rejects invalid lists', async () => {
+  assert.deepEqual(parsePeople(' Ali Yılmaz \r\n\r\nALİ YILMAZ\n민지'), ['Ali Yılmaz', '민지']);
+  const withPeople = { ...trip, companions: ['Çağla', '민지'], visitedPeople: ["Derya O’Neil"] };
+  assert.deepEqual((await unpack(pack({ trips: [withPeople], photos: [photo] }))).trips, [withPeople]);
+  assert.throws(() => pack({ trips: [{ ...trip, companions: 'Çağla' }], photos: [] }), /geçersiz/);
+  assert.throws(() => pack({ trips: [{ ...trip, visitedPeople: ['Çağla\n민지'] }], photos: [] }), /geçersiz/);
+});
+
+test('adds newly imported people to an existing trip without replacing details or duplicating names', () => {
+  const existing = { ...trip, companions: ['Çağla'], visitedPeople: ['Derya'] };
+  const incoming = { ...trip, notes: 'Başka cihazdaki not', companions: ['ÇAĞLA', '민지'], visitedPeople: ['Derya', 'Özge'] };
+  const merged = mergePeople(existing, incoming);
+  assert.equal(merged.added, 2);
+  assert.deepEqual(merged.trip, { ...existing, companions: ['Çağla', '민지'], visitedPeople: ['Derya', 'Özge'] });
+  assert.deepEqual(mergePeople(merged.trip, incoming), { trip: merged.trip, added: 0 });
+  assert.deepEqual(mergePeople(existing, trip), { trip: existing, added: 0 });
 });

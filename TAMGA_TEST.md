@@ -22,9 +22,9 @@ Bu dosya Android'in debug anahtarıyla imzalanmış **test APK'sıdır**. GitHub
 2. **Geçmiş seyahat ekle** ile bilgileri kaydedin, ardından seyahatin albümünde fotoğrafları seçin.
 3. **Arşivi dışa aktar** ile bütün arşivi veya **Seyahati dışa aktar** ile tek seyahati kaydedin. Android konum seçicisinde Drive görünüyorsa doğrudan seçin. Aksi durumda İndirilenler'e kaydedip Drive uygulamasıyla yükleyin. Bilgisayarda tarayıcıya inen dosyayı kendi Drive hesabınıza yükleyebilirsiniz.
 4. Diğer cihazda **Yedek içe aktar** ile `.tamgaseyir` dosyasını seçip onaylayın. Drive seçicide görünmüyorsa önce dosyayı cihaza indirin. Eski tek-seyahat `.json` yedekleri de açılabilir.
-5. Aynı dosyayı tekrar açınca aynı kimlikteki kayıtlar tekrar eklenmez. Mevcut seyahat bilgileri korunur ve eksik fotoğraflar eklenir. Cihazdaki düzenlemeler ve silmeler dosya aktarımıyla diğer cihaza uygulanmaz. Arşiv dosyası başına sınır 512 MB, fotoğraf başına sınır 15 MB'dır.
+5. Aynı dosyayı tekrar açınca aynı kimlikteki kayıtlar tekrar eklenmez. Mevcut seyahat bilgileri korunur, eksik fotoğraflar ve kişi listelerindeki yeni adlar eklenir. Diğer düzenlemeler ve silmeler dosya aktarımıyla diğer cihaza uygulanmaz. Arşiv dosyası başına sınır 512 MB, fotoğraf başına sınır 15 MB'dır.
 
-Yedek dosyası, fotoğraflar ve seyahat notları dâhil kişisel bilgiler içerir. Dosyayı Drive'da **Kısıtlı** erişimle saklayın. SEYİR aktarımı yalnızca seçtiğiniz dosyaya erişir ve Android'in yerel SEYİR kayıtlarını aynı uygulama veri alanında taşır.
+Yedek dosyası, fotoğraflar, seyahat notları ve eklenen kişi adları dâhil kişisel bilgiler içerir. Dosyayı Drive'da **Kısıtlı** erişimle saklayın. SEYİR aktarımı yalnızca seçtiğiniz dosyaya erişir ve Android'in yerel SEYİR kayıtlarını aynı uygulama veri alanında taşır.
 
 ### Google OAuth
 
@@ -37,6 +37,8 @@ Seyahat ekleme ve düzenleme ekranında önce kapsamı seçin. Türkiye haritas�
 Arşivdeki **Türkiye seyahatlerim** ve **Dünya seyahatlerim** haritalarında kayıtlı yerler seyahat amacına göre renklenir. Bir yerde birden fazla amaç varsa renkler çizgili olarak birlikte görünür. Haritadaki yere dokunarak o yerin seyahatlerini açabilirsiniz. Eski kayıtlar il veya ülke adına göre eşleşir. Eşleşmeyen eski bir kaydı düzenleyip yeri haritadan seçebilirsiniz.
 
 Başlangıç ve bitiş tarihleri boş bırakılabilir veya yıl, yıl ve ay, ya da tam tarih olarak saklanabilir. Yeni sürüm eski SEYİR yedeklerini açar. Kısmi tarih içeren yedekleri iki cihazda da güncel SEYİR sürümüyle açın.
+
+Seyahat ekleme ve düzenleme ekranındaki **Kişiler** bölümünde birlikte gittiğiniz kişileri ve ziyaret ettiğiniz kişileri ayrı ayrı yazabilirsiniz. Her satır bir addır ve iki alan da isteğe bağlıdır. Kişi listelerini diğer cihazda görmek için güncel SEYİR sürümünü kullanın.
 
 - Türkiye il sınırlarının [kaynağı](https://github.com/theaiagent/turkiye_iller_geojson/tree/31d266493c7093f1be484b181bb91ec4bf0a232b) OpenStreetMap katkıcılarıdır. [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) koşullarıyla yayımlanan [türetilmiş il sınırları](docs/seyir-map-tr.js), WGS 84 geometrilerinin SEYİR haritasına göre izdüşümünü ve yuvarlanmış koordinatlarını içerir.
 - Dünya sınırları ve küçük yer işaretleri [Natural Earth 5.1.2](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson) verisinden gelir. [Kamu malı](https://www.naturalearthdata.com/about/terms-of-use/) olarak yayımlanmıştır.

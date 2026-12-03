@@ -9,6 +9,9 @@
     ['gorev', 'Mesleki görev'], ['turistik', 'Turistik'],
     ['festival', 'Halk oyunları / festival'], ['diger', 'Diğer']
   ];
+  const PEOPLE = [
+    ['companions', 'Birlikte gittiğim kişiler'], ['visitedPeople', 'Ziyaret ettiğim kişiler']
+  ];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const formatDate = dates.format;
@@ -58,7 +61,7 @@
               <button data-seyir="backup" ${sorted.length ? '' : 'disabled'}>Arşivi dışa aktar</button>
               <label class="seyir-upload">Yedek içe aktar<input id="seyir-import" type="file" accept=".tamgaseyir,.json,application/octet-stream,application/json"></label>
             </div>
-            <p class="seyir-foot">İçe aktarma yeni seyahatleri ve fotoğrafları ekler. Arşivde bulunan kayıtlar korunur.</p>
+            <p class="seyir-foot">İçe aktarma yeni seyahatleri, fotoğrafları ve kişileri ekler. Mevcut seyahat bilgileri korunur.</p>
           </div>
         </aside>
       </div>`;
@@ -111,6 +114,11 @@
             <span>${label}</span></label>`).join('')}
         </fieldset>
         <label>Etkinlik / görev / festival adı<input name="event" maxlength="180" value="${esc(trip?.event)}"></label>
+        <fieldset class="seyir-people-fields"><legend>Kişiler</legend>
+          <p id="seyir-people-help" class="seyir-foot">Her satıra bir kişi yaz. Bu alanlar isteğe bağlıdır.</p>
+          ${PEOPLE.map(([key, label]) => `<label>${label}<textarea name="${key}" rows="2"
+            aria-describedby="seyir-people-help">${esc(trip?.[key]?.join('\n'))}</textarea></label>`).join('')}
+        </fieldset>
         <label>Notlar<textarea name="notes" maxlength="5000" rows="5">${esc(trip?.notes)}</textarea></label>
         <button type="submit" class="seyir-primary">Seyahati kaydet</button>
       </form>`;
@@ -125,6 +133,9 @@
         ${chips(trip)}
       </div>
       ${trip.event ? `<div class="seyir-panel"><b>Etkinlik / görev</b><p>${esc(trip.event)}</p></div>` : ''}
+      ${PEOPLE.filter(([key]) => trip[key]?.length).map(([key, label]) => `<div class="seyir-panel">
+        <b>${label}</b><ul class="seyir-people-list">${trip[key].map(person => `<li>${esc(person)}</li>`).join('')}</ul>
+      </div>`).join('')}
       ${trip.notes ? `<div class="seyir-panel"><b>Seyahat notları</b><p class="seyir-pre">${esc(trip.notes)}</p></div>` : ''}
       <div class="seyir-actions">
         <button data-seyir="edit" data-id="${id}">Düzenle</button>
@@ -324,6 +335,10 @@
       id, country: text('country'), city: text('city'), scope: text('scope'), start, end,
       purposes: data.getAll('purpose'), event: text('event'), notes: text('notes')
     };
+    for (const [key] of PEOPLE) {
+      const people = archive.parsePeople(text(key));
+      if (people.length) trip[key] = people;
+    }
     if (!trip.country || !trip.city) { status('Ülke ve şehir zorunlu.'); return; }
     if (dates.isBefore(end, start)) {
       status('Bitiş tarihi başlangıçtan önce olamaz.');
@@ -430,7 +445,8 @@
         status('Yedek içe aktarılıyor…');
         const result = await store.merge(data);
         await reload();
-        status(`${result.trips} seyahat, ${result.photos} fotoğraf eklendi. ${result.kept} mevcut seyahat ve ${result.skippedPhotos} mevcut fotoğraf korundu.`);
+        const people = result.peopleAdded ? ` Mevcut seyahatlerin kişi listelerine ${result.peopleAdded} ad eklendi.` : '';
+        status(`${result.trips} seyahat, ${result.photos} fotoğraf eklendi. ${result.kept} mevcut seyahat ve ${result.skippedPhotos} mevcut fotoğraf korundu.${people}`);
         refresh();
       });
       return;
