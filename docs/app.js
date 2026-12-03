@@ -87,7 +87,7 @@ function go(hash) { if (location.hash === '#' + hash) route(); else location.has
 function route() {
   const h = location.hash.slice(1);
   const m = /^([fb])-([a-z]+)(?:-(.+))?$/.exec(h);
-  if (h === 'otag' || h === 'ayarlar' || h === 'ajanda' || h === 'finans' || h === 'gundem' || h === 'arac' || h === 'kasa' || h === 'notlar') { state.view = h; state.arg = null; }
+  if (['gorevler','belgeler','seyahat','kore','saglik'].includes(h) || h === 'otag' || h === 'ayarlar' || h === 'ajanda' || h === 'finans' || h === 'gundem' || h === 'arac' || h === 'kasa' || h === 'notlar') { state.view = h; state.arg = null; }
   else if (m) { state.s = m[1]; state.view = m[2]; state.arg = m[3] || null; }
   else { state.view = 'otag'; state.arg = null; }
   try { localStorage.setItem('bjk:sport', state.s); } catch (e) { }
@@ -116,7 +116,7 @@ const SEG_ICONS = {
 const TABS = [['maclar', 'Maçlar'], ['puan', 'Puan'], ['fikstur', 'Fikstür'], ['kadro', 'Kadro'], ['karsilastir', 'Kıyasla']];
 const PARENT = { mac: 'maclar', oyuncu: 'kadro', rakip: 'puan' };
 
-const PERSONAL = new Set(['otag', 'ajanda', 'finans', 'gundem', 'arac', 'notlar', 'kasa', 'ayarlar']);
+const PERSONAL = new Set(['gorevler', 'belgeler', 'seyahat', 'kore', 'saglik', 'otag', 'ajanda', 'finans', 'gundem', 'arac', 'notlar', 'kasa', 'ayarlar']);
 function shell() {
   const cur = PARENT[state.view] || state.view;
   const personal = PERSONAL.has(state.view);
@@ -839,6 +839,11 @@ function viewAyarlar() {
 }
 
 const VIEWS = {
+  gorevler: () => window.TAMGA?.life?.('gorevler') || '<div class="empty">Yükleniyor…</div>',
+  belgeler: () => window.TAMGA?.life?.('belgeler') || '<div class="empty">Yükleniyor…</div>',
+  seyahat: () => window.TAMGA?.life?.('seyahat') || '<div class="empty">Yükleniyor…</div>',
+  kore: () => window.TAMGA?.life?.('kore') || '<div class="empty">Yükleniyor…</div>',
+  saglik: () => window.TAMGA?.life?.('saglik') || '<div class="empty">Yükleniyor…</div>',
   otag: () => window.TAMGA && window.TAMGA.otag ? window.TAMGA.otag() : '<div class="empty">OTAĞ yükleniyor…</div>',
   maclar: () => state.s === 'f' ? viewMaclarF() : viewMaclarB(),
   mac: () => state.s === 'f' ? viewMacF() : viewMacB(),
