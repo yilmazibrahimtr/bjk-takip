@@ -15,7 +15,7 @@ function read(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return v
 function write(v){try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch(_){return false}}
 function get(name){const all=read();return Array.isArray(all[name])?all[name]:[]}
 function save(name,items){const all=read();all[name]=items;return write(all)}
-function init(name){if(get(name).length)return;const d=defs[name];if(d.examples)save(name,d.examples.map((title,i)=>({id:'starter-'+i,title,done:false,starter:true})))}
+function init(name){const all=read();if(Object.prototype.hasOwnProperty.call(all,name))return;const d=defs[name];if(d.examples)save(name,d.examples.map((title,i)=>({id:'starter-'+i,title,done:false,starter:true})))}
 function view(name){
  const d=defs[name];if(!d)return '';
  if(d.kind==='check')init(name);
