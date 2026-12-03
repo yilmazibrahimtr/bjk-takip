@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val seyirPreview = providers.gradleProperty("seyirPreview").orNull == "true"
+
 android {
     namespace = "com.bjk.takip"
     compileSdk = 34
@@ -16,6 +18,12 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            if (seyirPreview) {
+                applicationIdSuffix = ".seyirpreview"
+                resValue("string", "app_name", "TAMGA SEYİR Test")
+            }
+        }
         getByName("release") { isMinifyEnabled = false }
     }
 

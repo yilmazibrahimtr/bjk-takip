@@ -300,10 +300,14 @@ class MainActivity : Activity() {
         }
         if (intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
         val start = intent?.getStringExtra("hash")
+        val preview = packageName == "com.tamga.otag.seyirpreview"
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
+        else if (preview) web.loadUrl(Config.SITE.substringBeforeLast('/') + "/seyir.html")
         else web.loadUrl(Config.SITE + (if (start != null) "#$start" else ""))
-        WidgetWorker.schedule(this)
-        WidgetWorker.runNow(this)
+        if (!preview) {
+            WidgetWorker.schedule(this)
+            WidgetWorker.runNow(this)
+        }
     }
 
     override fun onNewIntent(intent: Intent?) {

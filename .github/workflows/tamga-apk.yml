@@ -55,3 +55,14 @@ jobs:
           name: TAMGA-Test-APK
           path: TAMGA-Test.apk
           retention-days: 14
+      - name: Yan yana kurulabilen SEYİR test APK'sı
+        run: |
+          gradle -p android assembleDebug -PseyirPreview=true --no-daemon --stacktrace
+          cp android/app/build/outputs/apk/debug/app-debug.apk TAMGA-SEYIR-Yan-Yana.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs TAMGA-SEYIR-Yan-Yana.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging TAMGA-SEYIR-Yan-Yana.apk | grep -F "package: name='com.tamga.otag.seyirpreview'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TAMGA-SEYIR-Yan-Yana
+          path: TAMGA-SEYIR-Yan-Yana.apk
+          retention-days: 14

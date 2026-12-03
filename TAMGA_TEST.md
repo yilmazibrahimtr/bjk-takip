@@ -16,6 +16,8 @@ Bu dosya Android'in debug anahtarıyla imzalanmış **test APK'sıdır**. GitHub
 
 ## Bilgisayarda SEYİR ve dosya aktarımı
 
+İmza uyuşmazlığında **TAMGA-SEYIR-Yan-Yana** çıktısını kullanabilirsiniz. `com.tamga.otag.seyirpreview` paket kimliğiyle **TAMGA SEYİR Test** olarak ayrı kurulur ve yeni bir yerel arşiv açar. Eski TAMGA arşivi eski uygulamada durur. Elinizdeki SEYİR yedek dosyalarını PC arayüzüne ve bu test uygulamasına aktarabilirsiniz. Test uygulamasında yalnızca SEYİR ekranı açılır.
+
 1. Aynı Actions çalışmasından **TAMGA-SEYIR-PC** arşivini indirip ZIP'ten çıkarın. `TAMGA-SEYIR.html` dosyasını güncel Chrome veya Edge ile açın. Aynı dosya yolunu ve tarayıcı profilini kullanın. Kayıtlar tarayıcıda saklanır.
 2. **Geçmiş seyahat ekle** ile bilgileri kaydedin, ardından seyahatin albümünde fotoğrafları seçin.
 3. **Arşivi dışa aktar** ile bütün arşivi veya **Seyahati dışa aktar** ile tek seyahati kaydedin. Android konum seçicisinde Drive görünüyorsa doğrudan seçin. Aksi durumda İndirilenler'e kaydedip Drive uygulamasıyla yükleyin. Bilgisayarda tarayıcıya inen dosyayı kendi Drive hesabınıza yükleyebilirsiniz.
