@@ -214,7 +214,15 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == RC_WEB_FILE) {
-            webFileCallback?.onReceiveValue(if (resultCode == RESULT_OK) WebChromeClient.FileChooserParams.parseResult(resultCode, data) else null)
+            val selected = if (resultCode == RESULT_OK) {
+                val items = ArrayList<Uri>()
+                data?.clipData?.let { clips ->
+                    for (i in 0 until clips.itemCount) items.add(clips.getItemAt(i).uri)
+                }
+                data?.data?.let { if (!items.contains(it)) items.add(it) }
+                if (items.isNotEmpty()) items.toTypedArray() else WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            } else null
+            webFileCallback?.onReceiveValue(selected)
             webFileCallback = null
             return
         }
@@ -248,9 +256,12 @@ class MainActivity : Activity() {
                 webFileCallback?.onReceiveValue(null)
                 webFileCallback = filePathCallback
                 return try {
-                    val intent = fileChooserParams?.createIntent()
-                        ?: Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
-                    startActivityForResult(intent, RC_WEB_FILE)
+                    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        type = "image/*"
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    }
+                    startActivityForResult(Intent.createChooser(intent, "Seyahat fotoğraflarını seç"), RC_WEB_FILE)
                     true
                 } catch (_: Exception) {
                     webFileCallback?.onReceiveValue(null)
