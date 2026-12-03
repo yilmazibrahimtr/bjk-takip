@@ -16,7 +16,7 @@ Bu dosya Android'in debug anahtarıyla imzalanmış **test APK'sıdır**. GitHub
 
 ## Bilgisayarda SEYİR ve dosya aktarımı
 
-Arşivde şehir, ülke veya yıl ile arama yapılabilir. Fotoğrafı olan seyahatler albümden bir görselle gösterilir. Albümü boş olan bir kayıtta uygun şehir için yapay zekâ ile hazırlanmış **Temsili görsel** kapağı gösterilebilir. Prag, İstanbul, Seul, Paris, Roma, Londra, Viyana, Budapeşte ve Amsterdam kapakları çevrimdışı pakettedir. Yedek komutları arşiv ekranındaki **Yedekleme ve aktarım** menüsünde bulunur.
+Arşivde şehir, ülke veya yıl ile arama yapılabilir. Fotoğrafı olan seyahatler albümden bir görselle gösterilir. Albümü boş olan bir kayıtta uygun şehir için yapay zekâ ile hazırlanmış **Temsili görsel** kapağı gösterilebilir. Atina, Budapeşte, Ljubljana, Viyana, Seul, Graz, Almaty, Tunis, Buhara, Zagreb, Madrid, Brüksel ve Rotterdam kapakları çevrimdışı pakettedir. Yedek komutları arşiv ekranındaki **Yedekleme ve aktarım** menüsünde bulunur.
 
 İmza uyuşmazlığında **TAMGA-SEYIR-Yan-Yana** çıktısını kullanabilirsiniz. `com.tamga.otag.seyirpreview` paket kimliğiyle **TAMGA SEYİR Test** olarak ayrı kurulur ve yeni bir yerel arşiv açar. Eski TAMGA arşivi eski uygulamada durur. Elinizdeki SEYİR yedek dosyalarını PC arayüzüne ve bu test uygulamasına aktarabilirsiniz. Test uygulamasında yalnızca SEYİR ekranı açılır.
 

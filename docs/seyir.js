@@ -270,6 +270,7 @@
         coverSources.set(frame, source);
         const image = document.createElement('img');
         image.alt = '';
+        if (sample) image.className = 'seyir-card-city-photo';
         image.decoding = 'async';
         image.addEventListener('error', () => {
           if (coverSources.get(frame) !== source) return;

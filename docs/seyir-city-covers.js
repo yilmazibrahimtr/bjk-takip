@@ -3,15 +3,19 @@
   'use strict';
 
   const entries = [
-    ['prag', 'Prag', 'CZE', ['Prague', 'Praha'], ['Çekya', 'Çek Cumhuriyeti', 'Czechia', 'Czech Republic']],
-    ['istanbul', 'İstanbul', 'TUR', ['Istanbul'], ['Türkiye', 'Turkey', 'Republic of Türkiye']],
-    ['seul', 'Seul', 'KOR', ['Seoul', '서울'], ['Güney Kore', 'Kore Cumhuriyeti', 'South Korea', 'Republic of Korea']],
-    ['paris', 'Paris', 'FRA', [], ['Fransa', 'France']],
-    ['roma', 'Roma', 'ITA', ['Rome'], ['İtalya', 'Italy']],
-    ['londra', 'Londra', 'GBR', ['London'], ['Birleşik Krallık', 'İngiltere', 'UK', 'United Kingdom', 'England']],
-    ['viyana', 'Viyana', 'AUT', ['Vienna', 'Wien'], ['Avusturya', 'Austria', 'Österreich']],
+    ['atina', 'Atina', 'GRC', ['Athens', 'Athina', 'Αθήνα'], ['Yunanistan', 'Greece', 'Hellas']],
     ['budapeste', 'Budapeşte', 'HUN', ['Budapest'], ['Macaristan', 'Hungary']],
-    ['amsterdam', 'Amsterdam', 'NLD', [], ['Hollanda', 'Netherlands', 'Nederland']]
+    ['ljubljana', 'Ljubljana', 'SVN', ['Ljublijana', 'Lübliyana'], ['Slovenya', 'Slovenia', 'Slovenija']],
+    ['viyana', 'Viyana', 'AUT', ['Vienna', 'Wien'], ['Avusturya', 'Austria', 'Österreich']],
+    ['seul', 'Seul', 'KOR', ['Seoul', '서울'], ['Güney Kore', 'Kore Cumhuriyeti', 'South Korea', 'Republic of Korea']],
+    ['graz', 'Graz', 'AUT', [], ['Avusturya', 'Austria', 'Österreich']],
+    ['almaty', 'Almaty', 'KAZ', ['Almatı', 'Alma Ata', 'Alma-Ata', 'Алматы'], ['Kazakistan', 'Kazakhstan']],
+    ['tunis', 'Tunis', 'TUN', ['Tunus', 'Tūnis', 'تونس'], ['Tunus', 'Tunisia', 'Tunisie']],
+    ['buhara', 'Buhara', 'UZB', ['Bukhara', 'Buxoro', 'Бухара'], ['Özbekistan', 'Uzbekistan', 'Oʻzbekiston']],
+    ['zagreb', 'Zagreb', 'HRV', [], ['Hırvatistan', 'Croatia', 'Hrvatska']],
+    ['madrid', 'Madrid', 'ESP', [], ['İspanya', 'Spain', 'España']],
+    ['bruksel', 'Brüksel', 'BEL', ['Brussels', 'Bruxelles', 'Brussel'], ['Belçika', 'Belgium', 'Belgique', 'België']],
+    ['rotterdam', 'Rotterdam', 'NLD', [], ['Hollanda', 'Netherlands', 'Nederland']]
   ];
 
   const normalize = value => String(value ?? '').trim().toLocaleLowerCase('tr-TR').normalize('NFD')

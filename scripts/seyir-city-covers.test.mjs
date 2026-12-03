@@ -6,17 +6,19 @@ import '../docs/seyir-city-covers.js';
 const { find, blob } = globalThis.TAMGA.seyirCityCovers;
 
 test('matches city aliases without assigning a cover to a different country', () => {
-  assert.equal(find({ city: ' Praha ', country: 'Çek Cumhuriyeti' }), 'prag');
-  assert.equal(find({ city: 'Prag', country: 'Çekya', scope: 'yurtdisi', mapRegion: 'CZE' }), 'prag');
-  assert.equal(find({ city: 'ISTANBUL', country: 'Türkiye', scope: 'yurtici', mapRegion: '34' }), 'istanbul');
+  assert.equal(find({ city: ' Ljublijana ', country: 'Slovenya' }), 'ljubljana');
+  assert.equal(find({ city: 'Ljubljana', country: 'Slovenya', scope: 'yurtdisi', mapRegion: 'SVN' }), 'ljubljana');
+  assert.equal(find({ city: 'Buxoro', country: 'Özbekistan' }), 'buhara');
   assert.equal(find({ city: 'Seoul', country: 'Güney Kore' }), 'seul');
-  assert.equal(find({ city: 'Paris', country: 'Amerika Birleşik Devletleri', scope: 'yurtdisi', mapRegion: 'USA' }), '');
+  assert.equal(find({ city: 'Rotterdam', country: 'Amerika Birleşik Devletleri', scope: 'yurtdisi', mapRegion: 'USA' }), '');
+  assert.equal(find({ city: 'Prag', country: 'Çekya' }), '');
   assert.equal(find({ city: 'Edirne', country: 'Türkiye' }), '');
 });
 
-test('all nine city covers decode from bundled WebP data', async () => {
+test('the 13 selected city covers decode from bundled WebP data', async () => {
   const ids = Object.keys(globalThis.TAMGA.seyirCityMedia);
-  assert.equal(ids.length, 9);
+  assert.deepEqual(ids, ['atina', 'budapeste', 'ljubljana', 'viyana', 'seul', 'graz', 'almaty', 'tunis',
+    'buhara', 'zagreb', 'madrid', 'bruksel', 'rotterdam']);
   for (const id of ids) {
     const image = blob(id);
     const bytes = Buffer.from(await image.arrayBuffer());
