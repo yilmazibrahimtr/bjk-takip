@@ -841,7 +841,7 @@ function viewAyarlar() {
 const VIEWS = {
   gorevler: () => window.TAMGA?.life?.('gorevler') || '<div class="empty">Yükleniyor…</div>',
   belgeler: () => window.TAMGA?.life?.('belgeler') || '<div class="empty">Yükleniyor…</div>',
-  seyahat: () => window.TAMGA?.seyir?.view?.() || '<div class="empty">Yükleniyor…</div>',
+  seyahat: () => window.TAMGA?.seyir?.view?.() || '<div class="card warn"><b>SEYİR başlatılamadı</b><p class="small">Seyahat modülü yüklenemedi. Güncel TAMGA APK sürümünü yükleyin.</p></div>',
   kore: () => window.TAMGA?.life?.('kore') || '<div class="empty">Yükleniyor…</div>',
   saglik: () => window.TAMGA?.life?.('saglik') || '<div class="empty">Yükleniyor…</div>',
   otag: () => window.TAMGA && window.TAMGA.otag ? window.TAMGA.otag() : '<div class="empty">OTAĞ yükleniyor…</div>',
