@@ -1,10 +1,10 @@
 // Ağ öncelikli önbellek: çevrimdışıyken son görülen veriler açılır.
-const C = 'tamga-v34';
+const C = 'tamga-v35';
 const ASSETS = ['./', 'index.html', 'app.js?v=30', 'kisisel.js?v=30', 'style.css?v=30',
   'manifest.webmanifest', 'icon-192.png', 'tamga.js?v=1', 'tamga.css?v=1', 'otag.js?v=2', 'otag.css?v=1',
-  'yasam.js?v=1', 'yasam.css?v=1', 'seyir.html', 'seyir.css?v=5', 'seyir.js?v=5',
+  'yasam.js?v=1', 'yasam.css?v=1', 'seyir.html', 'seyir.css?v=6', 'seyir.js?v=6',
   'seyir-map-tr.js?v=1', 'seyir-map-world.js?v=1', 'seyir-map.js?v=2', 'seyir-visits.js?v=1',
-  'seyir-store.js?v=2', 'seyir-dates.js?v=1', 'seyir-archive.js?v=3'];
+  'seyir-store.js?v=3', 'seyir-dates.js?v=1', 'seyir-archive.js?v=3'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

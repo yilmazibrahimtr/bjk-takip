@@ -73,6 +73,7 @@
 
   const listTrips = () => transact([TRIPS], 'readonly', trips => request(trips.getAll()));
   const listPhotos = id => transact([PHOTOS], 'readonly', photos => request(photos.index('tripId').getAll(id)));
+  const coverPhoto = id => transact([PHOTOS], 'readonly', photos => request(photos.index('tripId').get(id)));
 
   function saveTrip(trip, editing) {
     return transact([TRIPS], 'readwrite', async trips => {
@@ -139,5 +140,5 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.seyirStore = { listTrips, listPhotos, saveTrip, addPhotos, removeTrip, removePhoto, snapshot, merge };
+  root.TAMGA.seyirStore = { listTrips, listPhotos, coverPhoto, saveTrip, addPhotos, removeTrip, removePhoto, snapshot, merge };
 })(globalThis);
