@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="TAMGA B4">
+<defs><linearGradient id="steel" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#f1f1f0"/><stop offset=".23" stop-color="#b5b8bc"/><stop offset=".52" stop-color="#777c83"/><stop offset=".76" stop-color="#cdd0d2"/><stop offset="1" stop-color="#565a60"/></linearGradient><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7f8f8"/><stop offset=".48" stop-color="#5d6269"/><stop offset="1" stop-color="#25282d"/></linearGradient><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="3" seed="7" result="n"/><feColorMatrix in="n" type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".14"/></feComponentTransfer><feBlend in="SourceGraphic" mode="multiply"/></filter></defs>
+<rect width="1024" height="1024" fill="#08090a"/>
+<g transform="translate(0 -5)">
+<path d="M512 42L617 176H869L684 349V303H610L571 348V470L520 657L512 674L504 657L453 470V348L414 303H340V349L155 176H407Z" fill="url(#steel)" stroke="#e4e5e5" stroke-width="3"/>
+<path d="M512 42V118L423 218H265L340 292H425L464 333V469L505 649L512 674V347L459 268H308L266 218H423L512 118" fill="#22262a" opacity=".34"/>
+<path d="M512 42L617 176H869L684 349V303H610L571 348V470L520 657L512 674L504 657L453 470V348L414 303H340V349L155 176H407Z" fill="none" stroke="url(#edge)" stroke-width="7"/>
+<path d="M512 42L617 176H869M512 42L407 176H155M453 470L504 657M571 470L520 657" fill="none" stroke="#f6f6f6" stroke-width="2" opacity=".8"/>
+<path d="M533 174A55 55 0 1 0 550 265A48 48 0 1 1 533 174Z" fill="url(#steel)" stroke="#e7e7e7" stroke-width="2"/>
+<path d="M554 198L563 220L585 221L568 236L573 257L554 245L536 257L541 236L524 221L546 220Z" fill="url(#steel)" stroke="#f0f0f0" stroke-width="2"/>
+</g>
+<g fill="url(#steel)" stroke="#d0d2d3" stroke-width="1.5" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="114" text-anchor="middle" letter-spacing="8"><text x="512" y="799">TAMGA</text></g>
+<path d="M192 833H477L488 842H192M536 842L547 833H832" stroke="url(#steel)" stroke-width="3" fill="none"/><path d="M512 824L524 837L512 850L500 837Z" fill="url(#steel)"/>
+<text x="512" y="904" fill="#c6c8cc" font-family="Georgia,serif" font-style="italic" font-size="29" text-anchor="middle" letter-spacing="1">Geçmişin mührü, geleceğin imzası.</text>
+</svg>
