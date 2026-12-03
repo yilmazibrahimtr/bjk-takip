@@ -43,7 +43,8 @@
     const search = searchable([trip.city, trip.country, trip.event, trip.start, trip.end, tripDate(trip)].join(' '));
     return `<button class="seyir-card seyir-trip-card" data-seyir="open" data-id="${esc(trip.id)}" data-country="${esc(group?.key)}"
       ${group ? '' : `data-seyir-match="${esc(search)}" ${matches(search, archiveQuery) ? '' : 'hidden'}`}>
-      <span class="seyir-card-cover" data-seyir-cover="${esc(trip.id)}" aria-hidden="true"></span>
+      <span class="seyir-card-cover" data-seyir-cover="${esc(trip.id)}"
+        data-seyir-city="${esc(window.TAMGA.seyirCityCovers?.find(trip))}" aria-hidden="true"></span>
       <span class="seyir-card-content">
         <span class="seyir-card-place">${esc(group ? tripDate(trip) : trip.country)}</span>
         <span class="seyir-card-top"><b>${esc(trip.city)}</b><span class="seyir-card-chevron" aria-hidden="true">›</span></span>
@@ -261,19 +262,37 @@
     async function load(frame) {
       if (pending.has(frame) || coverSources.has(frame)) return;
       pending.add(frame);
-      try {
-        const photo = await store.coverPhoto(frame.dataset.seyirCover);
-        if (!photo || !visible.has(frame) || !frame.isConnected || version !== albumRender) return;
-        const source = URL.createObjectURL(photo.blob);
+      const current = () => visible.has(frame) && frame.isConnected && version === albumRender;
+      const cityCover = () => window.TAMGA.seyirCityCovers?.blob(frame.dataset.seyirCity);
+
+      function show(blob, sample) {
+        const source = URL.createObjectURL(blob);
         coverSources.set(frame, source);
         const image = document.createElement('img');
         image.alt = '';
         image.decoding = 'async';
         image.addEventListener('error', () => {
-          if (coverSources.get(frame) === source) unload(frame);
+          if (coverSources.get(frame) !== source) return;
+          unload(frame);
+          const fallback = !sample && current() && cityCover();
+          if (fallback) show(fallback, true);
         }, { once: true });
         image.src = source;
         frame.append(image);
+        if (sample) {
+          const label = document.createElement('span');
+          label.className = 'seyir-card-city-label';
+          label.textContent = 'Temsili görsel';
+          frame.append(label);
+        }
+      }
+
+      try {
+        const photo = await store.coverPhoto(frame.dataset.seyirCover).catch(() => null);
+        if (!current()) return;
+        const personal = photo?.blob;
+        const blob = personal || cityCover();
+        if (blob) show(blob, !personal);
       } catch { /* The card still shows its destination and date. */ }
       finally { pending.delete(frame); }
     }

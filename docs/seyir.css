@@ -197,6 +197,17 @@ body[data-view="seyahat"] #main { max-width: 1168px; }
     linear-gradient(135deg, #173140, #214850 74%, #1b394b);
 }
 .seyir-card-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.seyir-card-city-label {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  color: #f1f5f9;
+  background: #101b25e8;
+  font-size: .63rem;
+  font-weight: 650;
+}
 .seyir-card-content { display: grid; align-content: start; gap: 4px; padding: 13px 15px 15px; min-width: 0; }
 .seyir-card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 9px; font-size: 1.13rem; overflow-wrap: anywhere; }
 .seyir-card-top > span { flex: 0 0 auto; color: #abc3cf; font-size: .82rem; }
