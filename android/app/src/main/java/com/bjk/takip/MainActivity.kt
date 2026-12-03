@@ -17,6 +17,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.ValueCallback
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -30,6 +32,8 @@ class MainActivity : Activity() {
     private val RC_AUTH = 4711
     private val RC_PHOTO = 4712
     private val RC_DOC = 4713
+    private val RC_WEB_FILE = 4714
+    private var webFileCallback: ValueCallback<Array<Uri>>? = null
     private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
 
     /** Web sayfasının çağırdığı köprü: window.Android */
@@ -209,6 +213,11 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == RC_WEB_FILE) {
+            webFileCallback?.onReceiveValue(if (resultCode == RESULT_OK) WebChromeClient.FileChooserParams.parseResult(resultCode, data) else null)
+            webFileCallback = null
+            return
+        }
         if (requestCode == RC_PHOTO) { if (resultCode == RESULT_OK) savePhotos(data); return }
         if (requestCode == RC_DOC) { if (resultCode == RESULT_OK) data?.data?.let { sendDoc(it) }; return }
         if (requestCode != RC_AUTH) return
@@ -229,6 +238,26 @@ class MainActivity : Activity() {
             domStorageEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
             mediaPlaybackRequiresUserGesture = true
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                webFileCallback?.onReceiveValue(null)
+                webFileCallback = filePathCallback
+                return try {
+                    val intent = fileChooserParams?.createIntent()
+                        ?: Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+                    startActivityForResult(intent, RC_WEB_FILE)
+                    true
+                } catch (_: Exception) {
+                    webFileCallback?.onReceiveValue(null)
+                    webFileCallback = null
+                    false
+                }
+            }
         }
         web.addJavascriptInterface(Bridge(), "Android")
         val assetLoader = WebViewAssetLoader.Builder()
