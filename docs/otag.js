@@ -4,7 +4,7 @@
   const sections=[
     {title:'Spor merkezi',subtitle:'Beşiktaş futbol ve basketbol',items:[['Futbol','f-maclar','⚽'],['Basketbol','b-maclar','🏀'],['Fikstür','f-fikstur','📅'],['Puan durumu','f-puan','🏆']]},
     {title:'Günlük yaşam',subtitle:'Kişisel araçların tek yerde',items:[['Ajanda','ajanda','🗓️'],['Finans','finans','₩'],['Garaj','arac','🚙'],['Notlar','notlar','✎']]},
-    {title:'Yaşam merkezi',subtitle:'Yeni kişisel araçlar',items:[['Görevlerim','gorevler','✓'],['Belge Merkezi','belgeler','▤'],['Seyahatlerim','seyahat','✈'],['Kore Rehberim','kore','⌖'],['Sağlık Merkezi','saglik','✚']]},
+    {title:'Yaşam merkezi',subtitle:'Yeni kişisel araçlar',items:[['Görevlerim','gorevler','✓'],['Belge Merkezi','belgeler','▤'],['SEYİR · Seyahatlerim','seyahat','✈'],['Kore Rehberim','kore','⌖'],['Sağlık Merkezi','saglik','✚']]},
     {title:'Bilgi ve arşiv',subtitle:'Mevcut bölümlere hızlı erişim',items:[['Gündem','gundem','◈'],['Kasa','kasa','▣']]}
   ];
   const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
