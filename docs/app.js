@@ -133,6 +133,7 @@ function shell() {
 let renderId = 0;
 async function render() {
   shell();
+  if (state.view !== 'seyahat') window.TAMGA?.seyir?.leave?.();
   const id = ++renderId, el = $('#main');
   const V = VIEWS[state.view] || VIEWS.maclar;
   try {

@@ -1,6 +1,10 @@
 // Ağ öncelikli önbellek: çevrimdışıyken son görülen veriler açılır.
-const C = 'bjk-v30';
-self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'app.js?v=30', 'kisisel.js?v=9', 'style.css?v=30', 'manifest.webmanifest', 'icon-192.png']))); self.skipWaiting(); });
+const C = 'tamga-v31';
+const ASSETS = ['./', 'index.html', 'app.js?v=30', 'kisisel.js?v=30', 'style.css?v=30',
+  'manifest.webmanifest', 'icon-192.png', 'tamga.js?v=1', 'tamga.css?v=1', 'otag.js?v=2', 'otag.css?v=1',
+  'yasam.js?v=1', 'yasam.css?v=1', 'seyir.html', 'seyir.css?v=2', 'seyir.js?v=2',
+  'seyir-store.js?v=1', 'seyir-archive.js?v=1'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);

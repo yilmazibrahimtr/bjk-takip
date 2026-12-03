@@ -1,1 +1,37 @@
 .seyir{color:#e8ebef;padding:4px 0 40px;font-family:Barlow,system-ui,sans-serif}.seyir-back{border:0;background:transparent;color:#b5c0cb;padding:8px 0 18px;font-size:14px}.seyir-hero{border:1px solid #454f5b;background:linear-gradient(135deg,#26313b,#0d1116);border-radius:20px;padding:26px 20px;margin-bottom:17px}.seyir-hero span{font-size:10px;letter-spacing:2px;color:#9daebd}.seyir-hero h1{font:700 42px 'Barlow Condensed',sans-serif;letter-spacing:2px;margin:8px 0;color:#f0f2f4}.seyir-hero p{font-size:13px;color:#abb7c4;margin:0}.seyir-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0}.seyir-stats>div{background:#202832;border:1px solid #3c4651;border-radius:13px;padding:13px 9px;display:grid;gap:4px;text-align:center}.seyir-stats b{font-size:25px}.seyir-stats span{font-size:11px;color:#aebac5}.seyir-primary{width:100%;border:0;background:#bdc6d0;color:#121920;border-radius:12px;padding:14px;font-weight:700;font-size:15px}.seyir-heading{font:700 23px 'Barlow Condensed',sans-serif;margin:24px 0 12px}.seyir-cards{display:grid;gap:10px}.seyir-card{width:100%;text-align:left;background:#1a222b;border:1px solid #46515c;border-radius:15px;color:#e7ebef;padding:17px}.seyir-card-top{display:flex;justify-content:space-between;font-size:19px}.seyir-muted,.seyir-foot{color:#a5b1bd;font-size:12px;line-height:1.6;margin-top:9px}.seyir-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.seyir-chip{font-size:11px;color:#d4dbe2;background:#34404b;border-radius:30px;padding:5px 9px}.seyir-empty{border:1px dashed #4c5966;border-radius:14px;color:#a6b4c0;padding:24px;text-align:center;font-size:13px}.seyir form{display:grid;gap:16px}.seyir form>label,.seyir-dates label{display:grid;gap:7px;font-size:13px;font-weight:600}.seyir input:not([type=checkbox]):not([type=file]),.seyir select,.seyir textarea{background:#1b242d;color:#eaf0f5;border:1px solid #65717d;border-radius:11px;padding:12px;min-width:0;font:inherit;width:100%;box-sizing:border-box}.seyir-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.seyir fieldset{border:1px solid #4b5764;border-radius:13px;padding:14px}.seyir legend{font-size:13px;padding:0 6px}.seyir-option{display:flex;gap:9px;align-items:center;margin:11px 0;font-size:13px}.seyir-option input{width:18px;height:18px;accent-color:#bac6d1}.seyir-panel{background:#1b242d;border:1px solid #3d4b58;border-radius:14px;padding:15px;margin:12px 0}.seyir-panel p{font-size:13px;line-height:1.6;color:#c6d0da}.seyir-pre{white-space:pre-wrap;overflow-wrap:anywhere}.seyir-actions{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0}.seyir-actions button{background:#2b3540;color:#e3e9ef;border:1px solid #56616d;border-radius:10px;padding:11px 14px}.seyir-upload{display:block;text-align:center;border:1px dashed #7c8c9d;border-radius:12px;padding:14px;background:#27313b;font-weight:700}.seyir-upload input{display:none}.seyir-album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:15px}.seyir-album .seyir-empty{grid-column:1/-1}.seyir-photo{position:relative;aspect-ratio:1;background:#101820;border-radius:10px;overflow:hidden}.seyir-photo img{width:100%;height:100%;object-fit:cover}.seyir-photo button{position:absolute;right:4px;top:4px;border:0;border-radius:100%;background:#15191bd9;color:#fff;width:25px;height:25px;font-size:18px}.seyir-show{position:fixed;inset:0;background:#050608;z-index:999999;display:flex;align-items:center;justify-content:center}.seyir-show img{max-width:100%;max-height:90%;object-fit:contain}.seyir-close{position:absolute;top:22px;right:22px;background:#252a2f;color:#fff;border:0;border-radius:100%;width:45px;height:45px;font-size:30px}.seyir-counter{position:absolute;bottom:25px;color:#fff;font-size:13px}
+
+.seyir button, .seyir-upload { cursor: pointer; }
+.seyir button:disabled { opacity: .55; cursor: default; }
+.seyir button:focus-visible, .seyir-upload:focus-within { outline: 2px solid #accbff; outline-offset: 3px; }
+.seyir-upload { position: relative; display: inline-flex; align-items: center; }
+.seyir-upload input { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.seyir-status { color: #d1e4ff; border-left: 3px solid #7d9fc9; padding: 6px 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.seyir-status:empty { display: none; }
+.seyir-home { display: flex; flex-direction: column-reverse; gap: 12px; }
+.seyir-transfer .seyir-panel h2 { font-size: 16px; margin: 0; }
+.seyir-transfer .seyir-actions { flex-direction: column; align-items: stretch; }
+.seyir-transfer .seyir-upload { justify-content: center; }
+.seyir-card-top, .seyir-hero h1 { overflow-wrap: anywhere; }
+.seyir-show { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; }
+.seyir-show:not([open]) { display: none; }
+
+.seyir-page { margin: 0; background: #10161d; color: #e8ebef; color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; }
+.seyir-top { display: flex; gap: 18px; align-items: center; padding: 16px max(20px, calc((100% - 1100px) / 2)); border-bottom: 1px solid #354150; }
+.seyir-top span:first-child { font-weight: 750; letter-spacing: .12em; }
+.seyir-top span:last-child { color: #acbbc9; font-size: .875rem; }
+#seyir-desktop { width: min(1100px, calc(100% - 40px)); margin: 28px auto; }
+.seyir-page .seyir-hero { padding: 32px; }
+.seyir-page .seyir-hero h1 { font: 750 clamp(2rem, 5vw, 3rem) system-ui, sans-serif; margin: 0 0 6px; }
+.seyir-page .seyir-hero p, .seyir-page .seyir-muted, .seyir-page .seyir-foot { font-size: .875rem; }
+.seyir-page .seyir-heading { font: 650 1.35rem system-ui, sans-serif; }
+.seyir-page .seyir-actions button, .seyir-page .seyir-upload { font: 600 .9rem system-ui, sans-serif; }
+.seyir-page #seyir-form { max-width: 720px; }
+.seyir-page .seyir-stats { margin-top: 0; }
+@media (min-width: 800px) {
+  .seyir-page .seyir-home { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 24px; }
+  .seyir-page .seyir-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seyir-page .seyir-album { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 380px) {
+  .seyir-dates { grid-template-columns: 1fr; }
+}

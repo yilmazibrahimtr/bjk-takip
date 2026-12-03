@@ -12,7 +12,21 @@ Bu geliştirme dalındaki TAMGA, mevcut Kafkas Kartalı uygulamasının üzerine
 
 GitHub Actions > **TAMGA Android (ayrı test APK)** > son başarılı çalışma > **Artifacts** > **TAMGA-Test-APK**.
 
-Bu dosya, Android'in debug anahtarıyla imzalanmış **test APK'sıdır**. GitHub'ın geçici çalıştırıcılarında debug anahtarı değişebilir. Sonraki test sürümü aynı paket adıyla güncellenemeyebilir; eski TAMGA test sürümünü kaldırıp yeniden yüklemek gerekebilir. Bu durum Kafkas Kartalı'nı etkilemez.
+Bu dosya Android'in debug anahtarıyla imzalanmış **test APK'sıdır**. GitHub'ın geçici çalıştırıcılarında debug anahtarı değişebilir. Mevcut TAMGA arşivini koruyarak güncellemek için aynı paket adı ve imzalama sertifikası gerekir. İmza uyuşmazlığında mevcut kurulumu ve verilerini koruyun. Uygulamayı kaldırmak veya verisini temizlemek yerel SEYİR arşivini siler. Actions günlüğündeki **APK imzasını doğrula** adımı sertifika özetini gösterir.
+
+## Bilgisayarda SEYİR ve dosya aktarımı
+
+1. Aynı Actions çalışmasından **TAMGA-SEYIR-PC** arşivini indirip ZIP'ten çıkarın. `TAMGA-SEYIR.html` dosyasını güncel Chrome veya Edge ile açın. Aynı dosya yolunu ve tarayıcı profilini kullanın. Kayıtlar tarayıcıda saklanır.
+2. **Geçmiş seyahat ekle** ile bilgileri kaydedin, ardından seyahatin albümünde fotoğrafları seçin.
+3. **Arşivi dışa aktar** ile bütün arşivi veya **Seyahati dışa aktar** ile tek seyahati kaydedin. Android konum seçicisinde Drive görünüyorsa doğrudan seçin. Aksi durumda İndirilenler'e kaydedip Drive uygulamasıyla yükleyin. Bilgisayarda tarayıcıya inen dosyayı kendi Drive hesabınıza yükleyebilirsiniz.
+4. Diğer cihazda **Yedek içe aktar** ile `.tamgaseyir` dosyasını seçip onaylayın. Drive seçicide görünmüyorsa önce dosyayı cihaza indirin. Eski tek-seyahat `.json` yedekleri de açılabilir.
+5. Aynı dosyayı tekrar açınca aynı kimlikteki kayıtlar tekrar eklenmez. Mevcut seyahat bilgileri korunur ve eksik fotoğraflar eklenir. Cihazdaki düzenlemeler ve silmeler dosya aktarımıyla diğer cihaza uygulanmaz. Arşiv dosyası başına sınır 512 MB, fotoğraf başına sınır 15 MB'dır.
+
+Yedek dosyası, fotoğraflar ve seyahat notları dâhil kişisel bilgiler içerir. Dosyayı Drive'da **Kısıtlı** erişimle saklayın. SEYİR aktarımı yalnızca seçtiğiniz dosyaya erişir ve Android'in yerel SEYİR kayıtlarını aynı uygulama veri alanında taşır.
+
+### Google OAuth
+
+SEYİR bu aşamada iki yönlü dosya aktarımı kullanır. Otomatik Drive erişimi için aynı Google Cloud projesinde Drive API, izin ekranı, web istemcisi ve yetkili web origin'i, Android istemcisi ve `com.tamga.otag` paketinin sabit imza SHA-1'i gerekir. İzin, kullanıcı onayıyla ve yalnızca SEYİR verisine yönelik `drive.appdata` gibi dar kapsamla verilmelidir. Mevcut Finans ve diğer Android modüllerinin Google yetkilendirmesi ayrı kalır. İstemci sırrı veya yenileme belirteci tarayıcıya, APK'ya ya da depoya eklenmemelidir.
 
 ## İlk kurulum kontrolü
 

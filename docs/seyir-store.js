@@ -1,0 +1,136 @@
+/* SEYİR records and photos are committed in the same IndexedDB database. */
+(function (root) {
+  'use strict';
+
+  const LEGACY_KEY = 'tamga:seyir:trips:v1';
+  const DB_NAME = 'tamga-seyir-media';
+  const TRIPS = 'trips';
+  const PHOTOS = 'photos';
+
+  function request(result) {
+    return new Promise((resolve, reject) => {
+      result.onsuccess = () => resolve(result.result);
+      result.onerror = () => reject(result.error);
+    });
+  }
+
+  function open() {
+    return new Promise((resolve, reject) => {
+      const opening = indexedDB.open(DB_NAME, 2);
+      let migrationError;
+      let blocked = false;
+      opening.onupgradeneeded = event => {
+        const db = opening.result;
+        if (event.oldVersion === 0) {
+          db.createObjectStore(PHOTOS, { keyPath: 'id' }).createIndex('tripId', 'tripId');
+        }
+        const trips = db.createObjectStore(TRIPS, { keyPath: 'id' });
+        try {
+          const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || '[]');
+          if (!Array.isArray(legacy)) throw Error();
+          for (const trip of legacy) trips.add(trip);
+        } catch {
+          migrationError = Error('Eski SEYİR kayıtları okunamadı. Cihazdaki kayıtlar korundu.');
+          opening.transaction.abort();
+        }
+      };
+      opening.onerror = () => reject(migrationError || opening.error);
+      opening.onblocked = () => {
+        blocked = true;
+        reject(Error('Arşivi açmak için diğer TAMGA pencerelerini kapatıp yeniden deneyin.'));
+      };
+      opening.onsuccess = () => {
+        const db = opening.result;
+        db.onversionchange = () => db.close();
+        if (blocked) db.close();
+        else resolve(db);
+      };
+    });
+  }
+
+  async function transact(names, mode, operation) {
+    const db = await open();
+    try {
+      const tx = db.transaction(names, mode);
+      const done = new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error || Error('Depolama işlemi iptal edildi.'));
+      });
+      done.catch(() => {});
+      try {
+        const result = await operation(...names.map(name => tx.objectStore(name)));
+        await done;
+        return result;
+      } catch (error) {
+        try { tx.abort(); } catch { /* already finished */ }
+        await done.catch(() => {});
+        throw error;
+      }
+    } finally {
+      db.close();
+    }
+  }
+
+  const listTrips = () => transact([TRIPS], 'readonly', trips => request(trips.getAll()));
+  const listPhotos = id => transact([PHOTOS], 'readonly', photos => request(photos.index('tripId').getAll(id)));
+
+  function saveTrip(trip, editing) {
+    return transact([TRIPS], 'readwrite', async trips => {
+      if (editing && !await request(trips.getKey(trip.id))) throw Error('Bu seyahat artık arşivde yok.');
+      await request(editing ? trips.put(trip) : trips.add(trip));
+    });
+  }
+
+  function addPhotos(id, rows) {
+    return transact([TRIPS, PHOTOS], 'readwrite', async (trips, photos) => {
+      if (!await request(trips.getKey(id))) throw Error('Bu seyahat artık arşivde yok.');
+      await Promise.all(rows.map(photo => request(photos.add(photo))));
+    });
+  }
+
+  function removeTrip(id) {
+    return transact([TRIPS, PHOTOS], 'readwrite', async (trips, photos) => {
+      const keys = await request(photos.index('tripId').getAllKeys(id));
+      await Promise.all([request(trips.delete(id)), ...keys.map(key => request(photos.delete(key)))]);
+    });
+  }
+
+  const removePhoto = id => transact([PHOTOS], 'readwrite', photos => request(photos.delete(id)));
+
+  function snapshot(id) {
+    return transact([TRIPS, PHOTOS], 'readonly', async (trips, photos) => {
+      if (id) {
+        const [trip, media] = await Promise.all([request(trips.get(id)), request(photos.index('tripId').getAll(id))]);
+        if (!trip) throw Error('Bu seyahat artık arşivde yok.');
+        return { trips: [trip], photos: media };
+      }
+      const [records, media] = await Promise.all([request(trips.getAll()), request(photos.getAll())]);
+      const ids = new Set(records.map(trip => trip.id));
+      return { trips: records, photos: media.filter(photo => ids.has(photo.tripId)) };
+    });
+  }
+
+  function merge(archive) {
+    return transact([TRIPS, PHOTOS], 'readwrite', async (trips, photos) => {
+      const result = { trips: 0, photos: 0, kept: 0, skippedPhotos: 0 };
+      for (const trip of archive.trips) {
+        if (await request(trips.getKey(trip.id))) result.kept++;
+        else {
+          await request(trips.add(trip));
+          result.trips++;
+        }
+      }
+      for (const photo of archive.photos) {
+        if (await request(photos.getKey(photo.id))) result.skippedPhotos++;
+        else {
+          await request(photos.add(photo));
+          result.photos++;
+        }
+      }
+      return result;
+    });
+  }
+
+  root.TAMGA ||= {};
+  root.TAMGA.seyirStore = { listTrips, listPhotos, saveTrip, addPhotos, removeTrip, removePhoto, snapshot, merge };
+})(globalThis);

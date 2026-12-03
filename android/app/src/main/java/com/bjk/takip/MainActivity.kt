@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private val RC_DOC = 4713
     private val RC_WEB_FILE = 4714
     private var webFileCallback: ValueCallback<Array<Uri>>? = null
+    private lateinit var seyirFiles: SeyirFiles
     private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
 
     /** Web sayfasının çağırdığı köprü: window.Android */
@@ -213,6 +214,10 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SeyirFiles.REQUEST_SAVE) {
+            seyirFiles.onSaveResult(resultCode, data?.data)
+            return
+        }
         if (requestCode == RC_WEB_FILE) {
             val selected = if (resultCode == RESULT_OK) {
                 val items = ArrayList<Uri>()
@@ -220,7 +225,7 @@ class MainActivity : Activity() {
                     for (i in 0 until clips.itemCount) items.add(clips.getItemAt(i).uri)
                 }
                 data?.data?.let { if (!items.contains(it)) items.add(it) }
-                if (items.isNotEmpty()) items.toTypedArray() else WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                items.filter { it.scheme == "content" }.distinct().toTypedArray().takeIf { it.isNotEmpty() }
             } else null
             webFileCallback?.onReceiveValue(selected)
             webFileCallback = null
@@ -239,6 +244,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
+        seyirFiles = SeyirFiles(this).also { it.attach(web) }
         setContentView(web)
         web.setBackgroundColor(0xFF0B0B0B.toInt())
         web.settings.apply {
@@ -256,17 +262,21 @@ class MainActivity : Activity() {
                 webFileCallback?.onReceiveValue(null)
                 webFileCallback = filePathCallback
                 return try {
-                    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                        type = "image/*"
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    val archive = fileChooserParams?.acceptTypes.orEmpty().any {
+                        it.contains("application/") || it.contains(".tamgaseyir") || it.contains(".json")
                     }
-                    startActivityForResult(Intent.createChooser(intent, "Seyahat fotoğraflarını seç"), RC_WEB_FILE)
+                    val intent = Intent(if (archive) Intent.ACTION_OPEN_DOCUMENT else Intent.ACTION_GET_CONTENT).apply {
+                        type = if (archive) "*/*" else "image/*"
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, !archive && fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    }
+                    val picker = if (archive) intent else Intent.createChooser(intent, "Seyahat fotoğraflarını seç")
+                    startActivityForResult(picker, RC_WEB_FILE)
                     true
                 } catch (_: Exception) {
                     webFileCallback?.onReceiveValue(null)
                     webFileCallback = null
-                    false
+                    true
                 }
             }
         }
@@ -280,8 +290,9 @@ class MainActivity : Activity() {
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                if (url.host == Uri.parse(Config.SITE).host) return false
-                if (url.host != null && (url.host!!.endsWith("tile.openstreetmap.org") || url.host!!.endsWith("unpkg.com") || url.host!!.endsWith("cdnjs.cloudflare.com"))) return false
+                if (url.scheme == "https" && url.authority == Uri.parse(Config.SITE).authority &&
+                    url.path?.startsWith("/assets/") == true) return false
+                if (!request.isForMainFrame) return true
                 // Dış bağlantılar (Naver Map vb.) ilgili uygulamada / tarayıcıda açılır
                 try { startActivity(Intent(Intent.ACTION_VIEW, url)) } catch (_: Exception) { }
                 return true
@@ -299,12 +310,17 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         if (intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
         val h = intent?.getStringExtra("hash") ?: return
-        web.evaluateJavascript("location.hash='$h'", null)
+        web.evaluateJavascript("location.hash=" + JSONObject.quote(h), null)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
+    }
+
+    override fun onDestroy() {
+        if (::seyirFiles.isInitialized) seyirFiles.close()
+        super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")

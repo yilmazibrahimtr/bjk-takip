@@ -7,6 +7,7 @@ on:
     paths:
       - 'android/**'
       - 'docs/**'
+      - 'scripts/seyir-*.mjs'
       - '.github/workflows/tamga-apk.yml'
 
 permissions:
@@ -17,6 +18,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: SEYİR aktarım testleri ve PC paketi
+        run: |
+          node --check docs/seyir.js
+          node --check docs/seyir-store.js
+          node --test scripts/seyir-archive.test.mjs
+          node scripts/seyir-pc.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TAMGA-SEYIR-PC
+          path: TAMGA-SEYIR.html
+          retention-days: 14
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,6 +47,8 @@ jobs:
         run: gradle -p android assembleDebug --no-daemon --stacktrace
       - name: APK dosyasını adlandır
         run: cp android/app/build/outputs/apk/debug/app-debug.apk TAMGA-Test.apk
+      - name: APK imzasını doğrula
+        run: '"$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs TAMGA-Test.apk'
       - name: APK'yı Actions çıktısı olarak yükle
         uses: actions/upload-artifact@v4
         with:

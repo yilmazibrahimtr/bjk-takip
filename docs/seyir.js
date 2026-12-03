@@ -1,33 +1,376 @@
-/* SEYİR v1 - past trips, categories and offline photo albums.
-   Photos are stored in IndexedDB on device, never in source control. */
-(function(){
-'use strict';
-const KEY='tamga:seyir:trips:v1',DB='tamga-seyir-media',STORE='photos';
-const CATS=[['gorev','Mesleki görev'],['turistik','Turistik'],['festival','Halk oyunları / festival'],['diger','Diğer']];
-let active=null, urls=[];
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\x27':'&#39;'}[c]));
-const date=v=>v?new Date(v+'T12:00:00').toLocaleDateString('tr-TR'):'Tarih belirtilmedi';
-function trips(){try{const x=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(x)?x:[]}catch(_){return []}}
-function save(v){try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch(_){alert('Seyahat kaydedilemedi: depolama dolu veya erişim kapalı.');return false}}
-function db(){return new Promise((resolve,reject)=>{if(!window.indexedDB)return reject(Error('Bu cihazda fotoğraf depolaması desteklenmiyor.'));const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{const s=r.result.createObjectStore(STORE,{keyPath:'id'});s.createIndex('tripId','tripId',{unique:false})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
-async function storePhoto(row){const d=await db();try{await new Promise((ok,no)=>{const tx=d.transaction(STORE,'readwrite');tx.objectStore(STORE).put(row);tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})}finally{d.close()}}
-async function listPhotos(id){const d=await db();try{return await new Promise((ok,no)=>{const r=d.transaction(STORE).objectStore(STORE).index('tripId').getAll(id);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}finally{d.close()}}
-async function removePhoto(id){const d=await db();try{await new Promise((ok,no)=>{const tx=d.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})}finally{d.close()}}
-async function removeTripPhotos(id){for(const p of await listPhotos(id))await removePhoto(p.id)}
-function clearUrls(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
-function chip(t){return (t.purposes||[]).map(c=>'<span class="seyir-chip">'+esc(CATS.find(x=>x[0]===c)?.[1]||c)+'</span>').join('')}
-function home(){const a=trips().slice().sort((x,y)=>(y.start||'').localeCompare(x.start||''));return '<section class="seyir"><button class="seyir-back" data-go="otag">‹ OTAĞ</button><div class="seyir-hero"><span>OTAĞ / SEYAHAT ARŞİVİ</span><h1>SEYİR</h1><p>Yollar, görevler, festivaller ve biriktirdiğin anılar.</p></div><div class="seyir-stats"><div><b>'+a.length+'</b><span>Kayıtlı seyahat</span></div><div><b>'+a.filter(x=>x.scope==='yurtdisi').length+'</b><span>Yurt dışı</span></div><div><b>'+a.filter(x=>x.scope==='yurtici').length+'</b><span>Yurt içi</span></div></div><button class="seyir-primary" data-seyir="new">+ Geçmiş seyahat ekle</button><div class="seyir-heading">Seyahat arşivim</div>'+(a.length?'<div class="seyir-cards">'+a.map(t=>'<button class="seyir-card" data-seyir="open" data-id="'+esc(t.id)+'"><div class="seyir-card-top"><b>'+esc(t.city||t.country||'İsimsiz seyahat')+'</b><span>↗</span></div><div class="seyir-muted">'+esc(t.country||'')+' · '+(t.scope==='yurtdisi'?'Yurt dışı':'Yurt içi')+' · '+date(t.start)+'</div><div class="seyir-chips">'+chip(t)+'</div></button>').join('')+'</div>':'<div class="seyir-empty">Arşivin henüz boş. İlk yolculuğunu ekleyerek başlayabilirsin.</div>')+'<p class="seyir-foot">Fotoğraflar cihazda saklanır. Google Drive yedeklemesi için dışa aktarma seçeneği kullanılabilir.</p></section>'}
-function form(t){const edit=!!t;return '<section class="seyir"><button class="seyir-back" data-seyir="'+(edit?'open':'home')+'" '+(edit?'data-id="'+esc(t.id)+'"':'')+'>‹ Geri</button><div class="seyir-heading">'+(edit?'Seyahati düzenle':'Geçmiş seyahat ekle')+'</div><form id="seyir-form" data-id="'+esc(t?.id||'')+'"><label>Ülke<input name="country" maxlength="90" required value="'+esc(t?.country||'')+'" placeholder="Örn. Türkiye"></label><label>Şehir / bölge<input name="city" maxlength="110" required value="'+esc(t?.city||'')+'" placeholder="Örn. İstanbul"></label><label>Seyahat kapsamı<select name="scope"><option value="yurtici" '+(t?.scope!=='yurtdisi'?'selected':'')+'>Yurt içi</option><option value="yurtdisi" '+(t?.scope==='yurtdisi'?'selected':'')+'>Yurt dışı</option></select></label><div class="seyir-dates"><label>Başlangıç<input name="start" type="date" value="'+esc(t?.start||'')+'"></label><label>Bitiş<input name="end" type="date" value="'+esc(t?.end||'')+'"></label></div><fieldset><legend>Seyahat amacı (birden fazla seçilebilir)</legend>'+CATS.map(([key,label])=>'<label class="seyir-option"><input type="checkbox" name="purpose" value="'+key+'" '+((t?.purposes||[]).includes(key)?'checked':'')+'><span>'+label+'</span></label>').join('')+'</fieldset><label>Etkinlik / görev / festival adı<input name="event" maxlength="180" value="'+esc(t?.event||'')+'" placeholder="İsteğe bağlı"></label><label>Notlar<textarea name="notes" maxlength="5000" rows="5" placeholder="Seyahatinden hatırlamak istediklerin">'+esc(t?.notes||'')+'</textarea></label><button type="submit" class="seyir-primary">Seyahati kaydet</button></form></section>'}
-function detail(t){return '<section class="seyir"><button class="seyir-back" data-seyir="home">‹ Tüm seyahatler</button><div class="seyir-hero"><span>'+esc(t.scope==='yurtdisi'?'YURT DIŞI':'YURT İÇİ')+'</span><h1>'+esc(t.city)+'</h1><p>'+esc(t.country)+' · '+date(t.start)+(t.end?' – '+date(t.end):'')+'</p></div><div class="seyir-chips">'+chip(t)+'</div>'+(t.event?'<div class="seyir-panel"><b>Etkinlik / görev</b><p>'+esc(t.event)+'</p></div>':'')+(t.notes?'<div class="seyir-panel"><b>Seyahat notları</b><p class="seyir-pre">'+esc(t.notes)+'</p></div>':'')+'<div class="seyir-actions"><button data-seyir="edit" data-id="'+esc(t.id)+'">Düzenle</button><button data-seyir="delete" data-id="'+esc(t.id)+'">Seyahati sil</button></div><div class="seyir-heading">Fotoğraf albümü</div><label class="seyir-upload">+ Fotoğraf seç<input id="seyir-photo-input" data-id="'+esc(t.id)+'" type="file" accept="image/*" multiple></label><p class="seyir-foot">Fotoğraflar telefonun yerel uygulama depolamasına kopyalanır. Büyük albümler cihazda yer kaplar.</p><div id="seyir-album" class="seyir-album"><div class="seyir-empty">Fotoğraflar yükleniyor…</div></div><div class="seyir-heading">Yedekleme ve Samsung Galeri</div><div class="seyir-actions"><button data-seyir="backup" data-id="'+esc(t.id)+'">Albümü yedekle</button><button data-seyir="slideshow" data-id="'+esc(t.id)+'">Slayt gösterisi</button></div><p class="seyir-foot">Yedek dosyasını Google Drive üzerinden paylaşabilirsin. Samsung Galeri uygulamasının film oluşturma aracı bu sürümde doğrudan yönetilmiyor.</p></section>'}
-async function album(id){const target=document.getElementById('seyir-album');if(!target)return;clearUrls();try{const a=await listPhotos(id);if(!target.isConnected)return;target.innerHTML=a.length?a.map(p=>{const url=URL.createObjectURL(p.blob);urls.push(url);return '<div class="seyir-photo"><img src="'+esc(url)+'" alt="'+esc(p.name)+'" loading="lazy"><button data-seyir="remove-photo" data-id="'+esc(p.id)+'" data-trip="'+esc(id)+'" aria-label="Fotoğrafı sil">×</button></div>'}).join(''):'<div class="seyir-empty">Bu seyahate henüz fotoğraf eklenmedi.</div>'}catch(e){target.textContent='Fotoğraflar açılamadı: '+e.message}}
-function show(mode,id){active={mode,id};clearUrls();const t=trips().find(x=>x.id===id);let html=mode==='new'?form():mode==='edit'&&t?form(t):mode==='open'&&t?detail(t):home();return html}
-function after(){if(active?.mode==='open')album(active.id)}
-function refresh(){if(window.bjkRender)window.bjkRender()}
-function fileToData(blob){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(blob)})}
-async function backup(id){const t=trips().find(x=>x.id===id);if(!t)return;const pics=await listPhotos(id);const payload={format:'tamga-seyir-backup-v1',trip:t,photos:[]};for(const p of pics)payload.photos.push({id:p.id,name:p.name,type:p.blob.type,data:await fileToData(p.blob)});const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});const file=new File([blob],'TAMGA_SEYIR_'+(t.city||'seyahat').replace(/[^a-z0-9_-]/gi,'_')+'.json',{type:'application/json'});if(navigator.canShare?.({files:[file]})&&navigator.share){await navigator.share({files:[file],title:'TAMGA SEYİR yedeği'});return}const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);alert('Yedek dosyası indirilmeye çalışıldı. İndirme desteklenmiyorsa paylaşım özelliğini kullanabilmek için Android sürümü güncellenmelidir.')}
-async function slideshow(id){const a=await listPhotos(id);if(!a.length){alert('Önce fotoğraf eklemelisin.');return}const root=document.createElement('div');root.className='seyir-show';root.innerHTML='<button class="seyir-close" aria-label="Slaytı kapat">×</button><img alt="Anı slaytı"><span class="seyir-counter"></span>';document.body.appendChild(root);const tmp=a.map(p=>URL.createObjectURL(p.blob));let i=0;const draw=()=>{root.querySelector('img').src=tmp[i];root.querySelector('.seyir-counter').textContent=(i+1)+' / '+tmp.length};draw();const timer=setInterval(()=>{i=(i+1)%tmp.length;draw()},3000);const close=()=>{clearInterval(timer);tmp.forEach(u=>URL.revokeObjectURL(u));root.remove()};root.querySelector('button').addEventListener('click',close)}
-document.addEventListener('submit',e=>{const f=e.target.closest('#seyir-form');if(!f)return;e.preventDefault();const d=new FormData(f),start=String(d.get('start')||''),end=String(d.get('end')||'');if(start&&end&&end<start){alert('Bitiş tarihi başlangıçtan önce olamaz.');return}const all=trips(),id=f.dataset.id||'trip-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);const t={id,country:String(d.get('country')||'').trim(),city:String(d.get('city')||'').trim(),scope:d.get('scope')==='yurtdisi'?'yurtdisi':'yurtici',start,end,purposes:d.getAll('purpose').filter(x=>CATS.some(c=>c[0]===x)),event:String(d.get('event')||'').trim(),notes:String(d.get('notes')||'').trim()};if(!t.country||!t.city){alert('Ülke ve şehir zorunlu.');return}const i=all.findIndex(x=>x.id===id);if(i<0)all.push(t);else all[i]=t;if(save(all)){active={mode:'open',id};refresh()}});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-seyir]');if(!b)return;const act=b.dataset.seyir,id=b.dataset.id;if(act==='delete'){if(!confirm('Seyahat ve tüm fotoğrafları kalıcı olarak silinsin mi?'))return;try{await removeTripPhotos(id)}catch(err){alert('Fotoğraflar silinemedi: '+err.message);return}if(save(trips().filter(t=>t.id!==id))){active={mode:'home'};refresh()}return}if(act==='remove-photo'){if(!confirm('Fotoğraf silinsin mi?'))return;try{await removePhoto(id);album(b.dataset.trip)}catch(err){alert(err.message)}return}if(act==='backup'){try{await backup(id)}catch(err){if(err.name!=='AbortError')alert('Yedekleme başarısız: '+err.message)}return}if(act==='slideshow'){try{await slideshow(id)}catch(err){alert(err.message)}return}active={mode:act,id};refresh()});
-document.addEventListener('change',async e=>{const input=e.target.closest('#seyir-photo-input');if(!input)return;const id=input.dataset.id,files=[...(input.files||[])].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name));if(!files.length){alert('Galeri fotoğrafları uygulamaya aktarmadı. Lütfen tekrar seç veya Dosyalar uygulamasından dene.');return;}input.disabled=true;let ok=0;for(const f of files){try{if(f.size>15*1024*1024)throw Error('15 MB üzerindeki fotoğraf atlandı');await storePhoto({id:'photo-'+Date.now()+'-'+Math.random().toString(36).slice(2,9),tripId:id,name:f.name,blob:f,added:Date.now()});ok++}catch(err){alert(f.name+': '+err.message)}}input.disabled=false;input.value='';album(id);if(ok)alert(ok+' fotoğraf albüme eklendi.')});
-window.TAMGA=window.TAMGA||{};window.TAMGA.seyir={view:()=>show(active?.mode||'home',active?.id),after};
+(function () {
+  'use strict';
+
+  const store = window.TAMGA.seyirStore;
+  const archive = window.TAMGA.seyirArchive;
+  const desktop = document.getElementById('seyir-desktop');
+  const CATS = [
+    ['gorev', 'Mesleki görev'], ['turistik', 'Turistik'],
+    ['festival', 'Halk oyunları / festival'], ['diger', 'Diğer']
+  ];
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const formatDate = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString('tr-TR') : 'Tarih belirtilmedi';
+  const scopeLabel = trip => trip.scope === 'yurtdisi' ? 'Yurt dışı' : 'Yurt içi';
+  const newId = prefix => `${prefix}-${Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+    byte.toString(16).padStart(2, '0')).join('')}`;
+  let trips, loading, loadError, busy = false;
+  let active = { mode: 'home' }, urls = [], albumRender = 0, message = '';
+
+  function chips(trip) {
+    return `<div class="seyir-chips">${trip.purposes.map(key =>
+      `<span class="seyir-chip">${esc(CATS.find(([value]) => value === key)?.[1] || key)}</span>`).join('')}</div>`;
+  }
+
+  function home() {
+    const sorted = trips.slice().sort((a, b) => (b.start || '').localeCompare(a.start || ''));
+    return `
+      ${desktop ? '' : '<button class="seyir-back" data-go="otag">‹ OTAĞ</button>'}
+      <div class="seyir-hero"><h1>SEYİR</h1><p>Seyahat arşivim</p></div>
+      <div class="seyir-home">
+        <div>
+          <div class="seyir-stats">
+            <div><b>${sorted.length}</b><span>Kayıtlı seyahat</span></div>
+            <div><b>${sorted.filter(x => x.scope === 'yurtdisi').length}</b><span>Yurt dışı</span></div>
+            <div><b>${sorted.filter(x => x.scope === 'yurtici').length}</b><span>Yurt içi</span></div>
+          </div>
+          <h2 class="seyir-heading">Seyahatler</h2>
+          ${sorted.length ? `<div class="seyir-cards">${sorted.map(trip => `
+            <button class="seyir-card" data-seyir="open" data-id="${esc(trip.id)}">
+              <div class="seyir-card-top"><b>${esc(trip.city)}</b></div>
+              <div class="seyir-muted">${esc(trip.country)} · ${scopeLabel(trip)} · ${formatDate(trip.start)}</div>
+              ${chips(trip)}
+            </button>`).join('')}</div>` :
+            '<div class="seyir-empty">Arşiv boş. Geçmiş bir seyahat ekleyebilir veya SEYİR yedeği açabilirsin.</div>'}
+        </div>
+        <aside class="seyir-transfer" aria-label="Seyahat ekleme ve yedekleme">
+          <button class="seyir-primary" data-seyir="new">+ Geçmiş seyahat ekle</button>
+          <div class="seyir-panel">
+            <h2>Yedekleme ve aktarım</h2>
+            <p>Yedeğini kendi Google Drive hesabına yükleyip diğer cihazda içe aktarabilirsin.</p>
+            <div class="seyir-actions">
+              <button data-seyir="backup" ${sorted.length ? '' : 'disabled'}>Arşivi dışa aktar</button>
+              <label class="seyir-upload">Yedek içe aktar<input id="seyir-import" type="file" accept=".tamgaseyir,.json,application/octet-stream,application/json"></label>
+            </div>
+            <p class="seyir-foot">İçe aktarma yeni seyahatleri ve fotoğrafları ekler. Arşivde bulunan kayıtlar korunur.</p>
+          </div>
+        </aside>
+      </div>`;
+  }
+
+  function form(trip) {
+    const edit = Boolean(trip);
+    return `
+      <button class="seyir-back" data-seyir="${edit ? 'open' : 'home'}" data-id="${esc(trip?.id)}">‹ Geri</button>
+      <h1 class="seyir-heading">${edit ? 'Seyahati düzenle' : 'Geçmiş seyahat ekle'}</h1>
+      <form id="seyir-form" data-id="${esc(trip?.id)}">
+        <div class="seyir-dates">
+          <label>Ülke<input name="country" maxlength="90" required value="${esc(trip?.country)}" placeholder="Örn. Türkiye"></label>
+          <label>Şehir / bölge<input name="city" maxlength="110" required value="${esc(trip?.city)}" placeholder="Örn. İstanbul"></label>
+        </div>
+        <label>Seyahat kapsamı<select name="scope">
+          <option value="yurtici">Yurt içi</option>
+          <option value="yurtdisi" ${trip?.scope === 'yurtdisi' ? 'selected' : ''}>Yurt dışı</option>
+        </select></label>
+        <div class="seyir-dates">
+          <label>Başlangıç<input name="start" type="date" value="${esc(trip?.start)}"></label>
+          <label>Bitiş<input name="end" type="date" value="${esc(trip?.end)}"></label>
+        </div>
+        <fieldset><legend>Seyahat amacı (birden fazla seçilebilir)</legend>
+          ${CATS.map(([key, label]) => `<label class="seyir-option">
+            <input type="checkbox" name="purpose" value="${key}" ${trip?.purposes.includes(key) ? 'checked' : ''}>
+            <span>${label}</span></label>`).join('')}
+        </fieldset>
+        <label>Etkinlik / görev / festival adı<input name="event" maxlength="180" value="${esc(trip?.event)}"></label>
+        <label>Notlar<textarea name="notes" maxlength="5000" rows="5">${esc(trip?.notes)}</textarea></label>
+        <button type="submit" class="seyir-primary">Seyahati kaydet</button>
+      </form>`;
+  }
+
+  function detail(trip) {
+    const id = esc(trip.id);
+    return `
+      <button class="seyir-back" data-seyir="home">‹ Tüm seyahatler</button>
+      <div class="seyir-hero"><span>${scopeLabel(trip)}</span><h1>${esc(trip.city)}</h1>
+        <p>${esc(trip.country)} · ${formatDate(trip.start)}${trip.end ? ` – ${formatDate(trip.end)}` : ''}</p>
+        ${chips(trip)}
+      </div>
+      ${trip.event ? `<div class="seyir-panel"><b>Etkinlik / görev</b><p>${esc(trip.event)}</p></div>` : ''}
+      ${trip.notes ? `<div class="seyir-panel"><b>Seyahat notları</b><p class="seyir-pre">${esc(trip.notes)}</p></div>` : ''}
+      <div class="seyir-actions">
+        <button data-seyir="edit" data-id="${id}">Düzenle</button>
+        <button data-seyir="backup" data-id="${id}">Seyahati dışa aktar</button>
+        <button data-seyir="delete" data-id="${id}">Seyahati sil</button>
+      </div>
+      <h2 class="seyir-heading">Fotoğraf albümü</h2>
+      <div class="seyir-actions">
+        <label class="seyir-upload">+ Fotoğraf seç<input id="seyir-photo-input" data-id="${id}" type="file" accept="image/*" multiple></label>
+        <button data-seyir="slideshow" data-id="${id}">Slayt gösterisi</button>
+      </div>
+      <div id="seyir-album" class="seyir-album"><div class="seyir-empty">Fotoğraflar yükleniyor…</div></div>`;
+  }
+
+  function clearUrls() {
+    urls.forEach(url => URL.revokeObjectURL(url));
+    urls = [];
+    albumRender++;
+  }
+
+  async function renderAlbum(id) {
+    const target = document.getElementById('seyir-album');
+    if (!target) return;
+    clearUrls();
+    const version = albumRender;
+    try {
+      const photos = await store.listPhotos(id);
+      if (!target.isConnected || version !== albumRender) return;
+      target.innerHTML = photos.length ? photos.map(photo => {
+        const url = URL.createObjectURL(photo.blob);
+        urls.push(url);
+        return `<div class="seyir-photo"><img src="${esc(url)}" alt="${esc(photo.name)}" loading="lazy">
+          <button data-seyir="remove-photo" data-id="${esc(photo.id)}" data-trip="${esc(id)}"
+            aria-label="${esc(photo.name)} fotoğrafını sil">×</button></div>`;
+      }).join('') : '<div class="seyir-empty">Bu seyahate henüz fotoğraf eklenmedi.</div>';
+    } catch {
+      target.textContent = 'Fotoğraflar açılamadı.';
+    }
+  }
+
+  function view() {
+    clearUrls();
+    if (!trips && !loading && !loadError) {
+      loading = reload().catch(error => { loadError = error; }).finally(() => {
+        loading = null;
+        refresh();
+      });
+    }
+    let content;
+    if (loadError) {
+      content = `<div class="seyir-empty">Arşiv açılamadı. ${esc(loadError.message)}
+        <div class="seyir-actions"><button data-seyir="retry">Yeniden dene</button></div></div>`;
+    } else if (!trips) {
+      content = '<div class="seyir-empty">Arşiv yükleniyor…</div>';
+    } else {
+      const trip = trips.find(row => row.id === active.id);
+      if (active.mode === 'new') content = form();
+      else if (trip && active.mode === 'edit') content = form(trip);
+      else if (trip && active.mode === 'open') content = detail(trip);
+      else content = home();
+    }
+    return `<section class="seyir"><p id="seyir-status" class="seyir-status" role="status">${esc(message)}</p>${content}</section>`;
+  }
+
+  async function reload() { trips = await store.listTrips(); }
+  function after() { if (active.mode === 'open') renderAlbum(active.id); }
+
+  function refresh() {
+    if (desktop) {
+      desktop.innerHTML = view();
+      after();
+    } else {
+      window.bjkRender?.();
+    }
+  }
+
+  function status(text) {
+    message = text;
+    const target = document.getElementById('seyir-status');
+    if (target) target.textContent = message;
+  }
+
+  async function run(progress, operation) {
+    if (busy) return;
+    busy = true;
+    status(progress);
+    try {
+      await operation();
+    } catch (error) {
+      status(`İşlem tamamlanamadı. ${error.message}`);
+    } finally {
+      busy = false;
+    }
+  }
+
+  const partAsData = blob => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+  async function saveAndroid(blob, name) {
+    const channel = window.TamgaSeyirFiles;
+    if (!channel) throw Error('Dosya kaydetmek için Android System WebView’u güncelleyin.');
+    const send = (value, timeout = 30000) => new Promise((resolve, reject) => {
+      const timer = timeout && setTimeout(() => {
+        channel.onmessage = null;
+        reject(Error('Android dosya işlemi zaman aşımına uğradı.'));
+      }, timeout);
+      channel.onmessage = ({ data }) => {
+        clearTimeout(timer);
+        channel.onmessage = null;
+        if (data.startsWith('error:')) reject(Error(data.slice(6)));
+        else resolve(data);
+      };
+      channel.postMessage(value);
+    });
+    await send(`begin:${blob.size}`);
+    try {
+      const chunk = 256 * 1024;
+      for (let offset = 0; offset < blob.size; offset += chunk) {
+        await send(`part:${await partAsData(blob.slice(offset, offset + chunk))}`);
+      }
+      return await send(`save:${name}`, 0);
+    } catch (error) {
+      channel.postMessage('reset');
+      throw error;
+    }
+  }
+
+  async function backup(id) {
+    const snapshot = await store.snapshot(id);
+    const blob = archive.pack(snapshot);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const name = `TAMGA-SEYIR-${stamp}.tamgaseyir`;
+    if (window.Android?.isApp?.()) {
+      const result = await saveAndroid(blob, name);
+      status(result === 'cancel' ? 'Dışa aktarma iptal edildi.' : 'SEYİR yedeği seçtiğin konuma kaydedildi.');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status('Yedek indirmeye gönderildi. Dosyayı tarayıcının İndirilenler bölümünden açabilirsin.');
+  }
+
+  async function slideshow(id) {
+    const photos = await store.listPhotos(id);
+    if (!photos.length) {
+      status('Slayt gösterisi için önce bir fotoğraf ekle.');
+      return;
+    }
+    const dialog = document.createElement('dialog');
+    dialog.className = 'seyir-show';
+    dialog.innerHTML = '<button class="seyir-close" aria-label="Slaytı kapat">×</button><img alt="Anı slaytı"><span class="seyir-counter"></span>';
+    document.body.appendChild(dialog);
+    const sources = photos.map(photo => URL.createObjectURL(photo.blob));
+    let index = 0;
+    const draw = () => {
+      dialog.querySelector('img').src = sources[index];
+      dialog.querySelector('.seyir-counter').textContent = `${index + 1} / ${sources.length}`;
+    };
+    dialog.querySelector('button').onclick = () => dialog.close();
+    const timer = setInterval(() => { index = (index + 1) % sources.length; draw(); }, 3000);
+    dialog.addEventListener('close', () => {
+      clearInterval(timer);
+      sources.forEach(url => URL.revokeObjectURL(url));
+      dialog.remove();
+    }, { once: true });
+    draw();
+    dialog.showModal();
+    status('');
+  }
+
+  document.addEventListener('submit', event => {
+    const form = event.target.closest('#seyir-form');
+    if (!form) return;
+    event.preventDefault();
+    const data = new FormData(form);
+    const text = key => String(data.get(key) || '').trim();
+    const id = form.dataset.id || newId('trip');
+    const trip = {
+      id, country: text('country'), city: text('city'), scope: text('scope'), start: text('start'), end: text('end'),
+      purposes: data.getAll('purpose'), event: text('event'), notes: text('notes')
+    };
+    if (!trip.country || !trip.city) { status('Ülke ve şehir zorunlu.'); return; }
+    if (trip.start && trip.end && +form.elements.end.valueAsNumber < +form.elements.start.valueAsNumber) {
+      status('Bitiş tarihi başlangıçtan önce olamaz.');
+      return;
+    }
+    run('Seyahat kaydediliyor…', async () => {
+      await store.saveTrip(trip, Boolean(form.dataset.id));
+      await reload();
+      active = { mode: 'open', id };
+      status('Seyahat kaydedildi. Fotoğraf albümüne şimdi ekleme yapabilirsin.');
+      refresh();
+    });
+  });
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-seyir]');
+    if (!button || busy) return;
+    const { seyir: action, id, trip } = button.dataset;
+    if (action === 'delete') {
+      if (!confirm('Bu seyahat ve fotoğrafları cihazdan kalıcı olarak silinsin mi?')) return;
+      run('Seyahat siliniyor…', async () => {
+        await store.removeTrip(id);
+        await reload();
+        active = { mode: 'home' };
+        status('Seyahat silindi.');
+        refresh();
+      });
+    } else if (action === 'remove-photo') {
+      if (!confirm('Bu fotoğraf cihazdan silinsin mi?')) return;
+      run('Fotoğraf siliniyor…', async () => {
+        await store.removePhoto(id);
+        await renderAlbum(trip);
+        status('Fotoğraf silindi.');
+      });
+    } else if (action === 'backup') {
+      run('SEYİR yedeği hazırlanıyor…', () => backup(id));
+    } else if (action === 'slideshow') {
+      run('Albüm açılıyor…', () => slideshow(id));
+    } else {
+      if (action === 'retry') loadError = null;
+      active = { mode: action, id };
+      status('');
+      refresh();
+    }
+  });
+
+  document.addEventListener('change', event => {
+    const input = event.target;
+    if (!['seyir-import', 'seyir-photo-input'].includes(input.id)) return;
+    const files = Array.from(input.files || []);
+    input.value = '';
+    if (!files.length) return;
+    if (busy) { status('Önce açık işlemin tamamlanmasını bekleyin.'); return; }
+    if (input.id === 'seyir-import') {
+      run('Yedek doğrulanıyor…', async () => {
+        const data = await archive.unpack(files[0]);
+        if (!confirm(`${data.trips.length} seyahat ve ${data.photos.length} fotoğraf içeren SEYİR yedeği içe aktarılsın mı?`)) {
+          status('İçe aktarma iptal edildi.');
+          return;
+        }
+        status('Yedek içe aktarılıyor…');
+        const result = await store.merge(data);
+        await reload();
+        status(`${result.trips} seyahat, ${result.photos} fotoğraf eklendi. ${result.kept} mevcut seyahat ve ${result.skippedPhotos} mevcut fotoğraf korundu.`);
+        refresh();
+      });
+      return;
+    }
+    const tripId = input.dataset.id;
+    run('Fotoğraflar kaydediliyor…', async () => {
+      const rows = [];
+      for (const file of files) {
+        const type = archive.photoType(file.type, file.name);
+        if (type && file.size && file.size <= archive.MAX_PHOTO) {
+          rows.push({ id: newId('photo'), tripId, name: file.name, blob: file.slice(0, file.size, type), added: Date.now() });
+        }
+      }
+      if (rows.length) await store.addPhotos(tripId, rows);
+      const skipped = files.length - rows.length;
+      status(`${rows.length} fotoğraf eklendi.${skipped ? ` ${skipped} dosya atlandı. Fotoğraflar geçerli bir görsel dosyası ve en çok 15 MB olmalı.` : ''}`);
+      await renderAlbum(tripId);
+    });
+  });
+
+  window.TAMGA.seyir = { view, after, leave: clearUrls };
+  if (desktop) refresh();
 })();
