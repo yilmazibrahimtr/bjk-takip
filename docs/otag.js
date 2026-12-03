@@ -4,6 +4,7 @@
   const sections=[
     {title:'Spor merkezi',subtitle:'Beşiktaş futbol ve basketbol',items:[['Futbol','f-maclar','⚽'],['Basketbol','b-maclar','🏀'],['Fikstür','f-fikstur','📅'],['Puan durumu','f-puan','🏆']]},
     {title:'Günlük yaşam',subtitle:'Kişisel araçların tek yerde',items:[['Ajanda','ajanda','🗓️'],['Finans','finans','₩'],['Garaj','arac','🚙'],['Notlar','notlar','✎']]},
+    {title:'Yaşam merkezi',subtitle:'Yeni kişisel araçlar',items:[['Görevlerim','gorevler','✓'],['Belge Merkezi','belgeler','▤'],['Seyahatlerim','seyahat','✈'],['Kore Rehberim','kore','⌖'],['Sağlık Merkezi','saglik','✚']]},
     {title:'Bilgi ve arşiv',subtitle:'Mevcut bölümlere hızlı erişim',items:[['Gündem','gundem','◈'],['Kasa','kasa','▣']]}
   ];
   const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,6 +16,6 @@
       sections.map(section=>'<section class="otag-section"><div class="otag-section-heading"><h2>'+safe(section.title)+'</h2><p>'+safe(section.subtitle)+'</p></div><div class="otag-grid">'+
         section.items.map(([label,route,icon])=>'<button type="button" class="otag-tile" data-go="'+safe(route)+'"><span class="otag-tile-icon" aria-hidden="true">'+safe(icon)+'</span><span class="otag-tile-label">'+safe(label)+'</span><span class="otag-tile-arrow" aria-hidden="true">↗</span></button>').join('')+
         '</div></section>').join('')+
-      '<p class="otag-footnote">Mevcut modüller açılır. Yeni kişisel veriler bu ana ekranda toplanmaz.</p></section>';
+      '<p class="otag-footnote">Yeni bölümler kontrol listeleri ve hızlı erişim sağlar. Hassas verilerini şifrelenmemiş listelere yazma.</p></section>';
   };
 })();
