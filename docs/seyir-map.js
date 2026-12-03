@@ -59,7 +59,7 @@
     return groups;
   }
 
-  function open(scope, { current = '', region = '', trips = [], apply, inspect } = {}) {
+  function open(scope, { current = '', region = '', trips = [], apply, inspect, inspectCountry } = {}) {
     const { title, item, width, height, regions } = layer(scope);
     const byId = new Map(regions.map(row => [row[0], row]));
     const sorted = regions.slice().sort((a, b) => collator.compare(a[1], b[1]));
@@ -136,7 +136,9 @@
       if (visitsPanel) {
         const visits = groups.get(active) || [];
         visitsPanel.innerHTML = active ? `<b>${esc(byId.get(active)[1])}</b>
-          ${visits.length ? `<ul>${visits.map(trip => `<li><button type="button" data-map="visit" data-trip="${esc(trip.id)}">
+          ${visits.length ? `<span> · ${visits.length} ziyaret</span><ul>
+          ${inspectCountry ? '<li><button type="button" data-map="country">Ülkenin ziyaretlerini aç</button></li>' : ''}
+          ${visits.map(trip => `<li><button type="button" data-map="visit" data-trip="${esc(trip.id)}">
             ${esc(trip.city)} · ${esc(root.TAMGA.seyirDates.format(trip.start))}</button></li>`).join('')}</ul>` :
             '<p>Bu yerde kayıtlı seyahat yok.</p>'}` : '<p>Seyahatlerini görmek için haritadan bir yer seç.</p>';
       }
@@ -176,6 +178,10 @@
         case 'visit':
           dialog.close();
           inspect(button.dataset.trip);
+          break;
+        case 'country':
+          dialog.close();
+          inspectCountry(active);
           break;
       }
     });

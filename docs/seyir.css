@@ -93,6 +93,8 @@
 .seyir-people-fields label { display: grid; align-content: start; gap: 7px; font-size: 13px; font-weight: 600; }
 .seyir-people-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .seyir-people-list li { color: #e7edf3; background: #34404b; border-radius: 12px; font-size: .875rem; padding: 5px 9px; overflow-wrap: anywhere; max-width: 100%; }
+.seyir-card-top { gap: 10px; align-items: baseline; }
+.seyir-card-top > span { flex: 0 0 auto; font-size: .8rem; color: #b3c6d6; }
 @media (max-width: 520px) {
   .seyir-people-fields { grid-template-columns: 1fr; }
 }

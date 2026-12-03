@@ -40,6 +40,8 @@ Başlangıç ve bitiş tarihleri boş bırakılabilir veya yıl, yıl ve ay, ya 
 
 Seyahat ekleme ve düzenleme ekranındaki **Kişiler** bölümünde birlikte gittiğiniz kişileri ve ziyaret ettiğiniz kişileri ayrı ayrı yazabilirsiniz. Her satır bir addır ve iki alan da isteğe bağlıdır. Kişi listelerini diğer cihazda görmek için güncel SEYİR sürümünü kullanın.
 
+**Ülkelere göre** görünümü yurt dışı seyahatlerini, ziyaret sayısını ve ziyaret yıllarını ülke altında gösterir. Bir ülkeyi açınca ziyaretler en yeniden en eskiye sıralanır. **Bu ülkeye ziyaret ekle** ile ülke hazır gelir ve yeni bir seyahat kaydı oluşturulur. Tarih, kişiler, notlar ve fotoğraflar her ziyarete ayrı kaydedilir.
+
 - Türkiye il sınırlarının [kaynağı](https://github.com/theaiagent/turkiye_iller_geojson/tree/31d266493c7093f1be484b181bb91ec4bf0a232b) OpenStreetMap katkıcılarıdır. [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) koşullarıyla yayımlanan [türetilmiş il sınırları](docs/seyir-map-tr.js), WGS 84 geometrilerinin SEYİR haritasına göre izdüşümünü ve yuvarlanmış koordinatlarını içerir.
 - Dünya sınırları ve küçük yer işaretleri [Natural Earth 5.1.2](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson) verisinden gelir. [Kamu malı](https://www.naturalearthdata.com/about/terms-of-use/) olarak yayımlanmıştır.
 

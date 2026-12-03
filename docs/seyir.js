@@ -4,6 +4,7 @@
   const store = window.TAMGA.seyirStore;
   const archive = window.TAMGA.seyirArchive;
   const dates = window.TAMGA.seyirDates;
+  const visits = window.TAMGA.seyirVisits;
   const desktop = document.getElementById('seyir-desktop');
   const CATS = [
     ['gorev', 'Mesleki görev'], ['turistik', 'Turistik'],
@@ -27,6 +28,20 @@
       `<span class="seyir-chip" data-purpose="${esc(key)}">${esc(CATS.find(([value]) => value === key)?.[1] || key)}</span>`).join('')}</div>`;
   }
 
+  const countries = () => visits.groupCountries(trips);
+  const countryOf = (groups, trip) => groups.find(group => group.trips.some(row => row.id === trip.id));
+  const tripDate = trip => trip.start ? `${formatDate(trip.start)}${trip.end ? ` – ${formatDate(trip.end)}` : ''}` :
+    trip.end ? `Bitiş ${formatDate(trip.end)}` : formatDate('');
+
+  function tripCard(trip, group) {
+    return `<button class="seyir-card" data-seyir="open" data-id="${esc(trip.id)}" data-country="${esc(group?.key)}">
+      <div class="seyir-card-top"><b>${esc(trip.city)}</b></div>
+      <div class="seyir-muted">${group ? '' : `${esc(trip.country)} · ${scopeLabel(trip)} · `}${tripDate(trip)}</div>
+      ${group && trip.event ? `<div class="seyir-muted">${esc(trip.event)}</div>` : ''}
+      ${chips(trip)}
+    </button>`;
+  }
+
   function home() {
     const sorted = trips.slice().sort((a, b) => dates.sortKey(b.start) - dates.sortKey(a.start));
     return `
@@ -40,16 +55,12 @@
             <div><b>${sorted.filter(x => x.scope === 'yurtici').length}</b><span>Yurt içi</span></div>
           </div>
           <h2 class="seyir-heading">Seyahatler</h2>
-          ${sorted.length && window.TAMGA.seyirMap ? `<div class="seyir-actions" role="group" aria-label="Seyahat haritaları">
-            <button data-seyir="map-home" data-scope="yurtici" aria-haspopup="dialog">Türkiye seyahatlerim</button>
-            <button data-seyir="map-home" data-scope="yurtdisi" aria-haspopup="dialog">Dünya seyahatlerim</button>
+          ${sorted.length ? `<div class="seyir-actions" role="group" aria-label="Seyahat görünümleri">
+            ${sorted.some(trip => trip.scope === 'yurtdisi') ? '<button data-seyir="countries">Ülkelere göre</button>' : ''}
+            ${window.TAMGA.seyirMap ? `<button data-seyir="map-home" data-scope="yurtici" aria-haspopup="dialog">Türkiye seyahatlerim</button>
+            <button data-seyir="map-home" data-scope="yurtdisi" aria-haspopup="dialog">Dünya seyahatlerim</button>` : ''}
           </div>` : ''}
-          ${sorted.length ? `<div class="seyir-cards">${sorted.map(trip => `
-            <button class="seyir-card" data-seyir="open" data-id="${esc(trip.id)}">
-              <div class="seyir-card-top"><b>${esc(trip.city)}</b></div>
-              <div class="seyir-muted">${esc(trip.country)} · ${scopeLabel(trip)} · ${formatDate(trip.start)}</div>
-              ${chips(trip)}
-            </button>`).join('')}</div>` :
+          ${sorted.length ? `<div class="seyir-cards">${sorted.map(trip => tripCard(trip)).join('')}</div>` :
             '<div class="seyir-empty">Arşiv boş. Geçmiş bir seyahat ekleyebilir veya SEYİR yedeği açabilirsin.</div>'}
         </div>
         <aside class="seyir-transfer" aria-label="Seyahat ekleme ve yedekleme">
@@ -67,6 +78,26 @@
       </div>`;
   }
 
+  function countryList(groups) {
+    return `<button class="seyir-back" data-seyir="home">‹ Tüm seyahatler</button>
+      <h1 class="seyir-heading">Ülkelere göre</h1>
+      ${groups.length ? `<div class="seyir-cards">${groups.map(group => {
+        const years = visits.byYear(group.trips).map(([year]) => year || 'Yılı belirtilmemiş');
+        return `<button class="seyir-card" data-seyir="country" data-country="${esc(group.key)}">
+          <div class="seyir-card-top"><b>${esc(group.country)}</b><span>${group.trips.length} ziyaret</span></div>
+          <div class="seyir-muted">${years.join(' · ')}</div>
+        </button>`;
+      }).join('')}</div>` : '<p class="seyir-empty">Henüz yurt dışı seyahati eklemedin.</p>'}`;
+  }
+
+  function countryDetail(group) {
+    return `<button class="seyir-back" data-seyir="countries">‹ Ülkelere göre</button>
+      <div class="seyir-hero"><h1>${esc(group.country)}</h1><p>${group.trips.length} ziyaret</p></div>
+      <button class="seyir-primary" data-seyir="new" data-country="${esc(group.key)}">+ Bu ülkeye ziyaret ekle</button>
+      ${visits.byYear(group.trips).map(([year, records]) => `<h2 class="seyir-heading">${year || 'Yılı belirtilmemiş'}</h2>
+        <div class="seyir-cards">${records.map(trip => tripCard(trip, group)).join('')}</div>`).join('')}`;
+  }
+
   function dateFields(prefix, label, value) {
     const { year = '', month = '', day = '' } = dates.parse(value) || {};
     const options = (items, selected) => items.map(([key, text]) =>
@@ -82,23 +113,26 @@
     </fieldset>`;
   }
 
-  function form(trip) {
+  function form(trip, group) {
     const edit = Boolean(trip);
+    const country = trip?.country || group?.country;
+    const scope = trip?.scope || (group ? 'yurtdisi' : 'yurtici');
     return `
-      <button class="seyir-back" data-seyir="${edit ? 'open' : 'home'}" data-id="${esc(trip?.id)}">‹ Geri</button>
+      <button class="seyir-back" data-seyir="${edit ? 'open' : group ? 'country' : 'home'}" data-id="${esc(trip?.id)}"
+        data-country="${esc(group?.key)}">‹ Geri</button>
       <h1 class="seyir-heading">${edit ? 'Seyahati düzenle' : 'Geçmiş seyahat ekle'}</h1>
-      <form id="seyir-form" data-id="${esc(trip?.id)}" data-region="${esc(trip?.mapRegion)}"
-        data-region-label="${esc(trip?.country)}">
+      <form id="seyir-form" data-id="${esc(trip?.id)}" data-country="${esc(group?.key)}"
+        data-region="${esc(trip ? trip.mapRegion : group?.region)}" data-region-label="${esc(country)}">
         <div class="seyir-place-picker">
           <label>Seyahat kapsamı<select name="scope">
             <option value="yurtici">Yurt içi</option>
-            <option value="yurtdisi" ${trip?.scope === 'yurtdisi' ? 'selected' : ''}>Yurt dışı</option>
+            <option value="yurtdisi" ${scope === 'yurtdisi' ? 'selected' : ''}>Yurt dışı</option>
           </select></label>
           ${window.TAMGA.seyirMap ? `<button class="seyir-map-trigger" type="button" data-seyir="map"
-            aria-haspopup="dialog">${mapLabel(trip?.scope)}</button>` : ''}
+            aria-haspopup="dialog">${mapLabel(scope)}</button>` : ''}
         </div>
         <div class="seyir-dates">
-          <label>Ülke<input name="country" maxlength="90" required value="${esc(trip?.country)}" placeholder="Örn. Türkiye"></label>
+          <label>Ülke<input name="country" maxlength="90" required value="${esc(country)}" placeholder="Örn. Türkiye"></label>
           <label>Şehir / bölge<input name="city" maxlength="110" required value="${esc(trip?.city)}" placeholder="Örn. İstanbul"></label>
         </div>
         <div>
@@ -124,12 +158,13 @@
       </form>`;
   }
 
-  function detail(trip) {
+  function detail(trip, group, related) {
     const id = esc(trip.id);
     return `
-      <button class="seyir-back" data-seyir="home">‹ Tüm seyahatler</button>
+      ${group ? `<button class="seyir-back" data-seyir="country" data-country="${esc(group.key)}">‹ ${esc(group.country)} ziyaretleri</button>` :
+        '<button class="seyir-back" data-seyir="home">‹ Tüm seyahatler</button>'}
       <div class="seyir-hero"><span>${scopeLabel(trip)}</span><h1>${esc(trip.city)}</h1>
-        <p>${esc(trip.country)} · ${formatDate(trip.start)}${trip.end ? ` – ${formatDate(trip.end)}` : ''}</p>
+        <p>${esc(trip.country)} · ${tripDate(trip)}</p>
         ${chips(trip)}
       </div>
       ${trip.event ? `<div class="seyir-panel"><b>Etkinlik / görev</b><p>${esc(trip.event)}</p></div>` : ''}
@@ -138,7 +173,8 @@
       </div>`).join('')}
       ${trip.notes ? `<div class="seyir-panel"><b>Seyahat notları</b><p class="seyir-pre">${esc(trip.notes)}</p></div>` : ''}
       <div class="seyir-actions">
-        <button data-seyir="edit" data-id="${id}">Düzenle</button>
+        <button data-seyir="edit" data-id="${id}" data-country="${esc(group?.key)}">Düzenle</button>
+        ${!group && related ? `<button data-seyir="country" data-country="${esc(related.key)}">Bu ülkenin ziyaretleri</button>` : ''}
         <button data-seyir="backup" data-id="${id}">Seyahati dışa aktar</button>
         <button data-seyir="delete" data-id="${id}">Seyahati sil</button>
       </div>
@@ -192,9 +228,15 @@
       content = '<div class="seyir-empty">Arşiv yükleniyor…</div>';
     } else {
       const trip = trips.find(row => row.id === active.id);
-      if (active.mode === 'new') content = form();
-      else if (trip && active.mode === 'edit') content = form(trip);
-      else if (trip && active.mode === 'open') content = detail(trip);
+      const needsCountries = active.country || active.mode === 'countries' || active.mode === 'country' ||
+        (active.mode === 'open' && trip?.scope === 'yurtdisi');
+      const groups = needsCountries ? countries() : [];
+      const group = groups.find(item => item.key === active.country);
+      if (active.mode === 'new') content = form(null, group);
+      else if (trip && active.mode === 'edit') content = form(trip, group);
+      else if (trip && active.mode === 'open') content = detail(trip, group, countryOf(groups, trip));
+      else if (active.mode === 'country' && group) content = countryDetail(group);
+      else if (active.mode === 'countries' || active.mode === 'country') content = countryList(groups);
       else content = home();
     }
     return `<section class="seyir"><p id="seyir-status" class="seyir-status" role="status">${esc(message)}</p>${content}</section>`;
@@ -352,7 +394,8 @@
     run('Seyahat kaydediliyor…', async () => {
       await store.saveTrip(trip, Boolean(form.dataset.id));
       await reload();
-      active = { mode: 'open', id };
+      const group = form.dataset.country && countryOf(countries(), trip);
+      active = { mode: 'open', id, country: group?.key };
       status('Seyahat kaydedildi. Fotoğraf albümüne şimdi ekleme yapabilirsin.');
       refresh();
     });
@@ -361,13 +404,13 @@
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-seyir]');
     if (!button || busy) return;
-    const { seyir: action, id, trip } = button.dataset;
+    const { seyir: action, id, trip, country } = button.dataset;
     if (action === 'delete') {
       if (!confirm('Bu seyahat ve fotoğrafları cihazdan kalıcı olarak silinsin mi?')) return;
       run('Seyahat siliniyor…', async () => {
         await store.removeTrip(id);
         await reload();
-        active = { mode: 'home' };
+        active = active.country ? { mode: 'country', country: active.country } : { mode: 'home' };
         status('Seyahat silindi.');
         refresh();
       });
@@ -383,11 +426,21 @@
     } else if (action === 'slideshow') {
       run('Albüm açılıyor…', () => slideshow(id));
     } else if (action === 'map-home') {
-      window.TAMGA.seyirMap.open(button.dataset.scope, { trips, inspect: tripId => {
+      const scope = button.dataset.scope;
+      const inspect = tripId => {
         active = { mode: 'open', id: tripId };
         status('');
         refresh();
-      } });
+      };
+      const inspectCountry = scope === 'yurtdisi' ? region => {
+        const group = countries().find(item => item.region === region);
+        if (group) {
+          active = { mode: 'country', country: group.key };
+          status('');
+          refresh();
+        }
+      } : undefined;
+      window.TAMGA.seyirMap.open(scope, { trips, inspect, inspectCountry });
     } else if (action === 'map') {
       const form = button.closest('form');
       const { scope, country, city } = form.elements;
@@ -410,7 +463,7 @@
       } });
     } else {
       if (action === 'retry') loadError = null;
-      active = { mode: action, id };
+      active = { mode: action, id, country };
       status('');
       refresh();
     }
