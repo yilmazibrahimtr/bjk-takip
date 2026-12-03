@@ -147,7 +147,7 @@ async function render() {
   } catch (e) {
     if (id === renderId) el.innerHTML = errBox(e);
   }
-  if (id === renderId) { window.scrollTo(0, 0); after(); }
+  if (id === renderId) { window.scrollTo(0, 0); after(); if(state.view === 'seyahat') window.TAMGA?.seyir?.after?.(); }
 }
 let afterHooks = [];
 function after() { const h = afterHooks; afterHooks = []; h.forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
@@ -841,7 +841,7 @@ function viewAyarlar() {
 const VIEWS = {
   gorevler: () => window.TAMGA?.life?.('gorevler') || '<div class="empty">Yükleniyor…</div>',
   belgeler: () => window.TAMGA?.life?.('belgeler') || '<div class="empty">Yükleniyor…</div>',
-  seyahat: () => window.TAMGA?.life?.('seyahat') || '<div class="empty">Yükleniyor…</div>',
+  seyahat: () => window.TAMGA?.seyir?.view?.() || '<div class="empty">Yükleniyor…</div>',
   kore: () => window.TAMGA?.life?.('kore') || '<div class="empty">Yükleniyor…</div>',
   saglik: () => window.TAMGA?.life?.('saglik') || '<div class="empty">Yükleniyor…</div>',
   otag: () => window.TAMGA && window.TAMGA.otag ? window.TAMGA.otag() : '<div class="empty">OTAĞ yükleniyor…</div>',
