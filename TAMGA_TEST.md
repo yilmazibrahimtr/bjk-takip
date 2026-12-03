@@ -30,6 +30,17 @@ Yedek dosyası, fotoğraflar ve seyahat notları dâhil kişisel bilgiler içeri
 
 SEYİR bu aşamada iki yönlü dosya aktarımı kullanır. Otomatik Drive erişimi için aynı Google Cloud projesinde Drive API, izin ekranı, web istemcisi ve yetkili web origin'i, Android istemcisi ve `com.tamga.otag` paketinin sabit imza SHA-1'i gerekir. İzin, kullanıcı onayıyla ve yalnızca SEYİR verisine yönelik `drive.appdata` gibi dar kapsamla verilmelidir. Mevcut Finans ve diğer Android modüllerinin Google yetkilendirmesi ayrı kalır. İstemci sırrı veya yenileme belirteci tarayıcıya, APK'ya ya da depoya eklenmemelidir.
 
+### Seyahat yerini haritadan seçme
+
+Seyahat ekleme ve düzenleme ekranında önce kapsamı seçin. Türkiye haritasından il seçildiğinde ülke ve şehir doldurulur. Dünya haritasından ülke veya bölge seçildiğinde ülke doldurulur ve şehir elle yazılabilir. Haritalar çevrimdışı çalışır. Küçük yerler ve klavye kullanımı için harita üzerindeki liste de kullanılabilir.
+
+Arşivdeki **Türkiye seyahatlerim** ve **Dünya seyahatlerim** haritalarında kayıtlı yerler seyahat amacına göre renklenir. Bir yerde birden fazla amaç varsa renkler çizgili olarak birlikte görünür. Haritadaki yere dokunarak o yerin seyahatlerini açabilirsiniz. Eski kayıtlar il veya ülke adına göre eşleşir. Eşleşmeyen eski bir kaydı düzenleyip yeri haritadan seçebilirsiniz.
+
+Başlangıç ve bitiş tarihleri boş bırakılabilir veya yıl, yıl ve ay, ya da tam tarih olarak saklanabilir. Yeni sürüm eski SEYİR yedeklerini açar. Kısmi tarih içeren yedekleri iki cihazda da güncel SEYİR sürümüyle açın.
+
+- Türkiye il sınırlarının [kaynağı](https://github.com/theaiagent/turkiye_iller_geojson/tree/31d266493c7093f1be484b181bb91ec4bf0a232b) OpenStreetMap katkıcılarıdır. [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) koşullarıyla yayımlanan [türetilmiş il sınırları](docs/seyir-map-tr.js), WGS 84 geometrilerinin SEYİR haritasına göre izdüşümünü ve yuvarlanmış koordinatlarını içerir.
+- Dünya sınırları ve küçük yer işaretleri [Natural Earth 5.1.2](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson) verisinden gelir. [Kamu malı](https://www.naturalearthdata.com/about/terms-of-use/) olarak yayımlanmıştır.
+
 ## İlk kurulum kontrolü
 
 1. TAMGA ve Kafkas Kartalı simgelerinin ayrı göründüğünü doğrula.

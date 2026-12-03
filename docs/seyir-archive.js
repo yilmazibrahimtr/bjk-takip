@@ -11,6 +11,7 @@
   const MAX_LEGACY = 64 * MIB;
   const MAX_PHOTO = 15 * MIB;
   const PURPOSES = ['gorev', 'turistik', 'festival', 'diger'];
+  const dates = root.TAMGA.seyirDates;
   const IMAGES = {
     jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
     heic: 'image/heic', heif: 'image/heif', avif: 'image/avif', bmp: 'image/bmp',
@@ -39,12 +40,17 @@
     const start = string(row.start, 16);
     const end = string(row.end, 16);
     for (const date of [start, end]) {
-      if (date && !/^\d{4,}-\d{2}-\d{2}$/.test(date)) throw invalid();
+      if (date && !dates.parse(date)) throw invalid();
     }
-    return {
+    const trip = {
       id: string(row.id, 128, true), country: string(row.country, 90, true), city: string(row.city, 110, true),
       scope: row.scope, start, end, purposes: row.purposes, event: string(row.event, 180), notes: string(row.notes, 5000)
     };
+    if (row.mapRegion != null) {
+      if (typeof row.mapRegion !== 'string' || !/^(?:\d{2}|[A-Z0-9]{3})$/.test(row.mapRegion)) throw invalid();
+      trip.mapRegion = row.mapRegion;
+    }
+    return trip;
   }
 
   function photoData(row, size) {

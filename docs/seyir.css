@@ -35,3 +35,55 @@
 @media (max-width: 380px) {
   .seyir-dates { grid-template-columns: 1fr; }
 }
+
+.seyir-place-picker { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 10px; }
+.seyir .seyir-place-picker label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }
+.seyir-map-trigger { background: #24374a; border: 1px solid #66829c; color: #e0efff; border-radius: 11px; padding: 12px; font: 650 .875rem/1.3 system-ui, sans-serif; }
+.seyir-map { box-sizing: border-box; width: min(860px, calc(100% - 24px)); max-width: none; max-height: calc(100% - 24px); margin: auto; padding: clamp(12px, 2.8vw, 22px); background: #15202b; border: 1px solid #607891; border-radius: 16px; color: #edf4fc; color-scheme: dark; font: 15px/1.4 system-ui, sans-serif; }
+.seyir-map::backdrop { background: #080e16d9; }
+.seyir-map-top, .seyir-map-controls, .seyir-map-footer, .seyir-map-zoom { display: flex; align-items: center; gap: 8px; }
+.seyir-map-top, .seyir-map-footer { justify-content: space-between; }
+.seyir-map h2 { margin: 0; color: inherit; font: 700 clamp(1.15rem, 2.5vw, 1.45rem)/1.2 system-ui, sans-serif; }
+.seyir-map-controls { margin: 12px 0; align-items: end; }
+.seyir-map-controls label { display: grid; flex: 1; gap: 5px; min-width: 0; }
+.seyir-map button, .seyir-map select { box-sizing: border-box; min-height: 40px; background: #24374a; color: #edf4fc; border: 1px solid #68839e; border-radius: 8px; padding: 7px 11px; font: inherit; }
+.seyir-map button { cursor: pointer; }
+.seyir-map button:disabled { opacity: .45; cursor: default; }
+.seyir-map select { width: 100%; }
+.seyir-map button:focus-visible, .seyir-map select:focus-visible { outline: 2px solid #afd6ff; outline-offset: 2px; }
+.seyir-map-top button { min-width: 40px; font-size: 1.25rem; line-height: 1; }
+.seyir-map-svg { display: block; box-sizing: border-box; width: 100%; height: auto; background: #0c1925; border: 1px solid #506980; border-radius: 9px; user-select: none; }
+.seyir-map-svg.can-pan { touch-action: none; }
+.seyir-map-svg.panning, .seyir-map-svg.panning [data-region] { cursor: grabbing; }
+.seyir-map-svg [data-region] { stroke: #152735; stroke-width: .9px; vector-effect: non-scaling-stroke; cursor: pointer; }
+@media (hover: hover) {
+  .seyir-map-svg [data-region]:hover { stroke: #e2f6ff; stroke-width: 1.2px; }
+}
+.seyir-map-svg [data-region].chosen { stroke: #ffffff; stroke-width: 2px; }
+.seyir-map-footer { margin-top: 12px; }
+.seyir-map-credit { margin: 0; font-size: .72rem; color: #acc0d0; }
+.seyir-map .seyir-map-apply { padding-inline: 15px; white-space: nowrap; background: #b6ddf7; color: #0e2535; font-weight: 700; }
+@media (max-width: 420px) {
+  .seyir-place-picker { grid-template-columns: 1fr; }
+  .seyir-map button, .seyir-map select { padding-inline: 8px; }
+}
+
+.seyir-map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: .8rem; }
+.seyir-map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.seyir-map-legend i, .seyir-chip[data-purpose]::before { display: inline-block; width: .68em; height: .68em; border-radius: 50%; background: var(--seyir-purpose, #afbdcd); }
+.seyir-chip[data-purpose]::before { content: ''; margin-right: .38em; }
+[data-purpose="gorev"] { --seyir-purpose: #79baff; }
+[data-purpose="turistik"] { --seyir-purpose: #69d6aa; }
+[data-purpose="festival"] { --seyir-purpose: #dea3ef; }
+[data-purpose="diger"] { --seyir-purpose: #ffc77d; }
+[data-purpose="belirsiz"] { --seyir-purpose: #afbdcd; }
+.seyir-map-visits { margin-top: 12px; }
+.seyir-map-visits p { margin: 0; }
+.seyir-map-visits ul { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; margin: 7px 0 0; list-style: none; }
+.seyir-date-parts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, .9fr); gap: 7px; margin: 0; min-width: 0; }
+.seyir-date-parts label { min-width: 0; }
+.seyir .seyir-date-parts input, .seyir .seyir-date-parts select { padding-inline: 7px; }
+.seyir .seyir-date-parts select:disabled { opacity: .55; }
+@media (max-width: 660px) {
+  .seyir-date-range { grid-template-columns: 1fr; }
+}

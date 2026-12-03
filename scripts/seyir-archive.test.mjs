@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import '../docs/seyir-dates.js';
 import '../docs/seyir-archive.js';
 
 const { pack, unpack, photoType, MAX_PHOTO } = globalThis.TAMGA.seyirArchive;

@@ -3,6 +3,7 @@
 
   const store = window.TAMGA.seyirStore;
   const archive = window.TAMGA.seyirArchive;
+  const dates = window.TAMGA.seyirDates;
   const desktop = document.getElementById('seyir-desktop');
   const CATS = [
     ['gorev', 'Mesleki görev'], ['turistik', 'Turistik'],
@@ -10,8 +11,9 @@
   ];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const formatDate = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString('tr-TR') : 'Tarih belirtilmedi';
+  const formatDate = dates.format;
   const scopeLabel = trip => trip.scope === 'yurtdisi' ? 'Yurt dışı' : 'Yurt içi';
+  const mapLabel = scope => scope === 'yurtdisi' ? 'Dünya haritasından seç' : 'Türkiye iller haritasından seç';
   const newId = prefix => `${prefix}-${Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
     byte.toString(16).padStart(2, '0')).join('')}`;
   let trips, loading, loadError, busy = false;
@@ -19,11 +21,11 @@
 
   function chips(trip) {
     return `<div class="seyir-chips">${trip.purposes.map(key =>
-      `<span class="seyir-chip">${esc(CATS.find(([value]) => value === key)?.[1] || key)}</span>`).join('')}</div>`;
+      `<span class="seyir-chip" data-purpose="${esc(key)}">${esc(CATS.find(([value]) => value === key)?.[1] || key)}</span>`).join('')}</div>`;
   }
 
   function home() {
-    const sorted = trips.slice().sort((a, b) => (b.start || '').localeCompare(a.start || ''));
+    const sorted = trips.slice().sort((a, b) => dates.sortKey(b.start) - dates.sortKey(a.start));
     return `
       ${desktop ? '' : '<button class="seyir-back" data-go="otag">‹ OTAĞ</button>'}
       <div class="seyir-hero"><h1>SEYİR</h1><p>Seyahat arşivim</p></div>
@@ -35,6 +37,10 @@
             <div><b>${sorted.filter(x => x.scope === 'yurtici').length}</b><span>Yurt içi</span></div>
           </div>
           <h2 class="seyir-heading">Seyahatler</h2>
+          ${sorted.length && window.TAMGA.seyirMap ? `<div class="seyir-actions" role="group" aria-label="Seyahat haritaları">
+            <button data-seyir="map-home" data-scope="yurtici" aria-haspopup="dialog">Türkiye seyahatlerim</button>
+            <button data-seyir="map-home" data-scope="yurtdisi" aria-haspopup="dialog">Dünya seyahatlerim</button>
+          </div>` : ''}
           ${sorted.length ? `<div class="seyir-cards">${sorted.map(trip => `
             <button class="seyir-card" data-seyir="open" data-id="${esc(trip.id)}">
               <div class="seyir-card-top"><b>${esc(trip.city)}</b></div>
@@ -58,23 +64,46 @@
       </div>`;
   }
 
+  function dateFields(prefix, label, value) {
+    const { year = '', month = '', day = '' } = dates.parse(value) || {};
+    const options = (items, selected) => items.map(([key, text]) =>
+      `<option value="${key}" ${key === selected ? 'selected' : ''}>${text}</option>`).join('');
+    const monthOptions = dates.MONTHS.map((name, index) => [dates.pad(index + 1), name]);
+    const dayOptions = Array.from({ length: 31 }, (_, index) => [dates.pad(index + 1), String(index + 1)]);
+    return `<fieldset class="seyir-date-parts"><legend>${label}</legend>
+      <label>Yıl<input name="${prefix}Year" inputmode="numeric" maxlength="10" value="${esc(year)}" placeholder="2024"></label>
+      <label>Ay<select name="${prefix}Month" data-date-month="${prefix}"><option value="">—</option>
+        ${options(monthOptions, month)}</select></label>
+      <label>Gün<select name="${prefix}Day" ${month ? '' : 'disabled'}><option value="">—</option>
+        ${options(dayOptions, day)}</select></label>
+    </fieldset>`;
+  }
+
   function form(trip) {
     const edit = Boolean(trip);
     return `
       <button class="seyir-back" data-seyir="${edit ? 'open' : 'home'}" data-id="${esc(trip?.id)}">‹ Geri</button>
       <h1 class="seyir-heading">${edit ? 'Seyahati düzenle' : 'Geçmiş seyahat ekle'}</h1>
-      <form id="seyir-form" data-id="${esc(trip?.id)}">
+      <form id="seyir-form" data-id="${esc(trip?.id)}" data-region="${esc(trip?.mapRegion)}"
+        data-region-label="${esc(trip?.country)}">
+        <div class="seyir-place-picker">
+          <label>Seyahat kapsamı<select name="scope">
+            <option value="yurtici">Yurt içi</option>
+            <option value="yurtdisi" ${trip?.scope === 'yurtdisi' ? 'selected' : ''}>Yurt dışı</option>
+          </select></label>
+          ${window.TAMGA.seyirMap ? `<button class="seyir-map-trigger" type="button" data-seyir="map"
+            aria-haspopup="dialog">${mapLabel(trip?.scope)}</button>` : ''}
+        </div>
         <div class="seyir-dates">
           <label>Ülke<input name="country" maxlength="90" required value="${esc(trip?.country)}" placeholder="Örn. Türkiye"></label>
           <label>Şehir / bölge<input name="city" maxlength="110" required value="${esc(trip?.city)}" placeholder="Örn. İstanbul"></label>
         </div>
-        <label>Seyahat kapsamı<select name="scope">
-          <option value="yurtici">Yurt içi</option>
-          <option value="yurtdisi" ${trip?.scope === 'yurtdisi' ? 'selected' : ''}>Yurt dışı</option>
-        </select></label>
-        <div class="seyir-dates">
-          <label>Başlangıç<input name="start" type="date" value="${esc(trip?.start)}"></label>
-          <label>Bitiş<input name="end" type="date" value="${esc(trip?.end)}"></label>
+        <div>
+          <div class="seyir-dates seyir-date-range">
+            ${dateFields('start', 'Başlangıç', trip?.start)}
+            ${dateFields('end', 'Bitiş', trip?.end)}
+          </div>
+          <p class="seyir-foot">Yalnızca yılı girebilir, istersen ay ve gün de ekleyebilirsin.</p>
         </div>
         <fieldset><legend>Seyahat amacı (birden fazla seçilebilir)</legend>
           ${CATS.map(([key, label]) => `<label class="seyir-option">
@@ -283,15 +312,28 @@
     const data = new FormData(form);
     const text = key => String(data.get(key) || '').trim();
     const id = form.dataset.id || newId('trip');
+    let start, end;
+    try {
+      start = dates.fromFields(text('startYear'), text('startMonth'), text('startDay'));
+      end = dates.fromFields(text('endYear'), text('endMonth'), text('endDay'));
+    } catch (error) {
+      status(error.message);
+      return;
+    }
     const trip = {
-      id, country: text('country'), city: text('city'), scope: text('scope'), start: text('start'), end: text('end'),
+      id, country: text('country'), city: text('city'), scope: text('scope'), start, end,
       purposes: data.getAll('purpose'), event: text('event'), notes: text('notes')
     };
     if (!trip.country || !trip.city) { status('Ülke ve şehir zorunlu.'); return; }
-    if (trip.start && trip.end && +form.elements.end.valueAsNumber < +form.elements.start.valueAsNumber) {
+    if (dates.isBefore(end, start)) {
       status('Bitiş tarihi başlangıçtan önce olamaz.');
       return;
     }
+    const abroad = trip.scope === 'yurtdisi';
+    const inferred = window.TAMGA.seyirMap?.find(trip.scope, abroad ? trip.country : trip.city);
+    const explicit = form.dataset.region;
+    const region = abroad ? (trip.country === form.dataset.regionLabel && explicit) || inferred : inferred || explicit;
+    if (region) trip.mapRegion = region;
     run('Seyahat kaydediliyor…', async () => {
       await store.saveTrip(trip, Boolean(form.dataset.id));
       await reload();
@@ -325,6 +367,32 @@
       run('SEYİR yedeği hazırlanıyor…', () => backup(id));
     } else if (action === 'slideshow') {
       run('Albüm açılıyor…', () => slideshow(id));
+    } else if (action === 'map-home') {
+      window.TAMGA.seyirMap.open(button.dataset.scope, { trips, inspect: tripId => {
+        active = { mode: 'open', id: tripId };
+        status('');
+        refresh();
+      } });
+    } else if (action === 'map') {
+      const form = button.closest('form');
+      const { scope, country, city } = form.elements;
+      const abroad = scope.value === 'yurtdisi';
+      const current = abroad ? country.value : city.value;
+      const inferred = window.TAMGA.seyirMap.find(scope.value, current);
+      const region = abroad && country.value !== form.dataset.regionLabel ? inferred : inferred || form.dataset.region;
+      window.TAMGA.seyirMap.open(scope.value, { trips, current, region, apply: (placeId, name) => {
+        if (form.isConnected) {
+          form.dataset.region = placeId;
+          form.dataset.regionLabel = name;
+          if (abroad) {
+            country.value = name;
+            city.focus();
+          } else {
+            country.value = 'Türkiye';
+            city.value = name;
+          }
+        }
+      } });
     } else {
       if (action === 'retry') loadError = null;
       active = { mode: action, id };
@@ -335,6 +403,18 @@
 
   document.addEventListener('change', event => {
     const input = event.target;
+    if (input.name === 'scope' && input.form?.id === 'seyir-form') {
+      input.form.dataset.region = '';
+      const mapButton = input.form.querySelector('[data-seyir="map"]');
+      if (mapButton) mapButton.textContent = mapLabel(input.value);
+      return;
+    }
+    if (input.dataset?.dateMonth && input.form?.id === 'seyir-form') {
+      const day = input.form.elements[`${input.dataset.dateMonth}Day`];
+      day.disabled = !input.value;
+      if (!input.value) day.value = '';
+      return;
+    }
     if (!['seyir-import', 'seyir-photo-input'].includes(input.id)) return;
     const files = Array.from(input.files || []);
     input.value = '';
@@ -371,6 +451,11 @@
     });
   });
 
-  window.TAMGA.seyir = { view, after, leave: clearUrls };
+  function leave() {
+    clearUrls();
+    document.querySelector('.seyir-map[open]')?.close();
+  }
+
+  window.TAMGA.seyir = { view, after, leave };
   if (desktop) refresh();
 })();
