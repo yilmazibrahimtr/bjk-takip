@@ -157,13 +157,26 @@ class MainActivity : Activity() {
                     } catch (e: Exception) { deliverError("Google girişi açılamadı: " + e.message) }
                 } else deliver(res)
             }
-            .addOnFailureListener { e -> deliverError("Google girişi başarısız: " + (e.message ?: "")) }
+            .addOnFailureListener { e -> deliverError(authErrorText(e)) }
     }
 
     private fun deliver(res: AuthorizationResult) {
         val t = res.accessToken
         if (t.isNullOrEmpty()) deliverError("Google erişim izni alınamadı")
         else web.evaluateJavascript("window.bjkOnToken && window.bjkOnToken(" + JSONObject.quote(t) + ")", null)
+    }
+
+    /** Google hata kodunu ve olası nedenini Türkçe açıklar (kod 10: paket/imza Google Cloud'da tanımlı değil). */
+    private fun authErrorText(e: Exception): String {
+        val code = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
+        val why = when (code) {
+            10 -> "Google Cloud'da bu paket ($packageName) ve uygulama imzası (SHA-1) için Android OAuth istemcisi tanımlı değil."
+            7 -> "İnternet bağlantısı yok ya da zayıf."
+            16, 12501 -> "Giriş iptal edildi."
+            8 -> "Google Play hizmetlerinde geçici bir sorun var; biraz sonra tekrar dene."
+            else -> e.message ?: "Bilinmeyen hata."
+        }
+        return "Google girişi tamamlanamadı" + (if (code != null) " (kod $code)" else "") + ": " + why
     }
 
     private fun deliverError(msg: String) {
@@ -239,10 +252,11 @@ class MainActivity : Activity() {
         if (requestCode == RC_PHOTO) { if (resultCode == RESULT_OK) savePhotos(data); return }
         if (requestCode == RC_DOC) { if (resultCode == RESULT_OK) data?.data?.let { sendDoc(it) }; return }
         if (requestCode != RC_AUTH) return
+        if (resultCode != RESULT_OK && data == null) { deliverError("Google girişi iptal edildi."); return }
         try {
             val res = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)
             deliver(res)
-        } catch (e: Exception) { deliverError("Giriş iptal edildi ya da başarısız oldu") }
+        } catch (e: Exception) { deliverError(authErrorText(e)) }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
