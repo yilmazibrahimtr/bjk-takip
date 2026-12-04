@@ -1,7 +1,15 @@
 /* TAMGA launch screen. No dependencies or personal-data access. */
 (function(){
+  function imageError(image) {
+    if (image?.tagName !== 'IMG') return;
+    if (image.dataset.imageError === 'remove') image.remove();
+    if (image.dataset.imageError === 'hide') image.style.visibility = 'hidden';
+  }
+  document.addEventListener('error', event => imageError(event.target), true);
   const splash=document.getElementById('tamga-splash');
   if(!splash)return;
+  const mark=splash.querySelector('img[data-image-error]');
+  if(mark?.complete&&!mark.naturalWidth)imageError(mark);
   let dismissed=false;
   function dismiss(){
     if(dismissed)return;

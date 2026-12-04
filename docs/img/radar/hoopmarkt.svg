@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 100">
+  <g transform="translate(12 17) scale(1.65)">
+    <circle cx="20" cy="20" r="18" fill="#d9892b"/>
+    <path d="M2 20h36M20 2v36M7 7c7 6 7 20 0 26M33 7c-7 6-7 20 0 26" stroke="#16233f" stroke-width="2.2" fill="none"/>
+  </g>
+  <text x="89" y="69" font-family="Barlow Condensed, Segoe UI, sans-serif" font-size="55" font-weight="700" fill="#fff">Hoop<tspan fill="#e89a3d">markt</tspan></text>
+</svg>

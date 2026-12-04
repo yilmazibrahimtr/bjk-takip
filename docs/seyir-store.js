@@ -74,6 +74,16 @@
   const listTrips = () => transact([TRIPS], 'readonly', trips => request(trips.getAll()));
   const listPhotos = id => transact([PHOTOS], 'readonly', photos => request(photos.index('tripId').getAll(id)));
   const coverPhoto = id => transact([PHOTOS], 'readonly', photos => request(photos.index('tripId').get(id)));
+  const photoTripIds = () => transact([PHOTOS], 'readonly', photos => new Promise((resolve, reject) => {
+    const ids = [];
+    const cursor = photos.index('tripId').openKeyCursor(null, 'nextunique');
+    cursor.onerror = () => reject(cursor.error);
+    cursor.onsuccess = () => {
+      if (!cursor.result) { resolve(ids); return; }
+      ids.push(cursor.result.key);
+      cursor.result.continue();
+    };
+  }));
 
   function saveTrip(trip, editing) {
     return transact([TRIPS], 'readwrite', async trips => {
@@ -140,5 +150,5 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.seyirStore = { listTrips, listPhotos, coverPhoto, saveTrip, addPhotos, removeTrip, removePhoto, snapshot, merge };
+  root.TAMGA.seyirStore = { listTrips, listPhotos, coverPhoto, photoTripIds, saveTrip, addPhotos, removeTrip, removePhoto, snapshot, merge };
 })(globalThis);

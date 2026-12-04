@@ -25,7 +25,7 @@
   const inApp = () => !!(window.Android && window.Android.requestToken);
   function getToken(force) {
     if (TOKEN && !force) return Promise.resolve(TOKEN);
-    if (!inApp()) return Promise.reject(new Error('Bu bölüm Kafkas Kartalı Android uygulamasında, Google girişiyle çalışır.'));
+    if (!inApp()) return Promise.reject(new Error('Google E-Tablolar bağlantısı TAMGA’nın Android uygulamasında kullanılabilir.'));
     return new Promise((res, rej) => { waiters.push({ res, rej }); window.Android.requestToken(); setTimeout(() => rej(new Error('Google girişi zaman aşımına uğradı.')), 120000); });
   }
   async function gapi(url, opt = {}, retry = true) {
@@ -74,14 +74,14 @@
   const mapUrl = (C, place) => 'https://map.naver.com/p/search/' + encodeURIComponent(C.places[place] || place);
   async function viewAjanda() {
     let C;
-    try { C = await loadCal(); } catch (e) { return `<h1>Ajanda</h1>${errCard(e)}`; }
+    try { C = await loadCal(); } catch (e) { return `<h1>VAKANÜVİS</h1>${errCard(e)}`; }
     const t0 = today0(), tab = STATE.calTab;
     let list;
     if (tab === 'gecmis') list = C.ev.filter(e => e.d < t0).reverse().slice(0, 60);
     else list = C.ev.filter(e => e.d >= t0).slice(0, 80);
     const todayN = C.ev.filter(e => +e.d === +t0 && e.status !== 'İptal').length;
     const next = C.ev.find(e => e.d >= t0 && e.status !== 'İptal');
-    let html = `<h1>Ajanda</h1>
+    let html = `<h1>VAKANÜVİS</h1>
     <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="kpi"><b>${todayN}</b><span>Bugünkü randevu</span></div>
     <div class="kpi"><b style="font-size:20px;white-space:normal;line-height:1.15">${next ? esc(next.start + ' ' + next.title) : '–'}</b><span>${next ? esc(GUN[next.d.getDay()] + ', ' + next.d.getDate() + ' ' + AY[next.d.getMonth()]) : 'Sıradaki randevu yok'}</span></div></div>
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-cal">+ Randevu ekle</button><button class="btn ghost" data-p="refresh-cal">Yenile</button></div>
@@ -182,29 +182,41 @@
     const wide = !!c['Kart görseli (bağlantı)'];
     const waiting = c['Durum'] === 'Bekleniyor';
     return `<div class="fcard ${waiting ? 'wait' : ''}">
-      ${img ? `<img class="${wide ? 'cimg' : 'limg'}" src="${esc(img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<span class="limg"></span>'}
+      ${img ? `<img class="${wide ? 'cimg' : 'limg'}" src="${esc(img)}" alt="" loading="lazy" data-image-error="hide">` : '<span class="limg"></span>'}
       <div class="fb"><b>${esc(c['Kart / hesap'])}</b><small>${esc([c['Tür'], waiting ? 'bekleniyor' : '', credit && c['Son ödeme günü'] ? 'son ödeme ayın ' + c['Son ödeme günü'] + '’i' : ''].filter(Boolean).join(' · '))}</small>
       ${credit && limit ? `<div class="lbar"><i style="width:${pct * 100}%;background:${pct >= .8 ? 'var(--loss)' : 'var(--ink)'}"></i></div><small>Kalan limit ${money(c['Kalan limit'], cur)} / ${money(limit, cur)}</small>` : ''}</div>
       <div class="fv">${cur0 === '' ? '<span class="mute">–</span>' : `<b class="${credit && +cur0 > 0 ? 'neg' : ''}">${credit && +cur0 > 0 ? '−' : ''}${money(Math.abs(+cur0), cur)}</b>`}<small>${credit ? 'borç' : 'bakiye'}</small></div>${credit ? cardExtra(c) : ''}</div>`;
   }
-  async function viewFinans() {
+  async function viewFinans(section) {
+    const heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
+    if (section === 'iade') {
+      const info = await vatBlock();
+      return heading + (info || '<h2>Vergi ve geri ödemeler</h2><div class="empty">Vergi iadesi tablosu açılamadı.</div>') + '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
+    }
     let F;
-    try { F = await loadFin(); } catch (e) { return `<h1>Finans</h1>${errCard(e)}`; }
-    const vatH = await vatBlock().catch(() => '');
+    try { F = await loadFin(); } catch (e) { return heading + errCard(e); }
+    if (section === 'analiz') return spendCharts(F);
     const sumBy = (cur, credit) => F.cards.filter(c => c['Para birimi'] === cur && (c['Tür'] === 'Kredi kartı') === credit && c['Güncel bakiye / borç (tahmini)'] !== '').reduce((t, c) => t + (+c['Güncel bakiye / borç (tahmini)'] || 0), 0);
     const block = (title, cur) => { const bal = sumBy(cur, false), debt = sumBy(cur, true); return `<div class="cblock"><h3>${title}</h3><div class="crow"><span>Hesaplardaki bakiye</span><b>${money(bal, cur)}</b></div><div class="crow"><span>Kredi kartı borcu</span><b class="${debt > 0 ? 'neg' : ''}">${debt > 0 ? '−' : ''}${money(debt, cur)}</b></div><div class="crow tot"><span>Net</span><b class="${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</b></div></div>`; };
     const pend = F.inc.filter(x => x['Durum'] === 'Bekleniyor');
     const grp = ['Türkiye', 'Kore'].map(u => `<h2>${u}</h2><div class="list">${F.cards.filter(c => c['Ülke'] === u).map(cardRow).join('')}</div>`).join('');
     const recent = F.exp.slice(0, 15);
-    return `<h1>Finans</h1>
-    <div class="cblocks">${block('Türkiye (₺)', 'TRY')}${block('Kore (₩)', 'KRW')}</div>
-    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button><button class="btn ghost" data-p="form-bal">+ Bakiye</button><button class="btn ghost" data-p="refresh-fin">Yenile</button></div>
-    ${STATE.form === 'exp' ? expForm(F) : STATE.form === 'bal' ? balForm(F) : ''}
-    ${spendCharts(F)}
-    ${grp}${vatH}
-    ${pend.length ? `<h2>Beklenen gelirler</h2><div class="list">${pend.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'])}</b><small>${esc([typeof x['Beklenen tarih'] === 'number' ? serialDate(x['Beklenen tarih']).toLocaleDateString('tr-TR') : 'tarih belli değil', x['Kesinlik']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="pos">+${x['Para birimi'] === 'USD' ? fmt(x['Tutar']) + ' $' : money(x['Tutar'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(x['₩ karşılığı'], 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : ''}
-    <h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama yok.</div>'}
-    <p class="note">Kaynak: Google Drive’daki Harcamalar tablosu. Kur: 1 ₺ = ${F.tryKrw ? fmt(F.tryKrw, 2) : '–'} ₩${F.usdKrw ? ' · 1 $ = ' + fmt(F.usdKrw, 0) + ' ₩' : ''}.</p>`;
+    const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
+    const balances = `<div class="cblocks">${block('Türkiye (₺)', 'TRY')}${block('Kore (₩)', 'KRW')}</div>`;
+    const expenses = `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>
+      ${STATE.form === 'exp' ? expForm(F) : ''}<h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama kaydı yok.</div>'}`;
+    const accounts = `${balances}<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-bal">+ Bakiye</button>${refresh}</div>${STATE.form === 'bal' ? balForm(F) : ''}${grp}`;
+    const income = `<h2>Beklenen gelirler</h2>${pend.length ? `<div class="list">${pend.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'])}</b><small>${esc([typeof x['Beklenen tarih'] === 'number' ? serialDate(x['Beklenen tarih']).toLocaleDateString('tr-TR') : 'tarih belli değil', x['Kesinlik']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="pos">+${x['Para birimi'] === 'USD' ? fmt(x['Tutar']) + ' $' : money(x['Tutar'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(x['₩ karşılığı'], 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Beklenen gelir kaydı yok.</div>'}`;
+    const payments = `<h2>Ödemeler</h2>${F.dues.length ? `<div class="list">${F.dues.map(x => {
+      const unit = x['Para birimi'] || F.cards.find(c => c['Kart / hesap'] === x['Kart'])?.['Para birimi'];
+      const amount = ['TRY', 'KRW'].includes(unit) ? money(x['Tutar'], unit) : [fmt(x['Tutar'], 2), unit].filter(Boolean).join(' ');
+      return `<div class="fcard noimg"><div class="fb"><b>${esc(x['Kart'])}</b><small>${esc(x.d.toLocaleDateString('tr-TR'))}</small></div><div class="fv">${esc(amount)}</div></div>`;
+    }).join('')}</div>` : '<div class="empty">Açık ödeme kaydı yok.</div>'}`;
+    const source = '<p class="note">Kaynak Google Drive’daki Harcamalar tablosu.</p>';
+    if (section === 'harcamalar') return heading + expenses + source;
+    if (section === 'hesaplar') return heading + accounts + source;
+    if (section === 'odemeler') return heading + income + payments + refresh + source;
+    return heading + accounts + spendCharts(F) + income + payments + expenses + source;
   }
   const PAL = ['#111111', '#d7141e', '#2f6db5', '#e0a100', '#178a4c', '#8a4fbf', '#e2627d', '#5a8f9e', '#a86b2d', '#7a7a74'];
   function spendCharts(F) {
@@ -261,7 +273,21 @@
 
 
   // ---------- ARAÇ ----------
-  const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Yüklenemedi: ' + src)); document.head.appendChild(s); });
+  const scripts = new Map();
+  function loadScript(src, integrity) {
+    if (!scripts.has(src)) {
+      scripts.set(src, new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.integrity = integrity;
+        script.crossOrigin = 'anonymous';
+        script.onload = resolve;
+        script.onerror = () => { scripts.delete(src); script.remove(); reject(Error('Yüklenemedi: ' + src)); };
+        document.head.appendChild(script);
+      }));
+    }
+    return scripts.get(src);
+  }
   const loadCss = href => { if (!document.querySelector(`link[href="${href}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); } };
   async function loadCar(force) {
     if (STATE.car && !force) return STATE.car;
@@ -283,52 +309,55 @@
   }
   function trips() { try { return inApp() && window.Android.getTrips ? JSON.parse(window.Android.getTrips()) : []; } catch (e) { return []; } }
   function tripStatus() { try { return inApp() && window.Android.getTripStatus ? JSON.parse(window.Android.getTripStatus()) : null; } catch (e) { return null; } }
-  window.bjkTripStatusChanged = () => { if (location.hash === '#arac') rerender(); };
+  window.bjkTripStatusChanged = () => { if (/^#arac(?:\/|$)/.test(location.hash)) rerender(); };
   const periodStart = p => { const d = today0(); if (p === 'hafta') { const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); } else if (p === 'ay') d.setDate(1); return d; };
-  async function viewArac() {
-    let C;
-    try { C = await loadCar(); } catch (e) { return `<h1>Araç</h1>${errCard(e)}`; }
-    const I = C.info, st = tripStatus(), per = STATE.tripPer || 'hafta';
-    const T = trips(), from = +periodStart(per), TP = T.filter(t => t.start >= from).sort((a, b) => b.start - a.start);
+  function driveHistory(T, st, per) {
+    const from = +periodStart(per), TP = T.filter(t => t.start >= from).sort((a, b) => b.start - a.start);
     const sum = k => TP.reduce((t, x) => t + (+x[k] || 0), 0);
-    const kmFuel = Math.max(0, ...C.fuel.map(f => +f['Km sayacı'] || 0));
-    const kmNow = kmFuel || (+I['Başlangıç kilometresi'] || 0) ? Math.max(kmFuel, +I['Başlangıç kilometresi'] || 0) : null;
+    const perLab = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay' };
+    if (!inApp()) return '<h2>Sürüşler</h2><div class="card"><p class="small">Yolculuk kaydı yalnızca Android uygulamasında çalışır.</p></div>';
+    setTimeout(() => { if (document.getElementById('tripmap')) drawMap(TP).catch(() => { }); }, 30);
+    return `<h2>Sürüşler</h2><div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
+      <div class="kpis"><div class="kpi"><b>${TP.length}</b><span>Yolculuk</span></div><div class="kpi"><b>${fmt(sum('km'), 1)}</b><span>km</span></div><div class="kpi"><b>${Math.floor(sum('min') / 60)} sa ${Math.round(sum('min') % 60)} dk</b><span>Yolda</span></div><div class="kpi"><b>${TP.length ? fmt(TP.reduce((t, x) => t + x.avgKmh * x.km, 0) / (sum('km') || 1)) : '–'}</b><span>Ort. km/s</span></div></div>
+      <div class="split"><div><i class="dot c"></i>Şehir içi <b>${fmt(TP.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div><div><i class="dot x"></i>Şehirlerarası <b>${fmt(TP.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div></div>
+      <div id="tripmap" class="tripmap"></div>
+      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start); return `<div class="fcard noimg"><div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${perLab[per]} kayıtlı yolculuk yok.</div>`}
+      ${tripSetup(st)}`;
+  }
+  async function viewArac(section) {
+    const heading = '<h1>Garaj</h1>', T = trips();
+    if (section === 'surusler') return heading + driveHistory(T, tripStatus(), STATE.tripPer || 'hafta');
+    let C;
+    try { C = await loadCar(); } catch (e) { return heading + errCard(e); }
+    const I = C.info;
+    const refresh = '<button class="btn ghost" data-p="refresh-car">Yenile</button>';
+    if (section === 'gecmis') return heading + (historyBlock(C) || '<h2>Araç geçmişi</h2><div class="empty">Kayıtlı eski araç yok.</div>') + refresh;
+    if (section === 'bakim-drive') {
+      const records = C.exp.filter(e => e.next || /bakım|sigorta|muayene|servis/i.test(e['Tür']));
+      return heading + `<h2>Drive bakım kayıtları</h2>${records.length ? `<div class="list">${records.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc([e['Tür'], e['Açıklama']].filter(Boolean).join(' · '))}</b><small>${esc(e.d.toLocaleDateString('tr-TR'))}${e.next ? ' · Sonraki tarih ' + esc(e.next.toLocaleDateString('tr-TR')) : ''}</small></div></div>`).join('')}</div>` : '<div class="empty">Bakım veya sigorta kaydı yok.</div>'}` + refresh;
+    }
     const m0 = new Date(today0().getFullYear(), today0().getMonth(), 1);
     const fuelM = C.fuel.filter(f => f.d >= m0).reduce((t, f) => t + (+f['Tutar (₩)'] || 0), 0);
     const priced = C.fuel.filter(f => +f['Litre'] && +f['Tutar (₩)']); const lastP = priced.length ? priced[priced.length - 1] : null;
     const cons = consumption(C.fuel);
     const ks = carStats(C, T, cons);
-    const upcoming = C.exp.filter(e => e.next && e.next >= today0()).sort((a, b) => a.next - b.next).slice(0, 4);
-    const perLab = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay' };
-    let html = `<h1>Araç</h1>
-    ${carHero(I, ks)}
-    <div class="kpis two"><div class="kpi"><b>${fmt(ks.cityKm, 1)} km</b><span>Şehir içi (kayıtlı yolculuklar)</span></div>
+    const summary = `<div class="kpis two"><div class="kpi"><b>${fmt(ks.cityKm, 1)} km</b><span>Şehir içi (kayıtlı yolculuklar)</span></div>
     <div class="kpi"><b>${fmt(ks.interKm, 1)} km</b><span>Şehirlerarası (kayıtlı yolculuklar)</span></div>
     <div class="kpi"><b>${money(fuelM, 'KRW')}</b><span>Bu ay yakıt</span></div>
-    <div class="kpi"><b>${lastP ? fmt(+lastP['Tutar (₩)'] / +lastP['Litre']) + ' ₩' : '–'}</b><span>Son litre fiyatı</span></div></div>
-    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button><button class="btn ghost" data-p="refresh-car">Yenile</button></div>
-    ${STATE.form === 'fuel' ? fuelForm(C) : STATE.form === 'cexp' ? cexpForm(C) : ''}
-    ${officialBlock(I, ks, T)}
-    <h2>Sürüşler</h2>`;
-    if (!inApp()) html += '<div class="card"><p class="small">Yolculuk kaydı yalnızca Android uygulamasında çalışır.</p></div>';
-    else {
-      html += `<div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
-      <div class="kpis"><div class="kpi"><b>${TP.length}</b><span>Yolculuk</span></div><div class="kpi"><b>${fmt(sum('km'), 1)}</b><span>km</span></div><div class="kpi"><b>${Math.floor(sum('min') / 60)} sa ${Math.round(sum('min') % 60)} dk</b><span>Yolda</span></div><div class="kpi"><b>${TP.length ? fmt(TP.reduce((t, x) => t + x.avgKmh * x.km, 0) / (sum('km') || 1)) : '–'}</b><span>Ort. km/s</span></div></div>
-      <div class="split"><div><i class="dot c"></i>Şehir içi <b>${fmt(TP.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div><div><i class="dot x"></i>Şehirlerarası <b>${fmt(TP.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div></div>
-      <div id="tripmap" class="tripmap"></div>
-      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start); return `<div class="fcard noimg"><div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${perLab[per]} kayıtlı yolculuk yok.</div>`}`;
-      html += tripSetup(st);
+    <div class="kpi"><b>${lastP ? fmt(+lastP['Tutar (₩)'] / +lastP['Litre']) + ' ₩' : '–'}</b><span>Son litre fiyatı</span></div></div>`;
+    if (section === 'guncel') {
+      setTimeout(() => { if (document.getElementById('car3d')) draw3d(I).catch(() => { }); }, 30);
+      return heading + carHero(I, ks) + summary + officialBlock(I, ks, T) + refresh;
     }
-    html += `<h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(f['Tutar (₩)'], 'KRW')}</b>${f['₩ / litre'] ? `<small>${fmt(f['₩ / litre'])} ₩/L</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}
-    ${upcoming.length ? `<h2>Yaklaşan</h2><div class="list">${upcoming.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}: ${esc(e['Açıklama'])}</b><small>${e.next.toLocaleDateString('tr-TR')}</small></div><div class="fv"></div></div>`).join('')}</div>` : ''}
-    ${historyBlock(C)}
+    return `${heading}${summary}
+    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
+    ${STATE.form === 'fuel' ? fuelForm(C) : STATE.form === 'cexp' ? cexpForm(C) : ''}
+    <h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(f['Tutar (₩)'], 'KRW')}</b>${f['₩ / litre'] ? `<small>${fmt(f['₩ / litre'])} ₩/L</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}
     <h2>Giderler</h2>${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz gider kaydı yok.</div>'}
     <p class="note">Yakıt ve giderler Drive’daki Araç tablosundan gelir. Yolculuk kayıtları yalnızca telefonda tutulur, hiçbir yere gönderilmez.</p>`;
-    setTimeout(() => { if (document.getElementById('car3d')) draw3d(I).catch(() => { }); if (inApp()) drawMap(TP).catch(() => { }); }, 30);
-    return html;
   }
   function carPhotos() { try { return inApp() && window.Android.getCarPhotos ? JSON.parse(window.Android.getCarPhotos()) : []; } catch (e) { return []; } }
-  window.bjkCarPhotosChanged = () => { if (location.hash === '#arac') { toast('Fotoğraf eklendi'); rerender(); } };
+  window.bjkCarPhotosChanged = () => { if (/^#arac(?:\/|$)/.test(location.hash)) { toast('Fotoğraf eklendi'); rerender(); } };
   const cityOf = (t, w) => (w === 'from' ? t.fromCity : t.toCity) || String((w === 'from' ? t.from : t.to) || '').split(',').pop().trim();
   // Kural: varış ya da çıkış yeri Seul dışında bir '-시' (si) şehriyse şehirlerarası; gerisi şehir içi
   const isSiCity = c => { c = String(c || '').trim(); if (!c) return false; if (/^서울|^seul|^seoul/i.test(c)) return false; return /시$/.test(c) || /[- ]si$/i.test(c); };
@@ -450,7 +479,7 @@
   async function drawMap(TP) {
     const el = document.getElementById('tripmap'); if (!el) return;
     loadCss('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
-    await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+    await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=');
     if (!window.L || !document.getElementById('tripmap')) return;
     const map = L.map(el, { zoomControl: true, attributionControl: true });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
@@ -461,7 +490,7 @@
   // Genel, stilize SUV (marka/model tasarımı değil)
   async function draw3d(I) {
     const el = document.getElementById('car3d'); if (!el) return;
-    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==');
     if (!window.THREE || !document.getElementById('car3d')) return;
     const W = el.clientWidth, H = el.clientHeight;
     const scene = new THREE.Scene();
@@ -736,23 +765,34 @@
   });
 
   // ---------- GÜNDEM ----------
-  async function viewGundem() {
+  async function viewGundem(section) {
+    const title = section === 'arsiv' ? '<h3>Seoul Gündem arşivi</h3>' : '<h1>AHVAL</h1>';
     try {
       if (!STATE.news) { const [r] = await read(IDS.cal, ["'Gündem arşivi'!A1:G400"], 'FORMATTED_VALUE'); STATE.news = objs(r).list.filter(x => x['Tarih']).reverse(); }
-    } catch (e) { return `<h1>Seoul Gündem</h1>${errCard(e)}`; }
+    } catch (e) { return title + errCard(e); }
     const L = STATE.news;
-    if (!L.length) return `<h1>Seoul Gündem</h1><div class="card"><b>Henüz sayı yok</b><p class="small mute">Seoul Gündem her sabah 08:30 civarında hazırlanıp buraya eklenecek.</p><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
-    const i = Math.min(STATE.newsIdx || 0, L.length - 1), n = L[i];
+    if (!L.length) return `${title}<div class="card"><b>Henüz sayı yok</b><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
+    const i = section === 'bulten' ? 0 : Math.min(STATE.newsIdx || 0, L.length - 1), n = L[i];
     const lines = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
-    return `<h1>Seoul Gündem</h1>
-    <div class="hero news"><div class="meta"><span>${esc(n['Tarih'])}</span><span>Sayı ${esc(n['Sayı'])}</span></div><div class="nm" style="font-size:26px;margin:8px 0">${esc(n['Manşet'])}</div>
+    return `${title}
+    <div class="hero news"><div class="meta"><span>Seoul Gündem</span><span>${esc(n['Tarih'])}</span><span>Sayı ${esc(n['Sayı'])}</span></div><div class="nm" style="font-size:26px;margin:8px 0">${esc(n['Manşet'])}</div>
     ${n['PDF'] ? `<a class="btn" style="display:inline-flex;align-items:center;background:#fff;color:#111;border-color:#fff;text-decoration:none" href="${esc(n['PDF'])}">PDF’yi aç</a>` : '<span class="small">PDF yok</span>'}</div>
     ${lines(n['Piyasa özeti']).length ? `<h2>Piyasa</h2><div class="card">${lines(n['Piyasa özeti']).map(x => `<div class="crow"><span>${esc(x)}</span></div>`).join('')}</div>` : ''}
     <h2>Başlıklar</h2><div class="card">${lines(n['Başlıklar']).map(x => /^#/.test(x) ? `<h3>${esc(x.replace(/^#+\s*/, ''))}</h3>` : `<div class="hl">${esc(x.replace(/^[-•]\s*/, ''))}</div>`).join('')}</div>
     ${n['Not'] ? `<p class="note">${esc(n['Not'])}</p>` : ''}
-    <h2>Önceki sayılar</h2><div class="list">${L.map((x, k) => `<button class="row" data-p="news-old" data-v="${k}" ${k === i ? 'aria-current="true"' : ''}><span class="d"><b>${esc(String(x['Tarih']).split('.')[0])}</b>${esc(AY[(+String(x['Tarih']).split('.')[1] || 1) - 1].slice(0, 3))}</span><span class="t">${esc(x['Manşet'])}<small>Sayı ${esc(x['Sayı'])}</small></span><span></span></button>`).join('')}</div>
+    ${section === 'bulten' ? '<button class="btn ghost" type="button" data-go="gundem/arsiv">Haber arşivi</button>' : `<h2>Önceki sayılar</h2><div class="list">${L.map((x, k) => `<button class="row" data-p="news-old" data-v="${k}" ${k === i ? 'aria-current="true"' : ''}><span class="d"><b>${esc(String(x['Tarih']).split('.')[0])}</b>${esc(AY[(+String(x['Tarih']).split('.')[1] || 1) - 1].slice(0, 3))}</span><span class="t">${esc(x['Manşet'])}<small>Sayı ${esc(x['Sayı'])}</small></span><span></span></button>`).join('')}</div>`}
     <div class="inline" style="margin-top:12px"><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
   }
 
-  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar };
+  function contentSnapshot() {
+    const item = (title, source, route, date, body, due, timeline = false) => ({ title, source, route, date, body, due, timeline });
+    return [
+      ...(STATE.cal?.ev || []).map(e => item(e.title, 'VAKANÜVİS · Randevular', 'ajanda/takvim', ymd(e.d), [e.place, e.note].filter(Boolean).join(' · '))),
+      ...(STATE.fin?.exp || []).map(e => item(e['Açıklama / işyeri'] || e['Kategori'], 'DEFTERDAR · Harcamalar', 'finans/harcamalar', ymd(e.d), [e['Kategori'], e['Tutar (kart para birimi)']].join(' · '))),
+      ...(STATE.car?.exp || []).map(e => item(e['Açıklama'] || e['Tür'], 'Garaj · Giderler', 'arac/giderler', ymd(e.d), e['Not'], e.next ? ymd(e.next) : '')),
+      ...(STATE.notes?.items || []).map(e => item(e['Başlık'], 'Notlar', 'notlar/notlarim', '', e['İçerik'])),
+    ].filter(row => row.title);
+  }
+
+  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();

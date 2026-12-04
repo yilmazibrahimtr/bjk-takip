@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "BJKTakip"
 include(":app")
+if (providers.gradleProperty("personalOsAssets").isPresent) include(":personalpreview")

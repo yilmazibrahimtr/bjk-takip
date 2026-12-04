@@ -1,0 +1,410 @@
+[
+  {
+    "handle": "433",
+    "name": "433",
+    "category": "Futbol",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "Besiktas",
+    "name": "Beşiktaş JK",
+    "category": "Futbol",
+    "type": "Kulüp / Lig / Federasyon",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "ComparisonatorT",
+    "name": "Comparisonator Türkçe",
+    "category": "Futbol",
+    "type": "İstatistik / Analiz",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "oztasefecan80",
+    "name": "Efecan Öztaş",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "ersinalbayraak",
+    "name": "Ersin Albayrak",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "ertansuzgun",
+    "name": "Ertan Süzgün",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "FabrizioRomano",
+    "name": "Fabrizio Romano",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "firatgunayer",
+    "name": "Fırat Günayer",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "FixAnaliz",
+    "name": "Fix Analiz",
+    "category": "Futbol",
+    "type": "İstatistik / Analiz",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "Plettigoal",
+    "name": "Florian Plettenberg",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "futbolverileri",
+    "name": "Futbol Verileri",
+    "category": "Futbol",
+    "type": "İstatistik / Analiz",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "HaberKartali",
+    "name": "Haber Kartalı",
+    "category": "Futbol",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "kartalanalizcom",
+    "name": "Kartal Analiz",
+    "category": "Futbol",
+    "type": "İstatistik / Analiz",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "kartalhatti",
+    "name": "Kartal Hattı",
+    "category": "Futbol",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "KartalRecord",
+    "name": "Kartal Record",
+    "category": "Futbol",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "kartalisthaber",
+    "name": "kartalisthaber",
+    "category": "Futbol",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "Muratozen1903",
+    "name": "Murat Özen",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "mustafakorksz",
+    "name": "Mustafa Korkusuz",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "sahinogluogun",
+    "name": "Ogün Şahinoğlu",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "OptaCan",
+    "name": "OptaCan",
+    "category": "Futbol",
+    "type": "İstatistik / Analiz",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "ResmiTransfer",
+    "name": "Resmi Transfer",
+    "category": "Futbol",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "sercan_dikme",
+    "name": "Sercan Dikme",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "tnrlipaylasmlr",
+    "name": "tinerli paylaşımlar",
+    "category": "Futbol",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "superlig",
+    "name": "Trendyol Süper Lig",
+    "category": "Futbol",
+    "type": "Kulüp / Lig / Federasyon",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "UlkePuan",
+    "name": "Ülke Puanı",
+    "category": "Futbol",
+    "type": "İstatistik / Analiz",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "yagosabuncuoglu",
+    "name": "Yağız Sabuncuoğlu",
+    "category": "Futbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "BJK_Basketbol",
+    "name": "Beşiktaş Fuzul",
+    "category": "Basketbol",
+    "type": "Kulüp / Lig / Federasyon",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "BjkBasket",
+    "name": "BjkBasket",
+    "category": "Basketbol",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "EuroLeague",
+    "name": "EuroLeague",
+    "category": "Basketbol",
+    "type": "Kulüp / Lig / Federasyon",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "fersudeniz",
+    "name": "Fersu Yahyabeyoğlu",
+    "category": "Basketbol",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "basketsuperligi",
+    "name": "Türkiye Sigorta Basketbol Süper Ligi",
+    "category": "Basketbol",
+    "type": "Kulüp / Lig / Federasyon",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "aspor",
+    "name": "A Spor",
+    "category": "Spor / Diğer",
+    "type": "Medya kuruluşu",
+    "section": "haberler",
+    "photo": true
+  },
+  {
+    "handle": "asistanaliz",
+    "name": "Asist Analiz",
+    "category": "Spor / Diğer",
+    "type": "İstatistik / Analiz",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "beINSPORTS_TR",
+    "name": "beIN SPORTS Türkiye",
+    "category": "Spor / Diğer",
+    "type": "Medya kuruluşu",
+    "section": "haberler",
+    "photo": true
+  },
+  {
+    "handle": "DeplasmanOtobsu",
+    "name": "Deplasman Otobüsü",
+    "category": "Spor / Diğer",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "sportskafa",
+    "name": "KAFA Sports",
+    "category": "Spor / Diğer",
+    "type": "Medya kuruluşu",
+    "section": "haberler",
+    "photo": true
+  },
+  {
+    "handle": "MustafaKratas",
+    "name": "Mustafa Karataş",
+    "category": "Spor / Diğer",
+    "type": "Muhabir / Yorumcu",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "nexustransfer",
+    "name": "Nexus Sports",
+    "category": "Spor / Diğer",
+    "type": "Spor sayfası",
+    "section": "spor",
+    "photo": true
+  },
+  {
+    "handle": "ntvspor",
+    "name": "NTV Spor",
+    "category": "Spor / Diğer",
+    "type": "Medya kuruluşu",
+    "section": "haberler",
+    "photo": true
+  },
+  {
+    "handle": "SportsDigitale",
+    "name": "Sports Digitale",
+    "category": "Spor / Diğer",
+    "type": "Medya kuruluşu",
+    "section": "haberler",
+    "photo": true
+  },
+  {
+    "handle": "tivibuspor",
+    "name": "Tivibu Spor",
+    "category": "Spor / Diğer",
+    "type": "Medya kuruluşu",
+    "section": "haberler",
+    "photo": true
+  },
+  {
+    "handle": "trtspor",
+    "name": "TRT Spor",
+    "category": "Spor / Diğer",
+    "type": "Medya kuruluşu",
+    "section": "haberler",
+    "photo": true
+  },
+  {
+    "handle": "yunuspaksoy",
+    "name": "Yunus Paksoy",
+    "category": "Gündem ve haber",
+    "type": "Muhabir / Yorumcu",
+    "section": "ahval",
+    "photo": true
+  },
+  {
+    "handle": "KomBaskanligi",
+    "name": "KOM Başkanlığı",
+    "category": "Kamu ve diplomasi",
+    "type": "Kamu / Kurum",
+    "section": "ahval",
+    "photo": true
+  },
+  {
+    "handle": "TC_BMViyanaDT",
+    "name": "Türkiye at the UN Vienna",
+    "category": "Kamu ve diplomasi",
+    "type": "Kamu / Kurum",
+    "section": "ahval",
+    "photo": true
+  },
+  {
+    "handle": "TC_ZagrebBE",
+    "name": "Türkiye in Croatia",
+    "category": "Kamu ve diplomasi",
+    "type": "Kamu / Kurum",
+    "section": "ahval",
+    "photo": true
+  },
+  {
+    "handle": "TC_SeulBE",
+    "name": "Türkiye in the Republic of Korea",
+    "category": "Kamu ve diplomasi",
+    "type": "Kamu / Kurum",
+    "section": "ahval",
+    "photo": true
+  },
+  {
+    "handle": "dunyadan_borsa",
+    "name": "Borsa Dünyası",
+    "category": "Finans ve ekonomi",
+    "type": "Diğer",
+    "section": "belirtilmemis",
+    "photo": true
+  },
+  {
+    "handle": "dogangundogdutv",
+    "name": "Doğan Gündoğdu",
+    "category": "İncelenecek",
+    "type": "Diğer",
+    "section": "belirtilmemis",
+    "photo": true
+  },
+  {
+    "handle": "EvrenChicago",
+    "name": "əvrən",
+    "category": "İncelenecek",
+    "type": "Diğer",
+    "section": "belirtilmemis",
+    "photo": true
+  },
+  {
+    "handle": "tribundergi",
+    "name": "Tribun Dergi",
+    "category": "İncelenecek",
+    "type": "Diğer",
+    "section": "belirtilmemis",
+    "photo": true
+  }
+]

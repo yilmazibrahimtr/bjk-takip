@@ -21,6 +21,7 @@
   const newId = prefix => `${prefix}-${Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
     byte.toString(16).padStart(2, '0')).join('')}`;
   let trips, loading, loadError, busy = false;
+  let section = 'ziyaretler', albumIds = null, albumLoading = null, albumError = false;
   let active = { mode: 'home' }, urls = [], albumRender = 0, message = '';
   let coverObserver = null, archiveQuery = '';
   const coverSources = new Map();
@@ -55,10 +56,24 @@
     </button>`;
   }
 
+  function mapActions() {
+    return window.TAMGA.seyirMap ? `<button data-seyir="map-home" data-scope="yurtici" aria-haspopup="dialog">Türkiye seyahatlerim</button>
+      <button data-seyir="map-home" data-scope="yurtdisi" aria-haspopup="dialog">Dünya seyahatlerim</button>` : '';
+  }
+
+  function transferPanel() {
+    return `<div class="seyir-panel seyir-transfer-panel">
+      <div class="seyir-actions">
+        <button data-seyir="backup" ${trips.length ? '' : 'disabled'}>Arşivi dışa aktar</button>
+        <label class="seyir-upload">Yedek içe aktar<input id="seyir-import" type="file" accept=".tamgaseyir,.json,application/octet-stream,application/json"></label>
+      </div>
+      <p class="seyir-foot">Yedeğini Google Drive üzerinden diğer cihazına aktarabilirsin.</p>
+    </div>`;
+  }
+
   function home() {
     const sorted = trips.slice().sort((a, b) => dates.sortKey(b.start) - dates.sortKey(a.start));
     return `
-      ${desktop ? '' : '<button class="seyir-back" data-go="otag">‹ OTAĞ</button>'}
       <div class="seyir-hero seyir-archive-hero">
         <div class="seyir-hero-heading">
           <h1>Seyahat arşivim</h1>
@@ -73,19 +88,9 @@
       <div class="seyir-archive-controls">
         <div class="seyir-actions seyir-view-actions" role="group" aria-label="Seyahat görünümleri">
           ${sorted.some(trip => trip.scope === 'yurtdisi') ? '<button data-seyir="countries">Ülkelere göre</button>' : ''}
-          ${window.TAMGA.seyirMap ? `<button data-seyir="map-home" data-scope="yurtici" aria-haspopup="dialog">Türkiye seyahatlerim</button>
-          <button data-seyir="map-home" data-scope="yurtdisi" aria-haspopup="dialog">Dünya seyahatlerim</button>` : ''}
+          ${mapActions()}
         </div>
-        <details class="seyir-transfer">
-          <summary>Yedekleme ve aktarım</summary>
-          <div class="seyir-panel seyir-transfer-panel">
-            <div class="seyir-actions">
-              <button data-seyir="backup" ${sorted.length ? '' : 'disabled'}>Arşivi dışa aktar</button>
-              <label class="seyir-upload">Yedek içe aktar<input id="seyir-import" type="file" accept=".tamgaseyir,.json,application/octet-stream,application/json"></label>
-            </div>
-            <p class="seyir-foot">Yedeğini Google Drive üzerinden diğer cihazına aktarabilirsin.</p>
-          </div>
-        </details>
+        <details class="seyir-transfer"><summary>Yedekleme ve aktarım</summary>${transferPanel()}</details>
       </div>
       <div class="seyir-section-bar">
         <h2 class="seyir-heading">Seyahatler</h2>
@@ -336,7 +341,35 @@
     }
   }
 
-  function view() {
+  function tabHome() {
+    if (section === 'haritalar') return `<div class="seyir-hero"><h1>Haritalar</h1><div class="seyir-actions">${mapActions()}</div></div>`;
+    if (section === 'yedek') return `<div class="seyir-hero"><h1>Yedek ve aktarım</h1></div>${transferPanel()}`;
+    if (section === 'istatistik') {
+      const result = visits.summary(trips);
+      return `<div class="seyir-hero"><h1>Seyahat istatistikleri</h1><div class="seyir-stats">
+        <div><b>${result.visits}</b><span>Ziyaret</span></div><div><b>${result.countries}</b><span>Yurt dışı ülke</span></div><div><b>${result.cities}</b><span>Şehir</span></div></div></div>
+        <div class="card"><b>${result.days} gün</b><p class="small mute">Başlangıç ve bitiş günü belli ${result.dated} seyahatin toplamı. Aynı gün başlayan ve biten seyahat bir gün sayılır.</p></div>
+        <h2>Yıllara göre ziyaretler</h2><div class="list">${result.years.map(([year, count]) => `<div class="card">${esc(year || 'Yılı belirtilmedi')} · <b>${count} ziyaret</b></div>`).join('')}</div>`;
+    }
+    if (section === 'fotograflar') {
+      if (!albumIds && !albumLoading && !albumError) {
+        albumLoading = store.photoTripIds().then(ids => { albumIds = new Set(ids); }).catch(() => { albumError = true; }).finally(() => { albumLoading = null; refresh(); });
+      }
+      const list = albumIds ? trips.filter(trip => albumIds.has(trip.id)).sort((a, b) => dates.sortKey(b.start) - dates.sortKey(a.start)) : [];
+      return `<div class="seyir-hero"><h1>Fotoğraflar ve anılar</h1></div>${list.length ? `<div class="seyir-cards">${list.map(trip => tripCard(trip)).join('')}</div>` :
+        `<div class="seyir-empty">${albumError ? 'Albümler okunamadı.' : albumIds ? 'Fotoğrafı olan seyahat yok.' : 'Albümler yükleniyor…'}</div>`}`;
+    }
+    return home();
+  }
+
+  function view(tab = 'ziyaretler') {
+    if (tab !== section) {
+      leave();
+      section = tab;
+      active = { mode: 'home' };
+      albumError = false;
+      archiveQuery = '';
+    }
     clearUrls();
     if (!trips && !loading && !loadError) {
       loading = reload().catch(error => { loadError = error; }).finally(() => {
@@ -361,12 +394,12 @@
       else if (trip && active.mode === 'open') content = detail(trip, group, countryOf(groups, trip));
       else if (active.mode === 'country' && group) content = countryDetail(group);
       else if (active.mode === 'countries' || active.mode === 'country') content = countryList(groups);
-      else content = home();
+      else content = tabHome();
     }
     return `<section class="seyir"><p id="seyir-status" class="seyir-status" role="status">${esc(message)}</p>${content}</section>`;
   }
 
-  async function reload() { trips = await store.listTrips(); }
+  async function reload() { trips = await store.listTrips(); albumIds = null; }
   function after() {
     if (active.mode === 'open') renderAlbum(active.id);
     else {
@@ -380,7 +413,7 @@
       desktop.innerHTML = view();
       window.scrollTo?.(0, 0);
       after();
-    } else {
+    } else if (!window.location || (window.location.hash.startsWith('#seyahat') && window.location.hash !== '#seyahat/plan')) {
       window.bjkRender?.();
     }
   }
@@ -555,6 +588,7 @@
       if (!confirm('Bu fotoğraf cihazdan silinsin mi?')) return;
       run('Fotoğraf siliniyor…', async () => {
         await store.removePhoto(id);
+        albumIds = null;
         await renderAlbum(trip);
         status('Fotoğraf silindi.');
       });
@@ -651,6 +685,7 @@
         }
       }
       if (rows.length) await store.addPhotos(tripId, rows);
+      albumIds = null;
       const skipped = files.length - rows.length;
       status(`${rows.length} fotoğraf eklendi.${skipped ? ` ${skipped} dosya atlandı. Fotoğraflar geçerli bir görsel dosyası ve en çok 15 MB olmalı.` : ''}`);
       await renderAlbum(tripId);

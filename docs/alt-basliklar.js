@@ -1,0 +1,112 @@
+(function (root) {
+  'use strict';
+
+  const field = (key, label, type = 'text', options) => ({ key, label, type, ...options });
+  const name = label => field('title', label, 'text', { required: true });
+  const date = (label = 'Tarih') => field('date', label, 'date');
+  const due = label => field('due', label, 'date');
+  const note = (label = 'Not') => field('note', label, 'textarea');
+  const pick = (key, label, options) => field(key, label, 'select', { options });
+  const number = (key, label, extra) => field(key, label, 'number', extra);
+  const url = label => field('url', label, 'url');
+  const document = label => ({ fields: [name(label), date(), field('category', 'Kategori'), note('Açıklama veya aranabilir metin')], files: true });
+  const local = (fields, extra) => ({ fields, ...extra });
+  const sources = [
+    ['Güney Kore · İngilizce', [['Yonhap', 'https://en.yna.co.kr/'], ['The Korea Herald', 'https://www.koreaherald.com/']]],
+    ['Türkiye · İngilizce', [['Anadolu Agency', 'https://www.aa.com.tr/en'], ['Hürriyet Daily News', 'https://www.hurriyetdailynews.com/']]],
+    ['Dünya · İngilizce', [['AP World News', 'https://apnews.com/world-news'], ['BBC World', 'https://www.bbc.com/news/world']]],
+    ['Türkiye · Türkçe', [['TRT Haber', 'https://www.trthaber.com/'], ['NTV', 'https://www.ntv.com.tr/']]],
+  ];
+
+  const modules = {
+    gundem: { title: 'AHVAL', sections: {
+      bulten: ['Günlük bülten', 'news'],
+      arsiv: ['Haber arşivi', 'newsArchive', local([name('Haber başlığı'), date(), field('url', 'Haber bağlantısı', 'url', { required: true }), note('Kısa not')], { public: true })],
+      'bulten-arsivi': ['Seoul Gündem arşivi', 'bulletinArchive'],
+      xtakibi: ['X Takibi', 'xFollow'],
+      acikkaynak: ['Açık kaynak özeti', 'local', local([
+        name('Başlık'), date(), url('Paylaşım bağlantısı'), field('tags', 'Hashtag ve konular'), note('Kısa özet'),
+      ], { public: true, help: 'Sosyal medyada takip etmek istediğin paylaşım ve etiketleri kaynak bağlantısıyla kaydet.' })],
+    } },
+    finans: { title: 'DEFTERDAR', sections: {
+      harcamalar: ['Harcamalar', 'finance'],
+      hesaplar: ['Kartlar ve hesaplar', 'finance'],
+      odemeler: ['Gelir ve ödemeler', 'finance'],
+      iade: ['Vergi ve geri ödemeler', 'finance'],
+      varliklar: ['Varlıklar ve borçlar', 'portfolio', local([
+        name('Kayıt adı'), pick('kind', 'Tür', ['Varlık', 'Alacak', 'Borç']),
+        pick('currency', 'Birim', ['TRY', 'KRW', 'USD', 'EUR', 'Gram altın']), number('amount', 'Tutar', { min: 0, required: true }), date(), note(),
+      ])],
+      analiz: ['Analiz ve projeksiyon', 'projection'],
+      grafikler: ['Harcama grafikleri', 'financeStats'],
+    } },
+    arac: { title: 'Garaj', sections: {
+      guncel: ['Güncel araç', 'garage'],
+      gecmis: ['Araç geçmişi', 'garage'],
+      giderler: ['Yakıt ve giderler', 'garage'],
+      bakim: ['Bakım ve sigorta', 'carMaintenance', local([
+        name('Bakım veya sigorta kaydı'), pick('kind', 'Tür', ['Bakım', 'Sigorta', 'Muayene', 'Diğer']), date('İşlem tarihi'), due('Sonraki tarih'), number('km', 'Kilometre', { min: 0 }), note(),
+      ])],
+      'bakim-drive': ['Drive bakım kayıtları', 'garage'],
+      surusler: ['Sürüşler', 'garage'],
+    } },
+    saglik: { title: 'Sağlık', sections: {
+      randevular: ['Randevular ve hazırlık', 'life'],
+      tahliller: ['Tahliller', 'local', local([name('Test adı'), date(), field('value', 'Sonuç'), field('unit', 'Birim'), field('range', 'Rapordaki referans aralığı'), note()])],
+      ilaclar: ['İlaçlar', 'local', local([
+        name('İlaç adı'), field('instructions', 'Reçetedeki kullanım notu'), due('Hatırlatma tarihi'), field('time', 'Hatırlatma saati', 'time'), note(),
+      ], { help: 'Hatırlatmalar VAKANÜVİS içindeki Uyarı Merkezi’nde gösterilir.' })],
+      olcumler: ['Ölçümler', 'local', local([name('Ölçüm adı'), date(), field('value', 'Değer'), field('unit', 'Birim'), note()])],
+      belgeler: ['Sağlık belgeleri', 'local', document('Belge başlığı')],
+    } },
+    ajanda: { title: 'VAKANÜVİS', sections: {
+      takvim: ['Takvim ve randevular', 'calendar'],
+      gorevler: ['Görevler', 'life', 'gorevler'],
+      uyarilar: ['Uyarı merkezi', 'alerts', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true }), field('time', 'Saat', 'time'), pick('status', 'Durum', ['Açık', 'Tamamlandı']), note()])],
+      kronoloji: ['Hayat kronolojisi', 'timeline', local([name('Olay'), date(), pick('kind', 'Alan', ['Kişisel', 'Kariyer', 'Aile', 'Garaj', 'Seyahat', 'Diğer']), note()])],
+    } },
+    kasa: { title: 'Kasa', sections: {
+      belgeler: ['Kişisel belgeler', 'documents', document('Belge başlığı')],
+      sifreler: ['Şifreler', 'vault'],
+      sureler: ['Belge süreleri', 'local', local([name('Belge adı'), date('Düzenlenme tarihi'), due('Geçerlilik bitiş tarihi'), note()])],
+      yedekleme: ['Yedekleme ve geri yükleme', 'vaultBackup'],
+      teknoloji: ['Teknoloji envanteri', 'local', local([
+        name('Cihaz veya abonelik'), pick('kind', 'Tür', ['Telefon', 'Tablet', 'Bilgisayar', 'Abonelik', 'Diğer']),
+        date('Alış veya başlangıç tarihi'), due('Garanti veya yenileme tarihi'), number('amount', 'Alış tutarı', { min: 0 }), field('currency', 'Para birimi'), note('Servis veya yenileme notları'),
+      ])],
+      tarayici: ['Belge tarayıcı', 'local', { ...document('Belge başlığı'), capture: true, help: 'Çektiğin fotoğrafı veya belgeyi seç. Dilersen aranacak metni elle ekle.' }],
+      drive: ['Google Drive belgeleri', 'drive'],
+    } },
+    ocak: { title: 'OCAK', sections: {
+      tarihler: ['Önemli tarihler', 'local', local([name('Tarih adı'), date(), due('Hatırlatma tarihi'), note()])],
+      kontroller: ['Gebelik ve kontroller', 'local', local([name('Kontrol veya takip adı'), date(), number('week', 'Kaydedilen hafta', { min: 0, step: 1 }), due('Sonraki kontrol'), note()])],
+      hazirlik: ['Bebek hazırlıkları', 'local', local([name('Hazırlık veya alışveriş'), pick('status', 'Durum', ['Listede', 'Alındı', 'Tamamlandı']), number('amount', 'Bütçe', { min: 0 }), field('currency', 'Para birimi'), due('Hedef tarih'), note()])],
+      anilar: ['Gelişim ve anılar', 'local', { ...document('Anı veya dönüm noktası'), capture: true }],
+    } },
+    seyahat: { title: 'SEYİR', sections: {
+      ziyaretler: ['Ziyaretler', 'seyir'],
+      haritalar: ['Haritalar', 'seyir'],
+      fotograflar: ['Fotoğraflar ve anılar', 'seyir'],
+      istatistik: ['Seyahat istatistikleri', 'seyir'],
+      yedek: ['Yedek ve aktarım', 'seyir'],
+      plan: ['Seyahat planı', 'life', 'seyahat'],
+    } },
+    notlar: { title: 'Notlar', sections: {
+      notlarim: ['Notlarım', 'notes'],
+      baglantilar: ['Bağlantılı notlar', 'local', local([name('Not başlığı'), date(), field('tags', 'Etiketler'), field('related', 'İlgili kayıt veya kişi'), url('Bağlantı'), note('Not metni')])],
+      kutuphane: ['Kütüphane ve araştırma', 'local', local([name('Eser veya araştırma başlığı'), pick('kind', 'Tür', ['Kitap', 'Makale', 'Film', 'Dizi', 'Araştırma']), field('author', 'Yazar veya yapımcı'), date(), pick('status', 'Durum', ['Listede', 'Devam ediyor', 'Tamamlandı']), number('rating', 'Puan / 10', { min: 0, max: 10 }), url('Kaynak'), note()])],
+      kore: ['Kore yaşam rehberi', 'life', 'kore'],
+    } },
+    bilge: { title: 'BİLGE', sections: {
+      arama: ['Kayıtlarım hakkında sor', 'search'],
+      kariyer: ['Meslek hayatım', 'career', local([name('Görev, eğitim veya başarı'), pick('kind', 'Tür', ['Görev', 'Eğitim', 'Sertifika', 'Başarı']), field('institution', 'Kurum'), field('place', 'Görev yeri'), date('Başlangıç'), field('end', 'Bitiş', 'date'), note('Açıklama')])],
+      dokumantasyon: ['Mesleki Dokümantasyon', 'local', document('Belge başlığı')],
+      taslak: ['Özet ve taslak', 'draft'],
+      terimler: ['Diplomatik terminoloji', 'local', local([name('Türkçe terim'), field('en', 'İngilizce'), field('ko', 'Korece'), note('Anlamı ve kullanım örneği')])],
+      kisiler: ['Mesleki Bağlantılar', 'local', local([name('Ad ve soyad'), field('role', 'Unvan ve görev'), field('institution', 'Kurum'), field('phone', 'Telefon', 'tel'), field('email', 'E-posta', 'email'), note('Görüşme notu')], { files: true, capture: true })],
+    } },
+  };
+
+  root.TAMGA ||= {};
+  root.TAMGA.contentPlan = { modules, sources };
+})(globalThis);

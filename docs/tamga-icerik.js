@@ -1,0 +1,445 @@
+(function (root) {
+  'use strict';
+
+  const { modules, sources } = root.TAMGA.contentPlan;
+  const archive = root.TAMGA.localArchive;
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const today = () => new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' }).format();
+  const fmt = value => Number(value).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+  const status = '<p class="content-status" role="status"></p>';
+  const empty = value => `<div class="empty">${esc(value)}</div>`;
+  const route = (module, id) => `${module}/${id}`;
+  const button = (target, label) => `<button type="button" class="btn ghost" data-go="${esc(target)}">${esc(label)}</button>`;
+  const dates = () => root.TAMGA.seyirDates;
+  const formatDate = value => dates().format(value);
+  let edits;
+
+  function definition(module, id) {
+    return Object.hasOwn(modules, module) && Object.hasOwn(modules[module].sections, id) ? modules[module].sections[id] : null;
+  }
+
+  function defaultSection(module) {
+    return Object.hasOwn(modules, module) ? Object.keys(modules[module].sections)[0] : null;
+  }
+
+  function navigation(module, current) {
+    if (!Object.hasOwn(modules, module)) return '';
+    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'grafikler'];
+    return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id)).map(([id, [title]]) =>
+      `<button type="button" class="chip" data-go="${route(module, id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
+  }
+
+  function context(value) {
+    const [module, id] = value.split('/');
+    const entry = definition(module, id);
+    return entry ? { module, id, entry, key: value } : null;
+  }
+
+  function heading(module, title) {
+    return `<h1>${esc(modules[module].title)}</h1><h2>${esc(title)}</h2>`;
+  }
+
+  function safeLink(value) {
+    try {
+      const url = new URL(value);
+      if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) return url.href;
+    } catch { }
+    return '';
+  }
+
+  function link(url, label) {
+    const safe = safeLink(url);
+    return safe ? `<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : '';
+  }
+
+  async function unlockCard() {
+    if (!archive.available()) return empty('Şifreli arşiv güvenli bir uygulama veya tarayıcı bağlantısı gerektirir.');
+    const create = !await archive.hasProfile();
+    return `<form class="card content-form" data-content-action="unlock" data-create="${create}">
+      <h3>${create ? 'Yerel arşiv parolası oluştur' : 'Yerel arşivin kilidini aç'}</h3>
+      <p class="small mute">${create ? 'Bu parola bu cihazdaki şifreli kayıtları korur. En az 12 karakter kullan ve parolanı sakla.' : 'Şifreli kayıtlar bu cihazda saklanır.'}</p>
+      <div class="field"><label for="content-password">Arşiv parolası</label><input id="content-password" name="password" type="password" autocomplete="${create ? 'new-password' : 'current-password'}" required></div>
+      ${create ? '<div class="field"><label for="content-confirm">Parolayı tekrar gir</label><input id="content-confirm" name="confirmation" type="password" autocomplete="new-password" required></div>' : ''}
+      <button type="submit" class="btn">${create ? 'Arşivi oluştur' : 'Kilidi aç'}</button>${status}</form>`;
+  }
+
+  const lockButton = () => '<button type="button" class="btn ghost" data-content-action="lock">Arşivi kilitle</button>';
+
+  function input(info, value = '') {
+    const { key, label, type, required, options, min, max, step } = info;
+    const id = `content-${key}`;
+    const main = `id="${id}" name="${key}"${required ? ' required' : ''}`;
+    let html;
+    if (type === 'select') html = `<select ${main}>${options.map(option => `<option${option === value ? ' selected' : ''}>${esc(option)}</option>`).join('')}</select>`;
+    else if (type === 'textarea') html = `<textarea ${main} rows="4" maxlength="24000">${esc(value)}</textarea>`;
+    else html = `<input ${main} type="${type}" value="${esc(value)}"${type === 'number' ? ` step="${step ?? 'any'}"${min === undefined ? '' : ` min="${min}"`}${max === undefined ? '' : ` max="${max}"`}` : ' maxlength="2048"'}>`;
+    return `<div class="field${type === 'textarea' ? ' content-wide' : ''}"><label for="${id}">${esc(label)}</label>${html}</div>`;
+  }
+
+  function recordList(spec, key, records) {
+    if (!records.length) return empty('Henüz kayıt yok.');
+    return `<div class="list content-list">${records.map(record => {
+      const detail = spec.fields.filter(field => field.key !== 'title' && field.type !== 'url' && record.values[field.key]);
+      return `<details class="card content-record"><summary>${esc(record.values.title)}${record.values.date ? ` <small>${esc(formatDate(record.values.date))}</small>` : ''}</summary>
+        ${detail.length ? `<dl>${detail.map(f => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.type === 'date' ? formatDate(record.values[f.key]) : record.values[f.key])}</dd></div>`).join('')}</dl>` : ''}
+        ${record.values.url ? link(record.values.url, 'Kaynağı aç') : ''}
+        <div class="inline">
+        ${record.attachment ? `<button type="button" class="btn ghost" data-content-action="attachment" data-key="${key}" data-id="${esc(record.id)}">Dosyayı çıkar · ${esc(record.attachment.name)}</button>` : ''}
+        <button type="button" class="btn ghost" data-content-action="edit" data-key="${key}" data-id="${esc(record.id)}">Düzenle</button>
+        <button type="button" class="btn ghost" data-content-action="remove" data-key="${key}" data-id="${esc(record.id)}">Sil</button></div>${status}</details>`;
+    }).join('')}</div>`;
+  }
+
+  function register(ctx, records) {
+    const spec = ctx.entry[2];
+    const items = records.filter(row => row.scope === ctx.key).sort((a, b) => b.updated - a.updated);
+    const edit = edits?.key === ctx.key ? items.find(item => item.id === edits.id) : null;
+    return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${recordList(spec, ctx.key, items)}
+      <form class="card content-form" data-content-action="save" data-key="${ctx.key}" data-id="${esc(edit?.id)}" data-revision="${edit?.revision ?? 0}">
+        <h3>${edit ? 'Kaydı düzenle' : 'Yeni kayıt'}</h3><div class="content-fields">
+        ${spec.fields.map(f => input(f, edit?.values[f.key])).join('')}
+        ${spec.files ? `<div class="field content-wide"><label for="content-file">${spec.capture ? 'Fotoğraf veya dosya seç' : 'Dosya seç'}</label><input id="content-file" name="attachment" type="file" accept="image/*,application/pdf,application/octet-stream,.txt,.docx,.xlsx,.pptx"><small>En çok 10 MB.</small></div>
+          ${edit?.attachment ? `<label class="content-wide"><input name="removeAttachment" type="checkbox"> Eski eki kaldır · ${esc(edit.attachment.name)}</label>` : ''}` : ''}</div>
+        <div class="inline"><button type="submit" class="btn">Kaydet</button>${edit ? '<button type="button" class="btn ghost" data-content-action="cancel">Vazgeç</button>' : ''}</div>${status}
+      </form>`;
+  }
+
+  function proposals() {
+    return `<h3>Önerilen haber kaynakları</h3><div class="content-source-grid">${sources.map(([title, list]) =>
+      `<section class="card"><h4>${esc(title)}</h4><ul>${list.map(([label, url]) => `<li>${link(url, label)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  }
+
+  function totals(items, key) {
+    const currencies = new Map();
+    for (const item of items.filter(record => record.scope === key)) {
+      const { currency, amount, kind } = item.values;
+      if (!currencies.has(currency)) currencies.set(currency, { asset: 0, receivable: 0, debt: 0 });
+      const line = currencies.get(currency);
+      const field = kind === 'Borç' ? 'debt' : kind === 'Alacak' ? 'receivable' : 'asset';
+      line[field] += Number(amount);
+    }
+    return [...currencies];
+  }
+
+  function portfolio(records, key) {
+    const balances = totals(records, key);
+    if (!balances.length) return '';
+    return `<div class="tbl"><table><thead><tr><th>Birim</th><th>Varlık</th><th>Alacak</th><th>Borç</th><th>Net</th></tr></thead><tbody>
+      ${balances.map(([unit, { asset, receivable, debt }]) => `<tr><th>${esc(unit)}</th><td>${fmt(asset)}</td><td>${fmt(receivable)}</td><td>${fmt(debt)}</td><td><b>${fmt(asset + receivable - debt)}</b></td></tr>`).join('')}</tbody></table></div>`;
+  }
+
+  function projection() {
+    return `<form class="card content-form" data-content-action="projection"><h3>Aylık birikim senaryosu</h3>
+      <p class="small mute">Başlangıç tutarına her ay aynı katkıyı ekler. Faiz, getiri, enflasyon ve kur değişimi hesaba katılmaz.</p>
+      <div class="content-fields">${input({ key: 'balance', label: 'Başlangıç tutarı', type: 'number', required: true }, '0')}
+      ${input({ key: 'contribution', label: 'Aylık katkı', type: 'number', required: true })}
+      ${input({ key: 'months', label: 'Ay sayısı', type: 'number', min: 1, max: 600, step: 1, required: true }, '12')}
+      ${input({ key: 'currency', label: 'Birim', type: 'select', options: ['TRY', 'KRW', 'USD', 'EUR'] }, 'TRY')}</div>
+      <button type="submit" class="btn">Hesapla</button>${status}</form>`;
+  }
+
+  function itemFromRecord(entry) {
+    const ctx = context(entry.scope);
+    if (!ctx) return null;
+    const values = ctx.entry[2]?.fields.filter(f => f.type !== 'url').map(f => entry.values[f.key]).filter(Boolean) || [];
+    const closed = ['Alındı', 'Tamamlandı'].includes(entry.values.status);
+    return { title: entry.values.title, source: `${modules[ctx.module].title} · ${ctx.entry[0]}`, route: entry.scope,
+      timeline: ['ajanda/kronoloji', 'bilge/kariyer', 'ocak/anilar', 'ocak/tarihler', 'arac/bakim'].includes(entry.scope),
+      date: entry.values.date, time: entry.values.time, due: closed ? '' : entry.values.due, body: values.join(' · '), excerpt: entry.values.note };
+  }
+
+  async function relatedItems(records) {
+    const trips = await root.TAMGA.seyirStore?.listTrips().catch(() => []) || [];
+    return [
+      ...records.map(itemFromRecord).filter(Boolean),
+      ...(root.BJKP?.contentSnapshot?.() || []),
+      ...trips.map(trip => ({ title: [trip.city, trip.country].filter(Boolean).join(', '), source: 'SEYİR · Ziyaretler', route: 'seyahat/ziyaretler', date: trip.start, body: [trip.event, trip.notes].filter(Boolean).join(' · ') })),
+    ];
+  }
+
+  const chronology = rows => rows.filter(row => row.date && row.timeline !== false).sort((a, b) => dates().sortKey(b.date) - dates().sortKey(a.date));
+  const upcoming = (rows, start) => rows.filter(row => row.due && row.due >= start).sort((a, b) => (a.due + (a.time || '')).localeCompare(b.due + (b.time || '')));
+  const normalize = value => String(value || '').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
+  function search(items, query) {
+    const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+    return terms.length ? items.filter(item => {
+      const combined = normalize([item.title, item.source, item.date, item.body].join(' '));
+      return terms.every(term => combined.includes(term));
+    }).slice(0, 50) : [];
+  }
+
+  function resultList(items, dateKey = 'date', preview = false) {
+    if (!items.length) return empty('Gösterilecek kayıt yok.');
+    return `<div class="list content-results">${items.map(item => `<div class="card"><b>${esc(item.title)}</b><p class="small mute">${esc([item.date || item.due ? formatDate(item[dateKey] || item.date) : '', dateKey === 'due' ? item.time : '', item.source].filter(Boolean).join(' · '))}</p>
+       ${preview && item.body ? `<p>${esc(item.body.slice(0, 260))}</p>` : ''}${button(item.route, 'Bölümü aç')}</div>`).join('')}</div>`;
+  }
+
+  function alerts(items) {
+    const now = today();
+    const overdue = items.filter(row => row.due && row.due < now).sort((a, b) => b.due.localeCompare(a.due));
+    return `<h3>Yaklaşan</h3>${resultList(upcoming(items, now), 'due')}${overdue.length ? '<h3>Geçmiş tarihli</h3>' + resultList(overdue, 'due') : ''}`;
+  }
+
+  function measurementHistory(entries, key) {
+    const groups = new Map();
+    for (const { values } of entries.filter(row => row.scope === key && row.values.date && row.values.value)) {
+      const name = `${normalize(values.title).trim()}|${normalize(values.unit).trim()}`;
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(values);
+    }
+    const sets = [...groups.values()].filter(group => group.length > 1);
+    if (!sets.length) return '';
+    return `<h3>Tarihsel görünüm</h3><div class="list content-list">${sets.map(group => {
+      group.sort((a, b) => b.date.localeCompare(a.date));
+      return `<details class="card content-record"><summary>${esc([group[0].title, group[0].unit].filter(Boolean).join(' · '))}</summary>
+        <div class="tbl"><table><thead><tr><th>Tarih</th><th>Değer</th></tr></thead><tbody>
+          ${group.map(row => `<tr><td>${esc(formatDate(row.date))}</td><td>${esc(row.value)}</td></tr>`).join('')}</tbody></table></div></details>`;
+    }).join('')}</div>`;
+  }
+
+  function career(records) {
+    const rows = records.filter(row => row.scope === 'bilge/kariyer').map(row => row.values).sort((a, b) => dates().sortKey(b.date) - dates().sortKey(a.date));
+    return rows.map(row => [row.title, [row.kind, row.institution, row.place].filter(Boolean).join(' · '),
+      [row.date && formatDate(row.date), row.end && formatDate(row.end)].filter(Boolean).join(' – '), row.note].filter(Boolean).join('\n')).join('\n\n');
+  }
+
+  function draft() {
+    return `<form class="card content-form" data-content-action="draft">
+      <p class="small mute">Yerel belge notlarından ya da yapıştırdığın metinden kısa bir özet ve düzenlenebilir taslak oluştur.</p>
+      <div class="field"><label for="content-draft-title">Taslak başlığı</label><input id="content-draft-title" name="title" maxlength="150" required></div>
+      <div class="field"><label for="content-draft-query">Belge arama sözcükleri</label><input id="content-draft-query" name="query" maxlength="140"></div>
+      <div class="field"><label for="content-draft-source">Özetlenecek ek metin</label><textarea id="content-draft-source" name="source" rows="5" maxlength="24000"></textarea></div>
+      <button type="submit" class="btn">Yazı taslağını oluştur</button>${status}<textarea rows="12" aria-label="Düzenlenebilir taslak" data-content-output hidden></textarea><button type="button" class="btn ghost" data-content-action="export-text" data-name="TAMGA-Taslak.txt" hidden>Metin dosyasını kaydet</button>
+    </form>`;
+  }
+
+  function makeDraft(title, source, documents) {
+    const text = source.trim() || documents.slice(0, 5).map(doc => doc.excerpt).filter(Boolean).join('\n');
+    const intro = typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter('tr', { granularity: 'sentence' }).segment(text)].slice(0, 4).map(part => part.segment.trim()).filter(Boolean) : [text.slice(0, 800)].filter(Boolean);
+    const references = documents.slice(0, 5).map(doc => `• ${doc.title}${doc.body ? `\n  ${doc.body.slice(0, 400)}` : ''}`);
+    return [title, 'Özet\n' + (intro.join('\n') || (references.length ? 'Konuya ilişkin kayıtlar aşağıda listelenmiştir.' : '[Kısa konu özeti]')),
+      'İlgili kayıtlar\n' + (references.join('\n') || '[Kaynak veya belge adı]'), 'Değerlendirme\n[Görüş ve sonraki adımlar]'].join('\n\n');
+  }
+
+  function vaultCard(backup) {
+    const text = backup ? 'Android şifre kasasının menüsünden şifreli yedeği dışa aktarabilir veya geri yükleyebilirsin.' : 'Şifre kasası Android telefonunda ana parola veya parmak iziyle açılır.';
+    return `<div class="card"><p>${text}</p>${root.Android?.openVault ? '<button type="button" class="btn" data-p="vault">Şifre kasasını aç</button>' : ''}</div>`;
+  }
+
+  function backupCard() {
+    return `<div class="card content-backup"><h3>Şifreli yerel arşiv</h3>
+      <p class="small mute">Yerel şifreli kayıtları ve eklerini yedekle. Aynı arşivden geri yüklemede cihazdaki kayıtlar korunur.</p>
+      <button type="button" class="btn ghost" data-content-action="backup">Şifreli yedeği dışa aktar</button>${status}
+      <form class="content-form" data-content-action="restore">
+        <div class="field"><label for="content-backup-file">Yedek dosyası</label><input id="content-backup-file" name="backup" type="file" accept=".tamgayerel,application/octet-stream" required><small>En çok 64 MB.</small></div>
+        <div class="field"><label for="content-backup-password">Yedek parolası</label><input id="content-backup-password" name="password" type="password" autocomplete="current-password" required></div>
+        <button type="submit" class="btn">Arşivi geri yükle</button>${status}</form></div>`;
+  }
+
+  async function render(module, id) {
+    const entry = definition(module, id);
+    if (!entry) return '';
+    const [title, kind, spec] = entry;
+    const head = heading(module, title);
+    const ctx = { entry, module, id, key: route(module, id) };
+    if (kind === 'news') return root.BJKP.gundem('bulten');
+    if (kind === 'xFollow') return head + await root.TAMGA.xFollow.render('ahval');
+    if (kind === 'bulletinArchive') return head + await root.BJKP.gundem('arsiv');
+    if (kind === 'finance') return root.BJKP.finans(id);
+    if (kind === 'financeStats') return head + await root.BJKP.finans('analiz');
+    if (kind === 'garage') return root.BJKP.arac(id);
+    if (kind === 'calendar') return root.BJKP.ajanda();
+    if (kind === 'notes') return root.BJKP.notlar();
+    if (kind === 'life') return root.TAMGA.life(spec || module);
+    if (kind === 'drive') return root.BJKP.kasa();
+    if (kind === 'vault') return head + vaultCard(false);
+    if (kind === 'vaultBackup') return head + backupCard() + vaultCard(true);
+    if (kind === 'seyir') return root.TAMGA.seyir.view(id);
+    if (kind === 'projection') return head + projection() + button('finans/grafikler', 'Drive harcama grafikleri');
+
+    if (kind === 'newsArchive') return head + button('gundem/bulten-arsivi', 'Seoul Gündem arşivini aç') +
+      proposals() + '<h3>Kaydettiğin bağlantılar</h3>' + register(ctx, await archive.list());
+
+    const additional = kind === 'documents' ? `<div class="inline">${button('kasa/drive', 'Google Drive belgeleri')}${button('belgeler', 'Belge kontrol listesi')}</div>` :
+      kind === 'carMaintenance' ? `<div class="inline">${button('arac/bakim-drive', 'Drive bakım kayıtları')}</div>` : '';
+    if (!spec?.public && !archive.unlocked()) {
+      if (kind === 'alerts' || kind === 'timeline') {
+        const views = await relatedItems(await archive.list());
+        return head + (kind === 'alerts' ? alerts(views) : resultList(chronology(views))) + await unlockCard();
+      }
+      return head + additional + await unlockCard();
+    }
+
+    const records = await archive.list(!spec?.public);
+    let content = spec?.public ? '' : `<div class="inline content-lock">${lockButton()}</div>`;
+    if (kind === 'search') content += `<form class="card content-form" data-content-action="search">
+        <p class="small mute">Cihazındaki kayıtlar ve bu oturumda açılmış bölümler içinde ara.</p>
+        <div class="field"><label for="content-query">Aranacak sözcükler</label><input id="content-query" name="query" required maxlength="180"></div>
+        <button type="submit" class="btn">Ara</button>${status}<div data-content-results></div></form>`;
+    else if (kind === 'draft') content += draft();
+    else {
+      if (kind === 'portfolio') content += portfolio(records, ctx.key);
+      if (kind === 'alerts') content += alerts(await relatedItems(records));
+      if (kind === 'timeline') content += resultList(chronology(await relatedItems(records)), 'date');
+      if (ctx.module === 'saglik' && ['tahliller', 'olcumler'].includes(id)) content += measurementHistory(records, ctx.key);
+      if (kind === 'career') content += '<div class="inline"><button type="button" class="btn ghost" data-content-action="cv">Özgeçmişi hazırla</button></div><textarea rows="12" aria-label="Düzenlenebilir özgeçmiş" data-content-output hidden></textarea><button type="button" class="btn ghost" data-content-action="export-text" data-name="TAMGA-Ozgecmis.txt" hidden>Metin dosyasını kaydet</button>';
+      content += register(ctx, records);
+    }
+    return head + additional + content;
+  }
+
+  function validate(spec, fields) {
+    const values = {};
+    for (const item of spec.fields) {
+      const value = String(fields.get(item.key) ?? '').trim();
+      if (item.required && !value) throw Error(`${item.label} alanını doldur.`);
+      if (value && item.type === 'url' && !safeLink(value)) throw Error('Geçerli bir web bağlantısı gir.');
+      if (value && item.type === 'date' && !dates().parse(value)?.day) throw Error('Geçerli bir tarih gir.');
+      if (value && item.type === 'number' && (!Number.isFinite(Number(value)) || Number(value) < (item.min ?? -Infinity) || Number(value) > (item.max ?? Infinity))) throw Error(`${item.label} geçerli aralıkta olmalı.`);
+      if (value && item.type === 'select' && !item.options.includes(value)) throw Error(`${item.label} için listeden seçim yap.`);
+      if (value.length > (item.type === 'textarea' ? 24000 : 2048)) throw Error(`${item.label} alanı çok uzun.`);
+      values[item.key] = value;
+    }
+    return values;
+  }
+
+  function showOutput(element, value) {
+    element.hidden = false;
+    element.value = value;
+    element.focus();
+    if (element.nextElementSibling?.dataset.contentAction === 'export-text') element.nextElementSibling.hidden = false;
+  }
+
+  async function save(form, fields) {
+    const ctx = context(form.dataset.key);
+    const spec = ctx?.entry[2];
+    if (!spec?.fields) return;
+    const values = validate(spec, fields);
+    const file = spec.files ? fields.get('attachment') : null;
+    if (ctx.key === 'bilge/dokumantasyon' && !values.note && file?.size && /\.(?:txt|md|csv)$/i.test(file.name)) {
+      values.note = (await file.slice(0, 96000).text()).slice(0, 24000);
+    }
+    const records = await archive.list(!spec.public);
+    const previous = form.dataset.id ? records.find(row => row.id === form.dataset.id && row.scope === ctx.key) : null;
+    if (form.dataset.id && (!previous || previous.revision !== Number(form.dataset.revision))) throw Error('Kayıt değişmiş. Yenileyip yeniden dene.');
+    await archive.save({ scope: ctx.key, values }, previous, { encrypted: !spec.public,
+      file, removeAttachment: fields.get('removeAttachment') === 'on' });
+    edits = null;
+    root.bjkRender();
+  }
+
+  async function submit(event) {
+    const form = event.target.closest('form[data-content-action]');
+    if (!form) return;
+    event.preventDefault();
+    const data = new FormData(form);
+    const feedback = form.querySelector('[role="status"]');
+    const button = form.querySelector('button[type="submit"]');
+    if (button.disabled) return;
+    button.disabled = true;
+    feedback.textContent = '';
+    try {
+      switch (form.dataset.contentAction) {
+        case 'save': await save(form, data); break;
+        case 'restore': {
+          const count = await archive.restoreBackup(data.get('backup'), data.get('password'));
+          form.reset();
+          feedback.textContent = `${count} şifreli kayıt eklendi.`;
+          break;
+        }
+        case 'unlock': {
+          const password = String(data.get('password'));
+          const create = form.dataset.create === 'true';
+          if (create && password !== data.get('confirmation')) throw Error('Parolalar eşleşmiyor.');
+          await archive.unlock(password, create);
+          form.reset();
+          root.bjkRender();
+          break;
+        }
+        case 'projection': {
+          const months = Number(data.get('months'));
+          const result = Number(data.get('balance')) + months * Number(data.get('contribution'));
+          if (!Number.isInteger(months) || months < 1 || months > 600 || !Number.isFinite(result)) throw Error('Tutarları ve ay sayısını kontrol et.');
+          feedback.textContent = `${months} ay sonunda ${fmt(result)} ${data.get('currency')}`;
+          break;
+        }
+        case 'search': {
+          const items = await relatedItems(await archive.list(true));
+          if (!archive.unlocked()) break;
+          form.querySelector('[data-content-results]').innerHTML = resultList(search(items, data.get('query')), 'date', true);
+          break;
+        }
+        case 'draft': {
+          const entries = (await archive.list(true)).filter(row => ['bilge/dokumantasyon', 'bilge/kariyer'].includes(row.scope)).map(itemFromRecord);
+          if (!archive.unlocked()) break;
+          showOutput(form.querySelector('[data-content-output]'), makeDraft(data.get('title'), data.get('source'), search(entries, data.get('query'))));
+          break;
+        }
+      }
+    } catch (error) { feedback.textContent = error.message || 'İşlem tamamlanamadı.'; }
+    finally { button.disabled = false; }
+  }
+
+  async function download(blob, name) {
+    if (root.Android?.isApp?.()) {
+      if (!root.TAMGA.localDownloads) throw Error('Dosyayı indirmek için güncel TAMGA sürümü gerekir.');
+      return root.TAMGA.localDownloads(blob, name);
+    }
+    const object = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = object;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(object), 30000);
+  }
+
+  async function click(event) {
+    const target = event.target.closest('button[data-content-action]');
+    if (!target) return;
+    const { contentAction: action, key, id } = target.dataset;
+    const feedback = target.closest('.content-record, .content-backup')?.querySelector('[role="status"]');
+    try {
+      if (action === 'lock' || action === 'cancel') {
+        if (action === 'lock') archive.lock();
+        edits = null;
+        await root.bjkRender();
+      } else if (action === 'cv') {
+        const output = document.querySelector('[data-content-output]');
+        const contents = career(await archive.list(true));
+        if (archive.unlocked()) showOutput(output, contents ? `ÖZGEÇMİŞ\n[Ad ve soyad]\n\n${contents}` : 'Özgeçmiş için önce görev veya eğitim ekle.');
+      } else if (action === 'export-text') {
+        if (!archive.unlocked()) return;
+        const value = target.previousElementSibling?.value;
+        if (value) await download(new Blob([value], { type: 'text/plain;charset=utf-8' }), target.dataset.name);
+      } else if (action === 'backup') {
+        const file = await archive.exportBackup();
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const outcome = await download(file, `TAMGA-YEREL-${stamp}.tamgayerel`);
+        feedback.textContent = outcome === 'cancel' ? 'Yedekleme iptal edildi.' : 'Şifreli yedek kaydetmeye gönderildi.';
+      } else if (action === 'edit') {
+        edits = { key, id };
+        await root.bjkRender();
+        document.getElementById('content-title')?.focus();
+      } else if (action === 'remove' || action === 'attachment') {
+        const scope = context(key);
+        if (!scope) return;
+        if (action === 'remove' && !root.confirm('Bu kayıt ve varsa eki silinsin mi?')) return;
+        const record = (await archive.list(!scope.entry[2].public)).find(row => row.scope === key && row.id === id);
+        if (!record) throw Error('Kayıt bulunamadı.');
+        if (action === 'remove') {
+          await archive.remove(record);
+          await root.bjkRender();
+        } else {
+          const file = await archive.attachment(record);
+          await download(file, record.attachment.name);
+        }
+      }
+    } catch (error) { if (feedback) feedback.textContent = error.message || 'İşlem tamamlanamadı.'; }
+  }
+
+  root.document?.addEventListener('submit', submit);
+  root.document?.addEventListener('click', click);
+  root.TAMGA.content = { definition, defaultSection, navigation, render, totals, chronology, upcoming, search, makeDraft };
+})(globalThis);

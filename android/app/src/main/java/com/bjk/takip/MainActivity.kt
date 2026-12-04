@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private val RC_WEB_FILE = 4714
     private var webFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var seyirFiles: SeyirFiles
+    private var personalFiles: PersonalFiles? = null
     private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
 
     /** Web sayfasının çağırdığı köprü: window.Android */
@@ -218,6 +219,10 @@ class MainActivity : Activity() {
             seyirFiles.onSaveResult(resultCode, data?.data)
             return
         }
+        if (requestCode == PersonalFiles.REQUEST_SAVE) {
+            personalFiles?.onSaveResult(resultCode, data?.data)
+            return
+        }
         if (requestCode == RC_WEB_FILE) {
             val selected = if (resultCode == RESULT_OK) {
                 val items = ArrayList<Uri>()
@@ -245,6 +250,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         web = WebView(this)
         seyirFiles = SeyirFiles(this).also { it.attach(web) }
+        if (packageName == "com.tamga.otag") personalFiles = PersonalFiles(this).also { it.attach(web) }
         setContentView(web)
         web.setBackgroundColor(0xFF0B0B0B.toInt())
         web.settings.apply {
@@ -324,6 +330,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (::seyirFiles.isInitialized) seyirFiles.close()
+        personalFiles?.close()
         super.onDestroy()
     }
 

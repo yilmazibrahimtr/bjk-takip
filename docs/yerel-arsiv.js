@@ -1,0 +1,265 @@
+(function (root) {
+  'use strict';
+
+  const DATABASE = 'tamga-content-v1';
+  const MAX_FILE_BYTES = 10 * 1024 * 1024;
+  const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
+  const ITERATIONS = 600000;
+  const text = new TextEncoder();
+  const decode = new TextDecoder();
+  const profileMessage = 'TAMGA yerel arşiv v1';
+  let session = null;
+  let database;
+
+  function open() {
+    if (database) return database;
+    database = new Promise((resolve, reject) => {
+      const request = root.indexedDB.open(DATABASE, 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('profile');
+        request.result.createObjectStore('records', { keyPath: 'id' });
+        request.result.createObjectStore('files');
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        request.result.onversionchange = () => { request.result.close(); database = null; };
+        resolve(request.result);
+      };
+    }).catch(error => { database = null; throw error; });
+    return database;
+  }
+
+  async function transaction(stores, mode, action) {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(stores, mode);
+      let result, failure;
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(failure || tx.error || Error('Arşiv işlemi tamamlanamadı.'));
+      const fail = error => { failure = error; tx.abort(); };
+      action(tx, value => { result = value; }, fail);
+    });
+  }
+
+  function get(store, key) {
+    return transaction(store, 'readonly', (tx, done) => {
+      const request = key == null ? tx.objectStore(store).getAll() : tx.objectStore(store).get(key);
+      request.onsuccess = () => done(request.result);
+    });
+  }
+
+  function available() {
+    return Boolean(root.indexedDB && root.crypto?.subtle);
+  }
+
+  async function derive(password, salt) {
+    const crypto = root.crypto.subtle;
+    const material = await crypto.importKey('raw', text.encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.deriveKey({ name: 'PBKDF2', salt, iterations: ITERATIONS, hash: 'SHA-256' }, material,
+      { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+
+  async function seal(key, label, bytes) {
+    const iv = root.crypto.getRandomValues(new Uint8Array(12));
+    const data = await root.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: text.encode(label) }, key, bytes);
+    return { iv, data };
+  }
+
+  function unseal(key, label, value) {
+    return root.crypto.subtle.decrypt({ name: 'AES-GCM', iv: value.iv, additionalData: text.encode(label) }, key, value.data);
+  }
+
+  const unlocked = () => Boolean(session);
+  const lock = () => { session = null; };
+  const hasProfile = async () => Boolean(await get('profile', 'v1'));
+
+  async function unlock(password, create = false) {
+    if (!available()) throw Error('Şifreli arşiv güvenli bir uygulama veya tarayıcı bağlantısı gerektirir.');
+    const profile = await get('profile', 'v1');
+    if (!profile && !create) throw Error('Önce arşiv parolanı oluştur.');
+    if (profile && create) throw Error('Arşiv daha önce oluşturulmuş. Sayfayı yenile ve parolanı gir.');
+    if (create && password.length < 12) throw Error('Arşiv parolası en az 12 karakter olmalı.');
+    const salt = profile?.salt || root.crypto.getRandomValues(new Uint8Array(16));
+    const key = await derive(password, salt);
+    if (profile) {
+      try {
+        if (decode.decode(await unseal(key, 'profile:v1', profile.check)) !== profileMessage) throw Error();
+      } catch {
+        throw Error('Parola yanlış veya şifreli arşiv okunamadı.');
+      }
+    } else {
+      const check = await seal(key, 'profile:v1', text.encode(profileMessage));
+      await transaction('profile', 'readwrite', tx => tx.objectStore('profile').add({ salt, check }, 'v1'));
+    }
+    session = key;
+  }
+
+  function activeKey() {
+    if (!session) throw Error('Önce yerel arşivin kilidini aç.');
+    return session;
+  }
+
+  async function list(includePrivate = false) {
+    const key = includePrivate ? activeKey() : null;
+    const entries = await get('records');
+    const records = [];
+    for (const entry of entries) {
+      if (entry.encrypted) {
+        if (key) records.push(JSON.parse(decode.decode(await unseal(key, `record:${entry.id}`, entry.value))));
+      } else records.push(entry.value);
+    }
+    if (key && key !== session) throw Error('Yerel arşiv kilitlendi.');
+    return records;
+  }
+
+  function change(id, revision, update) {
+    return transaction(['records', 'files'], 'readwrite', (tx, done, fail) => {
+      const records = tx.objectStore('records'), files = tx.objectStore('files');
+      const current = records.get(id);
+      current.onsuccess = () => {
+        if ((current.result?.revision ?? 0) !== revision) {
+          fail(Error('Bu kayıt başka bir pencerede değişti. Yenileyip yeniden dene.'));
+          return;
+        }
+        update(records, files);
+        done();
+      };
+    });
+  }
+
+  async function save(record, previous, options) {
+    const { encrypted, file, removeAttachment } = options;
+    const key = encrypted ? activeKey() : null;
+    const id = previous?.id || root.crypto.randomUUID();
+    const revision = (previous?.revision || 0) + 1;
+    const value = { ...record, id, revision, encrypted, updated: Date.now(), attachment: removeAttachment ? null : previous?.attachment || null };
+    let sealedFile;
+    if (file?.size) {
+      if (!encrypted || file.size > MAX_FILE_BYTES) throw Error('Dosya boyutu en fazla 10 MB olabilir.');
+      value.attachment = { name: file.name, size: file.size };
+      sealedFile = await seal(key, `file:${id}`, await file.arrayBuffer());
+    }
+    const stored = { id, revision, encrypted, value: encrypted ? await seal(key, `record:${id}`, text.encode(JSON.stringify(value))) : value };
+    if (key && key !== session) throw Error('Yerel arşiv kilitlendi.');
+    await change(id, revision - 1, (records, files) => {
+      records.put(stored);
+      if (sealedFile) files.put(sealedFile, id);
+      else if (removeAttachment) files.delete(id);
+    });
+    return value;
+  }
+
+  function remove(record) {
+    if (record.encrypted) activeKey();
+    return change(record.id, record.revision, (records, files) => {
+      records.delete(record.id);
+      files.delete(record.id);
+    });
+  }
+
+  async function attachment(record) {
+    const key = activeKey();
+    const file = await get('files', record.id);
+    if (!file || !record.attachment) throw Error('Bu kayıtta dosya bulunamadı.');
+    const bytes = await unseal(key, `file:${record.id}`, file);
+    if (key !== session) throw Error('Yerel arşiv kilitlendi.');
+    return new Blob([bytes], { type: 'application/octet-stream' });
+  }
+
+  function base64(value) {
+    let string = '';
+    const bytes = new Uint8Array(value);
+    for (let start = 0; start < bytes.length; start += 16384) string += String.fromCharCode(...bytes.subarray(start, start + 16384));
+    return btoa(string);
+  }
+
+  function bytes(value, max) {
+    if (typeof value !== 'string' || value.length > Math.ceil(max / 3) * 4) throw Error('Yedekte geçersiz alan var.');
+    const data = Uint8Array.from(atob(value), character => character.charCodeAt(0));
+    if (data.length > max) throw Error('Yedekte geçersiz alan var.');
+    return data;
+  }
+
+  const serialize = ({ iv, data }) => ({ iv: base64(iv), data: base64(data) });
+  function deserialize(value, limit) {
+    const iv = bytes(value?.iv, 12), data = bytes(value?.data, limit + 16);
+    if (iv.length !== 12 || data.length < 16) throw Error('Yedek dosyası geçersiz.');
+    return { iv, data };
+  }
+
+  async function exportBackup() {
+    const snapshot = await transaction(['profile', 'records', 'files'], 'readonly', (tx, done) => {
+      const profile = tx.objectStore('profile').get('v1');
+      const records = tx.objectStore('records').getAll();
+      const files = tx.objectStore('files').getAll();
+      const ids = tx.objectStore('files').getAllKeys();
+      ids.onsuccess = () => done({ profile: profile.result, records: records.result, files: new Map(ids.result.map((id, i) => [id, files.result[i]])) });
+    });
+    if (!snapshot.profile) throw Error('Henüz şifreli arşiv oluşturulmadı.');
+    const { salt, check } = snapshot.profile;
+    const entries = snapshot.records.filter(row => row.encrypted).map(row => ({ id: row.id, revision: row.revision,
+      record: serialize(row.value), file: snapshot.files.has(row.id) ? serialize(snapshot.files.get(row.id)) : null }));
+    const blob = new Blob([JSON.stringify({ format: 'tamga-yerel', version: 1, salt: base64(salt), check: serialize(check), entries })], { type: 'application/octet-stream' });
+    if (blob.size > MAX_BACKUP_BYTES) throw Error('Şifreli yedek 64 MB sınırını aşıyor.');
+    return blob;
+  }
+
+  async function restoreBackup(file, password) {
+    if (!file?.size || file.size > MAX_BACKUP_BYTES) throw Error('En fazla 64 MB boyutunda bir TAMGA yerel yedeği seç.');
+    const data = JSON.parse(await file.text());
+    if (data?.format !== 'tamga-yerel' || data.version !== 1 || !Array.isArray(data.entries)) throw Error('Bu dosya TAMGA yerel arşiv yedeği değil.');
+    const salt = bytes(data.salt, 16);
+    if (salt.length !== 16) throw Error('Yedek dosyası geçersiz.');
+    const check = deserialize(data.check, 100);
+    const key = await derive(password, salt);
+    try {
+      if (decode.decode(await unseal(key, 'profile:v1', check)) !== profileMessage) throw Error();
+    } catch {
+      throw Error('Yedek parolası yanlış veya dosya okunamadı.');
+    }
+    const ids = new Set();
+    const entries = [];
+    for (const entry of data.entries) {
+      const { id, revision } = entry;
+      if (!/^[a-f0-9-]{36}$/.test(id) || ids.has(id) || !Number.isSafeInteger(revision) || revision < 1) throw Error('Yedek dosyası geçersiz.');
+      ids.add(id);
+      const value = deserialize(entry.record, 128 * 1024);
+      const record = JSON.parse(decode.decode(await unseal(key, `record:${id}`, value)));
+      if (record.id !== id || record.revision !== revision || !record.encrypted || typeof record.scope !== 'string' || typeof record.values?.title !== 'string') throw Error('Yedekte geçersiz kayıt var.');
+      const attached = entry.file ? deserialize(entry.file, MAX_FILE_BYTES) : null;
+      if (Boolean(attached) !== Boolean(record.attachment)) throw Error('Yedekte belge eki eksik.');
+      if (attached) {
+        const content = await unseal(key, `file:${id}`, attached);
+        if (content.byteLength !== record.attachment.size) throw Error('Yedekte belge eki bozuk.');
+      }
+      entries.push({ id, revision, encrypted: true, value, attached });
+    }
+    const written = await transaction(['profile', 'records', 'files'], 'readwrite', (tx, done, fail) => {
+      const profiles = tx.objectStore('profile'), records = tx.objectStore('records'), files = tx.objectStore('files');
+      const oldProfile = profiles.get('v1');
+      const oldIds = records.getAllKeys();
+      oldIds.onsuccess = () => {
+        if (oldProfile.result && base64(oldProfile.result.salt) !== data.salt) {
+          fail(Error('Bu yedek başka bir şifreli arşive ait. Boş bir TAMGA profiline geri yükle.'));
+          return;
+        }
+        if (!oldProfile.result) profiles.add({ salt, check }, 'v1');
+        const current = new Set(oldIds.result);
+        let count = 0;
+        for (const { attached, ...entry } of entries) {
+          if (current.has(entry.id)) continue;
+          records.add(entry);
+          if (attached) files.add(attached, entry.id);
+          count++;
+        }
+        done(count);
+      };
+    });
+    session = key;
+    return written;
+  }
+
+  root.addEventListener?.('pagehide', lock);
+  root.TAMGA ||= {};
+  root.TAMGA.localArchive = { available, hasProfile, unlock, unlocked, lock, list, save, remove, attachment, exportBackup, restoreBackup };
+})(globalThis);

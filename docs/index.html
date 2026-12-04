@@ -2,32 +2,45 @@
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B1120">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=' 'sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ=='; script-src-attr 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>TAMGA | OTAĞ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=30"><link rel="stylesheet" href="tamga.css?v=1"><link rel="stylesheet" href="otag.css?v=1"><link rel="stylesheet" href="yasam.css?v=1"><link rel="stylesheet" href="seyir.css?v=8">
+<link rel="stylesheet" href="style.css?v=30"><link rel="stylesheet" href="tamga.css?v=1"><link rel="stylesheet" href="otag.css?v=2"><link rel="stylesheet" href="yasam.css?v=2"><link rel="stylesheet" href="seyir.css?v=8"><link rel="stylesheet" href="spor.css?v=11"><link rel="stylesheet" href="tamga-icerik.css?v=1">
 </head><body>
-<div id="tamga-splash" class="tamga-splash" role="status" aria-label="TAMGA açılıyor"><div class="tamga-splash-inner"><div class="tamga-symbol"><img class="tamga-b4-splash" src="img/tamga-b4-vector.svg" alt="TAMGA B4 logosu" onerror="this.remove()"><svg viewBox="0 0 160 160" aria-hidden="true"><defs><linearGradient id="tamga-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0e3e6"/><stop offset=".5" stop-color="#858e98"/><stop offset="1" stop-color="#bcc2c8"/></linearGradient></defs><path class="tamga-stroke" d="M26 34H134 M80 34V134"/><path class="tamga-stroke" d="M45 58L80 88L115 58"/><g class="tamga-moon" fill="#d7dbe0"><path d="M94 59a19 19 0 1 0 18 28 16 16 0 1 1-18-28z"/><path d="M116 62l2.6 7.3h7.7l-6.2 4.5 2.4 7.4-6.5-4.6-6.2 4.6 2.4-7.4-6.2-4.5h7.7z" transform="translate(-1 -1) scale(.82)"/></g></svg></div><h1 class="tamga-wordmark">TAMGA</h1><p class="tamga-tagline">Geçmişin mührü, geleceğin imzası.</p></div><button type="button" id="tamga-skip" class="tamga-skip">Geç</button></div>
+<div id="tamga-splash" class="tamga-splash" role="status" aria-label="TAMGA açılıyor"><div class="tamga-splash-inner"><div class="tamga-symbol"><img class="tamga-b4-splash" src="img/tamga-b4-vector.svg" alt="TAMGA B4 logosu" data-image-error="remove"><svg viewBox="0 0 160 160" aria-hidden="true"><defs><linearGradient id="tamga-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0e3e6"/><stop offset=".5" stop-color="#858e98"/><stop offset="1" stop-color="#bcc2c8"/></linearGradient></defs><path class="tamga-stroke" d="M26 34H134 M80 34V134"/><path class="tamga-stroke" d="M45 58L80 88L115 58"/><g class="tamga-moon" fill="#d7dbe0"><path d="M94 59a19 19 0 1 0 18 28 16 16 0 1 1-18-28z"/><path d="M116 62l2.6 7.3h7.7l-6.2 4.5 2.4 7.4-6.5-4.6-6.2 4.6 2.4-7.4-6.2-4.5h7.7z" transform="translate(-1 -1) scale(.82)"/></g></svg></div><h1 class="tamga-wordmark">TAMGA</h1><p class="tamga-tagline">Geçmişin mührü, geleceğin imzası.</p></div><button type="button" id="tamga-skip" class="tamga-skip">Geç</button></div>
 <header class="top"><div class="toprow"><div class="brand"><span class="tamga-brand-mark"><svg viewBox="0 0 160 160" aria-hidden="true"><defs><linearGradient id="tamga-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0e3e6"/><stop offset=".5" stop-color="#858e98"/><stop offset="1" stop-color="#bcc2c8"/></linearGradient></defs><path class="tamga-stroke" d="M26 34H134 M80 34V134"/><path class="tamga-stroke" d="M45 58L80 88L115 58"/><g class="tamga-moon" fill="#d7dbe0"><path d="M94 59a19 19 0 1 0 18 28 16 16 0 1 1-18-28z"/><path d="M116 62l2.6 7.3h7.7l-6.2 4.5 2.4 7.4-6.5-4.6-6.2 4.6 2.4-7.4-6.2-4.5h7.7z" transform="translate(-1 -1) scale(.82)"/></g></svg></span><span>TAMGA</span></div><button class="iconbtn" id="gear" aria-label="Ayarlar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
-<div class="seg" id="seg" role="group" aria-label="Spor dalı"></div></header>
+<div class="seg" id="seg" role="group" aria-label="Bölüm kısayolları"></div></header>
+<nav class="sport-tools" id="sport-tools" aria-label="Spor alt bölümleri" hidden></nav>
+<nav class="sport-tools content-tools" id="content-tools" aria-label="Alt başlıklar" hidden></nav>
 <main id="main"><div class="empty">Yükleniyor…</div></main>
 <nav class="nav" aria-label="Bölümler"><div class="in" id="nav"></div></nav>
-<script src="tamga.js?v=1"></script>
-<script src="otag.js?v=2"></script>
-<script src="yasam.js?v=1"></script>
-<script src="seyir-store.js?v=3"></script>
+<script src="tamga.js?v=2"></script>
+<script src="otag.js?v=5"></script>
+<script src="basketbol-adlari.js?v=1"></script>
+<script src="spor.js?v=7"></script>
+<script src="x-takibi.js?v=1"></script>
+<script src="radar-gecmisi.js?v=2"></script>
+<script src="radar-arama.js?v=7"></script>
+<script src="radar-profili.js?v=5"></script>
+<script src="yasam.js?v=2"></script>
+<script src="seyir-store.js?v=4"></script>
 <script src="seyir-dates.js?v=1"></script>
 <script src="seyir-archive.js?v=3"></script>
 <script src="seyir-map-tr.js?v=1"></script>
 <script src="seyir-map-world.js?v=1"></script>
 <script src="seyir-map.js?v=2"></script>
-<script src="seyir-visits.js?v=1"></script>
+<script src="seyir-visits.js?v=2"></script>
 <script src="seyir-city-media.js?v=2"></script>
 <script src="seyir-city-covers.js?v=2"></script>
-<script src="seyir.js?v=8"></script>
-<script src="kisisel.js?v=30"></script>
-<script src="app.js?v=30"></script>
+<script src="seyir.js?v=10"></script>
+<script src="kisisel.js?v=32"></script>
+<script src="yerel-arsiv.js?v=1"></script>
+<script src="yerel-indirme.js?v=1"></script>
+<script src="alt-basliklar.js?v=2"></script>
+<script src="tamga-icerik.js?v=2"></script>
+<script src="app.js?v=38"></script>
 </body></html>

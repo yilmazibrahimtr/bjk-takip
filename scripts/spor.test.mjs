@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+import test from 'node:test';
+import '../docs/basketbol-adlari.js';
+
+const script = await readFile(new URL('../docs/spor.js', import.meta.url), 'utf8');
+
+test('displays given names first across the existing basketball sheets and EuroLeague feed', async () => {
+  const { playerName, leaguePlayerNames } = globalThis.TAMGA.basketballNames;
+  const leagues = JSON.parse(await readFile(new URL('../docs/data/lig-basketbol.json', import.meta.url), 'utf8'));
+  const api = JSON.parse(await readFile(new URL('../docs/data/api-basketbol.json', import.meta.url), 'utf8'));
+  const display = leaguePlayerNames(leagues, api.players);
+  assert.equal(display('BIRSEN, METECAN'), 'Metecan Birsen');
+  assert.equal(display('Fodzo Dada Marc-Owen', true), 'Marc-Owen Fodzo Dada');
+  assert.equal(display('Da Silva Oscar', true), 'Oscar Da Silva');
+  assert.equal(display('Walker Iv Lonnie', true), 'Lonnie Walker IV');
+  assert.equal(display('Van Der Vuurst De Vries Keye', true), 'Keye Van Der Vuurst De Vries');
+  assert.equal(display('Abmas Max', true), 'Max Abmas');
+  assert.equal(display('Nicola Akele', true), 'Nicola Akele');
+  assert.equal(display('Abdrahamane Kone', true), 'Abdrahamane Kone');
+  assert.equal(display('Brissett Oshae', true), "O'Shae Brissett");
+  assert.equal(playerName('B.J. Boston, Jr.'), 'B.J. Boston, Jr.');
+  assert.equal(playerName('LARKIN, SHANE'), 'Shane Larkin');
+  assert.equal(playerName('LEAF, TJ'), 'TJ Leaf');
+  assert.equal(leagues.el.players[0].name, 'Fernando Bruno');
+});
+
+test('links news cards to the requested sites and keeps the saved-news form', () => {
+  const { sports } = setup();
+  const html = sports.news();
+  const cards = [...html.matchAll(/class="radar-site radar-site-([a-z]+) sport-news-site" href="([^"]+)"/g)];
+  assert.equal(cards.length, 13);
+  assert.deepEqual(cards.map(([, , url]) => new URL(url).hostname.replace(/^www\./, '')), [
+    'bjk.com.tr', 'uefa.com', 'tff.org', 'transfermarkt.com.tr', 'capology.com', 'ortacizgi.com',
+    'kartalrecord.com', 'beinsports.com.tr', 'euroleaguebasketball.net', 'hoopmarkt.com', 'tblstat.net',
+    'nba.com', 'cbssports.com',
+  ]);
+  assert.match(html, /<b>TBLStat\.net<\/b>/);
+  assert.match(html, /img\/radar\/hoopmarkt\.svg/);
+  assert.match(html, /data-sport-form="haberler"/);
+});
+
+function setup(storage = new Map()) {
+  const listeners = {};
+  const window = {
+    crypto: { randomUUID },
+    document: { addEventListener: (event, handler) => { listeners[event] = handler; } },
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    confirm: () => true,
+    bjkRender: async () => {},
+  };
+  runInNewContext(script, { window, URL, FormData: class {
+    constructor(form) { this.fields = form.fields; }
+    get(key) { return this.fields[key]; }
+  } });
+  const submit = (scope, fields, id) => {
+    const status = {};
+    const form = { dataset: { sportForm: scope, id }, fields, querySelector: () => status };
+    listeners.submit({ target: { closest: () => form }, preventDefault() {} });
+    return status.textContent;
+  };
+  const remove = (scope, sportRemove) => listeners.click({ target: { closest: () => ({ dataset: { scope, sportRemove } }) } });
+  return { sports: window.TAMGA.sports, submit, remove, storage };
+}
+
+const match = (id, date, status = 'NS') => ({ id, date, status, home: { name: 'Beşiktaş' }, away: { name: 'Rakip' } });
+
+test('selects the earliest future game and skips finished, live, postponed or invalid fixtures', () => {
+  const { sports } = setup();
+  const now = Date.parse('2026-12-04T11:00:00Z');
+  const future = match('next', '2026-12-06T16:00:00+03:00');
+  assert.equal(sports.nextFixture([
+    match('later', '2026-12-11T12:00Z'),
+    match('finished', '2026-12-04T12:00Z', 'FT'),
+    match('live', '2026-12-04T12:00Z', 'LIVE'),
+    match('postponed', '2026-12-04T12:00Z', 'PST'),
+    match('cancelled', '2026-12-04T12:00Z', 'CANC'),
+    match('elapsed', '2026-12-04T11:00Z'),
+    match('invalid', '2027-02-30'),
+    future,
+  ], now).fixture, future);
+  assert.equal(sports.nextFixture([future], Date.parse(future.date)), null);
+});
+
+test('keeps a scheduled date without creating a countdown before the time is confirmed', () => {
+  const { sports } = setup();
+  const now = Date.parse('2026-12-04T12:00Z');
+  const dateOnly = match('unknown', '2026-12-04');
+  const provisional = match('provisional', '2026-12-05T18:30Z', 'TBD');
+  const future = match('later', '2026-12-06T12:00Z');
+  assert.equal(sports.nextFixture([future, dateOnly], now).timed, false);
+  assert.equal(sports.nextFixture([future, provisional], now).fixture.id, 'provisional');
+  assert.equal(sports.nextFixture([dateOnly], Date.parse('2026-12-04T21:01Z')), null);
+});
+
+test('counts down across day boundaries and clamps expired matches to zero', () => {
+  const { sports } = setup();
+  assert.deepEqual(Array.from(sports.remaining(90061999, 0)), [1, 1, 1, 2]);
+  assert.deepEqual(Array.from(sports.remaining(1000, 999)), [0, 0, 0, 1]);
+  assert.deepEqual(Array.from(sports.remaining(1000, 1001)), [0, 0, 0, 0]);
+});
+
+test('stores football, basketball and saved news independently and supports editing and deletion', () => {
+  const { sports, submit, remove, storage } = setup();
+  assert.equal(submit('f', { title: 'Futbolcu <örnek>', team: 'Takım', status: 'İddia' }), undefined);
+  assert.equal(submit('b', { title: 'Basketbolcu', status: 'Takipte' }), undefined);
+  assert.equal(submit('haberler', { title: 'Resmî haber', url: 'https://www.tbf.org.tr/ligler/bsl/haberler' }), undefined);
+  assert.match(sports.radar('f'), /Futbolcu &lt;örnek&gt;/);
+  assert.doesNotMatch(sports.radar('f'), /Basketbolcu/);
+  assert.match(setup(storage).sports.news(), /Resmî haber/);
+  const id = JSON.parse([...storage.values()][0]).f[0].id;
+  assert.equal(submit('f', { title: 'Güncel oyuncu' }, id), undefined);
+  assert.match(sports.radar('f'), /Güncel oyuncu/);
+  remove('f', id);
+  assert.doesNotMatch(sports.radar('f'), /Güncel oyuncu/);
+  assert.match(sports.radar('b'), /Basketbolcu/);
+});
+
+test('rejects unsafe links and requires a source URL for saved news', () => {
+  const { sports, submit, storage } = setup();
+  for (const url of ['javascript:alert(1)', 'file:///private', 'https://name:password@example.com', '']) {
+    assert.equal(sports.safeLink(url), '');
+    assert.match(submit('haberler', { title: 'Haber', url }), /Geçerli/);
+  }
+  assert.equal(storage.size, 0);
+});

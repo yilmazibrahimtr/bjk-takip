@@ -55,7 +55,7 @@ function logoOf(name) {
 }
 function tlogo(name, cls = 'logo') {
   const src = logoOf(name);
-  if (src) return `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
+  if (src) return `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" data-image-error="hide">`;
   const ini = String(name || '?').replace(/[^A-Za-zÇĞİÖŞÜçğıöşü0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr');
   return `<span class="${cls} ini">${esc(ini)}</span>`;
 }
@@ -70,24 +70,36 @@ async function ensureLig(k) {
 // Tüm oyuncular: kullanıcının lig dosyaları (varsa) + ücretsiz kaynaklar (ESPN / EuroLeague)
 const LGNAME = { el: 'EuroLeague', bsl: 'Basketbol Süper Ligi' };
 async function allPlayers() {
-  const [api, lig] = await Promise.all([isLatest() ? ensureApi(state.s) : null, isLatest() ? ensureLig(state.s) : null]);
+  const sport = state.s;
+  const [api, lig] = await Promise.all([isLatest() ? ensureApi(sport) : null, isLatest() ? ensureLig(sport) : null]);
   let P = ((api && api.players) || []).slice();
-  if (state.s === 'b' && lig) for (const k of ['el', 'bsl']) {
+  if (sport !== 'b') return P;
+  const displayName = window.TAMGA.basketballNames.leaguePlayerNames(lig, P);
+  P = P.map(p => ({ ...p, name: displayName(p.name) }));
+  if (lig) for (const k of ['el', 'bsl']) {
     if (!lig[k] || !lig[k].players) continue;
-    P = P.filter(p => p.lg !== LGNAME[k]).concat(lig[k].players.map(p => ({ ...p, lg: LGNAME[k], src: 'excel' })));
+    P = P.filter(p => p.lg !== LGNAME[k]).concat(lig[k].players.map(p => ({
+      ...p, name: displayName(p.name, true), lg: LGNAME[k], src: 'excel',
+    })));
   }
   return P;
 }
 function ligComps() { return state.s === 'b' ? [['EuroLeague', 'EuroLeague'], ['Basketbol Süper Ligi', 'BSL']] : [['Süper Lig', 'Süper Lig'], ['UEFA Avrupa Ligi', 'Avrupa Ligi']]; }
 const ligKey = lg => state.s === 'b' ? (/euro/i.test(lg) ? 'el' : 'bsl') : (isEuro(lg) ? 'uel' : 'sl');
 // ---------- yönlendirme ----------
-let state = { s: 'f', view: 'maclar', arg: null, filter: {} };
+const PERSONAL = new Set(['otag', 'spor', 'sporhaber', 'sporxtakibi', 'gundem', 'finans', 'arac', 'saglik', 'ajanda', 'kasa',
+  'ocak', 'seyahat', 'notlar', 'bilge', 'gorevler', 'belgeler', 'kore', 'ayarlar']);
+let state = { s: 'f', view: 'maclar', section: null, arg: null, filter: {} };
 try { const s = localStorage.getItem('bjk:sport'); if (s === 'b' || s === 'f') state.s = s; } catch (e) { }
 function go(hash) { if (location.hash === '#' + hash) route(); else location.hash = hash; }
 function route() {
   const h = location.hash.slice(1);
   const m = /^([fb])-([a-z]+)(?:-(.+))?$/.exec(h);
-  if (['gorevler','belgeler','seyahat','kore','saglik'].includes(h) || h === 'otag' || h === 'ayarlar' || h === 'ajanda' || h === 'finans' || h === 'gundem' || h === 'arac' || h === 'kasa' || h === 'notlar') { state.view = h; state.arg = null; }
+  const [, module, section] = /^([a-z]+)\/([a-z-]+)$/.exec(h) || [];
+  const content = window.TAMGA?.content;
+  state.section = null;
+  if (content?.definition(module, section)) { state.view = module; state.section = section; state.arg = null; }
+  else if (PERSONAL.has(h)) { state.view = h; state.section = content?.defaultSection(h); state.arg = null; }
   else if (m) { state.s = m[1]; state.view = m[2]; state.arg = m[3] || null; }
   else { state.view = 'otag'; state.arg = null; }
   try { localStorage.setItem('bjk:sport', state.s); } catch (e) { }
@@ -99,47 +111,67 @@ const ICONS = {
   maclar: '<path d="M4 6h16M4 12h16M4 18h10"/>',
   puan: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
   fikstur: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  kadro: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.4-.4 4.4 1 5 4.8"/>',
-  karsilastir: '<path d="M7 4v16M17 4v16M3 9h8M13 15h8"/>'
+  kadro: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.4-.4 4.4 1 5 4.8"/>'
 };
 const SEG_ICONS = {
   f: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/><path d="M12 3v4.5M20.6 9.3l-5 .8M17.3 19.4l-3.1-5.1M6.7 19.4l3.1-5.1M3.4 9.3l5 .8"/>',
   b: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/>',
-  ajanda: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h3v3H8z"/>',
-  finans: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3.5"/><rect x="3.5" y="8.5" width="17" height="11" rx="2.5"/><path d="M16 14h.01"/><path d="M20.5 12h-3.5a2 2 0 0 0 0 4h3.5"/>',
-  gundem: '<path d="M5 4.5h11.5V19a1.5 1.5 0 0 0 1.5 1.5H6.5A1.5 1.5 0 0 1 5 19z"/><path d="M16.5 9H19v10a1.5 1.5 0 0 1-3 0"/><path d="M8 8.5h5.5M8 12h5.5M8 15.5h3.5"/>',
-  arac: '<path d="M4 15.5V12l2-5h12l2 5v3.5"/><path d="M3 15.5h18v2.5H3z"/><circle cx="7.5" cy="18.5" r="1.6"/><circle cx="16.5" cy="18.5" r="1.6"/><path d="M6.5 11.5h11"/>',
-  notlar: '<path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 20z"/><path d="M15 3.5V8h4"/><path d="M9 12h6M9 15.5h4"/>',
-  kasa: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.5"/>',
-  ayarlar: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
 };
-const TABS = [['maclar', 'Maçlar'], ['puan', 'Puan'], ['fikstur', 'Fikstür'], ['kadro', 'Kadro'], ['karsilastir', 'Kıyasla']];
-const PARENT = { mac: 'maclar', oyuncu: 'kadro', rakip: 'puan' };
+const TABS = [['maclar', 'Maçlar'], ['puan', 'Puan'], ['fikstur', 'Fikstür'], ['kadro', 'Kadro']];
+const SPORT_TOOLS = [['karsilastir', 'Karşılaştırmalar'], ['transfer', 'Transfer radarı'], ['performans', 'İleri performans analizi']];
+const PARENT = { mac: 'maclar', oyuncu: 'kadro', rakip: 'puan', radaroyuncu: 'transfer' };
 
-const PERSONAL = new Set(['gorevler', 'belgeler', 'seyahat', 'kore', 'saglik', 'otag', 'ajanda', 'finans', 'gundem', 'arac', 'notlar', 'kasa', 'ayarlar']);
+const MODULE_LINKS = [
+  ['gorevler', 'ajanda/gorevler', 'VAKANÜVİS'],
+  ['belgeler', 'kasa/belgeler', 'Kasa'],
+  ['kore', 'notlar/kore', 'Notlar'],
+];
+function sectionNav(view, personal) {
+  if (view === 'otag') return '';
+  const link = ([route, label]) => `<button type="button" data-go="${route}" aria-pressed="${view === route}">${label}</button>`;
+  const home = link(['otag', '‹ OTAĞ']);
+  if (personal) {
+    if (view === 'sporhaber' || view === 'sporxtakibi') {
+      return home + [['spor', 'Spor'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
+    }
+    const parent = MODULE_LINKS.find(([route]) => route === view);
+    return home + (parent ? link(parent.slice(1)) : '');
+  }
+  return home + link(['spor', 'Spor']) + [['f', 'Futbol'], ['b', 'Basketbol']].map(([key, label]) =>
+    `<button type="button" data-sport="${key}" aria-pressed="${state.s === key}">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[key]}</svg><span>${label}</span>
+    </button>`).join('');
+}
 function shell() {
   const cur = PARENT[state.view] || state.view;
   const personal = PERSONAL.has(state.view);
-  const segIc = k => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[k]}</svg>`;
-  $('#seg').innerHTML = '<button type="button" data-go="otag" aria-pressed="'+(state.view === 'otag')+'"><span>⌂</span><span>OTAĞ</span></button>' + [['f', 'Futbol'], ['b', 'Basket']].map(([k, l]) => `<button type="button" data-sport="${k}" aria-pressed="${state.s === k && !personal}">${segIc(k)}<span>${l}</span></button>`).join('')
-    + '<i class="segsep" aria-hidden="true"></i>'
-    + [['ajanda', 'Ajanda'], ['finans', 'Finans'], ['gundem', 'Gündem'], ['arac', 'Araç'], ['notlar', 'Notlar'], ['kasa', 'Kasa']].map(([k, l]) => `<button type="button" data-go="${k}" aria-pressed="${state.view === k}">${segIc(k)}<span>${l}</span></button>`).join('');
+  $('#seg').innerHTML = sectionNav(state.view, personal);
   document.body.dataset.view = state.view; document.body.dataset.sport = personal ? '' : state.s;
   const act = $('#seg [aria-pressed=true]'); if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest', inline: 'center' });
   $('#nav').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}" ${cur === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}</button>`).join('');
+  const tools = $('#sport-tools');
+  tools.innerHTML = personal ? '' : SPORT_TOOLS.map(([key, label]) =>
+    `<button type="button" class="chip" data-tab="${key}" ${cur === key ? 'aria-current="page"' : ''}>${label}</button>`).join('');
+  tools.hidden = personal;
+  const subnav = $('#content-tools');
+  subnav.innerHTML = window.TAMGA?.content?.navigation(state.view, state.section) || '';
+  subnav.hidden = !subnav.innerHTML;
   document.querySelector('nav.nav').style.display = personal ? 'none' : '';
   document.body.classList.toggle('personal', personal);
 }
 let renderId = 0;
+let countdownTimer;
 async function render() {
+  clearInterval(countdownTimer);
   shell();
-  if (state.view !== 'seyahat') window.TAMGA?.seyir?.leave?.();
+  const seyir = state.view === 'seyahat' && state.section !== 'plan';
+  if (!seyir) window.TAMGA?.seyir?.leave?.();
   const id = ++renderId, el = $('#main');
   const V = VIEWS[state.view] || VIEWS.maclar;
   try {
-    if (!PERSONAL.has(state.view)) { el.innerHTML = '<div class="empty"><span class="spin"></span> Yükleniyor…</div>'; await Promise.all([ensureData(state.s), ensureLogos()]); }
+    if (!PERSONAL.has(state.view) && !['transfer', 'radaroyuncu'].includes(state.view)) { el.innerHTML = '<div class="empty"><span class="spin"></span> Yükleniyor…</div>'; await Promise.all([ensureData(state.s), ensureLogos()]); }
     if (id !== renderId) return;
-    const html = V();
+    const html = state.section ? window.TAMGA.content.render(state.view, state.section) : V();
     if (html && typeof html.then === 'function') {
       el.innerHTML = '<div class="empty"><span class="spin"></span> Yükleniyor…</div>';
       const out = await html;
@@ -148,7 +180,12 @@ async function render() {
   } catch (e) {
     if (id === renderId) el.innerHTML = errBox(e);
   }
-  if (id === renderId) { window.scrollTo(0, 0); after(); if(state.view === 'seyahat') window.TAMGA?.seyir?.after?.(); }
+  if (id === renderId) {
+    window.scrollTo(0, 0); after(); startMatchCountdown();
+    if (seyir) window.TAMGA?.seyir?.after?.();
+    const radar = ['transfer', 'radaroyuncu'].includes(state.view) ? el.querySelector?.('[data-radar-lookup]') : null;
+    if (radar) window.TAMGA.radarSearch?.after(radar);
+  }
 }
 let afterHooks = [];
 function after() { const h = afterHooks; afterHooks = []; h.forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
@@ -173,7 +210,7 @@ function bars(rows) { // rows: {k, a, b, fa, fb, low}
 function noData(sport) {
   return `<div class="card"><b>${sport === 'f' ? 'Futbol' : 'Basketbol'} verisi bulunamadı</b><p class="small mute">Drive’daki Excel dosyası henüz işlenmemiş olabilir. Birkaç dakika sonra yeniden deneyin.</p><button class="btn ghost" data-refresh="1">Yenile</button></div>`;
 }
-function logo(src) { return src ? `<img class="logo" src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">` : ''; }// ---------- FUTBOL: maçlar ----------
+function logo(src) { return src ? `<img class="logo" src="${esc(src)}" alt="" loading="lazy" data-image-error="remove">` : ''; }// ---------- FUTBOL: maçlar ----------
 function orgShort(o) { o = o || ''; return /süper lig/i.test(o) ? 'SL' : /şampiyonlar/i.test(o) ? 'UCL' : /konferans/i.test(o) ? 'UECL' : /avrupa ligi/i.test(o) ? 'UEL' : /kupa/i.test(o) ? 'TK' : /süper kupa/i.test(o) ? 'SK' : o; }
 const ORG_LONG = { SL: 'Süper Lig', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi', UCL: 'Şampiyonlar Ligi', TK: 'Türkiye Kupası', SK: 'Süper Kupa' };
 function fMatches() {
@@ -445,6 +482,46 @@ function apiFixturesOf(api, teamId) {
 }
 const DONE = new Set(['FT', 'AET', 'PEN', 'AOT', 'AWD', 'WO']);
 const isDone = f => DONE.has(f.status) || (f.hs != null && f.as != null && new Date(f.date) < Date.now() - 3 * 3600e3 && !['NS', 'TBD', 'PST', 'CANC'].includes(f.status));
+const BSL_FIXTURES = 'https://www.tbf.org.tr/ligler/bsl/haberler';
+const MATCH_DATE = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long' });
+const MATCH_DATE_TIME = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long', timeStyle: 'short' });
+const COUNTDOWN_LABELS = ['gün', 'saat', 'dk', 'sn'];
+const countdownParts = parts => parts.map((part, index) => `<span><b>${String(part).padStart(2, '0')}</b><small>${COUNTDOWN_LABELS[index]}</small></span>`).join('');
+
+function startMatchCountdown() {
+  const node = $('[data-next-kickoff]');
+  if (!node) return;
+  const time = Number(node.dataset.nextKickoff);
+  countdownTimer = setInterval(() => {
+    const now = Date.now();
+    if (time <= now) return render();
+    node.innerHTML = countdownParts(window.TAMGA.sports.remaining(time, now));
+  }, 1000);
+}
+
+async function viewSportMatches() {
+  const sport = state.s;
+  const results = sport === 'f' ? viewMaclarF() : viewMaclarB();
+  if (!isLatest()) return results;
+  const api = await ensureApi(sport);
+  const now = Date.now();
+  const match = window.TAMGA.sports.nextFixture(api?.teamFixtures ?? [], now);
+  const bsl = sport === 'b' ? ` <a href="${BSL_FIXTURES}" target="_blank" rel="noopener noreferrer">BSL’nin resmî program duyuruları</a>` : '';
+  const heading = sport === 'b' ? 'Sıradaki EuroLeague maçı' : 'Sıradaki maç';
+  const checked = Date.parse(api?.checked);
+  const footer = `<p class="small mute">${api?.source ? `${esc(api.source)}${Number.isFinite(checked) ? ` · Son kontrol ${esc(MATCH_DATE_TIME.format(checked))} (TSİ)` : ''}.` : ''}${bsl}</p>`;
+  let content = '<p>Fikstürde yaklaşan maç görünmüyor.</p>';
+  if (match) {
+    const { fixture, timed, time } = match;
+    const side = team => `<span>${tlogo(team.name)}<b>${esc(team.name)}</b></span>`;
+    const when = timed ? `${MATCH_DATE_TIME.format(time)} (TSİ)` : `${MATCH_DATE.format(time)} · Saat açıklanmadı`;
+    content = `<div class="sport-match">${side(fixture.home)}<span aria-hidden="true">–</span>${side(fixture.away)}</div>
+      <p>${esc([fixture.league?.name, when].filter(Boolean).join(' · '))}</p>
+      ${timed ? `<div class="sport-countdown" role="timer" aria-live="off" data-next-kickoff="${time}">${countdownParts(window.TAMGA.sports.remaining(time, now))}</div>` : ''}
+      <button type="button" class="btn ghost" data-tab="fikstur">Fikstür</button>`;
+  }
+  return results.replace('</h1>', `</h1><section class="card sport-next"><h2>${heading}</h2>${content}${footer}</section>`);
+}
 function resOf(f, id) { const h = f.home.id === id, a = h ? f.hs : f.as, b = h ? f.as : f.hs; return a > b ? 'G' : a < b ? 'M' : 'B'; }
 function fxRow(f, teamId) {
   const p = dParts(f.date), done = isDone(f);
@@ -741,7 +818,7 @@ async function playerRanks() {
     const seen = new Set(), uniq = items.sort((a, b) => a.r - b.r || (a.top ? -1 : 1)).filter(i => { const k = i.k.toLocaleLowerCase('tr'); if (seen.has(k)) return false; seen.add(k); return true; });
     out += `<h3 class="rkh">${esc(label)}</h3><div class="rkgrid">${uniq.slice(0, 10).map(i => `<div class="rk ${i.r <= 3 ? 'top3' : i.r <= 10 ? 'top10' : ''}"><b>${i.r}.</b><span>${esc(i.k)}</span><small>${esc(i.v)}${i.n ? ' · ' + i.n + ' oyuncu' : ' · ilk 10 listesi'}</small></div>`).join('')}</div>`;
   }
-  return out ? `<h2>Ligde sırası</h2>${out}<p class="note">En iyi olduğu istatistikler önce. ${state.s === 'f' ? 'Lig dosyanızdaki ilk 10 listeleri (SofaScore) ve ESPN' : 'Lig dosyalarınız (EuroLeague, BSL)'} verileri; tüm sıralamalar Kıyasla › Ligde sıralama ekranında.</p>` : '';
+  return out ? `<h2>Ligde sırası</h2>${out}<p class="note">En iyi olduğu istatistikler önce. ${state.s === 'f' ? 'Lig dosyanızdaki ilk 10 listeleri (SofaScore) ve ESPN' : 'Lig dosyalarınız (EuroLeague, BSL)'} verileri. Tüm sıralamalar İleri performans analizi ekranında.</p>` : '';
 }
 const LEADER_T = { 'GOL': 'Gol', 'ASIST': 'Asist', 'GOL + ASIST': 'Gol + asist', 'REYTING': 'Reyting', 'XG (BEKLENEN GOL)': 'xG (beklenen gol)', 'XA (BEKLENEN ASIST)': 'xA (beklenen asist)', 'ŞUT': 'Şut', 'İSABETLI ŞUT': 'İsabetli şut', 'YARATILAN NET FIRSAT': 'Yaratılan net fırsat', 'KILIT PAS': 'Kilit pas', 'İSABETLI PAS': 'İsabetli pas', 'BAŞARILI ÇALIM': 'Başarılı çalım', 'TOP KAPMA': 'Top kapma', 'PAS ARASI': 'Pas arası', 'UZAKLAŞTIRMA': 'Uzaklaştırma', 'KURTARIŞ (KALECI)': 'Kurtarış (kaleci)', 'GOL YEMEDEN (KALECI)': 'Gol yemeden (kaleci)', 'KURTARILAN GOL (KALECI, XGOT FARKI)': 'Kurtarılan gol (kaleci, xGOT farkı)', 'GOL SIKLIĞI (DAKIKA/GOL)': 'Gol sıklığı (dakika/gol)', 'KAÇIRILAN NET FIRSAT': 'Kaçırılan net fırsat', 'SARI KART': 'Sarı kart', 'KOŞU (KM / 90 DK)': 'Koşu (km / 90 dk)', 'SPRINT (90 DK BAŞINA)': 'Sprint (90 dk başına)', 'EN YÜKSEK HIZ (KM/S)': 'En yüksek hız (km/sa)' };
 function leaderTitle(k) { k = String(k || '').trim(); if (LEADER_T[k]) return LEADER_T[k]; const t = k.toLocaleLowerCase('tr'); return t.charAt(0).toLocaleUpperCase('tr') + t.slice(1); }
@@ -751,10 +828,25 @@ function rankSelect(STS, cur, LD) {
   if (!LD || !LD.length) return `<div class="field"><label for="rkStat">İstatistik</label><select id="rkStat">${STS.map(x => o(x[0], x[1])).join('')}</select></div>`;
   return `<div class="field"><label for="rkStat">İstatistik</label><select id="rkStat"><optgroup label="Tüm oyuncular (ESPN)">${STS.map(x => o(x[0], x[1])).join('')}</optgroup><optgroup label="Detaylı ilk 10 listeleri (lig dosyası)">${LD.map((b, i) => o('L' + i, leaderTitle(b.k))).join('')}</optgroup></select></div>`;
 }
+function playerPortrait(name, team, source) {
+  const keyOf = value => nameToks(value).sort().join(' ');
+  const key = keyOf(name);
+  if (!key) return '';
+  const roster = isBJK(team) ? DATA[state.s]?.players || [] : [];
+  const local = roster.filter(player => keyOf(player.name) === key);
+  let photo = (local.length === 1 && local[0].photo) || source;
+  if (!photo && state.s === 'b') {
+    const league = (API.b?.players || []).filter(player => player.img && keyOf(player.name) === key && sim(player.team, team) > 3);
+    if (league.length === 1) photo = league[0].img;
+  }
+  if (!photo) return '';
+  const uri = /^(?:\.\/)?img\//.test(photo) ? photo : window.TAMGA.sports.safeLink(photo);
+  return uri ? `<img class="sport-portrait" src="${esc(uri)}" alt="" loading="lazy" data-image-error="remove">` : '';
+}
 function leaderView(LD, i, L, lg) {
   const b = LD[i], me = x => /be[sş]ikta[sş]/i.test(x.team);
   let html = rankSelect(RANK_STATS[state.s], 'L' + i, LD);
-  html += `<h2>${esc(leaderTitle(b.k))} · ilk 10</h2><div class="tbl"><table><thead><tr><th>#</th><th class="l">Oyuncu</th><th class="l">Takım</th><th>Değer</th></tr></thead><tbody>${b.list.map(x => `<tr class="${me(x) ? 'me' : ''}"><td>${x.r ?? ''}</td><td class="l"><span class="tn">${tlogo(x.team)}${esc(x.name)}</span></td><td class="l mute">${esc(x.team)}</td><td><b>${esc(leaderVal(x.v))}</b></td></tr>`).join('')}</tbody></table></div>`;
+  html += `<h2>${esc(leaderTitle(b.k))} · ilk 10</h2><div class="tbl"><table><thead><tr><th>#</th><th class="l">Oyuncu</th><th class="l">Takım</th><th>Değer</th></tr></thead><tbody>${b.list.map(x => `<tr class="${me(x) ? 'me' : ''}"><td>${x.r ?? ''}</td><td class="l"><span class="tn">${playerPortrait(x.name, x.team)}${esc(x.name)}</span></td><td class="l mute"><span class="tn">${tlogo(x.team)}${esc(x.team)}</span></td><td><b>${esc(leaderVal(x.v))}</b></td></tr>`).join('')}</tbody></table></div>`;
   const mine = LD.map(bl => ({ k: leaderTitle(bl.k), xs: bl.list.filter(me) })).filter(x => x.xs.length);
   const byP = {}; mine.forEach(m => m.xs.forEach(x => (byP[x.name] = byP[x.name] || []).push({ k: m.k, r: x.r })));
   const rows = Object.entries(byP).sort((a, b) => b[1].length - a[1].length);
@@ -762,16 +854,39 @@ function leaderView(LD, i, L, lg) {
   html += `<p class="note">Kaynak: ${esc(lg)} istatistik dosyanız (${esc(L.note || 'SofaScore')}). Bu listeler ilk 10 ile sınırlıdır; reyting ve yüzde listelerinde yeterli süre almış oyuncular sayılır.</p>`;
   return html;
 }
-async function rankView() {
+function performanceTeamTable(league, sport) {
+  if (!league) return '';
+  const bb = sport === 'b';
+  const teams = bb ? league.teamStats || [] : league.teams || [];
+  if (!teams.length) return '';
+  const perMatch = (team, key) => team.m > 0 && Number.isFinite(team.sum?.[key]) ? team.sum[key] / team.m : null;
+  const cols = bb ? [
+    ['Fark / maç', team => team['Fark / maç']], ['Asist / maç', team => team.Asist],
+    ['PIR / maç', team => team.PIR], ['3 sayı isabeti', team => team['3S %'], pct],
+  ] : [
+    ['xG farkı / maç', team => {
+      const scored = perMatch(team, 'xG'), conceded = perMatch(team, 'xGA');
+      return scored == null || conceded == null ? null : scored - conceded;
+    }], ['xG / maç', team => perMatch(team, 'xG')],
+    ['Yenilen xG / maç', team => perMatch(team, 'xGA')], ['Şut / maç', team => perMatch(team, 'Şut')],
+  ];
+  const rows = teams.map(team => ({ name: bb ? team['Takım'] : team.team, values: cols.map(([, value]) => value(team)) }))
+    .filter(row => row.name && row.values.some(Number.isFinite))
+    .sort((a, b) => (b.values[0] ?? -Infinity) - (a.values[0] ?? -Infinity));
+  if (!rows.length) return '';
+  return `<h2>Takım performansı</h2><div class="tbl"><table><thead><tr><th class="l">Takım</th>${cols.map(([label]) => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr class="${isBJK(row.name) ? 'me' : ''}"><td class="l"><span class="tn">${tlogo(row.name)}${esc(row.name)}</span></td>${row.values.map((value, index) => `<td>${Number.isFinite(value) ? (cols[index][2] || (v => n1(v, bb ? 1 : 2)))(value) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+async function rankView(teamOverview = false) {
   const bb = state.s === 'b';
   const comps = ligComps();
   const lg = state.filter['olg' + state.s] || comps[0][0];
   const all = (await allPlayers()).filter(p => p.lg === lg);
   const lig = isLatest() ? await ensureLig(state.s) : null;
-  const LD = !bb && lig && lig[ligKey(lg)] ? lig[ligKey(lg)].leaders || [] : [];
-  const head = chips('olg' + state.s, comps, lg);
+  const league = lig?.[ligKey(lg)];
+  const LD = !bb ? league?.leaders || [] : [];
+  const head = chips('olg' + state.s, comps, lg) + (teamOverview ? performanceTeamTable(league, state.s) : '');
   const curK = state.filter['rk' + state.s] || '';
-  if (/^L\d+$/.test(curK) && LD[+curK.slice(1)]) return head + leaderView(LD, +curK.slice(1), lig[ligKey(lg)], lg);
+  if (/^L\d+$/.test(curK) && LD[+curK.slice(1)]) return head + leaderView(LD, +curK.slice(1), league, lg);
   if (!all.length) return head + `<div class="empty">Ligdeki oyuncu istatistikleri yüklenemedi. İnternet bağlantını kontrol edip yeniden dene.<br><br><button class="btn ghost" data-refresh="1">Yeniden dene</button></div>`;
   const bjkT = bestMatch('Beşiktaş', [...new Set(all.map(p => p.team))]);
   const isMe = p => p.team === bjkT;
@@ -784,11 +899,11 @@ async function rankView() {
   const best = {};
   STS.forEach(st => { const R = rankList(all, st).L; R.forEach(x => { if (!isMe(x.p) || x.r > 10) return; (best[x.p.name] = best[x.p.name] || []).push({ k: st[1], r: x.r, n: R.length }); }); });
   const bestRows = Object.entries(best).map(([n, a]) => ({ n, a: a.sort((x, y) => x.r - y.r) })).sort((x, y) => x.a[0].r - y.a[0].r || y.a.length - x.a.length);
-  const row = x => `<tr class="${isMe(x.p) ? 'me' : ''}"><td>${x.r}</td><td class="l"><span class="tn">${tlogo(isMe(x.p) ? 'Beşiktaş' : x.p.team)}${esc(x.p.name)}</span></td><td class="l mute">${esc(isMe(x.p) ? 'Beşiktaş' : x.p.team)}</td><td><b>${fmt(x.v)}</b></td></tr>`;
+  const row = x => `<tr class="${isMe(x.p) ? 'me' : ''}"><td>${x.r}</td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.img)}${esc(x.p.name)}</span></td><td class="l mute"><span class="tn">${tlogo(x.p.team)}${esc(x.p.team)}</span></td><td><b>${fmt(x.v)}</b></td></tr>`;
   const top = L.slice(0, 10);
   const extra = mine.filter(x => !top.includes(x));
   let html = head + rankSelect(STS, sk[0], LD);
-  html += `<h2>Beşiktaş oyuncularının sırası</h2>` + (mine.length ? `<div class="tbl"><table><thead><tr><th>Sıra</th><th class="l">Oyuncu</th><th>${esc(sk[1])}</th></tr></thead><tbody>${mine.map(x => `<tr class="me"><td>${x.r}. <span class="mute small">/ ${L.length}</span></td><td class="l">${esc(x.p.name)}</td><td><b>${fmt(x.v)}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Bu istatistikte sıralamaya giren Beşiktaş oyuncusu yok.</div>`);
+  html += `<h2>Beşiktaş oyuncularının sırası</h2>` + (mine.length ? `<div class="tbl"><table><thead><tr><th>Sıra</th><th class="l">Oyuncu</th><th>${esc(sk[1])}</th></tr></thead><tbody>${mine.map(x => `<tr class="me"><td>${x.r}. <span class="mute small">/ ${L.length}</span></td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.img)}${esc(x.p.name)}</span></td><td><b>${fmt(x.v)}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Bu istatistikte sıralamaya giren Beşiktaş oyuncusu yok.</div>`);
   html += `<h2>${esc(lg)} ilk 10</h2><div class="tbl"><table><thead><tr><th>#</th><th class="l">Oyuncu</th><th class="l">Takım</th><th>${esc(sk[1])}</th></tr></thead><tbody>${top.map(row).join('')}${extra.length ? `<tr><td colspan="4" class="mute small">…</td></tr>` + extra.map(row).join('') : ''}</tbody></table></div>`;
   if (bestRows.length) html += `<h2>Beşiktaş'tan ilk 10'a girenler</h2><div class="tbl"><table><thead><tr><th>Oyuncu</th><th class="l">İlk 10'da olduğu istatistikler</th></tr></thead><tbody>${bestRows.map(b => `<tr class="me"><td>${esc(b.n)}</td><td class="l" style="white-space:normal">${b.a.map(a => `${esc(a.k)} <b>${a.r}.</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`;
   html += `<p class="note">${bb ? (all[0] && all[0].src === 'excel' ? esc(lg) + ' dosyanızdaki maç maç oyuncu verileri, maç başı ortalama.' : 'EuroLeague resmî istatistikleri, maç başı ortalama.') : 'ESPN istatistikleri (' + esc(lg) + '). xG, xA, reyting, koşu ve sprint gibi detaylı listeler için istatistik menüsündeki “Detaylı ilk 10 listeleri” bölümüne bakın.'} ${sk[3] === 'rate' ? `Ortalama ve yüzde sıralamalarına en az ${minG} maç oynayan oyuncular girer.` : 'Toplam değerler.'} Eşit değerdeki oyuncular aynı sırayı paylaşır. </p>`;
@@ -839,6 +954,30 @@ function viewAyarlar() {
   <button class="btn" data-refresh="1">Şimdi yenile</button></div>`;
 }
 
+const radarClubArchives = new Map();
+function radarArchive(entry) {
+  const url = 'data/' + entry.file + '?v=' + encodeURIComponent(entry.updated || '');
+  if (!radarClubArchives.has(url)) {
+    radarClubArchives.set(url, getJSON(url).catch(() => { radarClubArchives.delete(url); return null; }));
+  }
+  return radarClubArchives.get(url);
+}
+
+async function viewRadarPlayer() {
+  const sport = state.s;
+  const record = window.TAMGA.sports.watched(sport, state.arg);
+  if (!record) return backBtn(`${sport}-transfer`, 'Transfer radarı') + '<div class="empty">Oyuncu takip listesinde bulunamadı.</div>';
+  const [club, api, lig] = await Promise.all([ensureData(sport).catch(() => null), ensureApi(sport), ensureLig(sport)]);
+  const radar = window.TAMGA.radarProfile;
+  const seasons = IDX.v?.seasons[SP[sport]] || [];
+  const latestSeason = seasons[0]?.season || api?.season;
+  const team = radar.clubKey(record.team);
+  const clubArchives = !team || team === 'besiktas' || radar.hasClubHistory(record, 'besiktas')
+    ? await Promise.all(seasons.filter(entry => entry.season !== club?.season).map(radarArchive))
+    : [];
+  return radar.render(sport, record, { club, clubArchives, api, lig, latestSeason });
+}
+
 const VIEWS = {
   gorevler: () => window.TAMGA?.life?.('gorevler') || '<div class="empty">Yükleniyor…</div>',
   belgeler: () => window.TAMGA?.life?.('belgeler') || '<div class="empty">Yükleniyor…</div>',
@@ -846,11 +985,17 @@ const VIEWS = {
   kore: () => window.TAMGA?.life?.('kore') || '<div class="empty">Yükleniyor…</div>',
   saglik: () => window.TAMGA?.life?.('saglik') || '<div class="empty">Yükleniyor…</div>',
   otag: () => window.TAMGA && window.TAMGA.otag ? window.TAMGA.otag() : '<div class="empty">OTAĞ yükleniyor…</div>',
-  maclar: () => state.s === 'f' ? viewMaclarF() : viewMaclarB(),
+  spor: () => window.TAMGA.spor(),
+  sporhaber: async () => window.TAMGA.sports.news(await window.TAMGA.xFollow.render('haberler')),
+  sporxtakibi: async () => '<h1>X Takibi</h1>' + await window.TAMGA.xFollow.render('spor'),
+  maclar: viewSportMatches,
   mac: () => state.s === 'f' ? viewMacF() : viewMacB(),
   kadro: () => state.s === 'f' ? viewKadroF() : viewKadroB(),
   oyuncu: async () => { const h = state.s === 'f' ? viewOyuncuF() : viewOyuncuB(); if (!h.includes('<!--RANKS-->')) return h; let r = ''; try { r = await playerRanks(); } catch (e) { console.error(e); } return h.replace('<!--RANKS-->', r); },
   puan: viewPuan, fikstur: viewFikstur, rakip: viewRakip, karsilastir: viewKarsilastir, ayarlar: viewAyarlar,
+  transfer: () => window.TAMGA.sports.radar(state.s),
+  radaroyuncu: viewRadarPlayer,
+  performans: async () => `<h1>İleri performans analizi</h1>${await rankView(true)}`,
   ajanda: () => window.BJKP ? window.BJKP.ajanda() : '<div class="empty">Yükleniyor…</div>',
   finans: () => window.BJKP ? window.BJKP.finans() : '<div class="empty">Yükleniyor…</div>',
   gundem: () => window.BJKP ? window.BJKP.gundem() : '<div class="empty">Yükleniyor…</div>',
@@ -866,7 +1011,7 @@ document.addEventListener('click', e => {
   if (!t) return;
   if (t.id === 'gear') return go('ayarlar');
   if (t.dataset.go) return go(t.dataset.go);
-  if (t.dataset.sport) { const v = ['puan', 'fikstur', 'kadro', 'karsilastir', 'maclar'].includes(state.view) ? state.view : 'maclar'; return go(t.dataset.sport + '-' + v); }
+  if (t.dataset.sport) { const view = state.view === 'radaroyuncu' ? 'transfer' : state.view; const v = [...TABS, ...SPORT_TOOLS].some(([tab]) => tab === view) ? view : 'maclar'; return go(t.dataset.sport + '-' + v); }
   if (t.dataset.tab) return go(state.s + '-' + t.dataset.tab);
   if (t.dataset.chip) { state.filter[t.dataset.chip] = t.dataset.val; if (t.dataset.chip === 'cmpTbl') delete state.filter.cmpTeam; if (/^olg/.test(t.dataset.chip)) { delete state.filter['ot' + state.s]; state.filter['oa' + state.s] = 0; state.filter['ob' + state.s] = 0; } const y = window.scrollY; render().then(() => window.scrollTo(0, y)); return; }
   if (t.dataset.refresh) {

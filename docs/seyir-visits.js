@@ -32,5 +32,23 @@
     return [...years.entries()];
   }
 
-  root.TAMGA.seyirVisits = { groupCountries, byYear };
+  function summary(trips) {
+    const mapped = root.TAMGA.seyirMap;
+    const normalize = value => String(value || '').trim().normalize('NFC').toLocaleLowerCase('tr-TR');
+    const countries = groupCountries(trips);
+    const countryByTrip = new Map(countries.flatMap(group => group.trips.map(trip => [trip.id, group.key])));
+    const cities = new Set(trips.filter(trip => normalize(trip.city)).map(trip => {
+      if (trip.scope === 'yurtici') return 'tr:' + (mapped?.find('yurtici', trip.city) || normalize(trip.city));
+      return `${countryByTrip.get(trip.id) || normalize(trip.country)}:${normalize(trip.city)}`;
+    }));
+    const full = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && dates.parse(value) ? Date.parse(value) : NaN;
+    let dated = 0, days = 0;
+    for (const trip of trips) {
+      const duration = (full(trip.end) - full(trip.start)) / 86400000;
+      if (Number.isFinite(duration) && duration >= 0) { dated++; days += duration + 1; }
+    }
+    return { countries: countries.length, cities: cities.size, visits: trips.length, dated, days, years: byYear(trips).map(([year, list]) => [year, list.length]) };
+  }
+
+  root.TAMGA.seyirVisits = { groupCountries, byYear, summary };
 })(globalThis);
