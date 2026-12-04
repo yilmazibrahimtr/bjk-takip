@@ -15,7 +15,8 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/tamga_launcher"
+        android:icon="@mipmap/tamga_ic"
+        android:roundIcon="@mipmap/tamga_ic"
         android:label="@string/app_name"
         android:theme="@style/AppTheme"
         android:supportsRtl="true">
