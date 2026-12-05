@@ -27,10 +27,10 @@ const SP = { f: 'futbol', b: 'basketbol' };
 const SEASON = { f: null, b: null };
 try { SEASON.f = localStorage.getItem('bjk:season:f'); SEASON.b = localStorage.getItem('bjk:season:b'); } catch (e) { }
 // Spor verileri önce depodaki güncel kopyadan okunur; böylece veri güncellendiğinde yeni APK gerekmez.
-// Lig dosyaları (lig-*.json) TAMGA dalından; fikstür, skor ve takım dosyaları otomatik güncellenen
+// Lig dosyaları (lig-*.json) ve maç maç güncellenen basketbol takım dosyası TAMGA dalından; fikstür, skor ve futbol takım dosyaları otomatik güncellenen
 // ana daldan salt okunur alınır. İnternet yoksa ya da yanıt gecikirse APK içindeki kopya kullanılır.
 const REMOTE_ROOT = 'https://raw.githubusercontent.com/yilmazibrahimtr/bjk-takip/';
-const remoteBase = url => REMOTE_ROOT + (/^data\/(lig-|x-takibi)/.test(url) ? 'tamga-development' : 'main') + '/docs/';
+const remoteBase = url => REMOTE_ROOT + (/^data\/(lig-|x-takibi|basketbol-)/.test(url) ? 'tamga-development' : 'main') + '/docs/';
 function remoteImgs(v, base) {
   if (typeof v === 'string') return /^img\//.test(v) ? base + v : v;
   if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = remoteImgs(v[i], base); return v; }

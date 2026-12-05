@@ -1,5 +1,5 @@
 // Ağ öncelikli önbellek: çevrimdışıyken son görülen veriler açılır.
-const C = 'tamga-v52';
+const C = 'tamga-v53';
 const ASSETS = ['./', 'index.html', 'app.js?v=39', 'kisisel.js?v=32', 'style.css?v=30',
   'manifest.webmanifest', 'icon-192.png', 'tamga.js?v=3', 'tamga.css?v=2', 'img/tamga-amblem.png', 'img/tamga-yazi.png', 'otag.js?v=5', 'otag.css?v=2',
   'basketbol-adlari.js?v=1', 'spor.js?v=7', 'spor.css?v=11', 'radar-gecmisi.js?v=2', 'radar-arama.js?v=7', 'radar-profili.js?v=5',
