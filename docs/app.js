@@ -506,6 +506,20 @@ function apiFixturesOf(api, teamId) {
 const DONE = new Set(['FT', 'AET', 'PEN', 'AOT', 'AWD', 'WO']);
 const isDone = f => DONE.has(f.status) || (f.hs != null && f.as != null && new Date(f.date) < Date.now() - 3 * 3600e3 && !['NS', 'TBD', 'PST', 'CANC'].includes(f.status));
 const BSL_FIXTURES = 'https://www.tbf.org.tr/ligler/bsl/haberler';
+// Basketbol fikstürü: EuroLeague resmî servisten, BSL (ve servis yoksa EuroLeague) takım Excel'inin Fikstür sayfasından
+const BJK_B = 'Beşiktaş Fuzul İstanbul';
+const roundTr = r => { const m = /^(Week|Round)\s*(\d+)$/i.exec(r || ''); return m ? m[2] + (/week/i.test(m[1]) ? '. hafta' : '. tur') : (r || ''); };
+function bFixtures(api) {
+  const me = (api && api.team) || 'BES', now = Date.now(), today = new Date(now + 3 * 3600e3).toISOString().slice(0, 10);
+  const fromApi = ((api && api.teamFixtures) || []).filter(f => !isDone(f) && !['CANC', 'ABD'].includes(f.status) && !(Date.parse(f.date) < now - 3 * 3600e3)).map(f => ({ ...f, org: 'EuroLeague' }));
+  const hasEL = fromApi.length > 0;
+  const fromXl = ((DATA.b && DATA.b.fixtures) || []).filter(x => !(hasEL && x.org === 'EuroLeague')).map((x, i) => {
+    const bjk = { id: me, name: BJK_B }, opp = { id: 'x-' + normName(x.opp), name: x.opp }, timed = x.date.includes('T');
+    return { id: 'xl' + i, date: x.date, status: timed ? 'NS' : 'TBD', org: x.org, league: { name: x.org, round: roundTr(x.round) }, home: x.home ? bjk : opp, away: x.home ? opp : bjk, hs: null, as: null, venue: x.venue };
+  }).filter(f => f.status === 'TBD' ? f.date >= today : Date.parse(f.date) > now - 3 * 3600e3);
+  return fromApi.concat(fromXl).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+}
+const bOrgFilter = list => { const cur = state.filter.bOrg || 'all'; return cur === 'all' ? list : list.filter(f => f.org === cur); };
 const MATCH_DATE = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long' });
 const MATCH_DATE_TIME = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long', timeStyle: 'short' });
 const COUNTDOWN_LABELS = ['gün', 'saat', 'dk', 'sn'];
@@ -528,9 +542,10 @@ async function viewSportMatches() {
   if (!isLatest()) return results;
   const api = await ensureApi(sport);
   const now = Date.now();
-  const match = window.TAMGA.sports.nextFixture(api?.teamFixtures ?? [], now);
-  const bsl = sport === 'b' ? ` <a href="${BSL_FIXTURES}" target="_blank" rel="noopener noreferrer">BSL’nin resmî program duyuruları</a>` : '';
-  const heading = sport === 'b' ? 'Sıradaki EuroLeague maçı' : 'Sıradaki maç';
+  const bOrg = state.filter.bOrg || 'all';
+  const match = window.TAMGA.sports.nextFixture(sport === 'b' ? bOrgFilter(bFixtures(api)) : (api?.teamFixtures ?? []), now);
+  const bsl = sport === 'b' ? ` BSL maçları Excel fikstürünüzden. <a href="${BSL_FIXTURES}" target="_blank" rel="noopener noreferrer">BSL’nin resmî program duyuruları</a>` : '';
+  const heading = sport === 'b' && bOrg !== 'all' ? `Sıradaki ${bOrg} maçı` : 'Sıradaki maç';
   const checked = Date.parse(api?.checked);
   const footer = `<p class="small mute">${api?.source ? `${esc(api.source)}${Number.isFinite(checked) ? ` · Son kontrol ${esc(MATCH_DATE_TIME.format(checked))} (TSİ)` : ''}.` : ''}${bsl}</p>`;
   let content = '<p>Fikstürde yaklaşan maç görünmüyor.</p>';
@@ -583,15 +598,17 @@ async function viewFikstur() {
   const api = isLatest() ? await ensureApi(state.s) : null;
   const note = apiNote(state.s);
   let html = `<h1>Fikstür</h1>`;
-  const up = api && api.teamFixtures ? api.teamFixtures.filter(f => !isDone(f) && !['CANC', 'ABD'].includes(f.status)) : [];
+  const bb = state.s === 'b', allB = bb && isLatest() ? bFixtures(api) : [];
+  if (bb && allB.length) { const orgs = ['EuroLeague', 'BSL'].filter(o => allB.some(f => f.org === o)); html += chips('bOrg', [['all', 'Tümü'], ...orgs.map(o => [o, o])], state.filter.bOrg || 'all'); }
+  const up = bb ? bOrgFilter(allB) : (api && api.teamFixtures ? api.teamFixtures.filter(f => !isDone(f) && !['CANC', 'ABD'].includes(f.status)) : []);
   if (!up.length) return html + `<div class="card"><b>Planlanmış maç görünmüyor</b>${note ? `<p class="small mute">${esc(note)}</p>` : ''}</div>`;
   let month = '';
   for (const f of up) {
     const p = dParts(f.date), mk = p.m + ' ' + p.y;
     if (mk !== month) { month = mk; html += `<h3>${esc(mk)}</h3>`; }
-    html += `<div class="list" style="margin-bottom:8px">${fxRow(f, api.team)}</div>`;
+    html += `<div class="list" style="margin-bottom:8px">${fxRow(f, (api && api.team) || 'BES')}</div>`;
   }
-  return html + `<p class="note">Saatler Türkiye saatiyle. Kaynak: ${esc(api.source || 'API')}${state.s === 'b' ? ' (yalnızca EuroLeague; BSL fikstürü bu ücretsiz kaynakta yok)' : ''}. Son kontrol: ${esc(ago(Date.parse(api.checked)))}.</p>`;
+  return html + `<p class="note">Saatler Türkiye saatiyle. Kaynak: ${bb ? 'EuroLeague resmî fikstürü; BSL maçları Excel dosyanızın Fikstür sayfasından' : esc((api && api.source) || 'API')}.${api && api.checked ? ` Son kontrol: ${esc(ago(Date.parse(api.checked)))}.` : ''}</p>`;
 }
 function teamNameFromSlug(slug) {
   for (const t of excelTables()) for (const r of t.rows) if (normName(r.team) === slug) return r.team;

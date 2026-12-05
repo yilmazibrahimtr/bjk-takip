@@ -452,6 +452,23 @@
       }
       out.players.push({ sheet: name, name: pname || name, no: no.replace('#', ''), pos, country, height, born, career, games });
     }
+    // Kalan maçlar (Fikstür sayfası): tarih + saat Kore saatiyle (UTC+9) girilir
+    const fx = await wb.sheet('Fikstür');
+    if (fx) {
+      const hr = fx.findIndex(row => row && row.some(v => S(v) === 'Tarih') && row.some(v => S(v) === 'Yarışma'));
+      if (hr >= 0) {
+        const h = fx[hr].map(S), ix = k => h.indexOf(k);
+        out.fixtures = [];
+        for (let r = hr + 1; r < fx.length; r++) {
+          const row = fx[r]; if (!row) continue;
+          const day = serialToISO(row[ix('Tarih')]), opp = S(row[ix('Rakip')]);
+          if (!day || !opp) continue;
+          const t = /^(\d{1,2}):(\d{2})$/.exec(S(row[ix('Saat')]));
+          const date = t ? new Date(Date.parse(`${day}T${t[1].padStart(2, '0')}:${t[2]}:00+09:00`)).toISOString().replace('.000Z', 'Z') : day;
+          out.fixtures.push({ date, home: S(row[ix('İç/Dış')]) !== 'Dış', org: S(row[ix('Yarışma')]), round: S(row[ix('Tur / hafta')]), opp, venue: S(row[ix('Salon')]).replace(/^—$/, ''), tv: S(row[ix('Yayın')]).replace(/^—$/, ''), note: S(row[ix('Not')]) });
+        }
+      }
+    }
     return out;
   }
 
