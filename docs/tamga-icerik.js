@@ -126,6 +126,27 @@
       <p class="note">90 gün kala sarı, 30 gün kala kırmızı görünür; tüm tarihler Uyarı merkezine de düşer.</p>`;
   }
 
+  // BİLGE · İş birliği dosyaları: durum özeti ve yaklaşan son tarihler
+  function cooperation(records, key) {
+    const rows = records.filter(r => r.scope === key);
+    if (!rows.length) return '';
+    const order = ['Yazışmada', 'Toplantı planlandı', 'Devam ediyor', 'Hazırlık', 'Fikir', 'Askıda', 'Tamamlandı'];
+    const count = order.map(s => [s, rows.filter(r => (r.values.status || 'Fikir') === s).length]).filter(([, n]) => n);
+    const now = today();
+    const due = rows.filter(r => r.values.due && r.values.status !== 'Tamamlandı').sort((a, b) => a.values.due.localeCompare(b.values.due)).slice(0, 5);
+    return `<div class="chips">${count.map(([s, n]) => `<span class="chip">${esc(s)} · ${n}</span>`).join('')}</div>
+      ${due.length ? `<h3>Sıradaki adımlar</h3><div class="list">${due.map(r => `<div class="card content-expiry"><b>${esc(r.values.title)}</b><span class="small mute">${esc([r.values.partner, r.values.next].filter(Boolean).join(' · '))}</span><b class="${r.values.due < now ? 'neg' : 'pos'}">${esc(formatDate(r.values.due))}</b></div>`).join('')}</div>` : ''}`;
+  }
+  // BİLGE · Kurum ve kişi rehberi: kurum grubuna göre özet
+  function directory(records, key) {
+    const rows = records.filter(r => r.scope === key);
+    if (!rows.length) return '';
+    const by = {}; rows.forEach(r => { const g = r.values.group || r.values.institution || 'Diğer'; (by[g] ||= []).push(r); });
+    return `<div class="list">${Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([g, list]) => `<details class="card"><summary><b>${esc(g)}</b> <small>${list.length} kişi</small></summary>
+      <ul>${list.map(r => `<li><b>${esc(r.values.title)}</b>${r.values.role ? ' · ' + esc(r.values.role) : ''}${r.values.institution && r.values.institution !== g ? ' · ' + esc(r.values.institution) : ''}
+      ${r.values.phone ? ` · <a href="tel:${esc(r.values.phone)}">${esc(r.values.phone)}</a>` : ''}${r.values.email ? ` · <a href="mailto:${esc(r.values.email)}">${esc(r.values.email)}</a>` : ''}</li>`).join('')}</ul></details>`).join('')}</div>`;
+  }
+
   function totals(items, key) {
     const currencies = new Map();
     for (const item of items.filter(record => record.scope === key)) {
@@ -287,7 +308,8 @@
       proposals() + '<h3>Kaydettiğin bağlantılar</h3>' + register(ctx, await archive.list());
 
     const additional = kind === 'documents' ? `<div class="inline">${button('kasa/drive', 'Google Drive belgeleri')}${button('belgeler', 'Belge kontrol listesi')}</div>` :
-      kind === 'carMaintenance' ? `<div class="inline">${button('arac/bakim-drive', 'Drive bakım kayıtları')}</div>` : '';
+      kind === 'carMaintenance' ? `<div class="inline">${button('arac/bakim-drive', 'Drive bakım kayıtları')}</div>` :
+      ctx.key === 'bilge/dokumantasyon' && root.BJKP?.raporlar ? await root.BJKP.raporlar() + '<h3>Mesleki belgeler</h3>' : '';
     if (!spec?.public && !archive.unlocked()) {
       if (kind === 'alerts' || kind === 'timeline') {
         const views = await relatedItems(await archive.list());
@@ -306,6 +328,8 @@
     else {
       if (kind === 'portfolio') content += portfolio(records, ctx.key);
       if (ctx.module === 'kasa' && id === 'belgeler') content += expiries(records);
+      if (kind === 'cooperation') content += cooperation(records, ctx.key);
+      if (kind === 'directory') content += directory(records, ctx.key);
       if (kind === 'alerts') content += alerts(await relatedItems(records));
       if (kind === 'timeline') content += resultList(chronology(await relatedItems(records)), 'date');
       if (ctx.module === 'saglik' && ['tahliller', 'olcumler'].includes(id)) content += measurementHistory(records, ctx.key);

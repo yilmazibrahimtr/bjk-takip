@@ -109,10 +109,18 @@
     bilge: { title: 'BİLGE', sections: {
       arama: ['Kayıtlarım hakkında sor', 'search'],
       kariyer: ['Meslek hayatım', 'career', local([name('Görev, eğitim veya başarı'), pick('kind', 'Tür', ['Görev', 'Eğitim', 'Sertifika', 'Başarı']), field('institution', 'Kurum'), field('place', 'Görev yeri'), date('Başlangıç'), field('end', 'Bitiş', 'date'), note('Açıklama')])],
-      dokumantasyon: ['Mesleki Dokümantasyon', 'local', document('Belge başlığı')],
+      dokumantasyon: ['Raporlar ve belgeler', 'local', { ...document('Belge başlığı'), capture: true, help: 'Mesleki belgelerin; aranabilir metin eklersen “Kayıtlarım hakkında sor” ve “Özet ve taslak” bunları kullanır.' }],
+      isbirligi: ['İş birliği dosyaları', 'cooperation', local([
+        name('Dosya / proje adı'), field('partner', 'Karşı kurum'), field('topic', 'Konu'),
+        pick('status', 'Durum', ['Fikir', 'Hazırlık', 'Yazışmada', 'Toplantı planlandı', 'Devam ediyor', 'Askıda', 'Tamamlandı']),
+        field('owner', 'Sorumlu'), date('Başlangıç'), due('Son tarih / sonraki adım tarihi'), field('next', 'Sonraki adım'), note('Notlar ve yazışma özeti'),
+      ], { files: true, help: 'Türkiye–Kore dolandırıcılık çalışması gibi dosyaları durum ve son tarihleriyle izle; son tarihler Uyarı merkezine düşer.' })],
       taslak: ['Özet ve taslak', 'draft'],
       terimler: ['Diplomatik terminoloji', 'local', local([name('Türkçe terim'), field('en', 'İngilizce'), field('ko', 'Korece'), note('Anlamı ve kullanım örneği')])],
-      kisiler: ['Mesleki Bağlantılar', 'local', local([name('Ad ve soyad'), field('role', 'Unvan ve görev'), field('institution', 'Kurum'), field('phone', 'Telefon', 'tel'), field('email', 'E-posta', 'email'), note('Görüşme notu')], { files: true, capture: true })],
+      kisiler: ['Kurum ve kişi rehberi', 'directory', local([name('Ad ve soyad'), field('role', 'Unvan ve görev'), field('institution', 'Kurum'),
+        pick('group', 'Kurum grubu', ['KNPA', 'SMPA', 'Diğer Kore polisi', 'Kore kamu kurumu', 'Büyükelçilik', 'Türk kurumu', 'Yabancı misyon', 'Uluslararası kuruluş', 'Diğer']),
+        field('phone', 'Telefon', 'tel'), field('email', 'E-posta', 'email'), pick('lang', 'İletişim dili', ['Korece', 'İngilizce', 'Türkçe', 'Diğer']),
+        date('Son görüşme'), due('Sonraki temas'), note('Görüşme notu')], { files: true, capture: true, help: 'Kartvizit fotoğrafını ekleyebilirsin. Kayıtlar yalnız bu cihazda, şifreli tutulur.' })],
     } },
   };
 

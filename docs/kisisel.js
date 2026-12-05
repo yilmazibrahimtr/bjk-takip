@@ -3,7 +3,7 @@
    Bu dosyada kişisel veri yoktur; veriler yalnızca telefonda, oturum sırasında belleğe alınır. */
 (function () {
   'use strict';
-  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0', vat: '1JISw7JmyJPSOuh6cSnmybBDJSDMw5utgwtXn0R2NNDY', fisGelen: '1ErtYhXHsaYraDDF8y9Lx1Jmlu_HAelAJ', fisIslendi: '1eCPrXtqhJO4SkAJM_S3s3g6JoPEw7gmB' };
+  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0', vat: '1JISw7JmyJPSOuh6cSnmybBDJSDMw5utgwtXn0R2NNDY', fisGelen: '1ErtYhXHsaYraDDF8y9Lx1Jmlu_HAelAJ', fisIslendi: '1eCPrXtqhJO4SkAJM_S3s3g6JoPEw7gmB', rapGelen: '1CFxEj0yzvulfx8Q6l1LypiGxg1khfiec', rapHazir: '1BEvihTzWAvP9gTaBusyEFuubrIzBu0fp', rapIslenen: '1EVi5p6uI1OPvaCRuBV1zwMMheFNc7CL3', rapLog: '1q0wNlmQE0FIMT8VkKY4j-L1nxPXVsFYHmxz59UzfbPE' };
   const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -268,6 +268,86 @@
     const days = Math.ceil((x.d - new Date()) / 864e5);
     return `<div class="fcard noimg"><div class="fb"><b>${esc(x['Kart'])}</b><small>${esc(x.d.toLocaleDateString('tr-TR'))} · ${days < 0 ? 'gecikti' : days === 0 ? 'bugün' : days + ' gün kaldı'}</small></div><div class="fv">${esc(amount)}</div></div>`;
   };
+  // ---------- BİLGE · Raporlar ----------
+  // Talep (bilgiler + transkript + sunum fotoğrafları/PDF) Drive'da "TAMGA Raporlar/Gelen" altına klasör olarak yüklenir;
+  // saatlik zamanlanmış görev Word raporu hazırlayıp "Hazır" klasörüne koyar ve "TAMGA Rapor kayıtları"na yazar.
+  const RAP_TUR = ['Ziyaret raporu', 'Toplantı tutanağı', 'Güvenlik değerlendirmesi', 'Faaliyet raporu', 'Bilgi notu'];
+  const SABLON = {
+    'Ziyaret raporu': ['KONU', 'TARİH VE YER', 'KATILIMCILAR', '1. ZİYARETİN AMACI', '2. SUNUM VE GÖRÜŞMELER', '3. SORU VE CEVAPLAR (konu başlıklarına göre)', '4. DEĞERLENDİRME', '5. ÖNERİLER VE SONRAKİ ADIMLAR'],
+    'Toplantı tutanağı': ['KONU', 'TARİH, SAAT VE YER', 'KATILIMCILAR', 'GÜNDEM', 'GÖRÜŞÜLEN KONULAR', 'ALINAN KARARLAR', 'SORUMLU VE SÜRE'],
+    'Güvenlik değerlendirmesi': ['KONU', 'TARİH', 'OLAYIN / DURUMUN ÖZETİ', 'BİLGİ AKIŞI VE ZAMAN ÇİZELGESİ', 'RİSK DEĞERLENDİRMESİ', 'ALINAN ÖNLEMLER', 'ÖNERİLER'],
+    'Faaliyet raporu': ['KONU', 'DÖNEM', '1. GENEL DEĞERLENDİRME', '2. GERÇEKLEŞTİRİLEN FAALİYETLER', '3. KURUMLARLA TEMASLAR', '4. SORUNLAR VE ÇÖZÜM ÖNERİLERİ', '5. GELECEK DÖNEM PLANI'],
+    'Bilgi notu': ['KONU', 'TARİH', 'ÖZET', 'AYRINTILAR', 'DEĞERLENDİRME', 'ÖNERİ'],
+  };
+  async function driveList(q, fields = 'files(id,name,createdTime,mimeType)') {
+    const t = await getToken();
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent(fields)}&orderBy=createdTime desc&pageSize=100`, { headers: { Authorization: 'Bearer ' + t } });
+    const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || 'Drive hatası ' + r.status); return j.files || [];
+  }
+  async function driveUpload(meta, blob) {
+    const t = await getToken(), body = new FormData();
+    body.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' })); body.append('file', blob);
+    const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + t }, body });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || 'Yükleme hatası ' + r.status); return j.id;
+  }
+  async function driveFolder(name, parent) {
+    const t = await getToken();
+    const r = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, parents: [parent], mimeType: 'application/vnd.google-apps.folder' }) });
+    const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || 'Klasör açılamadı'); return j.id;
+  }
+  async function loadRap() {
+    const t = await getToken();
+    const [pend, ready, [lg]] = await Promise.all([
+      driveList(`'${IDS.rapGelen}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`),
+      driveList(`'${IDS.rapHazir}' in parents and trashed=false`, 'files(id,name,createdTime,webViewLink)'),
+      read(IDS.rapLog, ['Kayıtlar!A1:H500']).catch(() => [[]])]);
+    const log = objs(lg).list.filter(x => x['Talep klasörü ID']);
+    const done = new Set(log.map(x => x['Talep klasörü ID']));
+    for (const f of pend) if (done.has(f.id)) await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?addParents=${IDS.rapIslenen}&removeParents=${IDS.rapGelen}&fields=id`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => { });
+    return { pending: pend.filter(f => !done.has(f.id)), ready, log: log.reverse() };
+  }
+  async function viewRaporlar() {
+    let D = null, err = null; try { D = await loadRap(); } catch (e) { err = e; }
+    const sel = STATE.rapTur || RAP_TUR[0];
+    const form = `<form class="card pform" data-form="rap"><h3>Rapor hazırlat</h3>
+      <p class="small mute">Bilgileri, konuşma metnini ve sunum fotoğraflarını yükle; rapor en geç bir saat içinde Word belgesi olarak “Hazır raporlar”a düşer.</p>
+      ${field('Rapor türü', `<select name="tur">${RAP_TUR.map(t => `<option ${t === sel ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
+      ${field('Başlık / konu', '<input name="baslik" required maxlength="140" placeholder="ör. KNPA dolandırıcılıkla mücadele ziyareti">')}
+      <div class="sel2">${field('Tarih', `<input type="date" name="tarih" value="${ymd(new Date())}">`)}${field('Yer', '<input name="yer" maxlength="140">')}</div>
+      ${field('Katılımcılar', '<textarea name="katilimci" rows="2" maxlength="2000" placeholder="Ad, unvan, kurum — her satıra bir kişi"></textarea>')}
+      ${field('Konuşma metni (transkript)', '<textarea name="metin" rows="6" maxlength="200000" placeholder="Samsung Ses Kaydedici’nin “Yazıya dök” metnini buraya yapıştır"></textarea>')}
+      ${field('Özel istekler', '<textarea name="istek" rows="3" maxlength="4000" placeholder="ör. Visible 112 bölümünde yurt dışı aramalarındaki sınırlamayı mutlaka belirt; Türkçeye çevir"></textarea>')}
+      <div class="inline"><label class="btn ghost">📷 Fotoğraf / PDF ekle<input type="file" name="gorsel" accept="image/*,application/pdf" multiple hidden></label>
+      <label class="btn ghost">Metin dosyası<input type="file" name="dosya" accept="text/plain,.txt,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label></div>
+      <p class="small mute" data-rap-files></p>
+      <div class="inline"><button class="btn" type="submit">Gönder</button></div></form>`;
+    const tmpl = `<details class="card" ${STATE.rapSablon ? "open" : ""}><summary><b>Şablondan hızlı taslak</b></summary>
+      <div class="chips">${RAP_TUR.map(t => `<button type="button" class="chip" data-p="rap-sablon" data-v="${esc(t)}" aria-pressed="${t === STATE.rapSablon}">${esc(t)}</button>`).join('')}</div>
+      ${STATE.rapSablon ? `<textarea rows="16" aria-label="Düzenlenebilir taslak">${esc([STATE.rapSablon.toUpperCase(), '', ...SABLON[STATE.rapSablon].flatMap(h => [h, '…', ''])].join('\n'))}</textarea>` : '<p class="small mute">Bir şablon seç; başlıklar düzenlenebilir metin olarak gelir.</p>'}</details>`;
+    const st = s => s === 'Hazır' ? 'pos' : 'neg';
+    const lists = err ? errCard(err) : `<h3>Hazırlanan ${D.pending.length ? `(${D.pending.length})` : ''}</h3>${D.pending.length ? `<div class="list">${D.pending.map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f.name)}</b><small>en geç bir saat içinde hazır olur</small></div></div>`).join('')}</div>` : '<div class="empty">Bekleyen talep yok.</div>'}
+      <h3>Hazır raporlar</h3>${D.ready.length ? `<div class="list">${D.ready.slice(0, 20).map(f => `<a class="fcard noimg" href="${esc(f.webViewLink || 'https://drive.google.com/file/d/' + f.id + '/view')}" target="_blank" rel="noopener"><div class="fb"><b>📄 ${esc(f.name)}</b><small>${esc(new Date(f.createdTime).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }))}</small></div></a>`).join('')}</div>` : '<div class="empty">Henüz hazır rapor yok.</div>'}
+      ${D.log.filter(x => x['Durum'] !== 'Hazır').slice(0, 5).map(x => `<div class="card warn"><b>${esc(x['Talep adı'])}</b><p class="small"><span class="${st(x['Durum'])}">${esc(x['Durum'])}</span> · ${esc(x['Not'])}</p></div>`).join('')}`;
+    return `<h3>Raporlar</h3>${form}${lists}${tmpl}<p class="note">Talepler ve raporlar Drive’ındaki “TAMGA Raporlar” klasöründe tutulur.</p>`;
+  }
+  async function saveRap(f) {
+    const baslik = f.baslik.value.trim(); if (!baslik) throw new Error('Başlık gerekli');
+    const d = new Date(), stamp = ymd(d).replace(/-/g, '') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+    const folder = await driveFolder(`${stamp} ${baslik}`.slice(0, 150), IDS.rapGelen);
+    const meta = { tur: f.tur.value, baslik, tarih: f.tarih.value, yer: f.yer.value.trim(), katilimcilar: f.katilimci.value.trim(), istekler: f.istek.value.trim(), olusturma: d.toISOString() };
+    await driveUpload({ name: 'talep.json', parents: [folder] }, new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' }));
+    if (f.metin.value.trim()) await driveUpload({ name: 'transkript.txt', parents: [folder] }, new Blob([f.metin.value], { type: 'text/plain' }));
+    for (const file of [...f.gorsel.files, ...f.dosya.files]) {
+      if (file.size > 30 * 1024 * 1024) { toast(file.name + ': 30 MB sınırını aşıyor'); continue; }
+      await driveUpload({ name: file.name || 'ek', parents: [folder] }, file);
+    }
+    toast('Talep gönderildi; rapor en geç bir saat içinde hazır olur');
+  }
+  document.addEventListener('change', e => {
+    const f = e.target.closest('form[data-form="rap"]'); if (!f || e.target.type !== 'file') return;
+    const n = [...f.gorsel.files, ...f.dosya.files].map(x => x.name); const p = f.querySelector('[data-rap-files]'); if (p) p.textContent = n.length ? 'Eklenen: ' + n.join(', ') : '';
+  });
+
   // ---------- Fiş ve ekstre yükleme ----------
   // Dosyalar Drive'da "TAMGA Fişler/Gelen" klasörüne yüklenir; saatlik zamanlanmış görev okuyup Harcamalar'a işler
   // ve sonucu "Fiş kayıtları" sayfasına yazar. İşlenen dosyalar burada "İşlendi" klasörüne taşınır.
@@ -888,6 +968,7 @@
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
     else if (a === 'form-bud') { STATE.form = 'bud'; rerender(); }
     else if (a === 'fis-refresh') { STATE.fin = null; rerender(); }
+    else if (a === 'rap-sablon') { STATE.rapSablon = t.dataset.v; rerender(); }
     else if (a === 'form-close') { STATE.form = null; rerender(); }
   });
   document.addEventListener('submit', async e => {
@@ -900,6 +981,7 @@
       else if (f.dataset.form === 'exp') await saveExp(f);
       else if (f.dataset.form === 'bal') await saveBal(f);
       else if (f.dataset.form === 'bud') await saveBud(f);
+      else if (f.dataset.form === 'rap') await saveRap(f);
       else if (f.dataset.form === 'fuel') await saveFuel(f);
       else if (f.dataset.form === 'cexp') await saveCexp(f);
       else if (f.dataset.form === 'doc') await saveDoc(f);
@@ -939,5 +1021,5 @@
     ].filter(row => row.title);
   }
 
-  window.BJKP = { ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  window.BJKP = { raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();
