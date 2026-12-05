@@ -45,7 +45,7 @@
       analiz: ['Birikim senaryosu', 'projection'],
       grafikler: ['Harcama grafikleri', 'financeStats'],
     } },
-    arac: { title: 'Garaj', sections: {
+    arac: { title: 'GARAJ', sections: {
       guncel: ['Güncel araç', 'garage'],
       gecmis: ['Araç geçmişi', 'garage'],
       giderler: ['Yakıt ve giderler', 'garage'],
@@ -55,7 +55,7 @@
       'bakim-drive': ['Drive bakım kayıtları', 'garage'],
       surusler: ['Sürüşler', 'garage'],
     } },
-    saglik: { title: 'Sağlık', sections: {
+    saglik: { title: 'SAĞLIK', sections: {
       randevular: ['Randevular ve hazırlık', 'life'],
       tahliller: ['Tahliller', 'local', local([name('Test adı'), date(), field('value', 'Sonuç'), field('unit', 'Birim'), field('range', 'Rapordaki referans aralığı'), note()])],
       ilaclar: ['İlaçlar', 'local', local([
@@ -71,7 +71,7 @@
       uyarilar: ['Uyarı merkezi', 'alerts', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true }), field('time', 'Saat', 'time'), pick('status', 'Durum', ['Açık', 'Tamamlandı']), note()])],
       kronoloji: ['Hayat kronolojisi', 'timeline', local([name('Olay'), date(), pick('kind', 'Alan', ['Kişisel', 'Kariyer', 'Aile', 'Garaj', 'Seyahat', 'Diğer']), note()])],
     } },
-    kasa: { title: 'Kasa', sections: {
+    kasa: { title: 'KASA', sections: {
       belgeler: ['Belgeler ve süreler', 'documents', { fields: [
         name('Belge başlığı'), pick('kind', 'Belge türü', ['Pasaport', 'Diplomatik kimlik', 'Yabancı kimlik kartı (ARC)', 'Ehliyet', 'Nüfus cüzdanı', 'Sigorta', 'Sözleşme', 'Diğer']),
         field('owner', 'Kime ait'), date('Düzenlenme tarihi'), due('Geçerlilik bitiş tarihi'), field('category', 'Kategori'), note('Açıklama veya aranabilir metin'),
@@ -109,7 +109,7 @@
       yedek: ['Yedek ve aktarım', 'seyir'],
       plan: ['Seyahat planı', 'life', 'seyahat'],
     } },
-    notlar: { title: 'Notlar', sections: {
+    notlar: { title: 'NOTLAR', sections: {
       notlarim: ['Notlarım', 'notes'],
       baglantilar: ['Bağlantılı notlar', 'local', local([name('Not başlığı'), date(), field('tags', 'Etiketler'), field('related', 'İlgili kayıt veya kişi'), url('Bağlantı'), note('Not metni')])],
       kutuphane: ['Kütüphane ve araştırma', 'local', local([name('Eser veya araştırma başlığı'), pick('kind', 'Tür', ['Kitap', 'Makale', 'Film', 'Dizi', 'Araştırma']), field('author', 'Yazar veya yapımcı'), date(), pick('status', 'Durum', ['Listede', 'Devam ediyor', 'Tamamlandı']), number('rating', 'Puan / 10', { min: 0, max: 10 }), url('Kaynak'), note()])],

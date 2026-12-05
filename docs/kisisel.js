@@ -322,7 +322,7 @@
 
   // ---------- BİLGE · Öneriler (uygulamayı geliştirme istekleri) ----------
   // "TAMGA Öneriler" tablosuna yazılır; haftalık zamanlanmış görev Claude ile işler ve durumunu günceller.
-  const BOLUMLER = ['Genel / arayüz', 'OTAĞ', 'SPOR', 'AHVAL', 'DEFTERDAR', 'Garaj', 'Sağlık', 'VAKANÜVİS', 'Kasa', 'OCAK', 'SEYİR', 'Notlar', 'BİLGE'];
+  const BOLUMLER = ['Genel / arayüz', 'OTAĞ', 'SPOR', 'AHVAL', 'DEFTERDAR', 'GARAJ', 'SAĞLIK', 'VAKANÜVİS', 'KASA', 'OCAK', 'SEYİR', 'NOTLAR', 'BİLGE'];
   async function addOneri(o) {
     const [r] = await read(IDS.oneri, ['Öneriler!A1:J1000']); const O = objs(r);
     const row = firstEmpty(O.list, 'ID');
@@ -644,7 +644,7 @@
       ${tripSetup(st)}`;
   }
   async function viewArac(section) {
-    const heading = '<h1>Garaj</h1>', T = trips();
+    const heading = '<h1>GARAJ</h1>', T = trips();
     if (section === 'surusler') return heading + driveHistory(T, tripStatus(), STATE.tripPer || 'hafta');
     let C;
     try { C = await loadCar(); } catch (e) { return heading + errCard(e); }
@@ -896,7 +896,7 @@
   const kb = n => !n ? '' : n > 1048576 ? fmt(n / 1048576, 1) + ' MB' : fmt(n / 1024) + ' KB';
   async function viewKasa() {
     const hasVault = inApp() && window.Android.openVault;
-    let html = `<h1>Kasa</h1>
+    let html = `<h1>KASA</h1>
     <div class="card vaultcard"><div><b>🔒 Şifre kasası</b><small>Kartlar, uygulama ve sosyal medya hesapları. Ana şifre ya da parmak iziyle açılır; yalnızca bu telefonda, şifreli durur.</small></div>
     ${hasVault ? '<button class="btn" data-p="vault">Kasayı aç</button>' : `<p class="small mute">${inApp() ? 'Kasa için uygulamanın yeni sürümünü kurun.' : 'Kasa yalnızca Android uygulamasında açılır.'}</p>`}</div>
     <h2>Belgeler</h2>`;
@@ -956,7 +956,7 @@
   const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, '<br>');
   async function viewNotlar() {
     let N;
-    try { N = await loadNotes(); } catch (e) { return `<h1>Notlar</h1>${errCard(e)}`; }
+    try { N = await loadNotes(); } catch (e) { return `<h1>NOTLAR</h1>${errCard(e)}`; }
     if (STATE.noteEdit) return noteEditor(N);
     const q = (STATE.noteQ || '').toLocaleLowerCase('tr'), tag = STATE.noteTag || 'Tümü';
     const tags = ['Tümü', ...[...new Set(N.items.map(o => String(o['Etiket']).trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))];
@@ -966,7 +966,7 @@
       ${o['Sabit'] === 'Evet' ? '<span class="pin">📌</span>' : ''}${o['Başlık'] ? `<b>${esc(o['Başlık'])}</b>` : ''}<p>${esc(body.length > 220 ? body.slice(0, 220) + '…' : body).replace(/\n/g, '<br>')}</p>
       <small>${esc([o['Etiket'], o['Güncelleme'] || o['Oluşturma']].filter(Boolean).join(' · '))}</small></button>`; };
     setTimeout(() => { const i = document.getElementById('noteq'); if (i) i.oninput = () => { STATE.noteQ = i.value; clearTimeout(STATE._nq); STATE._nq = setTimeout(() => { rerender(); setTimeout(() => { const j = document.getElementById('noteq'); if (j) { j.focus(); j.setSelectionRange(j.value.length, j.value.length); } }, 30); }, 300); }; }, 30);
-    return `<h1>Notlar</h1>
+    return `<h1>NOTLAR</h1>
       <div class="inline" style="margin-bottom:10px"><button class="btn" data-p="note-new">+ Yeni not</button><button class="btn ghost" data-p="note-refresh">Yenile</button></div>
       <input class="search" id="noteq" placeholder="Notlarda ara" value="${esc(STATE.noteQ || '')}">
       ${tags.length > 1 ? `<div class="chips">${tags.map(t => `<button class="chip" data-p="note-tag" data-v="${esc(t)}" aria-pressed="${t === tag}">${esc(t)}</button>`).join('')}</div>` : ''}
@@ -1183,5 +1183,5 @@
     ].filter(row => row.title);
   }
 
-  window.BJKP = { piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  window.BJKP = { piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();

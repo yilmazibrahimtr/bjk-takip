@@ -146,8 +146,8 @@ const PARENT = { mac: 'maclar', oyuncu: 'kadro', rakip: 'puan', radaroyuncu: 'tr
 
 const MODULE_LINKS = [
   ['gorevler', 'ajanda/gorevler', 'VAKANÜVİS'],
-  ['belgeler', 'kasa/belgeler', 'Kasa'],
-  ['kore', 'notlar/kore', 'Notlar'],
+  ['belgeler', 'kasa/belgeler', 'KASA'],
+  ['kore', 'notlar/kore', 'NOTLAR'],
 ];
 function sectionNav(view, personal) {
   if (view === 'otag') return '';
@@ -155,12 +155,12 @@ function sectionNav(view, personal) {
   const home = link(['otag', '‹ OTAĞ']);
   if (personal) {
     if (view === 'sporhaber' || view === 'sporxtakibi') {
-      return home + [['spor', 'Spor'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
+      return home + [['spor', 'SPOR'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
     }
     const parent = MODULE_LINKS.find(([route]) => route === view);
     return home + (parent ? link(parent.slice(1)) : '');
   }
-  return home + link(['spor', 'Spor']) + [['f', 'Futbol'], ['b', 'Basketbol']].map(([key, label]) =>
+  return home + link(['spor', 'SPOR']) + [['f', 'Futbol'], ['b', 'Basketbol']].map(([key, label]) =>
     `<button type="button" data-sport="${key}" aria-pressed="${state.s === key}">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[key]}</svg><span>${label}</span>
     </button>`).join('');
@@ -300,7 +300,7 @@ function viewMacF() {
   const grp = state.filter.pg || 'Genel';
   let html = `${backBtn('f-maclar', 'Maçlar')}
   <div class="hero"><div class="meta"><span>${esc(m['Tur'] || m['Organizasyon'])}</span><span>${esc(dLong(m.date))}</span></div>
-    <div class="teams"><div class="nm">${tlogo(L[0], 'hlogo')}${esc(L[0])}</div><div class="big">${esc(L[2])}–${esc(L[3])}</div><div class="nm r">${tlogo(L[1], 'hlogo')}${esc(L[1])}</div></div>
+    <div class="teams"><div class="nm">${tlogo(L[0], 'hlogo')}<span>${esc(L[0])}</span></div><div class="big">${esc(L[2])}–${esc(L[3])}</div><div class="nm r">${tlogo(L[1], 'hlogo')}<span>${esc(L[1])}</span></div></div>
     <div class="goals"><div>${L[4]}</div><div class="o">${L[5]}</div></div>
     <div class="meta" style="margin-top:10px"><span>${esc(m['Stadyum'] || '')}</span>${m['Seyirci'] ? `<span>${n0(m['Seyirci'])} seyirci</span>` : ''}${m['İlk yarı'] ? `<span>İY ${esc(m['İlk yarı'])}</span>` : ''}</div></div>
   <div class="kpis" style="margin-top:10px">
@@ -426,7 +426,7 @@ function viewMacB() {
   const ld = arr => arr.map(x => `<div>${esc(x.k)}: ${esc(x.n)} <b>${esc(x.v)}</b></div>`).join('');
   let html = `${backBtn('b-maclar', 'Maçlar')}
   <div class="hero"><div class="meta"><span>${esc(m.org)}${m.roundLabel ? ' · ' + esc(m.roundLabel) : ''}</span>${m.date ? `<span>${esc(dLong(m.date))}</span>` : ''}</div>
-  <div class="teams"><div class="nm">${tlogo(m.home, 'hlogo')}${esc(m.home)}</div><div class="big">${m.hs}–${m.as}</div><div class="nm r">${tlogo(m.away, 'hlogo')}${esc(m.away)}</div></div>
+  <div class="teams"><div class="nm">${tlogo(m.home, 'hlogo')}<span>${esc(m.home)}</span></div><div class="big">${m.hs}–${m.as}</div><div class="nm r">${tlogo(m.away, 'hlogo')}<span>${esc(m.away)}</span></div></div>
   <div class="goals"><div>${ld(m.leadersHome)}</div><div class="o">${ld(m.leadersAway)}</div></div>
   <div class="meta" style="margin-top:10px"><span>${esc(m.venue)}</span></div></div>`;
   if (m.team) {
@@ -1079,6 +1079,23 @@ document.addEventListener('change', e => {
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 // Android uygulaması geri tuşu için
+// OTAĞ özet kartı için sıradaki futbol ve basketbol maçı (görünümü değiştirmeden)
+window.TAMGA = window.TAMGA || {};
+window.TAMGA.nextMatches = async function () {
+  const out = [];
+  try {
+    const fa = await ensureApi('f');
+    const id = fa && fa.team;
+    const f = ((fa && fa.teamFixtures) || []).filter(x => !isDone(x) && !['CANC', 'ABD', 'PST'].includes(x.status) && Date.parse(x.date) > Date.now() - 2 * 3600e3).sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0];
+    if (f) { const home = f.home.id === id; out.push({ sport: 'f', date: f.date, timed: f.status !== 'TBD', opp: (home ? f.away : f.home).name, home, org: f.league && f.league.name || '' }); }
+  } catch (e) { }
+  try {
+    await ensureData('b'); const ba = await ensureApi('b');
+    const b = bFixtures(ba)[0];
+    if (b) { const home = b.home.name === BJK_B || b.home.id === ((ba && ba.team) || 'BES'); out.push({ sport: 'b', date: b.date, timed: b.status !== 'TBD', opp: (home ? b.away : b.home).name, home, org: b.org || '' }); }
+  } catch (e) { }
+  return out;
+};
 window.bjkBack = () => { if (state.view !== 'otag') { go('otag'); return true; } return false; };
 route();
 }
