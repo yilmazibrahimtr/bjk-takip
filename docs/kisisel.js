@@ -1065,6 +1065,7 @@
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
     else if (a === 'form-bud') { STATE.form = 'bud'; rerender(); }
     else if (a === 'fis-refresh') { STATE.fin = null; rerender(); }
+    else if (a === 'piy-refresh') { STATE.piyForce = true; rerender(); }
     else if (a === 'rap-sablon') { STATE.rapSablon = t.dataset.v; rerender(); }
     else if (a === 'form-close') { STATE.form = null; rerender(); }
   });
@@ -1091,18 +1092,67 @@
   });
 
   // ---------- GÜNDEM ----------
-  // AHVAL · Kurlar kartı (Harcamalar tablosundaki "Piyasa" sayfası, Google Finance)
+  // AHVAL · Kurlar ve altın (Harcamalar tablosundaki "Piyasa" sayfası, Google Finance) + kur çevirici
+  const PIY_KEY = 'tamga:piyasa:v1';
+  async function loadPiyasa(force) {
+    if (STATE.piy && !force && Date.now() - STATE.piy.at < 5 * 60e3) return STATE.piy;
+    try {
+      const [r] = await read(IDS.fin, ['Piyasa!A1:E12']);
+      const by = {}; r.slice(1).forEach(x => { if (x[0]) by[x[0]] = { v: typeof x[1] === 'number' ? x[1] : null, prev: typeof x[2] === 'number' ? x[2] : null, ch: typeof x[3] === 'number' ? x[3] : null, note: x[4] || '' }; });
+      const upd = by['Güncelleme'] && by['Güncelleme'].v ? +serialDate(by['Güncelleme'].v) : Date.now();
+      STATE.piy = { by, upd, at: Date.now() };
+      try { localStorage.setItem(PIY_KEY, JSON.stringify(STATE.piy)); } catch (e) { }
+    } catch (e) {
+      try { const c = JSON.parse(localStorage.getItem(PIY_KEY) || 'null'); if (c) { STATE.piy = { ...c, cached: true }; return STATE.piy; } } catch (_) { }
+      throw e;
+    }
+    return STATE.piy;
+  }
+  const piyVal = (P, k) => P.by[k] && P.by[k].v;
+  function piyRow(P, key, label, dig, unit = '') {
+    const x = P.by[key]; if (!x || x.v == null) return '';
+    const ch = x.ch;
+    return `<div class="kur"><span>${esc(label)}</span><b>${fmt(x.v, dig)}${unit}</b>${typeof ch === 'number' ? `<small class="${ch > 0 ? 'pos' : ch < 0 ? 'neg' : 'mute'}">${ch > 0 ? '▲' : ch < 0 ? '▼' : '•'} %${fmt(Math.abs(ch * 100), 2)}</small>` : ''}</div>`;
+  }
   async function kurCard() {
     try {
-      const [r] = await read(IDS.fin, ['Piyasa!A1:D6']);
-      const rows = r.slice(1, 5).filter(x => x[0] && typeof x[1] === 'number');
-      if (!rows.length) return '';
-      const upd = r[5] && typeof r[5][1] === 'number' ? serialDate(r[5][1]) : null;
-      const dig = k => /altın/i.test(k) ? 0 : /KRW/.test(k) ? 2 : 4;
-      return `<div class="card kurlar"><div class="kur-grid">${rows.map(([k, v, , ch]) => `<div class="kur"><span>${esc(k.replace(' (TRY, yaklaşık)', ''))}</span><b>${fmt(v, dig(k))}${/altın/i.test(k) ? ' ₺' : ''}</b>${typeof ch === 'number' ? `<small class="${ch > 0 ? 'pos' : ch < 0 ? 'neg' : 'mute'}">${ch > 0 ? '▲' : ch < 0 ? '▼' : '•'} %${fmt(Math.abs(ch * 100), 2)}</small>` : ''}</div>`).join('')}</div>
-        <p class="small mute" style="margin:6px 0 0">Önceki kapanışa göre · Google Finance${upd ? ' · ' + upd.toLocaleDateString('tr-TR') : ''} · gram altın yaklaşık</p></div>`;
+      const P = await loadPiyasa();
+      return `<div class="card kurlar"><div class="kur-grid">${piyRow(P, 'USD/TRY', 'Dolar (₺)', 4)}${piyRow(P, 'EUR/TRY', 'Euro (₺)', 4)}${piyRow(P, 'USD/KRW', 'Dolar (₩)', 2)}${piyRow(P, 'Gram altın (TRY, yaklaşık)', 'Gram altın (₺)', 0)}</div>
+        <div class="inline" style="margin-top:8px"><button class="btn ghost" type="button" data-go="gundem/piyasa">Tüm kurlar ve çevirici</button></div></div>`;
     } catch (e) { return ''; }
   }
+  // Çevirici: her birim için 1 biriminin ₩ karşılığı
+  function rateMap(P) {
+    const usd = piyVal(P, 'USD/KRW'), eur = piyVal(P, 'EUR/KRW'), tl = piyVal(P, 'TRY/KRW'), g = piyVal(P, 'Gram altın (KRW, yaklaşık)');
+    return { KRW: 1, USD: usd, EUR: eur, TRY: tl, GAU: g, DON: g ? g * 3.75 : null };
+  }
+  const UNITS = [['KRW', 'Won (₩)'], ['USD', 'Dolar ($)'], ['EUR', 'Euro (€)'], ['TRY', 'Lira (₺)'], ['GAU', 'Gram altın'], ['DON', 'Altın (don)']];
+  function convert(P, amount, from) {
+    const R = rateMap(P); if (!R[from] || !isFinite(amount)) return '';
+    const krw = amount * R[from];
+    const show = (u, v) => u === 'KRW' ? money(v, 'KRW') : u === 'TRY' ? money(v, 'TRY') : u === 'USD' ? '$' + fmt(v, 2) : u === 'EUR' ? '€' + fmt(v, 2) : fmt(v, 3) + (u === 'GAU' ? ' g' : ' don');
+    return UNITS.filter(([u]) => u !== from && R[u]).map(([u, l]) => `<div class="crow"><span>${esc(l)}</span><b>${show(u, krw / R[u])}</b></div>`).join('');
+  }
+  async function viewPiyasa() {
+    let P; try { P = await loadPiyasa(STATE.piyForce); STATE.piyForce = false; } catch (e) { return errCard(e); }
+    const sel = STATE.cvFrom || 'USD', amt = STATE.cvAmt ?? 100;
+    const when = new Date(P.upd).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+    return `<form class="card pform" data-cv><h3>Kur çevirici</h3>
+        <div class="sel2">${field('Tutar', `<input name="amt" inputmode="decimal" value="${esc(String(amt).replace('.', ','))}" data-cv-amt>`)}${field('Birim', `<select name="from" data-cv-from>${UNITS.map(([u, l]) => `<option value="${u}" ${u === sel ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>
+        <div data-cv-out>${convert(P, num(String(amt)), sel)}</div></form>
+      <h3>Türkiye</h3><div class="card kurlar"><div class="kur-grid">${piyRow(P, 'USD/TRY', 'Dolar', 4, ' ₺')}${piyRow(P, 'EUR/TRY', 'Euro', 4, ' ₺')}${piyRow(P, 'Gram altın (TRY, yaklaşık)', 'Gram altın (24 ayar)', 0, ' ₺')}</div></div>
+      <h3>Kore</h3><div class="card kurlar"><div class="kur-grid">${piyRow(P, 'USD/KRW', 'Dolar', 2, ' ₩')}${piyRow(P, 'EUR/KRW', 'Euro', 2, ' ₩')}${piyRow(P, 'Gram altın (KRW, yaklaşık)', 'Gram altın', 0, ' ₩')}${piyRow(P, '1 don altın (KRW, yaklaşık)', '1 don (3,75 g)', 0, ' ₩')}</div></div>
+      <h3>Çapraz</h3><div class="card kurlar"><div class="kur-grid">${piyRow(P, 'TRY/KRW', '1 lira', 2, ' ₩')}${piyRow(P, 'EUR/USD', '1 euro', 4, ' $')}${piyRow(P, 'Ons altın (USD, yaklaşık)', 'Ons altın', 0, ' $')}</div></div>
+      <div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="piy-refresh">Yenile</button></div>
+      <p class="note">Piyasa ortası kurlar, Google Finance · ${esc(when)}${P.cached ? ' · bağlantı yok, son alınan değerler' : ''} · yaklaşık 20 dk gecikmeli. Değişim önceki kapanışa göredir. Banka ve döviz bürosu alış-satış fiyatları %1–2 farklı olabilir. Altın, uluslararası fiyattan hesaplanır; Kapalıçarşı ve Kore iç piyasası (KRX) fiyatları biraz farklı olabilir.</p>`;
+  }
+  document.addEventListener('input', e => {
+    const f = e.target.closest('form[data-cv]'); if (!f || !STATE.piy) return;
+    STATE.cvAmt = f.amt.value; STATE.cvFrom = f.from.value;
+    const out = f.querySelector('[data-cv-out]'); if (out) out.innerHTML = convert(STATE.piy, num(f.amt.value), f.from.value);
+  });
+  document.addEventListener('change', e => { const f = e.target.closest('form[data-cv]'); if (f) f.dispatchEvent(new Event('input', { bubbles: true })); });
+  document.addEventListener('submit', e => { if (e.target.closest('form[data-cv]')) e.preventDefault(); }, true);
   async function viewGundem(section) {
     const title = section === 'arsiv' ? '<h3>Seoul Gündem arşivi</h3>' : '<h1>AHVAL</h1>';
     try {
@@ -1133,5 +1183,5 @@
     ].filter(row => row.title);
   }
 
-  window.BJKP = { oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  window.BJKP = { piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();

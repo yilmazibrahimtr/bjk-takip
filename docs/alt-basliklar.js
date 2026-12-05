@@ -21,6 +21,7 @@
   const modules = {
     gundem: { title: 'AHVAL', sections: {
       bulten: ['Günlük bülten', 'news'],
+      piyasa: ['Kurlar ve altın', 'market'],
       arsiv: ['Haber arşivi', 'newsArchive', local([name('Haber başlığı'), date(), field('url', 'Haber bağlantısı', 'url', { required: true }), note('Kısa not')], { public: true })],
       'bulten-arsivi': ['Seoul Gündem arşivi', 'bulletinArchive'],
       xtakibi: ['X Takibi', 'xFollow'],
