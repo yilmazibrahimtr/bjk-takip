@@ -33,6 +33,8 @@ class MainActivity : Activity() {
     private val RC_PHOTO = 4712
     private val RC_DOC = 4713
     private val RC_WEB_FILE = 4714
+    private val RC_WEB_CAMERA = 4715
+    private var cameraUri: Uri? = null
     private var webFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var seyirFiles: SeyirFiles
     private var personalFiles: PersonalFiles? = null
@@ -236,6 +238,12 @@ class MainActivity : Activity() {
             personalFiles?.onSaveResult(resultCode, data?.data)
             return
         }
+        if (requestCode == RC_WEB_CAMERA) {
+            webFileCallback?.onReceiveValue(if (resultCode == RESULT_OK && cameraUri != null) arrayOf(cameraUri!!) else null)
+            webFileCallback = null
+            cameraUri = null
+            return
+        }
         if (requestCode == RC_WEB_FILE) {
             val selected = if (resultCode == RESULT_OK) {
                 val items = ArrayList<Uri>()
@@ -281,6 +289,35 @@ class MainActivity : Activity() {
             ): Boolean {
                 webFileCallback?.onReceiveValue(null)
                 webFileCallback = filePathCallback
+                val types = fileChooserParams?.acceptTypes.orEmpty().joinToString(",")
+                // DEFTERDAR fiş/ekstre: kamera ya da çoklu görsel + PDF seçimi
+                if (types.contains("application/pdf") && types.contains("image/")) {
+                    return try {
+                        if (fileChooserParams?.isCaptureEnabled == true) {
+                            val dir = java.io.File(cacheDir, "fis").apply { mkdirs() }
+                            val file = java.io.File(dir, "fis-" + System.currentTimeMillis() + ".jpg")
+                            cameraUri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+                            val cam = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                                putExtra(android.provider.MediaStore.EXTRA_OUTPUT, cameraUri)
+                                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivityForResult(cam, RC_WEB_CAMERA)
+                        } else {
+                            val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                type = "*/*"
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "application/pdf"))
+                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                            }
+                            startActivityForResult(pick, RC_WEB_FILE)
+                        }
+                        true
+                    } catch (_: Exception) {
+                        webFileCallback?.onReceiveValue(null)
+                        webFileCallback = null
+                        true
+                    }
+                }
                 return try {
                     val archive = fileChooserParams?.acceptTypes.orEmpty().any {
                         it.contains("application/") || it.contains(".tamgaseyir") || it.contains(".json")

@@ -3,7 +3,7 @@
    Bu dosyada kişisel veri yoktur; veriler yalnızca telefonda, oturum sırasında belleğe alınır. */
 (function () {
   'use strict';
-  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0', vat: '1JISw7JmyJPSOuh6cSnmybBDJSDMw5utgwtXn0R2NNDY' };
+  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0', vat: '1JISw7JmyJPSOuh6cSnmybBDJSDMw5utgwtXn0R2NNDY', fisGelen: '1ErtYhXHsaYraDDF8y9Lx1Jmlu_HAelAJ', fisIslendi: '1eCPrXtqhJO4SkAJM_S3s3g6JoPEw7gmB' };
   const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -268,10 +268,69 @@
     const days = Math.ceil((x.d - new Date()) / 864e5);
     return `<div class="fcard noimg"><div class="fb"><b>${esc(x['Kart'])}</b><small>${esc(x.d.toLocaleDateString('tr-TR'))} · ${days < 0 ? 'gecikti' : days === 0 ? 'bugün' : days + ' gün kaldı'}</small></div><div class="fv">${esc(amount)}</div></div>`;
   };
+  // ---------- Fiş ve ekstre yükleme ----------
+  // Dosyalar Drive'da "TAMGA Fişler/Gelen" klasörüne yüklenir; saatlik zamanlanmış görev okuyup Harcamalar'a işler
+  // ve sonucu "Fiş kayıtları" sayfasına yazar. İşlenen dosyalar burada "İşlendi" klasörüne taşınır.
+  async function loadFis() {
+    const t = await getToken();
+    const q = encodeURIComponent(`'${IDS.fisGelen}' in parents and trashed=false`);
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,createdTime,mimeType)&orderBy=createdTime desc&pageSize=100`, { headers: { Authorization: 'Bearer ' + t } });
+    const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || 'Drive hatası ' + r.status);
+    const [k] = await read(IDS.fin, ["'Fiş kayıtları'!A1:I1000"]).catch(() => [[]]);
+    const log = objs(k).list.filter(x => x['Dosya ID']);
+    const done = new Set(log.map(x => x['Dosya ID']));
+    const moved = [];
+    for (const f of j.files || []) if (done.has(f.id)) {
+      const m = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?addParents=${IDS.fisIslendi}&removeParents=${IDS.fisGelen}&fields=id`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: '{}' });
+      if (m.ok) moved.push(f.id);
+    }
+    return { pending: (j.files || []).filter(f => !done.has(f.id)), log: log.reverse() };
+  }
+  async function uploadFis(files) {
+    const t = await getToken(); let n = 0;
+    for (const file of files) {
+      if (file.size > 20 * 1024 * 1024) { toast(file.name + ': 20 MB sınırını aşıyor'); continue; }
+      const d = new Date(), stamp = ymd(d).replace(/-/g, '') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+      const body = new FormData();
+      body.append('metadata', new Blob([JSON.stringify({ name: `${stamp} ${file.name || 'fis.jpg'}`, parents: [IDS.fisGelen] })], { type: 'application/json' }));
+      body.append('file', file);
+      const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + t }, body });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.error && j.error.message) || 'Yükleme hatası ' + r.status); }
+      n++;
+    }
+    return n;
+  }
+  async function viewFisler() {
+    let D; try { D = await loadFis(); } catch (e) { return '<h1>DEFTERDAR</h1><h2>Fiş ve ekstre</h2>' + errCard(e); }
+    let F = null; try { F = await loadFin(); } catch (e) { }
+    const warn = F ? F.exp.filter(x => /^(Fiş|Ekstre)$/.test(x['Kaynak']) && /⚠/.test(x['Not'] || '')).slice(0, 10) : [];
+    const ic = m => /pdf/.test(m) ? '📄' : '🧾';
+    const st = s => s === 'İşlendi' ? 'pos' : s === 'Mükerrer' ? 'mute' : 'neg';
+    return `<h1>DEFTERDAR</h1><h2>Fiş ve ekstre</h2>
+      <p class="small mute">Fiş fotoğrafı, banka ekstresi (PDF) ya da ekran görüntüsü yükle. Belgeler her saat okunur; harcamalar tabloya kendiliğinden işlenir.</p>
+      <div class="inline" style="margin:10px 0">
+        <label class="btn">📷 Fotoğraf çek<input type="file" accept="image/*,application/pdf" capture="environment" data-fis hidden></label>
+        <label class="btn ghost">Dosya seç<input type="file" accept="image/*,application/pdf" multiple data-fis hidden></label>
+        <button class="btn ghost" data-p="fis-refresh">Yenile</button></div>
+      <h3>İşlenmeyi bekleyen ${D.pending.length ? `(${D.pending.length})` : ''}</h3>
+      ${D.pending.length ? `<div class="list">${D.pending.map(f => `<div class="fcard noimg"><div class="fb"><b>${ic(f.mimeType)} ${esc(f.name)}</b><small>${esc(new Date(f.createdTime).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }))} · en geç bir saat içinde işlenir</small></div></div>`).join('')}</div>` : '<div class="empty">Bekleyen belge yok.</div>'}
+      ${warn.length ? `<h3>Kontrol etmen gereken satırlar</h3><div class="list">${warn.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].join(' · '))}</small><small class="neg">${esc(x['Not'])}</small></div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div><p class="note">Düzeltmeyi Harcamalar tablosunda yapıp nottaki ⚠ işaretini silmen yeterli.</p>` : ''}
+      <h3>Son işlenenler</h3>
+      ${D.log.length ? `<div class="list">${D.log.slice(0, 15).map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Dosya adı'])}</b><small>${esc([x['İşlenme'], x['Tür'], x['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="${st(x['Durum'])}">${esc(x['Durum'])}</b>${+x['Eklenen satır'] ? `<small>${x['Eklenen satır']} satır · ${money(x['Toplam (₩ karşılığı)'], 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz işlenen belge yok.</div>'}
+      <p class="note">Belgeler Drive’ındaki “TAMGA Fişler” klasöründe kalır. Kart ve hesap numaraları tabloya yazılmaz.</p>`;
+  }
+  document.addEventListener('change', async e => {
+    const inp = e.target.closest('input[data-fis]'); if (!inp || !inp.files.length) return;
+    const files = [...inp.files]; inp.value = '';
+    toast(files.length + ' belge yükleniyor…');
+    try { const n = await uploadFis(files); toast(n + ' belge yüklendi; en geç bir saat içinde işlenecek'); rerender(); }
+    catch (err) { toast('Yüklenemedi: ' + (err.message || err)); }
+  });
   async function viewFinans(section) {
     const heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
     const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
     const source = '<p class="note">Kaynak: Google Drive’daki Harcamalar tablosu.</p>';
+    if (section === 'fisler') return viewFisler();
     if (section === 'iade') {
       const info = await vatBlock();
       let F = null; try { F = await loadFin(); } catch (e) { }
@@ -828,6 +887,7 @@
     else if (a === 'form-exp') { STATE.form = 'exp'; rerender(); }
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
     else if (a === 'form-bud') { STATE.form = 'bud'; rerender(); }
+    else if (a === 'fis-refresh') { STATE.fin = null; rerender(); }
     else if (a === 'form-close') { STATE.form = null; rerender(); }
   });
   document.addEventListener('submit', async e => {

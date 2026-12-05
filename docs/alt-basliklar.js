@@ -33,6 +33,7 @@
       harcamalar: ['Harcamalar', 'finance'],
       hesaplar: ['Hesaplar ve borçlar', 'finance'],
       iade: ['Geri ödemeler', 'finance'],
+      fisler: ['Fiş ve ekstre', 'finance'],
       // Aşağıdakiler menüde ayrı görünmez; eski bağlantılar ve kayıtlar korunur
       // (varlıklar "Hesaplar ve borçlar"da, projeksiyon "Bu ay"da, grafikler "Harcamalar"da gösterilir).
 
