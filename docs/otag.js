@@ -113,7 +113,8 @@
     const rows = ROWS.map(([kind, items]) => { const html = `<nav class="k-grid k-${kind}" aria-label="TAMGA bölümleri">${items.map((x, i) => karo(x, n + i)).join('')}</nav>`; n += items.length; return html; }).join('');
     setTimeout(() => { const g = document.querySelector('[data-glance]'); if (g) fillGlance(g); startClocks(); }, 0);
     return `<section class="otag3" aria-label="OTAĞ ana ekranı">
-      <button type="button" class="k-boru" data-go="bilge/arama" aria-label="BÖRÜ AI’ye sor"><img src="img/otag/boru-banner.webp" alt="BÖRÜ AI. Dijital dünyanda yol göstericin." decoding="async" draggable="false"></button>
+      <button type="button" class="k-boru2" data-go="bilge/arama"><span class="k-boru-ico" aria-hidden="true"><img src="img/otag/borui.webp" alt="" decoding="async" draggable="false"></span>
+        <span class="k-boru-t"><b>BÖRÜ <em>AI</em></b><small>Dijital dünyanda yol göstericin.</small><span class="k-boru-sor">Bir şey sor</span></span></button>
       <div class="k-selam"><span>${greeting(seoulHour())}, <b>İbrahim</b></span>
         <span class="k-saat"><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span></div>
       ${rows}

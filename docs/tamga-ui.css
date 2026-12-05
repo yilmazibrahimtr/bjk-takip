@@ -368,3 +368,22 @@ body[data-view=kasa],body[data-view=belgeler]{--ikon:url(img/otag/kasa.webp)}bod
 body[data-view=notlar],body[data-view=kore]{--ikon:url(img/otag/notlar.webp)}body[data-view=bilge]{--ikon:url(img/otag/borui.webp)}
 body.personal main>h1::before{width:58px;height:46px}
 .kisi-bar{display:flex;gap:8px;margin:0 0 12px}.kisi-bar .chip{flex:1;justify-content:center;min-height:40px;font-weight:600}
+
+/* OTAĞ 3.1: kare görseller ve BÖRÜ kartı */
+.k-pic{aspect-ratio:1/1;width:calc(100% + 8px);margin:0 -4px 2px}
+.k-dort .k-pic{aspect-ratio:1/1;width:calc(100% + 6px);margin:0 -3px 2px}
+.k-pic img{object-fit:cover}
+.k-tile{background:linear-gradient(180deg,#171b21 0%,#12161b 60%,#0e1216 100%)}
+.k-boru2{width:100%;display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;margin:0 0 6px;cursor:pointer;text-align:left;color:var(--platin);
+  border-radius:24px;border:1px solid rgba(120,160,255,.35);
+  background:radial-gradient(120% 140% at 0% 50%,rgba(90,130,255,.22),transparent 60%),linear-gradient(160deg,#151b26,#0c1017);
+  box-shadow:0 0 0 1px rgba(0,0,0,.6),0 14px 30px -14px rgba(90,130,255,.6),inset 0 1px 0 rgba(255,255,255,.08),inset 0 -16px 26px -20px rgba(236,150,60,.6);
+  transition:transform .16s var(--ease)}
+.k-boru2:active{transform:scale(.985)}
+.k-boru-ico{flex:none;width:96px;height:96px;border-radius:20px;overflow:hidden}
+.k-boru-ico img{display:block;width:100%;height:100%;object-fit:cover}
+.k-boru-t{display:flex;flex-direction:column;min-width:0}
+.k-boru-t b{font:800 30px/1 Barlow,sans-serif;letter-spacing:.04em;background:linear-gradient(180deg,#ffffff,#b8c2cf);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.k-boru-t b em{font-style:normal;background:linear-gradient(180deg,#ffe3a3,#e0a64a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.k-boru-t small{margin-top:5px;font-size:13px;color:var(--platin2);font-style:italic}
+.k-boru-sor{align-self:flex-start;margin-top:10px;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:#cfe0ff;background:rgba(90,130,255,.16);border:1px solid rgba(120,160,255,.4)}
