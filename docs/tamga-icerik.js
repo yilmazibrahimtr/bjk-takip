@@ -212,6 +212,32 @@
        ${preview && item.body ? `<p>${esc(item.body.slice(0, 260))}</p>` : ''}${button(item.route, 'Bölümü aç')}</div>`).join('')}</div>`;
   }
 
+  async function withFeed(items) {
+    const ext = root.BJKP?.feed ? await root.BJKP.feed(45).catch(() => []) : [];
+    return items.concat(ext);
+  }
+
+  // VAKANÜVİS · Bugün: bugünün ve önümüzdeki 7 günün özeti
+  async function todayView(items) {
+    const now = today(), week = new Date(Date.parse(now + 'T00:00:00') + 7 * 864e5);
+    const end = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' }).format(week);
+    const tomorrow = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' }).format(new Date(Date.parse(now + 'T00:00:00') + 864e5));
+    const dated = items.filter(i => i.due);
+    const sortT = rows => rows.sort((a, b) => (a.due + (a.time || '')).localeCompare(b.due + (b.time || '')));
+    const todayRows = sortT(dated.filter(i => i.due === now)), tomorrowRows = sortT(dated.filter(i => i.due === tomorrow));
+    const late = dated.filter(i => i.due < now && i.kind !== 'tatil' && i.kind !== 'randevu').sort((a, b) => b.due.localeCompare(a.due)).slice(0, 8);
+    const weekRows = sortT(dated.filter(i => i.due > tomorrow && i.due <= end));
+    const tasks = root.BJKP?.lifeTasks ? root.BJKP.lifeTasks() : [];
+    const row = i => `<div class="card content-today"><span class="small mute">${esc(i.time || (i.kind === 'tatil' ? 'tatil' : 'gün boyu'))}</span><b>${esc(i.title)}</b><span class="small mute">${esc(i.source || '')}</span>${i.route ? button(i.route, 'Aç') : ''}</div>`;
+    const day = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+    return `<p class="content-day">${esc(day)}</p>
+      <h3>Bugün</h3>${todayRows.length ? todayRows.map(row).join('') : empty('Bugün için kayıt yok.')}
+      ${late.length ? `<h3>Gecikenler</h3>${late.map(row).join('')}` : ''}
+      <h3>Yarın</h3>${tomorrowRows.length ? tomorrowRows.map(row).join('') : empty('Yarın için kayıt yok.')}
+      <h3>Bu hafta</h3>${weekRows.length ? weekRows.map(row).join('') : empty('Önümüzdeki günlerde kayıt yok.')}
+      ${tasks.length ? `<h3>Açık görevler</h3><div class="list">${tasks.slice(0, 8).map(t => `<div class="card">${esc(t.title)}</div>`).join('')}</div>${button('ajanda/gorevler', 'Görevlere git')}` : ''}`;
+  }
+
   function alerts(items) {
     const now = today();
     const overdue = items.filter(row => row.due && row.due < now).sort((a, b) => b.due.localeCompare(a.due));
@@ -311,9 +337,10 @@
       kind === 'carMaintenance' ? `<div class="inline">${button('arac/bakim-drive', 'Drive bakım kayıtları')}</div>` :
       ctx.key === 'bilge/dokumantasyon' && root.BJKP?.raporlar ? await root.BJKP.raporlar() + '<h3>Mesleki belgeler</h3>' : '';
     if (!spec?.public && !archive.unlocked()) {
-      if (kind === 'alerts' || kind === 'timeline') {
+      if (kind === 'alerts' || kind === 'timeline' || kind === 'today') {
         const views = await relatedItems(await archive.list());
-        return head + (kind === 'alerts' ? alerts(views) : resultList(chronology(views))) + await unlockCard();
+        if (kind === 'today') return head + await todayView(await withFeed(views)) + '<p class="small mute">Şifreli kayıtlarındaki tarihleri de görmek için arşivi aç.</p>' + await unlockCard();
+        return head + (kind === 'alerts' ? alerts(await withFeed(views)) : resultList(chronology(views))) + await unlockCard();
       }
       return head + additional + await unlockCard();
     }
@@ -330,7 +357,8 @@
       if (ctx.module === 'kasa' && id === 'belgeler') content += expiries(records);
       if (kind === 'cooperation') content += cooperation(records, ctx.key);
       if (kind === 'directory') content += directory(records, ctx.key);
-      if (kind === 'alerts') content += alerts(await relatedItems(records));
+      if (kind === 'alerts') content += alerts(await withFeed(await relatedItems(records)));
+      if (kind === 'today') return head + `<div class="inline content-lock">${lockButton()}</div>` + await todayView(await withFeed(await relatedItems(records)));
       if (kind === 'timeline') content += resultList(chronology(await relatedItems(records)), 'date');
       if (ctx.module === 'saglik' && ['tahliller', 'olcumler'].includes(id)) content += measurementHistory(records, ctx.key);
       if (kind === 'career') content += '<div class="inline"><button type="button" class="btn ghost" data-content-action="cv">Özgeçmişi hazırla</button></div><textarea rows="12" aria-label="Düzenlenebilir özgeçmiş" data-content-output hidden></textarea><button type="button" class="btn ghost" data-content-action="export-text" data-name="TAMGA-Ozgecmis.txt" hidden>Metin dosyasını kaydet</button>';

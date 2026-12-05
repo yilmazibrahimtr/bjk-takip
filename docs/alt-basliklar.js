@@ -64,6 +64,7 @@
       belgeler: ['Sağlık belgeleri', 'local', document('Belge başlığı')],
     } },
     ajanda: { title: 'VAKANÜVİS', sections: {
+      bugun: ['Bugün', 'today', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true })])],
       takvim: ['Takvim ve randevular', 'calendar'],
       gorevler: ['Görevler', 'life', 'gorevler'],
       uyarilar: ['Uyarı merkezi', 'alerts', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true }), field('time', 'Saat', 'time'), pick('status', 'Durum', ['Açık', 'Tamamlandı']), note()])],

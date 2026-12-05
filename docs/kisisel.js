@@ -268,6 +268,27 @@
     const days = Math.ceil((x.d - new Date()) / 864e5);
     return `<div class="fcard noimg"><div class="fb"><b>${esc(x['Kart'])}</b><small>${esc(x.d.toLocaleDateString('tr-TR'))} · ${days < 0 ? 'gecikti' : days === 0 ? 'bugün' : days + ' gün kaldı'}</small></div><div class="fv">${esc(amount)}</div></div>`;
   };
+  // ---------- VAKANÜVİS · Bugün ve uyarı akışı ----------
+  // Google E-Tablolar'daki takvim, kart ödemeleri ve araç bakımlarından tarihli öğeler (Uyarı merkezi ve Bugün için).
+  let HOL = null;
+  async function holidays() {
+    if (HOL) return HOL;
+    try { const r = await fetch('data/tatiller.json', { cache: 'no-cache' }); HOL = await r.json(); } catch (e) { HOL = { TR: [], KR: [] }; }
+    return HOL;
+  }
+  async function feed(days = 30) {
+    const out = [], t0 = today0(), lim = new Date(+t0 + days * 864e5), inR = d => d && d >= t0 && d <= lim;
+    const jobs = [
+      loadCal().then(C => C.ev.filter(e => inR(e.d) && e.status !== 'İptal').forEach(e => out.push({ title: e.title, due: ymd(e.d), time: e.start, source: 'VAKANÜVİS · Randevu' + (e.place ? ' · ' + e.place : ''), route: 'ajanda/takvim', kind: 'randevu' }))),
+      loadFin().then(F => F.dues.filter(x => x.d >= new Date(+t0 - 7 * 864e5) && x.d <= lim).forEach(x => out.push({ title: x['Kart'] + ' ödemesi', due: ymd(x.d), source: 'DEFTERDAR · ' + (x['Tutar'] ? fmt(x['Tutar']) + ' ' + (x['Para birimi'] || '') : 'kart ödemesi'), route: 'finans/odemeler', kind: 'odeme' }))),
+      loadCar().then(C => C.exp.filter(x => inR(x.next)).forEach(x => out.push({ title: (x['Tür'] || x['Gider türü'] || 'Araç') + ' · sonraki tarih', due: ymd(x.next), source: 'Garaj', route: 'arac/giderler', kind: 'arac' }))),
+      holidays().then(H => [['TR', 'Türkiye'], ['KR', 'Kore']].forEach(([k, n]) => (H[k] || []).forEach(([d, name]) => { const dd = new Date(d + 'T00:00:00'); if (inR(dd)) out.push({ title: name, due: d, source: 'Resmî tatil · ' + n, route: 'ajanda/bugun', kind: 'tatil' }); }))),
+    ];
+    await Promise.all(jobs.map(j => j.catch(() => { })));
+    return out;
+  }
+  function lifeTasks() { try { const v = JSON.parse(localStorage.getItem('tamga:life:v1') || '{}'); return (v.gorevler || []).filter(x => !x.done && !x.starter); } catch (e) { return []; } }
+
   // ---------- BİLGE · Raporlar ----------
   // Talep (bilgiler + transkript + sunum fotoğrafları/PDF) Drive'da "TAMGA Raporlar/Gelen" altına klasör olarak yüklenir;
   // saatlik zamanlanmış görev Word raporu hazırlayıp "Hazır" klasörüne koyar ve "TAMGA Rapor kayıtları"na yazar.
@@ -1021,5 +1042,5 @@
     ].filter(row => row.title);
   }
 
-  window.BJKP = { raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  window.BJKP = { feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();
