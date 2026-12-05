@@ -165,6 +165,20 @@ function sectionNav(view, personal) {
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[key]}</svg><span>${label}</span>
     </button>`).join('');
 }
+// Komuta merkezi: künyenin altına durum şeridi, panellere sıra numarası (giriş animasyonu için)
+const HUD_MOD = ['ajanda', 'gundem', 'spor', 'ocak', 'saglik', 'seyahat', 'arac', 'finans', 'kasa', 'notlar', 'bilge'];
+const HUD_ALIAS = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
+function hud(el) {
+  if (!document.body.classList.contains('komuta')) return;
+  [...el.children].forEach((c, i) => c.style.setProperty('--n', Math.min(i, 12)));
+  const h = el.querySelector(':scope > h1') || el.querySelector('.life-head');
+  if (!h || (h.nextElementSibling && h.nextElementSibling.classList.contains('hud-bar'))) return;
+  const no = HUD_MOD.indexOf(HUD_ALIAS[state.view] || state.view) + 1;
+  const sec = document.querySelector('#content-tools [aria-current="page"]');
+  const A = window.TAMGA && window.TAMGA.localArchive, acik = A && A.unlocked && A.unlocked();
+  const saat = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }).format(new Date());
+  h.insertAdjacentHTML('afterend', `<div class="hud-bar" aria-hidden="true"><span>Modül <b>${String(no || 0).padStart(2, '0')}</b></span>${sec ? `<span>Kesim <b>${esc(sec.textContent.trim())}</b></span>` : ''}<span class="hud-ok"><i></i>Çevrimiçi</span><span class="${acik ? '' : 'hud-kilitli'}">Arşiv <b>${acik ? 'açık' : 'kilitli'}</b></span><span>Seul <b>${saat}</b></span></div>`);
+}
 function centerTab(strip, from) {
   const on = strip && strip.querySelector('[aria-current="page"]');
   if (!on) return;
@@ -190,6 +204,7 @@ function shell() {
   centerTab(subnav, prevLeft); centerTab(tools, 0);
   document.querySelector('nav.nav').style.display = personal ? 'none' : '';
   document.body.classList.toggle('personal', personal);
+  document.body.classList.toggle('komuta', personal && !['otag', 'ayarlar'].includes(state.view));
 }
 let renderId = 0;
 let lastSig = '', lastView = '', lastIdx = -1;
@@ -214,6 +229,7 @@ async function render() {
     if (id === renderId) el.innerHTML = errBox(e);
   }
   if (id === renderId) {
+    hud(el);
     const sig = [state.view, state.section || '', state.arg || '', state.s].join('/');
     if (sig !== lastSig) {
       const tabs = [...document.querySelectorAll('#content-tools [data-go], #nav [data-tab]')];
