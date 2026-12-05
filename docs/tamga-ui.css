@@ -481,3 +481,20 @@ body.personal .life-head h1{color:#f3e3bd}
 .sefer-ust b{font:700 20px/1.1 "Barlow Condensed",sans-serif;color:var(--platin)}.sefer-ust small{display:block;margin-top:4px;color:var(--gumus);font-size:12.5px}
 .sefer-sayac{flex:none;text-align:center;padding:6px 10px;border-radius:14px;background:rgba(79,168,224,.14);border:1px solid rgba(79,168,224,.35)}
 .sefer-sayac b{display:block;font:800 22px/1 "Barlow Condensed",sans-serif;color:#cfe8ff}.sefer-sayac small{font-size:11px;color:var(--platin2)}
+/* SAĞLIK: grafik, ilaç programı, doktor özeti */
+svg.trend{display:block;width:100%;height:auto;margin:8px 0 4px;background:rgba(0,0,0,.18);border-radius:12px}
+.trend .tc-a{fill:none;stroke:#57c39c;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}.trend .tc-a-d{fill:#57c39c}
+.trend .tc-b{fill:none;stroke:#7fa6e0;stroke-width:2.4;stroke-linejoin:round}.trend .tc-b-d{fill:#7fa6e0}
+.trend .tc-band{fill:rgba(201,173,114,.14)}.trend .tc-t{fill:#8b949e;font:10px Barlow,sans-serif}
+.ilac-list{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.card.ilac{display:grid;grid-template-columns:58px 1fr 34px;align-items:center;gap:10px;text-align:left;width:100%;cursor:pointer;color:var(--platin);padding:12px}
+.ilac-saat{font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--altin2)}.ilac-ad b{display:block}.ilac-ad small{color:var(--gumus);font-size:12.5px}
+.ilac-tik{width:30px;height:30px;border-radius:50%;border:2px solid #3a424c;display:grid;place-items:center;font-weight:800;color:#0c1a14}
+.ilac.alindi{opacity:.75}.ilac.alindi .ilac-tik{background:var(--zumrut2);border-color:var(--zumrut2)}.ilac.alindi .ilac-ad b{text-decoration:line-through}
+.ozet-metin{width:100%;box-sizing:border-box;background:var(--obsidyen);color:var(--platin);border:1px solid #2c333c;border-radius:12px;padding:12px;font:14px/1.5 Barlow,sans-serif;margin-bottom:10px}
+.olcum-hazir{margin:0 0 10px}
+.feed-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:8px}
+@media(min-width:620px){.feed-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.feed-grid h4{margin:0 0 8px;font-size:13px;color:var(--gumus);font-weight:600}
+.feed-link{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 2px;border-top:1px solid #222830;color:var(--platin);text-decoration:none;font-size:14.5px}
+.feed-link:first-of-type{border-top:0}.feed-link i{font-style:normal;color:var(--altin2)}

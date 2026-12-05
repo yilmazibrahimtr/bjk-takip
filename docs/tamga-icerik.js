@@ -118,7 +118,7 @@
 
   // SEYİR · Seyahat planları: geri sayım, süre, vize uyarısı, bütçe
   function tripPlans(records, key) {
-    const day = v => { const p = dates().parse(v); return p && p.day ? new Date(p.day + 'T00:00:00') : null; };
+    const day = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? new Date(v + 'T00:00:00') : null;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const rows = records.filter(r => r.scope === key).map(r => ({ r, v: r.values, a: day(r.values.date), b: day(r.values.end) || day(r.values.date) }))
       .filter(x => x.a).sort((x, y) => x.a - y.a);
@@ -138,6 +138,21 @@
     };
     return `${up.length ? `<div class="sefer-list">${up.map(card).join('')}</div>` : '<div class="card"><b>Planlanmış yolculuk yok</b><p class="small mute">Aşağıdan yeni bir plan ekle.</p></div>'}
       ${past.length ? `<details class="ulke"><summary><span class="ulke-ad">Geçmiş planlar</span><span class="ulke-net">${past.length}</span><small>SEYİR arşivine ziyaret olarak da ekleyebilirsin</small><i aria-hidden="true"></i></summary><div class="ulke-ic">${past.map(card).join('')}</div></details>` : ''}`;
+  }
+
+  // AHVAL · konu akışları: seçilmiş kaynaklar, hazır haber aramaları ve kaydedilen haberler
+  const gn = (q, tr) => `https://news.google.com/search?q=${encodeURIComponent(q)}&hl=${tr ? 'tr&gl=TR&ceid=TR:tr' : 'en-US&gl=US&ceid=US:en'}`;
+  const FEEDS = {
+    guvenlik: { kaynak: [['Yonhap · Kuzey Kore', 'https://en.yna.co.kr/nk/index'], ['38 North', 'https://www.38north.org/'], ['NK News', 'https://www.nknews.org/'], ['Kore Ulusal Polis Ajansı', 'https://www.police.go.kr/eng/'], ['Kore Savunma Bakanlığı', 'https://www.mnd.go.kr/'], ['The Korea Herald', 'https://www.koreaherald.com/']],
+      ara: [['North Korea · son haberler', gn('North Korea when:2d')], ['Kuzey Kore · Türkçe', gn('Kuzey Kore when:3d', true)], ['Seoul police · güvenlik', gn('Seoul police security when:3d')], ['Korea cyber attack', gn('South Korea cyber attack when:7d')], ['Embassy Seoul security', gn('embassy Seoul protest OR security when:7d')]] },
+    iliskiler: { kaynak: [['T.C. Seul Büyükelçiliği', 'https://seul.be.mfa.gov.tr/'], ['Kore Cumhuriyeti Ankara Büyükelçiliği', 'https://overseas.mofa.go.kr/tr-tr/index.do'], ['Yonhap · Türkiye aramaları', 'https://en.yna.co.kr/search/index?query=Turkiye'], ['Anadolu Ajansı', 'https://www.aa.com.tr/tr'], ['Korea.net', 'https://www.korea.kr/']],
+      ara: [['Türkiye Güney Kore', gn('Türkiye Güney Kore when:7d', true)], ['Turkiye South Korea', gn('Turkiye South Korea when:7d')], ['Savunma sanayii iş birliği', gn('Türkiye Kore savunma sanayii', true)], ['Hyundai Rotem / KAI Türkiye', gn('Turkey Korea defense industry when:30d')], ['Kore Türkiye ticaret', gn('Korea Türkiye trade when:30d')]] },
+  };
+  function feedView(which) {
+    const F = FEEDS[which]; if (!F) return '';
+    const row = ([t, u]) => `<a class="feed-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span>${esc(t)}</span><i aria-hidden="true">↗</i></a>`;
+    return `<div class="feed-grid"><section class="card"><h4>Hazır aramalar</h4>${F.ara.map(row).join('')}</section><section class="card"><h4>Kaynaklar</h4>${F.kaynak.map(row).join('')}</section></div>
+      <p class="small mute">Önemli bulduğun haberi aşağıya kaydet; BÖRÜ ve VAKANÜVİS kronolojisi bu kayıtları da kullanır.</p>`;
   }
 
   // SAĞLIK · Ben / Zeynep: kayıtlar kişiye göre ayrılır (eski kayıtlar "Ben" sayılır)
@@ -394,10 +409,60 @@
     if (!sets.length) return '';
     return `<h3>Tarihsel görünüm</h3><div class="list content-list">${sets.map(group => {
       group.sort((a, b) => b.date.localeCompare(a.date));
-      return `<details class="card content-record"><summary>${esc([group[0].title, group[0].unit].filter(Boolean).join(' · '))}</summary>
+      return `<details class="card content-record" open><summary>${esc([group[0].title, group[0].unit].filter(Boolean).join(' · '))} <span class="small mute">son: ${esc(group[0].value)}</span></summary>${trendChart(group)}
         <div class="tbl"><table><thead><tr><th>Tarih</th><th>Değer</th></tr></thead><tbody>
           ${group.map(row => `<tr><td>${esc(formatDate(row.date))}</td><td>${esc(row.value)}</td></tr>`).join('')}</tbody></table></div></details>`;
     }).join('')}</div>`;
+  }
+
+  // Ölçüm ve tahlil grafiği: tarih sırasıyla çizgi; "130/85" gibi değerler iki çizgi; rapordaki aralık gölge bant
+  function trendChart(group) {
+    const pts = group.slice().sort((a, b) => a.date.localeCompare(b.date)).map(r => {
+      const nums = String(r.value).replace(',', '.').match(/-?\d+(?:\.\d+)?/g) || [];
+      return { d: Date.parse(String(r.date).length === 10 ? r.date + 'T00:00:00' : r.date), a: +nums[0], b: String(r.value).includes('/') && nums[1] != null ? +nums[1] : null, range: r.range };
+    }).filter(p => Number.isFinite(p.a) && Number.isFinite(p.d));
+    if (pts.length < 2) return '';
+    const W = 320, H = 120, P = 14, vals = pts.flatMap(p => p.b != null ? [p.a, p.b] : [p.a]);
+    const rg = String(pts[pts.length - 1].range || '').replace(/,/g, '.').match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/);
+    if (rg) vals.push(+rg[1], +rg[2]);
+    let lo = Math.min(...vals), hi = Math.max(...vals); if (hi === lo) { hi += 1; lo -= 1; } const pad = (hi - lo) * .12; lo -= pad; hi += pad;
+    const d0 = pts[0].d, d1 = pts[pts.length - 1].d || d0 + 1;
+    const X = d => P + (d1 === d0 ? 0 : (d - d0) / (d1 - d0)) * (W - 2 * P), Y = v => H - P - (v - lo) / (hi - lo) * (H - 2 * P);
+    const line = key => pts.filter(p => p[key] != null).map((p, i) => `${i ? 'L' : 'M'}${X(p.d).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join(' ');
+    const dots = key => pts.filter(p => p[key] != null).map(p => `<circle cx="${X(p.d).toFixed(1)}" cy="${Y(p[key]).toFixed(1)}" r="3"/>`).join('');
+    const band = rg ? `<rect x="${P}" y="${Y(+rg[2]).toFixed(1)}" width="${W - 2 * P}" height="${Math.max(1, Y(+rg[1]) - Y(+rg[2])).toFixed(1)}" class="tc-band"/>` : '';
+    const two = pts.some(p => p.b != null);
+    return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Değişim grafiği">${band}
+      <path d="${line('a')}" class="tc-a"/><g class="tc-a-d">${dots('a')}</g>${two ? `<path d="${line('b')}" class="tc-b"/><g class="tc-b-d">${dots('b')}</g>` : ''}
+      <text x="${P}" y="11" class="tc-t">${esc(String(Math.round(hi)))}</text><text x="${P}" y="${H - 3}" class="tc-t">${esc(String(Math.round(lo)))}</text></svg>
+      ${rg ? '<p class="small mute">Gölgeli alan rapordaki referans aralığı.</p>' : ''}`;
+  }
+
+  // SAĞLIK · İlaç programı: bugün alınacaklar (işaretler yalnız bu cihazda, gün gün)
+  function medSchedule(records) {
+    const k = kisiSec(), today = new Date().toISOString().slice(0, 10), KEY = 'tamga:ilac:' + k + ':' + today;
+    let taken = []; try { taken = JSON.parse(root.localStorage.getItem(KEY) || '[]'); } catch (e) { }
+    const meds = records.filter(r => r.scope === 'saglik/ilaclar' && kisiOf(r) === k).sort((a, b) => String(a.values.time || '99').localeCompare(String(b.values.time || '99')));
+    if (!meds.length) return `<div class="card"><b>${k === 'Ben' ? 'Kayıtlı ilacın' : 'Zeynep için kayıtlı ilaç'} yok</b><p class="small mute">İlaçlar bölümünden ekle; saati yazılanlar burada sırayla görünür.</p><button type="button" class="btn ghost" data-go="saglik/ilaclar">İlaçlara git</button></div>`;
+    const n = meds.filter(m => taken.includes(m.id)).length;
+    return `<div class="card"><div class="bebek-bar"><span style="width:${n / meds.length * 100}%"></span></div><div class="crow tot"><span>Bugün</span><b>${n} / ${meds.length} alındı</b></div></div>
+      <div class="ilac-list">${meds.map(m => { const on = taken.includes(m.id); return `<button type="button" class="card ilac${on ? ' alindi' : ''}" data-content-action="ilac" data-key="${KEY}" data-id="${esc(m.id)}" aria-pressed="${on}">
+        <span class="ilac-saat">${esc(m.values.time || '—')}</span><span class="ilac-ad"><b>${esc(m.values.title)}</b>${m.values.instructions ? `<small>${esc(m.values.instructions)}</small>` : ''}</span><span class="ilac-tik" aria-hidden="true">${on ? '✓' : ''}</span></button>`; }).join('')}</div>
+      <p class="note">Bu liste reçetedeki kullanım notunu gösterir; doz ya da saat değişikliğini doktorunla konuş.</p>`;
+  }
+
+  // SAĞLIK · Doktor özeti: seçili kişi için ilaçlar, son ölçümler ve tahliller; kopyalanabilir metin
+  function doctorSummary(records) {
+    const k = kisiSec(), mine = sc => records.filter(r => r.scope === sc && kisiOf(r) === k).map(r => r.values);
+    const last = sc => { const m = new Map(); mine(sc).filter(v => v.date).sort((a, b) => b.date.localeCompare(a.date)).forEach(v => { const key = (v.title + '|' + (v.unit || '')).toLowerCase(); if (!m.has(key)) m.set(key, v); }); return [...m.values()]; };
+    const meds = mine('saglik/ilaclar'), olc = last('saglik/olcumler'), tah = last('saglik/tahliller');
+    const L = [`Hasta: ${k === 'Ben' ? 'İbrahim Yılmaz' : 'Zeynep Yılmaz'}`, `Tarih: ${new Date().toLocaleDateString('tr-TR')}`, ''];
+    L.push('Kullandığı ilaçlar:', ...(meds.length ? meds.map(v => `- ${v.title}${v.instructions ? ' (' + v.instructions + ')' : ''}${v.time ? ', ' + v.time : ''}`) : ['- Kayıt yok']), '');
+    L.push('Son ölçümler:', ...(olc.length ? olc.map(v => `- ${v.title}: ${v.value}${v.unit ? ' ' + v.unit : ''} (${formatDate(v.date)})`) : ['- Kayıt yok']), '');
+    L.push('Son tahliller:', ...(tah.length ? tah.map(v => `- ${v.title}: ${v.value}${v.unit ? ' ' + v.unit : ''}${v.range ? ' [ref: ' + v.range + ']' : ''} (${formatDate(v.date)})`) : ['- Kayıt yok']), '', 'Doktora sorularım:', '- ');
+    return `<p class="small mute">${k} için kayıtlardan hazırlandı. Muayeneden önce soruları ekle, kopyala ya da metin dosyası olarak kaydet. Metin telefondan yalnız sen paylaşırsan çıkar.</p>
+      <div class="card"><textarea rows="16" class="ozet-metin" aria-label="Doktor özeti">${esc(L.join('\n'))}</textarea>
+      <div class="inline"><button type="button" class="btn" data-content-action="kopyala">Kopyala</button><button type="button" class="btn ghost" data-content-action="export-text" data-name="TAMGA-Doktor-ozeti-${k}.txt">Metin dosyası</button></div></div>`;
   }
 
   function career(records) {
@@ -491,7 +556,7 @@
 
     let records = await archive.list(!spec?.public);
     let content = spec?.public ? '' : `<div class="inline content-lock">${lockButton()}</div>`;
-    if (ctx.module === 'saglik' && spec?.fields?.some(f => f.key === 'kisi')) { const k = kisiSec(); records = records.filter(r => r.scope !== ctx.key || kisiOf(r) === k); content = kisiBar() + content; }
+    if (ctx.module === 'saglik' && (spec?.fields?.some(f => f.key === 'kisi') || ['medSchedule', 'doctorSummary'].includes(kind))) { const k = kisiSec(); records = records.filter(r => r.scope !== ctx.key || kisiOf(r) === k); content = kisiBar() + content; }
     if (kind === 'search') content += `<form class="card content-form" data-content-action="search">
         <p class="small mute">Cihazındaki kayıtlar ve bu oturumda açılmış bölümler içinde ara.</p>
         <div class="field"><label for="content-query">Aranacak sözcükler</label><input id="content-query" name="query" required maxlength="180"></div>
@@ -503,6 +568,10 @@
       if (ctx.module === 'kasa' && id === 'belgeler') content += expiries(records);
       if (ctx.key === 'ocak/hazirlik') content += babyPrep(records, ctx.key);
       if (kind === 'tripPlan') content += tripPlans(records, ctx.key);
+      if (kind === 'feed') content += feedView(spec.feed);
+      if (kind === 'medSchedule') { content += medSchedule(records); return head + additional + content; }
+      if (kind === 'doctorSummary') { content += doctorSummary(records); return head + additional + content; }
+      if (ctx.key === 'saglik/olcumler') content += `<div class="chips olcum-hazir">${[['Tansiyon', 'mmHg', 'ör. 128/82'], ['Nabız', 'atım/dk'], ['Kilo', 'kg'], ['Kan şekeri', 'mg/dL'], ['Ateş', '°C']].map(([t, u]) => `<button type="button" class="chip" data-content-action="oneri-doldur" data-key="${ctx.key}" data-title="${t}" data-unit="${u}">+ ${t}</button>`).join('')}</div>`;
       if (kind === 'pregnancy') content += pregnancy(records) + (root.BJKP?.ocakPay ? root.BJKP.ocakPay(records.filter(r => r.scope === ctx.key)) : '');
       if (kind === 'cooperation') content += cooperation(records, ctx.key);
       if (kind === 'directory') content += directory(records, ctx.key);
@@ -654,9 +723,20 @@
     const { contentAction: action, key, id } = target.dataset;
     const feedback = target.closest('.content-record, .content-backup')?.querySelector('[role="status"]');
     try {
+      if (action === 'ilac') {
+        let L = []; try { L = JSON.parse(root.localStorage.getItem(key) || '[]'); } catch (e) { }
+        L = L.includes(id) ? L.filter(x => x !== id) : L.concat(id);
+        try { root.localStorage.setItem(key, JSON.stringify(L)); } catch (e) { }
+        await root.bjkRender(); return;
+      }
+      if (action === 'kopyala') {
+        const t = document.querySelector('.ozet-metin'); if (!t) return;
+        try { await navigator.clipboard.writeText(t.value); target.textContent = 'Kopyalandı'; } catch (e) { t.select(); }
+        return;
+      }
       if (action === 'oneri-doldur') {
         const form = document.querySelector(`form[data-content-action="save"][data-key="${key}"]`);
-        if (form) { const t = form.elements.namedItem('title'), c = form.elements.namedItem('cat'); if (t) t.value = target.dataset.title; if (c) c.value = id; form.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (t) t.focus(); }
+        if (form) { const t = form.elements.namedItem('title'), c = form.elements.namedItem('cat'), u = form.elements.namedItem('unit'); if (t) t.value = target.dataset.title; if (c && id) c.value = id; if (u && target.dataset.unit) u.value = target.dataset.unit; form.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (t) t.focus(); }
         return;
       }
       if (action === 'kisi') { try { root.localStorage.setItem(KISI_KEY, id); } catch (e) { } edits = null; await root.bjkRender(); return; }
@@ -670,7 +750,7 @@
         if (archive.unlocked()) showOutput(output, contents ? `ÖZGEÇMİŞ\n[Ad ve soyad]\n\n${contents}` : 'Özgeçmiş için önce görev veya eğitim ekle.');
       } else if (action === 'export-text') {
         if (!archive.unlocked()) return;
-        const value = target.previousElementSibling?.value;
+        const value = target.previousElementSibling?.value || target.closest('.card')?.querySelector('textarea')?.value;
         if (value) await download(new Blob([value], { type: 'text/plain;charset=utf-8' }), target.dataset.name);
       } else if (action === 'backup') {
         const file = await archive.exportBackup();

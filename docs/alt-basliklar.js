@@ -24,6 +24,8 @@
       piyasa: ['Kurlar ve altın', 'market'],
       arsiv: ['Haber arşivi', 'newsArchive', local([name('Haber başlığı'), date(), field('url', 'Haber bağlantısı', 'url', { required: true }), note('Kısa not')], { public: true })],
       'bulten-arsivi': ['Seoul Gündem arşivi', 'bulletinArchive'],
+      guvenlik: ['Kore güvenlik gündemi', 'feed', local([name('Başlık'), date(), url('Haber bağlantısı'), pick('tag', 'Konu', ['Kuzey Kore', 'Savunma', 'Asayiş / polis', 'Terör ve aşırıcılık', 'Siber', 'Diplomatik temsilcilikler', 'Diğer']), note('Kısa değerlendirme')], { public: true, feed: 'guvenlik' })],
+      iliskiler: ['Türkiye–Kore ilişkileri', 'feed', local([name('Başlık'), date(), url('Haber bağlantısı'), pick('tag', 'Alan', ['Siyasi', 'Savunma sanayii', 'Ekonomi ve ticaret', 'Emniyet iş birliği', 'Kültür ve eğitim', 'Diğer']), note('Kısa değerlendirme')], { public: true, feed: 'iliskiler' })],
       xtakibi: ['X Takibi', 'xFollow'],
       acikkaynak: ['Açık kaynak özeti', 'local', local([
         name('Başlık'), date(), url('Paylaşım bağlantısı'), field('tags', 'Hashtag ve konular'), note('Kısa özet'),
@@ -63,6 +65,8 @@
         pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('İlaç adı'), field('instructions', 'Reçetedeki kullanım notu'), due('Hatırlatma tarihi'), field('time', 'Hatırlatma saati', 'time'), note(),
       ], { help: 'Hatırlatmalar VAKANÜVİS içindeki Uyarı Merkezi’nde gösterilir.' })],
       olcumler: ['Ölçümler', 'local', local([pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Ölçüm adı'), date(), field('value', 'Değer'), field('unit', 'Birim'), note()])],
+      program: ['İlaç programı', 'medSchedule'],
+      ozet: ['Doktor özeti', 'doctorSummary'],
       belgeler: ['Sağlık belgeleri', 'local', { fields: [pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Belge başlığı'), date(), field('category', 'Kategori'), note('Açıklama veya aranabilir metin')], files: true }],
     } },
     ajanda: { title: 'VAKANÜVİS', sections: {
