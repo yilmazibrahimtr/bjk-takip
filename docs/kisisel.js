@@ -3,7 +3,7 @@
    Bu dosyada kişisel veri yoktur; veriler yalnızca telefonda, oturum sırasında belleğe alınır. */
 (function () {
   'use strict';
-  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0', vat: '1JISw7JmyJPSOuh6cSnmybBDJSDMw5utgwtXn0R2NNDY', fisGelen: '1ErtYhXHsaYraDDF8y9Lx1Jmlu_HAelAJ', fisIslendi: '1eCPrXtqhJO4SkAJM_S3s3g6JoPEw7gmB', rapGelen: '1CFxEj0yzvulfx8Q6l1LypiGxg1khfiec', rapHazir: '1BEvihTzWAvP9gTaBusyEFuubrIzBu0fp', rapIslenen: '1EVi5p6uI1OPvaCRuBV1zwMMheFNc7CL3', rapLog: '1q0wNlmQE0FIMT8VkKY4j-L1nxPXVsFYHmxz59UzfbPE' };
+  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0', vat: '1JISw7JmyJPSOuh6cSnmybBDJSDMw5utgwtXn0R2NNDY', fisGelen: '1ErtYhXHsaYraDDF8y9Lx1Jmlu_HAelAJ', fisIslendi: '1eCPrXtqhJO4SkAJM_S3s3g6JoPEw7gmB', rapGelen: '1CFxEj0yzvulfx8Q6l1LypiGxg1khfiec', rapHazir: '1BEvihTzWAvP9gTaBusyEFuubrIzBu0fp', rapIslenen: '1EVi5p6uI1OPvaCRuBV1zwMMheFNc7CL3', rapLog: '1q0wNlmQE0FIMT8VkKY4j-L1nxPXVsFYHmxz59UzfbPE', oneri: '1SqWJ_vWX84Dxo0Jkaqt2R8Rcz2vWkoCNaN1wp1kLZ_k', oneriEk: '1fViATrC5LqDhN-uQBhMG3HyvGAcVpxtx' };
   const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -319,6 +319,51 @@
     const sel = e.target.closest('select[data-ocak-cards]'); if (!sel || sel.dataset.loaded) return; sel.dataset.loaded = '1';
     try { const F = await loadFin(); const cur = sel.value; sel.innerHTML = activeCards(F).map(c => `<option ${c['Kart / hesap'] === cur ? 'selected' : ''}>${esc(c['Kart / hesap'])}</option>`).join(''); } catch (err) { }
   });
+
+  // ---------- BİLGE · Öneriler (uygulamayı geliştirme istekleri) ----------
+  // "TAMGA Öneriler" tablosuna yazılır; haftalık zamanlanmış görev Claude ile işler ve durumunu günceller.
+  const BOLUMLER = ['Genel / arayüz', 'OTAĞ', 'SPOR', 'AHVAL', 'DEFTERDAR', 'Garaj', 'Sağlık', 'VAKANÜVİS', 'Kasa', 'OCAK', 'SEYİR', 'Notlar', 'BİLGE'];
+  async function addOneri(o) {
+    const [r] = await read(IDS.oneri, ['Öneriler!A1:J1000']); const O = objs(r);
+    const row = firstEmpty(O.list, 'ID');
+    const id = 'Ö' + Date.now().toString(36).toUpperCase();
+    await write(IDS.oneri, cellsFor('Öneriler', O.h, row, { 'ID': id, 'Tarih': nowTr(), 'Bölüm': o.bolum, 'Başlık': o.baslik, 'Açıklama': o.aciklama, 'Öncelik': o.oncelik || 2, 'Durum': 'Yeni', 'Ek': o.ek || '' }));
+    return id;
+  }
+  async function viewOneriler() {
+    let L = []; try { const [r] = await read(IDS.oneri, ['Öneriler!A1:J1000']); L = objs(r).list.filter(x => x['ID']).reverse(); } catch (e) { return errCard(e); }
+    const tone = s => s === 'Yapıldı' ? 'pos' : s === 'Görüşülecek' ? 'neg' : 'mute';
+    const counts = ['Yeni', 'İnceleniyor', 'Görüşülecek', 'Yapıldı', 'Yapılmayacak'].map(s => [s, L.filter(x => x['Durum'] === s).length]).filter(([, n]) => n);
+    return `<form class="card pform" data-form="oneri"><h3>Yeni öneri</h3>
+      <p class="small mute">Uygulamada eklenmesini ya da değişmesini istediğin her şeyi yaz. Öneriler her pazar akşamı Claude’a aktarılır; yapılabilenler uygulanır, soru olursa burada “Görüşülecek” olarak döner.</p>
+      ${field('Bölüm', `<select name="bolum">${BOLUMLER.map(b => `<option>${esc(b)}</option>`).join('')}</select>`)}
+      ${field('Başlık', '<input name="baslik" required maxlength="120" placeholder="ör. Harcamalar listesinde arama olsun">')}
+      ${field('Açıklama', '<textarea name="aciklama" rows="4" maxlength="4000" placeholder="Ne istiyorsun, nerede, nasıl görünmeli?"></textarea>')}
+      ${field('Öncelik', '<select name="oncelik"><option value="1">1 · Hemen</option><option value="2" selected>2 · Normal</option><option value="3">3 · Sonra</option></select>')}
+      <label class="btn ghost">📷 Ekran görüntüsü ekle<input type="file" name="ek" accept="image/*,application/pdf" hidden></label>
+      <div class="inline" style="margin-top:8px"><button class="btn" type="submit">Kaydet</button></div></form>
+      ${counts.length ? `<div class="chips">${counts.map(([s, n]) => `<span class="chip">${esc(s)} · ${n}</span>`).join('')}</div>` : ''}
+      ${L.length ? `<div class="list">${L.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Başlık'])}</b><small>${esc([x['Tarih'], x['Bölüm'], 'öncelik ' + (x['Öncelik'] || 2)].filter(Boolean).join(' · '))}</small>${x['Açıklama'] ? `<small>${esc(String(x['Açıklama']).slice(0, 200))}</small>` : ''}${x['Claude notu'] ? `<small class="${tone(x['Durum'])}">Claude: ${esc(x['Claude notu'])}</small>` : ''}</div><div class="fv"><b class="${tone(x['Durum'])}">${esc(x['Durum'] || 'Yeni')}</b>${x['Sürüm'] ? `<small>${esc(x['Sürüm'])}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz öneri yok.</div>'}
+      <p class="note">Öneriler Drive’ındaki “TAMGA Öneriler” tablosunda tutulur.</p>`;
+  }
+  async function saveOneri(f) {
+    const baslik = f.baslik.value.trim(); if (!baslik) throw new Error('Başlık gerekli');
+    let ek = '';
+    const file = f.ek.files[0];
+    if (file) { const id = await driveUpload({ name: 'öneri ' + ymd(new Date()) + ' ' + (file.name || 'ek'), parents: [IDS.oneriEk] }, file); ek = 'https://drive.google.com/file/d/' + id + '/view'; }
+    await addOneri({ bolum: f.bolum.value, baslik, aciklama: f.aciklama.value.trim(), oncelik: +f.oncelik.value, ek });
+    toast('Öneri kaydedildi');
+  }
+  // ---------- BİLGE · Claude'a soru (kullanıcı onayıyla) ----------
+  async function askClaude(soru, baglam) {
+    const [r] = await read(IDS.oneri, ['Sorular!A1:H1000']); const Q = objs(r);
+    const row = firstEmpty(Q.list, 'ID'), id = 'S' + Date.now().toString(36).toUpperCase();
+    await write(IDS.oneri, cellsFor('Sorular', Q.h, row, { 'ID': id, 'Tarih': nowTr(), 'Soru': soru, 'Gönderilen bağlam': String(baglam || '').slice(0, 40000), 'Durum': 'Bekliyor' }));
+    return id;
+  }
+  async function claudeAnswers() {
+    const [r] = await read(IDS.oneri, ['Sorular!A1:H1000']); return objs(r).list.filter(x => x['ID']).reverse();
+  }
 
   // ---------- BİLGE · Raporlar ----------
   // Talep (bilgiler + transkript + sunum fotoğrafları/PDF) Drive'da "TAMGA Raporlar/Gelen" altına klasör olarak yüklenir;
@@ -1035,6 +1080,7 @@
       else if (f.dataset.form === 'bud') await saveBud(f);
       else if (f.dataset.form === 'rap') await saveRap(f);
       else if (f.dataset.form === 'ocakpay') await saveOcakPay(f);
+      else if (f.dataset.form === 'oneri') await saveOneri(f);
       else if (f.dataset.form === 'fuel') await saveFuel(f);
       else if (f.dataset.form === 'cexp') await saveCexp(f);
       else if (f.dataset.form === 'doc') await saveDoc(f);
@@ -1087,5 +1133,5 @@
     ].filter(row => row.title);
   }
 
-  window.BJKP = { ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  window.BJKP = { oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();

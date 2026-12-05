@@ -115,7 +115,8 @@
       kore: ['Kore yaşam rehberi', 'life', 'kore'],
     } },
     bilge: { title: 'BİLGE', sections: {
-      arama: ['Kayıtlarım hakkında sor', 'search'],
+      arama: ['BİLGE’ye sor', 'assistant', local([name('Hatırlanacak bilgi'), note('Ayrıntı')], { help: 'BİLGE’nin hafızası: “hatırla: …” diye yazdıkların burada tutulur.' })],
+      oneriler: ['Öneriler', 'suggestions'],
       kariyer: ['Meslek hayatım', 'career', local([name('Görev, eğitim veya başarı'), pick('kind', 'Tür', ['Görev', 'Eğitim', 'Sertifika', 'Başarı']), field('institution', 'Kurum'), field('place', 'Görev yeri'), date('Başlangıç'), field('end', 'Bitiş', 'date'), note('Açıklama')])],
       dokumantasyon: ['Raporlar ve belgeler', 'local', { ...document('Belge başlığı'), capture: true, help: 'Mesleki belgelerin; aranabilir metin eklersen “Kayıtlarım hakkında sor” ve “Özet ve taslak” bunları kullanır.' }],
       isbirligi: ['İş birliği dosyaları', 'cooperation', local([

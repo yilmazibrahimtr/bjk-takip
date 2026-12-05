@@ -44,3 +44,9 @@
 .kur span{font-size:.8rem;opacity:.7}
 .kur b{font-size:1.15rem;font-variant-numeric:tabular-nums}
 .kur small{font-size:.8rem}
+.ai-chat{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.ai-msg{padding:10px 12px;border-radius:14px;max-width:92%;line-height:1.45}
+.ai-user{align-self:flex-end;background:#b8975a;color:#111}
+.ai-bot{align-self:flex-start;background:rgba(128,128,128,.14)}
+.ai-bot details{margin-top:6px}
+.ai-bot .btn{margin-top:8px}

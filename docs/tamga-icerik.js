@@ -126,6 +126,65 @@
       <p class="note">90 gün kala sarı, 30 gün kala kırmızı görünür; tüm tarihler Uyarı merkezine de düşer.</p>`;
   }
 
+  // BİLGE · Asistan: cihaz içi Gemini Nano + kayıtlardan bağlam; zor sorularda onayla Claude'a
+  const AI = { status: null, wait: new Map(), log: [], last: null };
+  root.bjkAiStatus = st => { AI.status = st; const el = root.document.querySelector('[data-ai-status]'); if (el) el.innerHTML = aiStatusText(); };
+  root.bjkAiResult = (id, text, err) => { const w = AI.wait.get(id); if (!w) return; AI.wait.delete(id); err ? w.reject(new Error(err)) : w.resolve(text); };
+  const hasAi = () => !!(root.Android && root.Android.aiPrompt);
+  function aiStatusText() {
+    if (!hasAi()) return 'Cihaz içi BİLGE yalnız TAMGA Android uygulamasında çalışır; burada kayıt araması yapılır.';
+    return { hazir: '● Cihaz içi BİLGE hazır · veriler telefondan çıkmaz', indirilebilir: 'Gemini Nano modeli indirilmeli. <button type="button" class="btn ghost" data-ai-download>İndir</button>', iniyor: 'Model iniyor…', yok: 'Bu cihazda Gemini Nano kullanılamıyor; kayıt araması ve Claude seçeneği çalışır.' }[AI.status] || 'Kontrol ediliyor…';
+  }
+  function aiAsk(prompt) {
+    return new Promise((resolve, reject) => { const id = 'q' + Date.now() + Math.random().toString(36).slice(2, 6); AI.wait.set(id, { resolve, reject }); try { root.Android.aiPrompt(id, prompt); } catch (e) { AI.wait.delete(id); reject(e); } setTimeout(() => { if (AI.wait.has(id)) { AI.wait.delete(id); reject(new Error('BİLGE zamanında yanıt veremedi')); } }, 90000); });
+  }
+  function rank(items, query) {
+    const terms = normalize(query).split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 2).map(t => t.slice(0, Math.max(4, t.length - 2)));
+    return items.map(item => { const text = normalize([item.title, item.source, item.date, item.due, item.body].join(' ')); return { item, score: terms.reduce((n, t) => n + (text.includes(t) ? 1 : 0), 0) }; })
+      .filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 12).map(x => x.item);
+  }
+  const line = i => `- ${i.title}${i.date ? ' (' + i.date + ')' : ''}${i.due ? ' [tarih: ' + i.due + (i.time ? ' ' + i.time : '') + ']' : ''}${i.source ? ' · ' + i.source : ''}${i.body ? ': ' + String(i.body).slice(0, 220) : ''}`;
+  async function assistantAnswer(question, records) {
+    const memory = records.filter(r => r.scope === 'bilge/arama').map(r => `- ${r.values.title}${r.values.note ? ': ' + r.values.note : ''}`).slice(0, 25);
+    const items = await withFeed(await relatedItems(records));
+    const hits = rank(items, question);
+    const context = [`Bugün: ${today()}`, memory.length ? 'Hafıza:\n' + memory.join('\n') : '', hits.length ? 'İlgili kayıtlar:\n' + hits.map(line).join('\n') : 'İlgili kayıt bulunamadı.'].filter(Boolean).join('\n\n').slice(0, 6000);
+    AI.last = { question, context, hits };
+    if (!hasAi() || AI.status !== 'hazir') return { text: hits.length ? 'Kayıtlarında bulduklarım aşağıda.' : 'Kayıtlarında bununla ilgili bir şey bulamadım.', hits, hard: true };
+    const prompt = `Sen BİLGE'sin: İbrahim Yılmaz'ın kişisel asistanı. Yalnız aşağıdaki hafıza ve kayıtlara dayanarak kısa, net, Türkçe cevap ver. Kayıtlarda olmayan bir şeyi uydurma; bilmiyorsan "kayıtlarımda yok" de. Soru hesap, uzun metin, çeviri, araştırma ya da genel bilgi gerektiriyorsa cevabın son satırına yalnızca [CLAUDE] yaz.\n\n${context}\n\nSoru: ${question}\nCevap:`;
+    const out = String(await aiAsk(prompt)).trim();
+    return { text: out.replace(/\[CLAUDE\]\s*$/i, '').trim() || 'Bu soruyu cihazda cevaplayamadım.', hits, hard: /\[CLAUDE\]\s*$/i.test(out) };
+  }
+  function chatHtml() {
+    return AI.log.map((m, i) => m.role === 'user' ? `<div class="ai-msg ai-user">${esc(m.text)}</div>` :
+      `<div class="ai-msg ai-bot"><div>${esc(m.text).replace(/\n/g, '<br>')}</div>${m.hits && m.hits.length ? `<details><summary>Dayandığı kayıtlar (${m.hits.length})</summary>${resultList(m.hits)}</details>` : ''}
+       ${m.note ? `<p class="small ${m.cls || 'mute'}">${esc(m.note)}</p>` : ''}${m.claude ? `<button type="button" class="btn ghost" data-ai-claude="${i}">${m.hard ? 'Bunu Claude’a sor' : 'Claude’a da sor'}</button>` : ''}</div>`).join('');
+  }
+  async function assistantView(records) {
+    if (hasAi() && !AI.status) { try { root.Android.aiStatus(); } catch (e) { AI.status = 'yok'; } }
+    let answers = '';
+    try {
+      const list = root.BJKP?.claudeAnswers ? (await root.BJKP.claudeAnswers()).slice(0, 8) : [];
+      if (list.length) answers = `<h3>Claude’a sorduklarım</h3><div class="list">${list.map(q => `<details class="card"><summary><b>${esc(q['Soru'])}</b> <small class="${q['Durum'] === 'Cevaplandı' ? 'pos' : 'mute'}">${esc(q['Durum'] === 'Cevaplandı' ? 'cevaplandı' : 'en geç bir saat içinde')}</small></summary>${q['Cevap'] ? `<p>${esc(q['Cevap']).replace(/\n/g, '<br>')}</p>` : ''}</details>`).join('')}</div>`;
+    } catch (e) { }
+    return `<p class="small mute" data-ai-status>${aiStatusText()}</p>
+      <div class="ai-chat" data-ai-chat>${chatHtml() || '<p class="small mute">Örnek: “Pasaportum ne zaman doluyor?”, “Bu ay yakıta ne harcadım?”, “KNPA’da kimlerle görüştüm?”. “hatırla: …” diye yazarsan hafızasına ekler, “öneri: …” diye yazarsan uygulama için öneri kaydeder.</p>'}</div>
+      <form class="card content-form" data-content-action="ask"><div class="field"><label for="ai-q">BİLGE’ye sor</label><textarea id="ai-q" name="q" rows="2" required maxlength="2000"></textarea></div><button type="submit" class="btn">Sor</button><p class="small mute" role="status"></p></form>
+      ${answers}`;
+  }
+  root.document?.addEventListener('click', async e => {
+    if (e.target.closest('[data-ai-download]')) { AI.status = 'iniyor'; root.bjkAiStatus('iniyor'); try { root.Android.aiDownload(); } catch (err) { } return; }
+    const b = e.target.closest('[data-ai-claude]'); if (!b) return;
+    const m = AI.log[+b.dataset.aiClaude], q = AI.log[+b.dataset.aiClaude - 1];
+    if (!m || !q || !m.context) return;
+    const ok = root.confirm(`Claude’a gönderilecek:\n\nSoru: ${q.text}\n\nBağlam (${m.context.length} karakter, kayıtlarından seçilen parçalar):\n${m.context.slice(0, 600)}${m.context.length > 600 ? '…' : ''}\n\nGönderilsin mi?`);
+    if (!ok) return;
+    b.disabled = true; b.textContent = 'Gönderiliyor…';
+    try { await root.BJKP.askClaude(q.text, m.context); m.claude = false; m.note = 'Claude’a gönderildi; cevap en geç bir saat içinde aşağıda görünür.'; m.cls = 'pos'; }
+    catch (err) { m.note = 'Gönderilemedi: ' + (err.message || err); m.cls = 'neg'; }
+    const box = root.document.querySelector('[data-ai-chat]'); if (box) box.innerHTML = chatHtml();
+  });
+
   // OCAK · Gebelik sayacı ve genel kontrol takvimi (genel bilgi; doktorun planı esastır)
   const PLAN = [[6, 9, 'İlk ultrason; gebelik ve kalp atımı doğrulaması'], [10, 14, 'NIPT (isteğe bağlı) ve 11–14. hafta ense kalınlığı / ikili tarama'], [15, 20, 'İkinci trimester tarama testleri'],
     [18, 22, 'Ayrıntılı (anomali) ultrasonu'], [24, 28, 'Şeker yükleme testi (gestasyonel diyabet taraması)'], [27, 36, 'Boğmaca (Tdap) aşısı — doktoruna sor'], [28, 32, 'Kan sayımı ve büyüme takibi'],
@@ -350,6 +409,7 @@
     if (kind === 'life') return root.TAMGA.life(spec || module);
     if (kind === 'drive') return root.BJKP.kasa();
     if (kind === 'vault') return head + vaultCard(false);
+    if (kind === 'suggestions') return head + (root.BJKP?.oneriler ? await root.BJKP.oneriler() : empty('Öneriler yüklenemedi.'));
     if (kind === 'vaultBackup') return head + backupCard() + vaultCard(true) +
       `<div class="card" style="margin-top:12px"><h3>SEYİR arşivi</h3><p class="small mute">Seyahat ziyaretleri, harita ve fotoğrafların yedeği ayrı dosyaya alınır.</p>${button('seyahat/yedek', 'SEYİR yedeğini al veya geri yükle')}</div>`;
     if (kind === 'seyir') return root.TAMGA.seyir.view(id);
@@ -377,6 +437,7 @@
         <div class="field"><label for="content-query">Aranacak sözcükler</label><input id="content-query" name="query" required maxlength="180"></div>
         <button type="submit" class="btn">Ara</button>${status}<div data-content-results></div></form>`;
     else if (kind === 'draft') content += draft();
+    else if (kind === 'assistant') content += await assistantView(records);
     else {
       if (kind === 'portfolio') content += portfolio(records, ctx.key);
       if (ctx.module === 'kasa' && id === 'belgeler') content += expiries(records);
@@ -473,6 +534,30 @@
           const items = await relatedItems(await archive.list(true));
           if (!archive.unlocked()) break;
           form.querySelector('[data-content-results]').innerHTML = resultList(search(items, data.get('query')), 'date', true);
+          break;
+        }
+        case 'ask': {
+          const q = String(data.get('q')).trim(); if (!q) break;
+          const box = root.document.querySelector('[data-ai-chat]');
+          const paint = () => { if (box) box.innerHTML = chatHtml(); };
+          if (!AI.log.length && box) box.innerHTML = '';
+          AI.log.push({ role: 'user', text: q }); paint(); form.reset();
+          const records = await archive.list(true);
+          let m;
+          if (/^hatırla\s*:/i.test(q)) {
+            if (!archive.unlocked()) throw Error('Hafızaya eklemek için önce şifreli arşivi aç.');
+            await archive.save({ scope: 'bilge/arama', values: { title: q.replace(/^hatırla\s*:\s*/i, '').slice(0, 180), note: '', date: today() } }, null, { encrypted: true });
+            m = { role: 'bot', text: 'Hafızama ekledim.' };
+          } else if (/^öneri\s*:/i.test(q)) {
+            await root.BJKP.addOneri({ bolum: 'Genel / arayüz', baslik: q.replace(/^öneri\s*:\s*/i, '').slice(0, 120), aciklama: q.replace(/^öneri\s*:\s*/i, ''), oncelik: 2 });
+            m = { role: 'bot', text: 'Öneriyi kaydettim; pazar akşamı Claude’a aktarılacak.' };
+          } else {
+            feedback.textContent = 'BİLGE düşünüyor…';
+            try { const r = await assistantAnswer(q, records); m = { role: 'bot', text: r.text, hits: r.hits, context: AI.last.context, claude: true, hard: r.hard }; }
+            catch (err) { m = { role: 'bot', text: 'Cihaz içi BİLGE yanıt veremedi (' + (err.message || err) + ').', context: AI.last?.context || '', claude: true, hard: true }; }
+            feedback.textContent = '';
+          }
+          AI.log.push(m); paint();
           break;
         }
         case 'draft': {
