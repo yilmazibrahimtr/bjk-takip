@@ -33,6 +33,7 @@
     } },
     finans: { title: 'DEFTERDAR', sections: {
       odemeler: ['Bu ay', 'finance'],
+      onay: ['Onay ve hareketler', 'finance'],
       harcamalar: ['Harcamalar', 'finance'],
       hesaplar: ['Hesaplar ve borçlar', 'finance'],
       iade: ['Geri ödemeler', 'finance'],

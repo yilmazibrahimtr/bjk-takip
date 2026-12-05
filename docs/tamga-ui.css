@@ -556,3 +556,13 @@ body[data-view=kunye]{--ikon:url(img/otag/kunye.webp);--alt:'Öğrenim, meslek, 
 .ct-olay{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px;padding:9px 11px;border-radius:10px;background:linear-gradient(90deg,color-mix(in srgb,var(--r) 14%,transparent),transparent 70%);border-left:3px solid var(--r)}
 .ct-olay i{display:none}.ct-olay b{display:block;font-size:14.5px}.ct-olay small{color:var(--platin2);font-size:12px}
 @media (prefers-reduced-motion:reduce){.ct-bars i,.k-kunye{animation:none}}
+/* DEFTERDAR · Onay ve hareketler */
+.onay-bant{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;cursor:pointer;margin:0 0 12px;border-left:3px solid var(--altin)!important;color:var(--platin)}
+.onay-bant b{color:var(--altin2)}.onay-bant small{color:var(--platin2)}
+.onay-kart{margin-bottom:10px}.onay-ust{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}.onay-ust b{font-size:15px}.onay-ust small{color:var(--gumus);font-size:12px}
+.mutabakat .crow b.pos{color:var(--zumrut2)}.mutabakat .crow b.neg{color:var(--yakut)}
+.onay-ozet{margin-bottom:10px}.onay-ozet.uyar{border-left:3px solid var(--yakut)!important}
+.onay-satir{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px}.onay-satir>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.onay-satir small{font-size:12px;color:var(--platin2)}.onay-tutar{flex:none;font:700 18px/1.1 'Chakra Petch',sans-serif;color:var(--platin)}
+.onay-tur{align-self:flex-start;font:600 11px/1 'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--altin2);padding:4px 7px;border:1px solid rgba(232,169,72,.4);border-radius:3px}
+.onay-form{margin-top:10px}
