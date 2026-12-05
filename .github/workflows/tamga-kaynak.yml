@@ -1,0 +1,46 @@
+name: TAMGA kaynak verisi (EuroLeague turu)
+
+# Bir EuroLeague turunun bütün maçlarını ve puan durumunu resmî servisten indirip
+# tamga-development dalındaki kaynak/euroleague/ klasörüne kaydeder.
+# Tetikleme: kaynak/istek/euroleague.json dosyasına {"round": 15, "season": "E2026"} yazıp dala göndermek.
+on:
+  push:
+    branches: [tamga-development]
+    paths: ['kaynak/istek/euroleague.json']
+  workflow_dispatch:
+    inputs:
+      round:
+        description: 'Tur numarası (ör. 15)'
+        required: true
+      season:
+        description: 'Sezon kodu'
+        required: false
+        default: 'E2026'
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: tamga-development
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Turu indir
+        run: |
+          R="${{ inputs.round }}"; S="${{ inputs.season }}"
+          if [ -z "$R" ]; then R=$(node -p "require('./kaynak/istek/euroleague.json').round"); S=$(node -p "require('./kaynak/istek/euroleague.json').season||'E2026'"); fi
+          echo "ROUND=$R" >> $GITHUB_ENV; echo "SEASON=$S" >> $GITHUB_ENV
+          node scripts/euroleague-tur.mjs "$R" "$S"
+      - name: Dala kaydet
+        run: |
+          git config user.name "tamga-bot"
+          git config user.email "tamga-bot@users.noreply.github.com"
+          git add kaynak/euroleague
+          git diff --cached --quiet && exit 0
+          git commit -m "Kaynak: EuroLeague $SEASON tur $ROUND"
+          git push origin HEAD:tamga-development
