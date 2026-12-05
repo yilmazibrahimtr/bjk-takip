@@ -116,8 +116,8 @@
       kutuphane: ['Kütüphane ve araştırma', 'local', local([name('Eser veya araştırma başlığı'), pick('kind', 'Tür', ['Kitap', 'Makale', 'Film', 'Dizi', 'Araştırma']), field('author', 'Yazar veya yapımcı'), date(), pick('status', 'Durum', ['Listede', 'Devam ediyor', 'Tamamlandı']), number('rating', 'Puan / 10', { min: 0, max: 10 }), url('Kaynak'), note()])],
       kore: ['Kore yaşam rehberi', 'life', 'kore'],
     } },
-    bilge: { title: 'BİLGE', sections: {
-      arama: ['BİLGE’ye sor', 'assistant', local([name('Hatırlanacak bilgi'), note('Ayrıntı')], { help: 'BİLGE’nin hafızası: “hatırla: …” diye yazdıkların burada tutulur.' })],
+    bilge: { title: 'BÖRÜ', sections: {
+      arama: ['BÖRÜ’ye sor', 'assistant', local([name('Hatırlanacak bilgi'), note('Ayrıntı')], { help: 'BÖRÜ’nün hafızası: “hatırla: …” diye yazdıkların burada tutulur.' })],
       oneriler: ['Öneriler', 'suggestions'],
       kariyer: ['Meslek hayatım', 'career', local([name('Görev, eğitim veya başarı'), pick('kind', 'Tür', ['Görev', 'Eğitim', 'Sertifika', 'Başarı']), field('institution', 'Kurum'), field('place', 'Görev yeri'), date('Başlangıç'), field('end', 'Bitiş', 'date'), note('Açıklama')])],
       dokumantasyon: ['Raporlar ve belgeler', 'local', { ...document('Belge başlığı'), capture: true, help: 'Mesleki belgelerin; aranabilir metin eklersen “Kayıtlarım hakkında sor” ve “Özet ve taslak” bunları kullanır.' }],

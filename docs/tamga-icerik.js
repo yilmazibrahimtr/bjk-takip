@@ -126,17 +126,17 @@
       <p class="note">90 gün kala sarı, 30 gün kala kırmızı görünür; tüm tarihler Uyarı merkezine de düşer.</p>`;
   }
 
-  // BİLGE · Asistan: cihaz içi Gemini Nano + kayıtlardan bağlam; zor sorularda onayla Claude'a
+  // BÖRÜ · Asistan: cihaz içi Gemini Nano + kayıtlardan bağlam; zor sorularda onayla Claude'a
   const AI = { status: null, wait: new Map(), log: [], last: null };
   root.bjkAiStatus = st => { AI.status = st; const el = root.document.querySelector('[data-ai-status]'); if (el) el.innerHTML = aiStatusText(); };
   root.bjkAiResult = (id, text, err) => { const w = AI.wait.get(id); if (!w) return; AI.wait.delete(id); err ? w.reject(new Error(err)) : w.resolve(text); };
   const hasAi = () => !!(root.Android && root.Android.aiPrompt);
   function aiStatusText() {
-    if (!hasAi()) return 'Cihaz içi BİLGE yalnız TAMGA Android uygulamasında çalışır; burada kayıt araması yapılır.';
-    return { hazir: '● Cihaz içi BİLGE hazır · veriler telefondan çıkmaz', indirilebilir: 'Gemini Nano modeli indirilmeli. <button type="button" class="btn ghost" data-ai-download>İndir</button>', iniyor: 'Model iniyor…', yok: 'Bu cihazda Gemini Nano kullanılamıyor; kayıt araması ve Claude seçeneği çalışır.' }[AI.status] || 'Kontrol ediliyor…';
+    if (!hasAi()) return 'Cihaz içi BÖRÜ yalnız TAMGA Android uygulamasında çalışır; burada kayıt araması yapılır.';
+    return { hazir: '● Cihaz içi BÖRÜ hazır · veriler telefondan çıkmaz', indirilebilir: 'Gemini Nano modeli indirilmeli. <button type="button" class="btn ghost" data-ai-download>İndir</button>', iniyor: 'Model iniyor…', yok: 'Bu cihazda Gemini Nano kullanılamıyor; kayıt araması ve Claude seçeneği çalışır.' }[AI.status] || 'Kontrol ediliyor…';
   }
   function aiAsk(prompt) {
-    return new Promise((resolve, reject) => { const id = 'q' + Date.now() + Math.random().toString(36).slice(2, 6); AI.wait.set(id, { resolve, reject }); try { root.Android.aiPrompt(id, prompt); } catch (e) { AI.wait.delete(id); reject(e); } setTimeout(() => { if (AI.wait.has(id)) { AI.wait.delete(id); reject(new Error('BİLGE zamanında yanıt veremedi')); } }, 90000); });
+    return new Promise((resolve, reject) => { const id = 'q' + Date.now() + Math.random().toString(36).slice(2, 6); AI.wait.set(id, { resolve, reject }); try { root.Android.aiPrompt(id, prompt); } catch (e) { AI.wait.delete(id); reject(e); } setTimeout(() => { if (AI.wait.has(id)) { AI.wait.delete(id); reject(new Error('BÖRÜ zamanında yanıt veremedi')); } }, 90000); });
   }
   function rank(items, query) {
     const terms = normalize(query).split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 2).map(t => t.slice(0, Math.max(4, t.length - 2)));
@@ -151,7 +151,7 @@
     const context = [`Bugün: ${today()}`, memory.length ? 'Hafıza:\n' + memory.join('\n') : '', hits.length ? 'İlgili kayıtlar:\n' + hits.map(line).join('\n') : 'İlgili kayıt bulunamadı.'].filter(Boolean).join('\n\n').slice(0, 6000);
     AI.last = { question, context, hits };
     if (!hasAi() || AI.status !== 'hazir') return { text: hits.length ? 'Kayıtlarında bulduklarım aşağıda.' : 'Kayıtlarında bununla ilgili bir şey bulamadım.', hits, hard: true };
-    const prompt = `Sen BİLGE'sin: İbrahim Yılmaz'ın kişisel asistanı. Yalnız aşağıdaki hafıza ve kayıtlara dayanarak kısa, net, Türkçe cevap ver. Kayıtlarda olmayan bir şeyi uydurma; bilmiyorsan "kayıtlarımda yok" de. Soru hesap, uzun metin, çeviri, araştırma ya da genel bilgi gerektiriyorsa cevabın son satırına yalnızca [CLAUDE] yaz.\n\n${context}\n\nSoru: ${question}\nCevap:`;
+    const prompt = `Sen BÖRÜ'sün: İbrahim Yılmaz'ın kişisel asistanı. Yalnız aşağıdaki hafıza ve kayıtlara dayanarak kısa, net, Türkçe cevap ver. Kayıtlarda olmayan bir şeyi uydurma; bilmiyorsan "kayıtlarımda yok" de. Soru hesap, uzun metin, çeviri, araştırma ya da genel bilgi gerektiriyorsa cevabın son satırına yalnızca [CLAUDE] yaz.\n\n${context}\n\nSoru: ${question}\nCevap:`;
     const out = String(await aiAsk(prompt)).trim();
     return { text: out.replace(/\[CLAUDE\]\s*$/i, '').trim() || 'Bu soruyu cihazda cevaplayamadım.', hits, hard: /\[CLAUDE\]\s*$/i.test(out) };
   }
@@ -169,7 +169,7 @@
     } catch (e) { }
     return `<p class="small mute" data-ai-status>${aiStatusText()}</p>
       <div class="ai-chat" data-ai-chat>${chatHtml() || '<p class="small mute">Örnek: “Pasaportum ne zaman doluyor?”, “Bu ay yakıta ne harcadım?”, “KNPA’da kimlerle görüştüm?”. “hatırla: …” diye yazarsan hafızasına ekler, “öneri: …” diye yazarsan uygulama için öneri kaydeder.</p>'}</div>
-      <form class="card content-form" data-content-action="ask"><div class="field"><label for="ai-q">BİLGE’ye sor</label><textarea id="ai-q" name="q" rows="2" required maxlength="2000"></textarea></div><button type="submit" class="btn">Sor</button><p class="small mute" role="status"></p></form>
+      <form class="card content-form" data-content-action="ask"><div class="field"><label for="ai-q">BÖRÜ’ye sor</label><textarea id="ai-q" name="q" rows="2" required maxlength="2000"></textarea></div><button type="submit" class="btn">Sor</button><p class="small mute" role="status"></p></form>
       ${answers}`;
   }
   root.document?.addEventListener('click', async e => {
@@ -210,7 +210,7 @@
       <details class="card"><summary>Gebelik bilgisini düzenle</summary>${register(sub, records)}</details>`;
   }
 
-  // BİLGE · İş birliği dosyaları: durum özeti ve yaklaşan son tarihler
+  // BÖRÜ · İş birliği dosyaları: durum özeti ve yaklaşan son tarihler
   function cooperation(records, key) {
     const rows = records.filter(r => r.scope === key);
     if (!rows.length) return '';
@@ -221,7 +221,7 @@
     return `<div class="chips">${count.map(([s, n]) => `<span class="chip">${esc(s)} · ${n}</span>`).join('')}</div>
       ${due.length ? `<h3>Sıradaki adımlar</h3><div class="list">${due.map(r => `<div class="card content-expiry"><b>${esc(r.values.title)}</b><span class="small mute">${esc([r.values.partner, r.values.next].filter(Boolean).join(' · '))}</span><b class="${r.values.due < now ? 'neg' : 'pos'}">${esc(formatDate(r.values.due))}</b></div>`).join('')}</div>` : ''}`;
   }
-  // BİLGE · Kurum ve kişi rehberi: kurum grubuna göre özet
+  // BÖRÜ · Kurum ve kişi rehberi: kurum grubuna göre özet
   function directory(records, key) {
     const rows = records.filter(r => r.scope === key);
     if (!rows.length) return '';
@@ -556,9 +556,9 @@
             await root.BJKP.addOneri({ bolum: 'Genel / arayüz', baslik: q.replace(/^öneri\s*:\s*/i, '').slice(0, 120), aciklama: q.replace(/^öneri\s*:\s*/i, ''), oncelik: 2 });
             m = { role: 'bot', text: 'Öneriyi kaydettim; pazar akşamı Claude’a aktarılacak.' };
           } else {
-            feedback.textContent = 'BİLGE düşünüyor…';
+            feedback.textContent = 'BÖRÜ düşünüyor…';
             try { const r = await assistantAnswer(q, records); m = { role: 'bot', text: r.text, hits: r.hits, context: AI.last.context, claude: true, hard: r.hard }; }
-            catch (err) { m = { role: 'bot', text: 'Cihaz içi BİLGE yanıt veremedi (' + (err.message || err) + ').', context: AI.last?.context || '', claude: true, hard: true }; }
+            catch (err) { m = { role: 'bot', text: 'Cihaz içi BÖRÜ yanıt veremedi (' + (err.message || err) + ').', context: AI.last?.context || '', claude: true, hard: true }; }
             feedback.textContent = '';
           }
           AI.log.push(m); paint();

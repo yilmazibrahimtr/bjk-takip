@@ -1,24 +1,25 @@
-/* OTAĞ ana ekranı ve SPOR girişi: selamlama, iki saat, BİLGE sorusu, günün özeti ve üç boyutlu modül karoları. */
+/* OTAĞ ana ekranı ve SPOR girişi: BÖRÜ AI bandı, selamlama ve saatler, görselli modül karoları, günün özeti. */
 (function () {
   'use strict';
   const IKON = name => `img/ikon/${name}.png`;
   // [ad, rota, ikon, renk, kısa açıklama]
-  const GROUPS = [
-    ['Her gün', 'uc', [
-      ['VAKANÜVİS', 'ajanda', 'ajanda', '#5b8def', 'Takvim ve görevler'],
-      ['AHVAL', 'gundem', 'gundem', '#7fa6e0', 'Haber ve kurlar'],
-      ['SPOR', 'spor', 'spor', '#e0b24a', 'Futbol ve basketbol'],
+  // [ad, rota, görsel, kısa açıklama] — görseller img/otag (kullanıcının tasarımından)
+  const ROWS = [
+    ['uc', [
+      ['VAKANÜVİS', 'ajanda', 'ajanda', 'Takvim, görev ve kronoloji'],
+      ['AHVAL', 'gundem', 'gundem', 'Gündem, haber ve analiz'],
+      ['SPOR', 'spor', 'spor', 'Futbol, basketbol ve istatistik'],
     ]],
-    ['Hayat', 'iki', [
-      ['OCAK', 'ocak', 'ocak', '#e0866a', 'Ev, gebelik, bebek'],
-      ['SAĞLIK', 'saglik', 'saglik', '#9a7ae0', 'Randevu ve kayıtlar'],
-      ['SEYİR', 'seyahat', 'seyahat', '#4fa8e0', 'Seyahat arşivi'],
-      ['GARAJ', 'arac', 'arac', '#4f7fe0', 'Torres ve giderler'],
+    ['uc', [
+      ['OCAK', 'ocak', 'ocak', 'Aile, ev ve yaşam'],
+      ['SAĞLIK', 'saglik', 'saglik', 'Sağlık takibi ve iyi yaşam'],
+      ['SEYİR', 'seyahat', 'seyahat', 'Seyahat, görev ve keşif'],
     ]],
-    ['Kayıtlar', 'uc', [
-      ['DEFTERDAR', 'finans', 'finans', '#e0a83c', 'Bütçe ve harcama'],
-      ['KASA', 'kasa', 'kasa', '#e0b84a', 'Belge ve şifre'],
-      ['NOTLAR', 'notlar', 'notlar', '#c9c3b8', 'Not ve rehber'],
+    ['dort', [
+      ['GARAJ', 'arac', 'arac', 'Araçlarım ve sürüş verileri'],
+      ['DEFTERDAR', 'finans', 'finans', 'Bütçe, harcama ve finans'],
+      ['KASA', 'kasa', 'kasa', 'Belge, şifre ve yedek'],
+      ['NOTLAR', 'notlar', 'notlar', 'Not, fikir ve rehber'],
     ]],
   ];
   const SPORTS = [
@@ -35,6 +36,13 @@
       <span class="o-ico" aria-hidden="true">${img(icon, 128)}</span>
       <span class="o-txt"><b>${label}</b><small>${esc(sub)}</small></span>
     </button>`;
+  }
+  function karo([label, route, pic, sub], i) {
+    const bjk = route === 'spor';
+    return `<button type="button" class="k-tile${bjk ? ' k-bjk' : ''}" data-go="${route}" style="--i:${i}">
+      <span class="k-pic" aria-hidden="true"><img src="img/otag/${pic}.webp" alt="" decoding="async" draggable="false"></span>
+      ${bjk ? '<span class="k-arma" aria-hidden="true"><img src="img/0d7efc1766c9d8-96.png" alt="" decoding="async"></span>' : ''}
+      <b>${label}</b><small>${esc(sub)}</small></button>`;
   }
   function grid(items, kind, offset, label) {
     return `<nav class="o-grid o-${kind}" aria-label="${esc(label)}">${items.map((x, i) => tile(x, offset + i)).join('')}</nav>`;
@@ -101,25 +109,17 @@
 
   window.TAMGA = window.TAMGA || {};
   window.TAMGA.otag = function () {
-    const date = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Asia/Seoul', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
     let n = 0;
-    const groups = GROUPS.map(([title, kind, items]) => { const html = `<section class="o-group"><div class="o-h">${title}</div>${grid(items, kind, n, title)}</section>`; n += items.length; return html; }).join('');
+    const rows = ROWS.map(([kind, items]) => { const html = `<nav class="k-grid k-${kind}" aria-label="TAMGA bölümleri">${items.map((x, i) => karo(x, n + i)).join('')}</nav>`; n += items.length; return html; }).join('');
     setTimeout(() => { const g = document.querySelector('[data-glance]'); if (g) fillGlance(g); startClocks(); }, 0);
-    return `<section class="otag2" aria-label="OTAĞ ana ekranı">
-      <header class="o-hero">
-        <div class="o-hello"><span>${greeting(seoulHour())},</span><b>İbrahim</b><small>${esc(date)}</small></div>
-        <div class="o-clocks" aria-label="Saatler">
-          <div><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></div>
-          <div><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></div>
-        </div>
-      </header>
-      <button type="button" class="o-ask" data-go="bilge/arama"><span class="o-ask-ico" aria-hidden="true">${img('bilge', 96)}</span>
-        <span class="o-ask-t"><b>BİLGE’ye sor</b><small>Takvim, harcama, belge ya da not</small></span><span class="o-ask-go" aria-hidden="true"></span></button>
+    return `<section class="otag3" aria-label="OTAĞ ana ekranı">
+      <button type="button" class="k-boru" data-go="bilge/arama" aria-label="BÖRÜ AI’ye sor"><img src="img/otag/boru-banner.webp" alt="BÖRÜ AI. Dijital dünyanda yol göstericin." decoding="async" draggable="false"></button>
+      <div class="k-selam"><span>${greeting(seoulHour())}, <b>İbrahim</b></span>
+        <span class="k-saat"><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span></div>
+      ${rows}
       <div class="o-glance-wrap"><div class="o-h">Bugün ve yakında</div><div class="o-glance" data-glance>
         <span class="o-card iskelet"></span><span class="o-card iskelet"></span><span class="o-card iskelet"></span></div></div>
-      ${groups}
-      <p class="o-foot">Simgeler: Microsoft Fluent Emoji, MIT lisansı.</p>
     </section>`;
   };
-  window.TAMGA.spor = () => `<h1>SPOR</h1><div class="otag2 o-spor">${grid(SPORTS, 'iki', 0, 'Spor dalları')}</div>`;
+  window.TAMGA.spor = () => `<h1>SPOR</h1><div class="bjk-bant"><img src="img/0d7efc1766c9d8-96.png" alt="Beşiktaş JK arması" decoding="async"><div><b>BEŞİKTAŞ</b><small>Jimnastik Kulübü</small></div><span aria-hidden="true">1903’ten beri</span></div><div class="otag2 o-spor">${grid(SPORTS, 'iki', 0, 'Spor dalları')}</div>`;
 })();

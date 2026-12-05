@@ -314,3 +314,56 @@ details.ulke[open] .ulke-ic{animation:tamga-sayfa .22s var(--ease) both}
 .yol-place{display:flex;flex-direction:column;gap:10px}
 .yol-head{display:grid;grid-template-columns:1fr auto;align-items:center}.yol-head small{grid-column:1;color:var(--gumus);font-size:12px}
 .yol-del{grid-row:1/3;grid-column:2;width:32px;height:32px;border-radius:50%;border:1px solid #343c46;background:var(--grafit3);color:var(--platin2);font-size:18px;cursor:pointer}
+
+/* ================= OTAĞ 3: BÖRÜ AI bandı ve görselli karolar (kullanıcı tasarımı) ================= */
+body[data-view=otag]{background:#09121a}
+body[data-view=otag] main::before{background:radial-gradient(70% 40% at 50% 0%,rgba(80,140,220,.12),transparent 70%),radial-gradient(80% 50% at 50% 100%,rgba(201,150,80,.06),transparent 70%)}
+.otag3{color:var(--platin);font-family:Barlow,system-ui,sans-serif}
+.k-boru{display:block;width:calc(100% + 16px);margin:0 -8px 4px;padding:0;border:0;background:none;cursor:pointer;transition:transform .16s var(--ease)}
+.k-boru img{display:block;width:100%;height:auto;aspect-ratio:1199/258}
+.k-boru:active{transform:scale(.985)}
+.k-selam{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 4px 14px;font-size:14px;color:var(--platin2)}
+.k-selam b{color:var(--platin)}
+.k-saat{display:flex;align-items:baseline;gap:5px;font-variant-numeric:tabular-nums}
+.k-saat small{color:var(--gumus);font-size:11.5px}.k-saat b{font:700 15px/1 "Barlow Condensed",sans-serif;margin-right:6px}
+.k-grid{display:grid;gap:10px;margin-bottom:10px}
+.k-uc{grid-template-columns:repeat(3,minmax(0,1fr))}
+.k-dort{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.k-tile{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer;color:var(--platin);overflow:hidden;
+  padding:0 4px 10px;border-radius:20px;border:1px solid rgba(214,160,90,.38);
+  background:linear-gradient(180deg,#1b2128 0%,#12171c 58%,#0e1216 100%);
+  box-shadow:0 0 0 1px rgba(0,0,0,.6),0 10px 18px -10px rgba(236,150,60,.55),inset 0 -14px 22px -16px rgba(236,150,60,.55),inset 0 1px 0 rgba(255,255,255,.07);
+  transition:transform .16s var(--ease),box-shadow .2s var(--ease);
+  animation:tamga-karo .42s var(--ease) both;animation-delay:calc(var(--i,0) * 32ms)}
+.k-tile:active{transform:scale(.965);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 6px 22px -6px rgba(236,150,60,.8),inset 0 -14px 22px -14px rgba(236,150,60,.7)}
+.k-tile:focus-visible{outline:2px solid var(--altin2);outline-offset:2px}
+.k-pic{display:block;width:100%;aspect-ratio:335/222;margin-bottom:4px}
+.k-pic img{display:block;width:100%;height:100%;object-fit:contain;transition:transform .3s var(--ease)}
+.k-tile:active .k-pic img{transform:scale(1.04) translateY(-2px)}
+.k-tile b{font:800 clamp(14px,4.3vw,18px)/1.05 Barlow,sans-serif;letter-spacing:.02em;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.k-tile small{margin-top:4px;font-size:clamp(10px,2.9vw,12px);line-height:1.25;color:var(--platin2)}
+.k-dort .k-tile{border-radius:16px;padding:0 3px 9px}
+.k-dort .k-pic{aspect-ratio:255/232}
+.k-dort .k-tile b{font-size:clamp(11.5px,3.3vw,15px);letter-spacing:0}
+.k-dort .k-tile small{font-size:clamp(9px,2.5vw,11px)}
+/* SPOR karosu: Beşiktaş arması ve siyah-beyaz çubuklar */
+.k-bjk{background:repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 14px,transparent 14px 28px),linear-gradient(180deg,#1b2128 0%,#12171c 58%,#0e1216 100%)}
+.k-arma{position:absolute;top:7px;right:7px;width:26px;height:26px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+.k-arma img{width:21px;height:21px;object-fit:contain}
+.otag3 .o-glance-wrap{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.k-tile{animation:none}}
+/* SPOR sayfası: Beşiktaş bandı */
+.bjk-bant{position:relative;display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:12px 14px;border-radius:18px;overflow:hidden;color:#fff;border:1px solid #2a2f36;
+  background:repeating-linear-gradient(90deg,#f3f3f3 0 16px,#0b0b0b 16px 32px)}
+.bjk-bant::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,10,12,.92) 0%,rgba(8,10,12,.78) 55%,rgba(8,10,12,.35) 100%)}
+.bjk-bant>*{position:relative}
+.bjk-bant img{width:46px;height:46px;border-radius:50%;background:#fff;padding:4px;box-sizing:border-box}
+.bjk-bant b{display:block;font:800 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.12em}
+.bjk-bant small{display:block;margin-top:4px;font-size:12px;color:#d6d8db}
+.bjk-bant>span{margin-left:auto;font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;color:#fff;opacity:.9}
+/* bölüm başlıkları: OTAĞ görselleri */
+body[data-view=spor]{--ikon:url(img/otag/spor.webp)}body[data-view=gundem]{--ikon:url(img/otag/gundem.webp)}body[data-view=finans]{--ikon:url(img/otag/finans.webp)}
+body[data-view=arac]{--ikon:url(img/otag/arac.webp)}body[data-view=saglik]{--ikon:url(img/otag/saglik.webp)}body[data-view=ajanda],body[data-view=gorevler]{--ikon:url(img/otag/ajanda.webp)}
+body[data-view=kasa],body[data-view=belgeler]{--ikon:url(img/otag/kasa.webp)}body[data-view=ocak]{--ikon:url(img/otag/ocak.webp)}body[data-view=seyahat]{--ikon:url(img/otag/seyahat.webp)}
+body[data-view=notlar],body[data-view=kore]{--ikon:url(img/otag/notlar.webp)}body[data-view=bilge]{--ikon:url(img/otag/borui.webp)}
+body.personal main>h1::before{width:58px;height:46px}

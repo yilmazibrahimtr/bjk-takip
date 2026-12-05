@@ -320,9 +320,9 @@
     try { const F = await loadFin(); const cur = sel.value; sel.innerHTML = activeCards(F).map(c => `<option ${c['Kart / hesap'] === cur ? 'selected' : ''}>${esc(c['Kart / hesap'])}</option>`).join(''); } catch (err) { }
   });
 
-  // ---------- BİLGE · Öneriler (uygulamayı geliştirme istekleri) ----------
+  // ---------- BÖRÜ · Öneriler (uygulamayı geliştirme istekleri) ----------
   // "TAMGA Öneriler" tablosuna yazılır; haftalık zamanlanmış görev Claude ile işler ve durumunu günceller.
-  const BOLUMLER = ['Genel / arayüz', 'OTAĞ', 'SPOR', 'AHVAL', 'DEFTERDAR', 'GARAJ', 'SAĞLIK', 'VAKANÜVİS', 'KASA', 'OCAK', 'SEYİR', 'NOTLAR', 'BİLGE'];
+  const BOLUMLER = ['Genel / arayüz', 'OTAĞ', 'SPOR', 'AHVAL', 'DEFTERDAR', 'GARAJ', 'SAĞLIK', 'VAKANÜVİS', 'KASA', 'OCAK', 'SEYİR', 'NOTLAR', 'BÖRÜ'];
   async function addOneri(o) {
     const [r] = await read(IDS.oneri, ['Öneriler!A1:J1000']); const O = objs(r);
     const row = firstEmpty(O.list, 'ID');
@@ -354,7 +354,7 @@
     await addOneri({ bolum: f.bolum.value, baslik, aciklama: f.aciklama.value.trim(), oncelik: +f.oncelik.value, ek });
     toast('Öneri kaydedildi');
   }
-  // ---------- BİLGE · Claude'a soru (kullanıcı onayıyla) ----------
+  // ---------- BÖRÜ · Claude'a soru (kullanıcı onayıyla) ----------
   async function askClaude(soru, baglam) {
     const [r] = await read(IDS.oneri, ['Sorular!A1:H1000']); const Q = objs(r);
     const row = firstEmpty(Q.list, 'ID'), id = 'S' + Date.now().toString(36).toUpperCase();
@@ -365,7 +365,7 @@
     const [r] = await read(IDS.oneri, ['Sorular!A1:H1000']); return objs(r).list.filter(x => x['ID']).reverse();
   }
 
-  // ---------- BİLGE · Raporlar ----------
+  // ---------- BÖRÜ · Raporlar ----------
   // Talep (bilgiler + transkript + sunum fotoğrafları/PDF) Drive'da "TAMGA Raporlar/Gelen" altına klasör olarak yüklenir;
   // saatlik zamanlanmış görev Word raporu hazırlayıp "Hazır" klasörüne koyar ve "TAMGA Rapor kayıtları"na yazar.
   const RAP_TUR = ['Ziyaret raporu', 'Toplantı tutanağı', 'Güvenlik değerlendirmesi', 'Faaliyet raporu', 'Bilgi notu'];

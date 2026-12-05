@@ -47,7 +47,7 @@ class MainActivity : Activity() {
     private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
 
     /** Web sayfasının çağırdığı köprü: window.Android */
-    // BİLGE: cihaz içi Gemini Nano (ML Kit GenAI Prompt API). Veri cihazdan çıkmaz.
+    // BÖRÜ: cihaz içi Gemini Nano (ML Kit GenAI Prompt API). Veri cihazdan çıkmaz.
     private val aiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val aiModel by lazy { Generation.getClient() }
     private fun aiJs(fn: String, vararg args: String) {
@@ -83,7 +83,7 @@ class MainActivity : Activity() {
                 try {
                     val r = aiModel.generateContent(prompt)
                     aiJs("bjkAiResult", id, r.candidates.firstOrNull()?.text ?: "", "")
-                } catch (e: Throwable) { aiJs("bjkAiResult", id, "", e.message ?: "BİLGE yanıt veremedi") }
+                } catch (e: Throwable) { aiJs("bjkAiResult", id, "", e.message ?: "BÖRÜ yanıt veremedi") }
             }
         }
 

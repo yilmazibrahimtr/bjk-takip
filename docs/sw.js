@@ -1,14 +1,14 @@
 // Ağ öncelikli önbellek: çevrimdışıyken son görülen veriler açılır.
-const C = 'tamga-v67';
-const ASSETS = ['./', 'index.html', 'app.js?v=44', 'kisisel.js?v=43', 'style.css?v=30',
-  'manifest.webmanifest', 'icon-192.png', 'tamga.js?v=4', 'tamga.css?v=2', 'img/tamga-amblem.png', 'img/tamga-yazi.png', 'img/ikon/spor.png', 'img/ikon/gundem.png', 'img/ikon/finans.png', 'img/ikon/arac.png', 'img/ikon/saglik.png', 'img/ikon/ajanda.png', 'img/ikon/kasa.png', 'img/ikon/ocak.png', 'img/ikon/seyahat.png', 'img/ikon/notlar.png', 'img/ikon/bilge.png', 'img/ikon/futbol.png', 'img/ikon/basket.png', 'img/ikon/sporhaber.png', 'img/ikon/x.png', 'img/ikon/kur.png', 'otag.js?v=7', 'otag.css?v=2',
+const C = 'tamga-v68';
+const ASSETS = ['./', 'index.html', 'app.js?v=44', 'kisisel.js?v=44', 'style.css?v=30',
+  'manifest.webmanifest', 'icon-192.png', 'tamga.js?v=4', 'tamga.css?v=2', 'img/tamga-amblem.png', 'img/tamga-yazi.png', 'img/otag/boru-banner.webp', 'img/otag/borui.webp', 'img/otag/ajanda.webp', 'img/otag/gundem.webp', 'img/otag/spor.webp', 'img/otag/ocak.webp', 'img/otag/saglik.webp', 'img/otag/seyahat.webp', 'img/otag/arac.webp', 'img/otag/finans.webp', 'img/otag/kasa.webp', 'img/otag/notlar.webp', 'img/0d7efc1766c9d8-96.png', 'img/ikon/spor.png', 'img/ikon/gundem.png', 'img/ikon/finans.png', 'img/ikon/arac.png', 'img/ikon/saglik.png', 'img/ikon/ajanda.png', 'img/ikon/kasa.png', 'img/ikon/ocak.png', 'img/ikon/seyahat.png', 'img/ikon/notlar.png', 'img/ikon/bilge.png', 'img/ikon/futbol.png', 'img/ikon/basket.png', 'img/ikon/sporhaber.png', 'img/ikon/x.png', 'img/ikon/kur.png', 'otag.js?v=8', 'otag.css?v=2',
   'basketbol-adlari.js?v=1', 'spor.js?v=7', 'spor.css?v=11', 'radar-gecmisi.js?v=2', 'radar-arama.js?v=8', 'radar-profili.js?v=5',
   'x-takibi.js?v=1', 'data/x-takibi.json',
   'img/radar/sofascore.png', 'img/radar/transfermarkt.png', 'img/radar/capology.jpg', 'img/radar/datamb.jpg',
   'img/radar/euroleague.png', 'img/radar/realgm.png', 'img/radar/hoopmarkt.svg',
   'img/0d7efc1766c9d8-96.png', 'img/haber/uefa.svg', 'img/haber/tff.png', 'img/haber/ortacizgi.png',
   'img/haber/kartalrecord.png', 'img/haber/bein.svg', 'img/haber/nba.svg', 'img/haber/cbssports.svg',
-  'yerel-arsiv.js?v=1', 'yerel-indirme.js?v=1', 'alt-basliklar.js?v=12', 'yol.js?v=1', 'tamga-icerik.js?v=11', 'tamga-icerik.css?v=6', 'tamga-ui.css?v=4', 'fonts/Barlow-Regular.woff', 'fonts/Barlow-SemiBold.woff', 'fonts/Barlow-Bold.woff', 'fonts/BarlowCondensed-SemiBold.woff', 'fonts/BarlowCondensed-Bold.woff',
+  'yerel-arsiv.js?v=1', 'yerel-indirme.js?v=1', 'alt-basliklar.js?v=13', 'yol.js?v=1', 'tamga-icerik.js?v=12', 'tamga-icerik.css?v=6', 'tamga-ui.css?v=5', 'fonts/Barlow-Regular.woff', 'fonts/Barlow-SemiBold.woff', 'fonts/Barlow-Bold.woff', 'fonts/BarlowCondensed-SemiBold.woff', 'fonts/BarlowCondensed-Bold.woff',
   'yasam.js?v=4', 'yasam.css?v=3', 'seyir.html', 'seyir.css?v=8', 'seyir.js?v=10',
   'seyir-map-tr.js?v=1', 'seyir-map-world.js?v=1', 'seyir-map.js?v=2', 'seyir-visits.js?v=2',
   'seyir-store.js?v=4', 'seyir-dates.js?v=1', 'seyir-archive.js?v=3',
