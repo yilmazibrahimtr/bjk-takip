@@ -184,7 +184,7 @@
     const img = c['Kart görseli (bağlantı)'] || c._logo;
     const wide = !!c['Kart görseli (bağlantı)'];
     const waiting = c['Durum'] === 'Bekleniyor';
-    return `<div class="fcard ${waiting ? 'wait' : ''}">
+    return `<div class="fcard kart-tik ${waiting ? 'wait' : ''}" data-p="kart-ac" data-v="${esc(c['Kart / hesap'])}" role="button" tabindex="0" aria-label="${esc(c['Kart / hesap'])} hareketleri">
       ${img ? `<img class="${wide ? 'cimg' : 'limg'}" src="${esc(img)}" alt="" loading="lazy" data-image-error="hide">` : '<span class="limg"></span>'}
       <div class="fb"><b>${esc(c['Kart / hesap'])}</b><small>${esc([c['Tür'], waiting ? 'bekleniyor' : '', credit && c['Son ödeme günü'] ? 'son ödeme ayın ' + c['Son ödeme günü'] + '’i' : ''].filter(Boolean).join(' · '))}</small>
       ${credit && limit ? `<div class="lbar"><i style="width:${pct * 100}%;background:${pct >= .8 ? 'var(--loss)' : 'var(--ink)'}"></i></div><small>Kalan limit ${money(c['Kalan limit'], cur)} / ${money(limit, cur)}</small>` : ''}</div>
@@ -608,11 +608,51 @@
     STATE.fin = null; STATE.onay = null; STATE.form = null; toast(kuyrukRow ? 'Onaylandı ve hesaplara işlendi' : 'Hareket kaydedildi');
   }
 
+  // ---------- DEFTERDAR · Kart / hesap hareketleri ----------
+  async function kartDetay(F, name) {
+    const c = F.cards.find(x => x['Kart / hesap'] === name); if (!c) { STATE.kartAc = null; return ''; }
+    const kk = c['Tür'] === 'Kredi kartı', cur = c['Para birimi'], n = v => typeof v === 'number' ? v : (+String(v).replace(/\./g, '').replace(',', '.') || 0);
+    let O = { hareket: [] }, B = [];
+    try { O = await loadOnay(); } catch (e) { }
+    try { const [b] = await read(IDS.fin, ["'Bakiye kayıtları'!A1:F500"]); B = objs(b).list.filter(x => x['Kart / hesap'] === name && typeof x['Tarih'] === 'number').map(x => ({ ...x, d: serialDate(x['Tarih']) })); } catch (e) { }
+    const kayit = typeof c['Son bakiye kaydı'] === 'number' ? serialDate(c['Son bakiye kaydı']) : null;
+    const satir = [];
+    F.exp.filter(x => x['Kart / hesap'] === name).forEach(x => satir.push({ d: x.d, t: x['Açıklama / işyeri'] || x['Kategori'], alt: [x['Kategori'], x['Kaynak']].filter(Boolean).join(' · '), v: +x['Tutar (kart para birimi)'] || 0, yon: kk ? '+' : '−', tur: x['Kategori'] === 'Para transferi' ? 'eski' : 'harcama' }));
+    O.hareket.filter(x => x['Durum'] === 'Onaylandı' && (x['Hedef hesap'] === name || x['Kaynak hesap'] === name)).forEach(x => {
+      const gelen = x['Hedef hesap'] === name;
+      satir.push({ d: x.d, t: x['Açıklama'], alt: [x['Tür'], gelen ? (x['Kaynak hesap'] ? x['Kaynak hesap'] + ' → buraya' : 'gelen') : '→ ' + (x['Hedef hesap'] || 'dışarı')].filter(Boolean).join(' · '), v: n(gelen ? x['Hedef tutar'] || x['Tutar'] : x['Tutar']), yon: gelen ? (kk ? '−' : '+') : (kk ? '+' : '−'), tur: 'hareket', row: x._row });
+    });
+    B.forEach(x => satir.push({ d: x.d, t: 'Bakiye kaydı', alt: [x['Tür'], x['Not']].filter(Boolean).join(' · '), v: n(x['Tutar']), yon: '=', tur: 'kayit' }));
+    satir.sort((a, b) => b.d - a.d || (a.tur === 'kayit') - (b.tur === 'kayit'));
+    let ay = '';
+    const liste = satir.slice(0, 120).map(x => {
+      const once = kayit && x.tur !== 'kayit' && x.d <= kayit;
+      const m = AY[x.d.getMonth()] + ' ' + x.d.getFullYear(), h = m !== ay ? `<h3 class="kd-ay">${m}</h3>` : ''; ay = m;
+      const cls = x.tur === 'kayit' ? 'kd-kayit' : x.tur === 'eski' ? 'kd-eski' : (x.yon === '+' && !kk) || (x.yon === '−' && kk) ? 'kd-art' : 'kd-azal';
+      return h + `<div class="kd-satir ${cls}${once ? ' kd-once' : ''}"><span class="kd-gun"><b>${x.d.getDate()}</b>${AYK[x.d.getMonth()]}</span><span class="kd-ad"><b>${esc(x.t)}</b><small>${esc(x.alt)}${once ? ' · kayıtlı bakiyeye dahil' : ''}${x.tur === 'eski' ? ' · eski transfer satırı, hesaba katılmaz' : ''}</small></span><span class="kd-tutar">${x.yon === '=' ? '' : x.yon}${money(x.v, cur)}</span>${x.tur === 'hareket' ? `<button class="chip" data-p="hareket-iptal" data-v="${x.row}" aria-label="Geri al">↶</button>` : ''}</div>`;
+    }).join('');
+    const guncel = n(c['Güncel bakiye / borç (tahmini)']);
+    return `<div class="inline" style="margin:0 0 10px"><button class="btn ghost" data-p="kart-kapat">‹ Hesaplar</button></div>
+      <div class="card kd-ust">${cardRow(c).replace('data-p="kart-ac"', '')}</div>
+      <div class="card kd-mut"><div class="crow"><span>Kayıtlı ${kk ? 'borç' : 'bakiye'}${kayit ? ' (' + kayit.toLocaleDateString('tr-TR') + ')' : ''}</span><b>${money(n(c['Kayıtlı bakiye / borç']), cur)}</b></div>
+        <div class="crow"><span>Sonraki harcamalar</span><b>${kk ? '+' : '−'}${money(n(c['Kayıttan sonraki harcama']), cur)}</b></div>
+        <div class="crow"><span>${kk ? 'Kart ödemeleri' : 'Gelen para'}</span><b class="pos">${kk ? '−' : '+'}${money(n(c['Gelen (onaylı hareket)']), cur)}</b></div>
+        <div class="crow"><span>${kk ? 'Karttan çıkış' : 'Giden (ödeme, transfer)'}</span><b class="neg">${kk ? '+' : '−'}${money(n(c['Giden (onaylı hareket)']), cur)}</b></div>
+        <div class="crow tot"><span>Güncel ${kk ? 'borç' : 'bakiye'}</span><b>${money(guncel, cur)}</b></div>
+        ${kk && +c['Limit'] ? `<div class="crow"><span>Kalan limit</span><b>${money(n(c['Kalan limit']), cur)} / ${money(+c['Limit'], cur)}</b></div>` : ''}
+        <p class="small mute">Bankanın gösterdiği ${kk ? 'kullanılan limit' : 'bakiye'} farklıysa bugünkü tutarı kaydet; hesaplama o günden başlar.${kk ? ' Kore kartlarında taksitli alımların kalan anaparası da limitte bloke kalır.' : ''}</p>
+        <div class="inline"><button class="btn" data-p="form-bal">Bakiyeyi düzelt</button><button class="btn ghost" data-p="form-hareket-kart" data-v="${esc(name)}">+ Hareket</button></div></div>
+      ${STATE.form === 'bal' ? balForm(F).replace(`<option>${esc(name)}</option>`, `<option selected>${esc(name)}</option>`) : ''}
+      ${STATE.form === 'hareket' ? onayForm(F, { 'Tür': kk ? 'Kart ödemesi' : 'Gelen para', d: new Date(), 'Para birimi': cur, [kk ? 'Hedef hesap' : 'Hedef hesap']: name }, 'hareket') : ''}
+      <h2>Hareketler</h2>${liste || '<div class="empty">Bu hesapta kayıtlı hareket yok.</div>'}`;
+  }
+
   async function viewFinans(section) {
     let heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
     if (section === 'odemeler' || section === 'hesaplar') { try { const O = await loadOnay(); if (O.bekleyen.length) heading += `<button type="button" class="card onay-bant" data-go="finans/onay"><b>${O.bekleyen.length} kayıt onayını bekliyor</b><small>Fiş ve ekstrelerden gelenler onaylanınca hesaplamalara girer. Dokun, kontrol et.</small></button>`; } catch (e) { } }
     const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
     const source = '<p class="note">Kaynak: Google Drive’daki Harcamalar tablosu.</p>';
+    if (section !== 'hesaplar') STATE.kartAc = null;
     if (section === 'fisler') return viewFisler();
     if (section === 'onay') { let F; try { F = await loadFin(); } catch (e) { return heading + errCard(e); } return viewOnay(F, heading, refresh); }
     if (section === 'iade') {
@@ -636,6 +676,7 @@
         `<h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama kaydı yok.</div>'}` + source;
     }
     // hesaplar
+    if (STATE.kartAc) return heading + await kartDetay(F, STATE.kartAc);
     const netT = sumBy('TRY', false) - sumBy('TRY', true), netK = sumBy('KRW', false) - sumBy('KRW', true), netU = sumBy('USD', false) - sumBy('USD', true);
     const allK = netK + netT * (F.tryKrw || 0) + netU * (F.usdKrw || 0);
     const ulke = (u, cur, sym, open) => { const bal = sumBy(cur, false), debt = sumBy(cur, true), cards = F.cards.filter(c => c['Ülke'] === u);
@@ -1195,6 +1236,9 @@
     else if (a === 'form-exp') { STATE.form = 'exp'; rerender(); }
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
     else if (a === 'form-hareket') { STATE.form = 'hareket'; rerender(); }
+    else if (a === 'kart-ac') { STATE.kartAc = t.dataset.v; STATE.form = null; rerender(); window.scrollTo(0, 0); }
+    else if (a === 'kart-kapat') { STATE.kartAc = null; STATE.form = null; rerender(); }
+    else if (a === 'form-hareket-kart') { STATE.form = 'hareket'; rerender(); }
     else if (a === 'gorev') gorevCalistir(t.dataset.v);
     else if (a === 'onay-duzenle') { const box = document.querySelector(`[data-onay-form="${t.dataset.v}"]`); if (box) { box.hidden = !box.hidden; STATE.onayAcik = box.hidden ? null : +t.dataset.v; } }
     else if (a === 'onay-hizli') { const f = document.querySelector(`[data-onay-form="${t.dataset.v}"] form`); if (f) { t.disabled = true; t.textContent = 'İşleniyor…'; f.requestSubmit(); } }
