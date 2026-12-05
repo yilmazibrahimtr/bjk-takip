@@ -23,16 +23,29 @@ async function get(url, json) {
   throw new Error('İndirilemedi: ' + url);
 }
 
-const list = await get(`https://api-live.euroleague.net/v2/competitions/E/seasons/${season}/games?roundNumber=${round}`, false);
-const games = [...list.matchAll(/<GameDetailsModel>([\s\S]*?)<\/GameDetailsModel>/g)].map(m => {
-  const g = m[1], loc = block(g, 'Local'), road = block(g, 'Road');
-  return {
-    code: +tag(g, 'GameCode'), round: +tag(g, 'Round'), played: tag(g, 'Played') === 'true', utc: tag(g, 'UtcDate'),
-    home: { code: tag(block(loc, 'Club'), 'Code'), name: tag(block(loc, 'Club'), 'Name'), score: +tag(loc, 'Score') },
-    away: { code: tag(block(road, 'Club'), 'Code'), name: tag(block(road, 'Club'), 'Name'), score: +tag(road, 'Score') },
-    venue: tag(block(g, 'Venue'), 'Name'), audience: +tag(g, 'Audience') || null,
-  };
-});
+const listRaw = await get(`https://api-live.euroleague.net/v2/competitions/E/seasons/${season}/games?roundNumber=${round}`, false);
+let games;
+if (/^\s*[{[]/.test(listRaw)) {
+  // JSON yanıtı
+  const j = JSON.parse(listRaw), arr = j.data || j;
+  games = arr.map(g => ({
+    code: +g.gameCode, round: +g.round, played: !!g.played, utc: g.utcDate,
+    home: { code: g.local.club.code, name: g.local.club.name, score: +g.local.score },
+    away: { code: g.road.club.code, name: g.road.club.name, score: +g.road.score },
+    venue: g.venue && g.venue.name, audience: +g.audience || null,
+  }));
+} else {
+  games = [...listRaw.matchAll(/<GameDetailsModel>([\s\S]*?)<\/GameDetailsModel>/g)].map(m => {
+    const g = m[1], loc = block(g, 'Local'), road = block(g, 'Road');
+    return {
+      code: +tag(g, 'GameCode'), round: +tag(g, 'Round'), played: tag(g, 'Played') === 'true', utc: tag(g, 'UtcDate'),
+      home: { code: tag(block(loc, 'Club'), 'Code'), name: tag(block(loc, 'Club'), 'Name'), score: +tag(loc, 'Score') },
+      away: { code: tag(block(road, 'Club'), 'Code'), name: tag(block(road, 'Club'), 'Name'), score: +tag(road, 'Score') },
+      venue: tag(block(g, 'Venue'), 'Name'), audience: +tag(g, 'Audience') || null,
+    };
+  });
+}
+if (!games.length) throw new Error('Maç listesi boş geldi: ' + listRaw.slice(0, 200));
 
 const COLS = ['no', 'player', 'starter', 'min', 'pts', 'fg2m', 'fg2a', 'fg3m', 'fg3a', 'ftm', 'fta', 'or', 'dr', 'reb', 'ast', 'stl', 'to', 'blk', 'blka', 'pf', 'fd', 'pir', 'pm'];
 for (const g of games) {
