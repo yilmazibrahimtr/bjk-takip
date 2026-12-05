@@ -84,7 +84,7 @@
     let html = `<h1>VAKANÜVİS</h1>
     <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="kpi"><b>${todayN}</b><span>Bugünkü randevu</span></div>
     <div class="kpi"><b style="font-size:20px;white-space:normal;line-height:1.15">${next ? esc(next.start + ' ' + next.title) : '–'}</b><span>${next ? esc(GUN[next.d.getDay()] + ', ' + next.d.getDate() + ' ' + AY[next.d.getMonth()]) : 'Sıradaki randevu yok'}</span></div></div>
-    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-cal">+ Randevu ekle</button><button class="btn ghost" data-p="refresh-cal">Yenile</button></div>
+    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-cal">+ Randevu ekle</button><button class="btn ghost" data-p="refresh-cal">Yenile</button>${gorevBtn('takvim', true)}</div>
     ${STATE.form === 'cal' ? calForm(C) : ''}
     <div class="chips"><button class="chip" data-p="caltab" data-v="yaklasan" aria-pressed="${tab !== 'gecmis'}">Yaklaşan</button><button class="chip" data-p="caltab" data-v="gecmis" aria-pressed="${tab === 'gecmis'}">Geçmiş</button></div>`;
     if (!list.length) return html + '<div class="empty">Gösterilecek randevu yok.</div>';
@@ -407,7 +407,7 @@
     let D = null, err = null; try { D = await loadRap(); } catch (e) { err = e; }
     const sel = STATE.rapTur || RAP_TUR[0];
     const form = `<form class="card pform" data-form="rap"><h3>Rapor hazırlat</h3>
-      <p class="small mute">Bilgileri, konuşma metnini ve sunum fotoğraflarını yükle; rapor en geç bir saat içinde Word belgesi olarak “Hazır raporlar”a düşer.</p>
+      <p class="small mute">Bilgileri, konuşma metnini ve sunum fotoğraflarını yükle; sonra “Rapor ve soruları şimdi işlet”e bas; rapor birkaç dakika içinde Word belgesi olarak “Hazır raporlar”a düşer.</p>
       ${field('Rapor türü', `<select name="tur">${RAP_TUR.map(t => `<option ${t === sel ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}
       ${field('Başlık / konu', '<input name="baslik" required maxlength="140" placeholder="ör. KNPA dolandırıcılıkla mücadele ziyareti">')}
       <div class="sel2">${field('Tarih', `<input type="date" name="tarih" value="${ymd(new Date())}">`)}${field('Yer', '<input name="yer" maxlength="140">')}</div>
@@ -425,7 +425,7 @@
     const lists = err ? errCard(err) : `<h3>Hazırlanan ${D.pending.length ? `(${D.pending.length})` : ''}</h3>${D.pending.length ? `<div class="list">${D.pending.map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f.name)}</b><small>en geç bir saat içinde hazır olur</small></div></div>`).join('')}</div>` : '<div class="empty">Bekleyen talep yok.</div>'}
       <h3>Hazır raporlar</h3>${D.ready.length ? `<div class="list">${D.ready.slice(0, 20).map(f => `<a class="fcard noimg" href="${esc(f.webViewLink || 'https://drive.google.com/file/d/' + f.id + '/view')}" target="_blank" rel="noopener"><div class="fb"><b>📄 ${esc(f.name)}</b><small>${esc(new Date(f.createdTime).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }))}</small></div></a>`).join('')}</div>` : '<div class="empty">Henüz hazır rapor yok.</div>'}
       ${D.log.filter(x => x['Durum'] !== 'Hazır').slice(0, 5).map(x => `<div class="card warn"><b>${esc(x['Talep adı'])}</b><p class="small"><span class="${st(x['Durum'])}">${esc(x['Durum'])}</span> · ${esc(x['Not'])}</p></div>`).join('')}`;
-    return `<h3>Raporlar</h3>${form}${lists}${tmpl}<p class="note">Talepler ve raporlar Drive’ındaki “TAMGA Raporlar” klasöründe tutulur.</p>`;
+    return `<h3>Raporlar</h3>${form}<div class="inline" style="margin:0 0 12px">${gorevBtn('rapor')}</div>${lists}${tmpl}<p class="note">Talepler ve raporlar Drive’ındaki “TAMGA Raporlar” klasöründe tutulur.</p>`;
   }
   async function saveRap(f) {
     const baslik = f.baslik.value.trim(); if (!baslik) throw new Error('Başlık gerekli');
@@ -438,7 +438,7 @@
       if (file.size > 30 * 1024 * 1024) { toast(file.name + ': 30 MB sınırını aşıyor'); continue; }
       await driveUpload({ name: file.name || 'ek', parents: [folder] }, file);
     }
-    toast('Talep gönderildi; rapor en geç bir saat içinde hazır olur');
+    toast('Talep gönderildi; “Rapor ve soruları şimdi işlet” ile hazırlatabilirsin');
   }
   document.addEventListener('change', e => {
     const f = e.target.closest('form[data-form="rap"]'); if (!f || e.target.type !== 'file') return;
@@ -482,15 +482,16 @@
     let F = null; try { F = await loadFin(); } catch (e) { }
     const warn = F ? F.exp.filter(x => /^(Fiş|Ekstre)$/.test(x['Kaynak']) && /⚠/.test(x['Not'] || '')).slice(0, 10) : [];
     const ic = m => /pdf/.test(m) ? '📄' : '🧾';
-    const st = s => s === 'İşlendi' ? 'pos' : s === 'Mükerrer' ? 'mute' : 'neg';
+    const st = s => s === 'İşlendi' || s === 'Onaya gönderildi' ? 'pos' : s === 'Mükerrer' ? 'mute' : 'neg';
     return `<h1>DEFTERDAR</h1><h2>Fiş ve ekstre</h2>
-      <p class="small mute">Fiş fotoğrafı, banka ekstresi (PDF) ya da ekran görüntüsü yükle. Belgeler her saat okunur; harcamalar tabloya kendiliğinden işlenir.</p>
+      <p class="small mute">Fiş fotoğrafı, banka ekstresi (PDF) ya da ekran görüntüsü yükle. Yükledikten sonra “Yüklenenleri şimdi işlet”e bas; okunan kalemler <b>Onay ve hareketler</b>’e düşer, sen onaylayınca hesaplara girer.</p>
       <div class="inline" style="margin:10px 0">
         <label class="btn">📷 Fotoğraf çek<input type="file" accept="image/*,application/pdf" capture="environment" data-fis hidden></label>
         <label class="btn ghost">Dosya seç<input type="file" accept="image/*,application/pdf" multiple data-fis hidden></label>
         <button class="btn ghost" data-p="fis-refresh">Yenile</button></div>
+      <div class="inline" style="margin:0 0 10px">${gorevBtn('fis')}<button class="btn ghost" type="button" data-go="finans/onay">Onay bekleyenler</button></div>
       <h3>İşlenmeyi bekleyen ${D.pending.length ? `(${D.pending.length})` : ''}</h3>
-      ${D.pending.length ? `<div class="list">${D.pending.map(f => `<div class="fcard noimg"><div class="fb"><b>${ic(f.mimeType)} ${esc(f.name)}</b><small>${esc(new Date(f.createdTime).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }))} · en geç bir saat içinde işlenir</small></div></div>`).join('')}</div>` : '<div class="empty">Bekleyen belge yok.</div>'}
+      ${D.pending.length ? `<div class="list">${D.pending.map(f => `<div class="fcard noimg"><div class="fb"><b>${ic(f.mimeType)} ${esc(f.name)}</b><small>${esc(new Date(f.createdTime).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }))} · işletmeyi bekliyor</small></div></div>`).join('')}</div>` : '<div class="empty">Bekleyen belge yok.</div>'}
       ${warn.length ? `<h3>Kontrol etmen gereken satırlar</h3><div class="list">${warn.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].join(' · '))}</small><small class="neg">${esc(x['Not'])}</small></div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div><p class="note">Düzeltmeyi Harcamalar tablosunda yapıp nottaki ⚠ işaretini silmen yeterli.</p>` : ''}
       <h3>Son işlenenler</h3>
       ${D.log.length ? `<div class="list">${D.log.slice(0, 15).map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Dosya adı'])}</b><small>${esc([x['İşlenme'], x['Tür'], x['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="${st(x['Durum'])}">${esc(x['Durum'])}</b>${+x['Eklenen satır'] ? `<small>${x['Eklenen satır']} satır · ${money(x['Toplam (₩ karşılığı)'], 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz işlenen belge yok.</div>'}
@@ -500,9 +501,25 @@
     const inp = e.target.closest('input[data-fis]'); if (!inp || !inp.files.length) return;
     const files = [...inp.files]; inp.value = '';
     toast(files.length + ' belge yükleniyor…');
-    try { const n = await uploadFis(files); toast(n + ' belge yüklendi; en geç bir saat içinde işlenecek'); rerender(); }
+    try { const n = await uploadFis(files); toast(n + ' belge yüklendi; “Yüklenenleri şimdi işlet” ile işletebilirsin'); rerender(); }
     catch (err) { toast('Yüklenemedi: ' + (err.message || err)); }
   });
+  // ---------- Elle başlatılan görevler ----------
+  // Takvim eşitleme, fiş işleme ve rapor/soru görevleri artık zamanlanmış değil; düğmeye basınca Claude'da bir kez çalıştırılır.
+  // Düğme Claude'u hazır bir mesajla açar (mesaj panoya da kopyalanır); gönderince Claude ilgili görevi bir kez başlatır.
+  const GOREV = {
+    takvim: ['VAKANÜVİS Google Takvim eşitleme (düğmeyle)', 'Google Takvim ile şimdi eşitle'],
+    fis: ['DEFTERDAR fiş ve ekstre işleme (düğmeyle)', 'Yüklenenleri şimdi işlet'],
+    rapor: ['BÖRÜ rapor hazırlama ve Claude soruları (düğmeyle)', 'Rapor ve soruları şimdi işlet'],
+  };
+  const gorevBtn = (k, ghost) => `<button type="button" class="btn${ghost ? ' ghost' : ''} gorev-btn" data-p="gorev" data-v="${k}"><span aria-hidden="true">▶</span> ${GOREV[k][1]}</button>`;
+  async function gorevCalistir(k) {
+    const msg = `TAMGA: "${GOREV[k][0]}" adlı zamanlanmış görevimi şimdi bir kez çalıştır.`;
+    try { await navigator.clipboard.writeText(msg); } catch (e) { }
+    toast('Claude açılıyor; hazır mesajı gönder. Mesaj panoya da kopyalandı.');
+    setTimeout(() => { window.open('https://claude.ai/new?q=' + encodeURIComponent(msg), '_blank'); }, 400);
+  }
+
   // ---------- DEFTERDAR · Onay ve hareketler ----------
   // Fiş/ekstre işleyicisi kayıtları önce "Onay kuyruğu"na yazar; kullanıcı düzeltip onaylayınca Harcamalar'a ya da Hareketler'e geçer.
   // Hareketler (gelen para, kart ödemesi, transfer, nakit çekim) Kartlar sayfasında güncel bakiye/borca ve kalan limite yansır.
@@ -558,7 +575,7 @@
     return heading + `<h2>Onay ve hareketler</h2>
       <div class="kpis"><div class="kpi"><b>${O.bekleyen.length}</b><span>Onay bekleyen</span></div><div class="kpi"><b>${son.length}</b><span>Son onaylı hareket</span></div></div>
       <h3>Onay bekleyenler</h3>${O.bekleyen.length ? O.bekleyen.map(x => onayKalem(F, x)).join('') : '<div class="empty">Onay bekleyen kayıt yok. Yüklediğin fiş ve ekstreler işlenince burada düzenleyip onaylarsın.</div>'}
-      <div class="inline" style="margin:14px 0"><button class="btn" data-p="form-hareket">+ Hareket ekle</button><button class="btn ghost" data-p="form-bal">+ Bakiye</button><button class="btn ghost" data-p="onay-yenile">Yenile</button></div>
+      <div class="inline" style="margin:14px 0">${gorevBtn('fis', true)}<button class="btn" data-p="form-hareket">+ Hareket ekle</button><button class="btn ghost" data-p="form-bal">+ Bakiye</button><button class="btn ghost" data-p="onay-yenile">Yenile</button></div>
       ${STATE.form === 'hareket' ? onayForm(F, { 'Tür': 'Kart ödemesi', d: new Date(), 'Para birimi': 'KRW' }, 'hareket') : ''}${STATE.form === 'bal' ? balForm(F) : ''}
       <h3>Hesap mutabakatı</h3><p class="small mute">Her hesap ve kart için: son kayıtlı bakiye, sonraki harcamalar, onaylı gelen ve giden hareketler, güncel durum.</p>
       ${F.cards.filter(c => c['Durum'] !== 'Kapalı').map(kart).join('')}
@@ -1178,6 +1195,7 @@
     else if (a === 'form-exp') { STATE.form = 'exp'; rerender(); }
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
     else if (a === 'form-hareket') { STATE.form = 'hareket'; rerender(); }
+    else if (a === 'gorev') gorevCalistir(t.dataset.v);
     else if (a === 'onay-duzenle') { const box = document.querySelector(`[data-onay-form="${t.dataset.v}"]`); if (box) { box.hidden = !box.hidden; STATE.onayAcik = box.hidden ? null : +t.dataset.v; } }
     else if (a === 'onay-hizli') { const f = document.querySelector(`[data-onay-form="${t.dataset.v}"] form`); if (f) { t.disabled = true; t.textContent = 'İşleniyor…'; f.requestSubmit(); } }
     else if (a === 'onay-yenile') { STATE.onay = null; STATE.fin = null; rerender(); }
@@ -1312,5 +1330,5 @@
     ].filter(row => row.title);
   }
 
-  window.BJKP = { piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  window.BJKP = { gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();

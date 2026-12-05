@@ -307,7 +307,7 @@
     let answers = '';
     try {
       const list = root.BJKP?.claudeAnswers ? (await root.BJKP.claudeAnswers()).slice(0, 8) : [];
-      if (list.length) answers = `<h3>Claude’a sorduklarım</h3><div class="list">${list.map(q => `<details class="card"><summary><b>${esc(q['Soru'])}</b> <small class="${q['Durum'] === 'Cevaplandı' ? 'pos' : 'mute'}">${esc(q['Durum'] === 'Cevaplandı' ? 'cevaplandı' : 'en geç bir saat içinde')}</small></summary>${q['Cevap'] ? `<p>${esc(q['Cevap']).replace(/\n/g, '<br>')}</p>` : ''}</details>`).join('')}</div>`;
+      if (list.length) answers = `<h3>Claude’a sorduklarım</h3>${root.BJKP?.gorevBtn ? `<div class="inline" style="margin:0 0 10px">${root.BJKP.gorevBtn('rapor', true)}</div>` : ''}<div class="list">${list.map(q => `<details class="card"><summary><b>${esc(q['Soru'])}</b> <small class="${q['Durum'] === 'Cevaplandı' ? 'pos' : 'mute'}">${esc(q['Durum'] === 'Cevaplandı' ? 'cevaplandı' : 'en geç bir saat içinde')}</small></summary>${q['Cevap'] ? `<p>${esc(q['Cevap']).replace(/\n/g, '<br>')}</p>` : ''}</details>`).join('')}</div>`;
     } catch (e) { }
     return `<p class="small mute" data-ai-status>${aiStatusText()}</p>
       <div class="ai-chat" data-ai-chat>${chatHtml() || '<p class="small mute">Örnek: “Pasaportum ne zaman doluyor?”, “Bu ay yakıta ne harcadım?”, “KNPA’da kimlerle görüştüm?”. “hatırla: …” diye yazarsan hafızasına ekler, “öneri: …” diye yazarsan uygulama için öneri kaydeder.</p>'}</div>
@@ -322,7 +322,7 @@
     const ok = root.confirm(`Claude’a gönderilecek:\n\nSoru: ${q.text}\n\nBağlam (${m.context.length} karakter, kayıtlarından seçilen parçalar):\n${m.context.slice(0, 600)}${m.context.length > 600 ? '…' : ''}\n\nGönderilsin mi?`);
     if (!ok) return;
     b.disabled = true; b.textContent = 'Gönderiliyor…';
-    try { await root.BJKP.askClaude(q.text, m.context); m.claude = false; m.note = 'Claude’a gönderildi; cevap en geç bir saat içinde aşağıda görünür.'; m.cls = 'pos'; }
+    try { await root.BJKP.askClaude(q.text, m.context); m.claude = false; m.note = 'Claude’a gönderildi. Cevaplatmak için “Rapor ve soruları şimdi işlet”e bas; cevap aşağıda görünür.'; m.cls = 'pos'; }
     catch (err) { m.note = 'Gönderilemedi: ' + (err.message || err); m.cls = 'neg'; }
     const box = root.document.querySelector('[data-ai-chat]'); if (box) box.innerHTML = chatHtml();
   });
