@@ -11,7 +11,7 @@ on:
       - '.github/workflows/tamga-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -43,12 +43,35 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           cp -a docs/. android/app/src/main/assets/
+      - name: Telefondaki TAMGA ile aynı imza anahtarını yükle (varsa)
+        env:
+          KS: ${{ secrets.TAMGA_DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android
+            printf '%s' "$KS" | tr -d '\r\n ' | base64 -d > ~/.android/debug.keystore
+            echo "IMZA=sabit" >> "$GITHUB_ENV"
+          else
+            echo "IMZA=gecici" >> "$GITHUB_ENV"
+          fi
       - name: Ayrı paket kimliğiyle test APK'sı derle
         run: gradle -p android assembleDebug --no-daemon --stacktrace
       - name: APK dosyasını adlandır
         run: cp android/app/build/outputs/apk/debug/app-debug.apk TAMGA-Test.apk
       - name: APK imzasını doğrula
         run: '"$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs TAMGA-Test.apk'
+      - name: Telefona kurulabilir güncellemeyi yayınla (imza telefondakiyle aynıysa)
+        if: env.IMZA == 'sabit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHA=$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs TAMGA-Test.apk | grep -m1 'SHA-1 digest' | awk '{print $NF}' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          echo "APK SHA-1: $SHA"
+          if [ "$SHA" != "7D:A5:71:61:6F:70:BC:3E:B8:08:E1:D9:61:E6:62:46:46:B2:56:B6" ]; then echo "İmza telefondaki TAMGA ile eşleşmiyor; yayınlanmadı."; exit 1; fi
+          cp TAMGA-Test.apk TAMGA.apk
+          gh release view tamga-guncel >/dev/null 2>&1 || gh release create tamga-guncel --target tamga-development --prerelease --title "TAMGA güncel" --notes "Telefondaki TAMGA'nın üzerine kurulur (aynı imza). Her TAMGA güncellemesinde yenilenir."
+          gh release upload tamga-guncel TAMGA.apk --clobber
+          gh release edit tamga-guncel --notes "Telefondaki TAMGA'nın üzerine kurulur (aynı imza). Son derleme: $(date -u +%Y-%m-%dT%H:%MZ) · $(git log -1 --format=%s | head -c 120)"
       - name: APK'yı Actions çıktısı olarak yükle
         uses: actions/upload-artifact@v4
         with:
