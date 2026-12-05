@@ -7,6 +7,18 @@ const defs={
  belgeler:{title:'Belge Merkezi',sub:'Belge ve süre kontrol listeleri',icon:'▤',kind:'check',examples:['Pasaport ve kimlik geçerliliğini kontrol et','Araç ve sigorta belgelerini gözden geçir','Önemli evrakların yedeğini kontrol et']},
  seyahat:{title:'Seyahat Planlayıcı',sub:'Yolculuk öncesi hazırlık',icon:'✈',kind:'check',examples:['Ulaşım ve konaklamayı kontrol et','Pasaport ve vize koşullarını doğrula','Seyahat sigortasını kontrol et','Telefon ve şarj ekipmanını hazırla']},
  kore:{title:'Kore Rehberim',sub:'Günlük yaşamda hızlı bağlantılar',icon:'⌖',kind:'links'},
+ dogum:{title:'Doğum ve resmî işlemler',sub:'Kore, Büyükelçilik ve Türkiye tarafındaki adımlar',icon:'⌂',kind:'check',examples:[
+  'Doğum yapılacak hastaneyi ve doğum paketini netleştir; hastaneye diplomatik kimlik ve sigorta bilgisini sor',
+  'Hastaneden doğum belgesini (출생증명서) İngilizce/Korece al',
+  'Doğumu Büyükelçilik konsolosluk birimine bildir; nüfus kaydı için gereken belgeleri ve süreyi önceden sor',
+  'Bebeğin Türk nüfus cüzdanı ve pasaport başvurusunu planla (vesikalık fotoğraf dahil)',
+  'Kore Dışişleri Bakanlığı (MOFA) üzerinden bebeğin diplomatik kimlik / statü işlemini başlat; süreyi ve belgeleri protokolden teyit et',
+  'Kurumuna (EGM) doğum bildirimini yap; aile ve çocuk yardımı için bordro bilgisini güncelle',
+  'Sağlık sigortası / tedavi yardımı kapsamına bebeği ekle; hastane masraflarının iade usulünü öğren',
+  'Türkiye’deki doğum yardımı gibi hakları ve yurt dışından başvuru koşullarını e-Devlet’ten kontrol et',
+  'Aşı takvimini doğum yapılan hastaneden al ve OCAK › Önemli tarihler’e ekle',
+  'Araç için bebek koltuğunu doğumdan önce tak'
+ ]},
  saglik:{title:'Sağlık',sub:'Randevu ve sağlık hazırlığı',icon:'✚',kind:'check',examples:['Bir sonraki kontrol tarihini ajandaya ekle','Sorularımı doktor görüşmesi öncesi hazırla','İlaç listemi güvenli bir yerde güncelle']}
 };
 const links=[['HiKorea · Göçmenlik','https://www.hikorea.go.kr'],['Government24 · Resmî işlemler','https://www.gov.kr'],['Korea Tourism · Seyahat','https://english.visitkorea.or.kr'],['Naver Map · Haritalar','https://map.naver.com'],['Papago · Çeviri','https://papago.naver.com']];
@@ -25,6 +37,7 @@ function view(name){
  '<form class="life-add" data-life-form="'+esc(name)+'"><label for="life-new-'+esc(name)+'">Yeni madde</label><div><input id="life-new-'+esc(name)+'" name="title" maxlength="160" required placeholder="Yapılacak iş veya kontrol maddesi"><button type="submit">Ekle</button></div></form>';
  return '<section class="life-page"><div class="life-head"><div class="life-glyph" aria-hidden="true">'+esc(d.icon)+'</div><div><h1>'+esc(d.title)+'</h1><p>'+esc(d.sub)+'</p></div></div>'+list+
  (name==='saglik'?'<p class="life-note">Sağlık kayıtlarını, tanıları ve ilaç ayrıntılarını bu listede saklama. Bu alan şifreli sağlık dosyası değildir.</p>':'')+
+ (name==='dogum'?'<p class="life-note">Genel bir kontrol listesidir; süreler ve belgeler değişebilir. Her adımı konsolosluk birimi, kurumun ve hastaneyle teyit et.</p>':'')+
  (name==='belgeler'?'<p class="life-note">Belge dosyaları, kimlik numaraları veya gizli içerikler burada tutulmaz. Yalnızca kontrol maddeleri kaydedilir.</p>':'')+
  (d.kind==='links'?'<p class="life-note">Bağlantılar ilgili resmî veya üçüncü taraf siteleri açar; uygulama bu sitelerin içeriğini yönetmez.</p>':'<p class="life-note">Kontrol listesi yalnızca bu cihazdaki uygulama verilerinde saklanır. Uygulama kaldırılırsa silinebilir; şifreli depolama değildir.</p>')+
  '</section>';

@@ -24,7 +24,7 @@
 
   function navigation(module, current) {
     if (!Object.hasOwn(modules, module)) return '';
-    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek'];
+    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
     return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id)).map(([id, [title]]) =>
       `<button type="button" class="chip" data-go="${route(module, id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
@@ -124,6 +124,31 @@
     return `<h3>Süre sayaçları</h3>${rows.length ? `<div class="list">${rows.map(r => `<div class="card content-expiry"><b>${esc(r.title)}</b><span class="small mute">${esc([r.kind, r.owner, 'bitiş ' + formatDate(r.due)].filter(Boolean).join(' · '))}</span><b class="${tone(r.left)}">${label(r.left)}</b></div>`).join('')}</div>` : empty('Bitiş tarihi girilmiş belge yok.')}
       ${missing.length ? `<p class="small mute">Henüz eklenmeyen: ${missing.map(esc).join(', ')}.</p>` : ''}
       <p class="note">90 gün kala sarı, 30 gün kala kırmızı görünür; tüm tarihler Uyarı merkezine de düşer.</p>`;
+  }
+
+  // OCAK · Gebelik sayacı ve genel kontrol takvimi (genel bilgi; doktorun planı esastır)
+  const PLAN = [[6, 9, 'İlk ultrason; gebelik ve kalp atımı doğrulaması'], [10, 14, 'NIPT (isteğe bağlı) ve 11–14. hafta ense kalınlığı / ikili tarama'], [15, 20, 'İkinci trimester tarama testleri'],
+    [18, 22, 'Ayrıntılı (anomali) ultrasonu'], [24, 28, 'Şeker yükleme testi (gestasyonel diyabet taraması)'], [27, 36, 'Boğmaca (Tdap) aşısı — doktoruna sor'], [28, 32, 'Kan sayımı ve büyüme takibi'],
+    [35, 37, 'GBS taraması; doğum planı'], [37, 41, 'Haftalık kontroller; doğum hazırlığı']];
+  function pregnancy(records) {
+    const g = records.filter(r => r.scope === 'ocak/gebelik').sort((a, b) => b.updated - a.updated)[0];
+    const sub = { entry: definition('ocak', 'gebelik'), module: 'ocak', id: 'gebelik', key: 'ocak/gebelik' };
+    const day = d => Date.parse(d + 'T00:00:00'), now = day(today());
+    let lmp = g?.values.lmp ? day(g.values.lmp) : null, edd = g?.values.edd ? day(g.values.edd) : null;
+    if (!lmp && edd) lmp = edd - 280 * 864e5; if (lmp && !edd) edd = lmp + 280 * 864e5;
+    if (!lmp) return `<div class="card"><h3>Gebelik sayacı</h3><p class="small mute">Son adet tarihini ya da doktorun verdiği tahmini doğum tarihini gir; hafta, trimester ve kalan gün kendiliğinden hesaplanır.</p></div>${register(sub, records)}`;
+    const days = Math.floor((now - lmp) / 864e5), w = Math.floor(days / 7), d = days % 7, left = Math.ceil((edd - now) / 864e5);
+    const tri = w < 14 ? '1. trimester' : w < 28 ? '2. trimester' : '3. trimester';
+    const pct = Math.max(0, Math.min(100, days / 280 * 100));
+    const kontrol = records.filter(r => r.scope === 'ocak/kontroller');
+    const next = PLAN.filter(([a, b]) => b >= w).slice(0, 4);
+    const fmtD = t => formatDate(new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' }).format(new Date(t)));
+    return `<div class="card content-preg"><div class="content-preg-top"><b>${w} hafta ${d} gün</b><span>${tri}</span></div>
+      <div class="content-preg-bar"><i style="width:${pct}%"></i></div>
+      <div class="content-preg-meta"><span>Tahmini doğum: <b>${esc(fmtD(edd))}</b></span><span>${left > 0 ? left + ' gün kaldı' : 'tahmini tarih geçti'}</span></div></div>
+      <h3>Önümüzdeki dönem (genel takvim)</h3><div class="list">${next.map(([a, b, t]) => `<div class="card content-expiry"><b>${esc(t)}</b><span class="small mute">${a}–${b}. hafta · ${esc(fmtD(lmp + a * 7 * 864e5))} – ${esc(fmtD(lmp + b * 7 * 864e5))}</span><b class="${w >= a ? 'warn' : 'pos'}">${w >= a ? 'şimdi' : (a - w) + ' hafta sonra'}</b></div>`).join('')}</div>
+      <p class="note">Genel bilgi amaçlıdır; tetkiklerin zamanı ve gerekliliği doktorunun planına göre değişir. Kayıtlı ${kontrol.length} kontrol var.</p>
+      <details class="card"><summary>Gebelik bilgisini düzenle</summary>${register(sub, records)}</details>`;
   }
 
   // BİLGE · İş birliği dosyaları: durum özeti ve yaklaşan son tarihler
@@ -355,6 +380,7 @@
     else {
       if (kind === 'portfolio') content += portfolio(records, ctx.key);
       if (ctx.module === 'kasa' && id === 'belgeler') content += expiries(records);
+      if (kind === 'pregnancy') content += pregnancy(records) + (root.BJKP?.ocakPay ? root.BJKP.ocakPay(records.filter(r => r.scope === ctx.key)) : '');
       if (kind === 'cooperation') content += cooperation(records, ctx.key);
       if (kind === 'directory') content += directory(records, ctx.key);
       if (kind === 'alerts') content += alerts(await withFeed(await relatedItems(records)));

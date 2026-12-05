@@ -89,8 +89,15 @@
     } },
     ocak: { title: 'OCAK', sections: {
       tarihler: ['Önemli tarihler', 'local', local([name('Tarih adı'), date(), due('Hatırlatma tarihi'), note()])],
-      kontroller: ['Gebelik ve kontroller', 'local', local([name('Kontrol veya takip adı'), date(), number('week', 'Kaydedilen hafta', { min: 0, step: 1 }), due('Sonraki kontrol'), note()])],
+      kontroller: ['Gebelik ve kontroller', 'pregnancy', local([name('Kontrol veya tetkik'),
+        pick('kind', 'Tür', ['Rutin kontrol', 'Ultrason', 'Kan tahlili', 'NIPT / tarama', 'Aşı', 'Acil / ek muayene', 'Diğer']),
+        date(), field('time', 'Saat', 'time'), number('week', 'Gebelik haftası', { min: 0, max: 45, step: 1 }), field('place', 'Hastane / doktor'),
+        due('Sonraki kontrol'), field('result', 'Sonuç / doktorun notu'), number('amount', 'Ödenen tutar', { min: 0 }), pick('currency', 'Para birimi', ['KRW', 'TRY', 'USD']),
+        pick('refund', 'Kurumdan iade', ['Yok', 'Bekleniyor', 'Alındı']), note()], { files: true, capture: true, help: 'Ultrason görüntüsünü ya da raporu ekleyebilirsin. Ödediğin tutarı DEFTERDAR’a aşağıdaki düğmeyle işleyebilirsin.' })],
+      // Gebelik sayacının temel bilgisi (menüde ayrı görünmez)
+      gebelik: ['Gebelik bilgisi', 'local', local([name('Ad'), field('lmp', 'Son adet tarihi', 'date'), field('edd', 'Doktorun verdiği tahmini doğum tarihi', 'date'), note()])],
       hazirlik: ['Bebek hazırlıkları', 'local', local([name('Hazırlık veya alışveriş'), pick('status', 'Durum', ['Listede', 'Alındı', 'Tamamlandı']), number('amount', 'Bütçe', { min: 0 }), field('currency', 'Para birimi'), due('Hedef tarih'), note()])],
+      resmi: ['Doğum ve resmî işlemler', 'life', 'dogum'],
       anilar: ['Gelişim ve anılar', 'local', { ...document('Anı veya dönüm noktası'), capture: true }],
     } },
     seyahat: { title: 'SEYİR', sections: {

@@ -289,6 +289,37 @@
   }
   function lifeTasks() { try { const v = JSON.parse(localStorage.getItem('tamga:life:v1') || '{}'); return (v.gorevler || []).filter(x => !x.done && !x.starter); } catch (e) { return []; } }
 
+  // ---------- OCAK · Kontrol ödemelerini DEFTERDAR'a işleme ----------
+  function ocakPay(rows) {
+    const paid = rows.filter(r => +r.values.amount > 0).sort((a, b) => String(b.values.date).localeCompare(String(a.values.date)));
+    if (!paid.length) return '';
+    const sum = {}; paid.forEach(r => { const c = r.values.currency || 'KRW'; sum[c] = (sum[c] || 0) + +r.values.amount; });
+    const wait = paid.filter(r => r.values.refund === 'Bekleniyor');
+    return `<h3>Kontrol ödemeleri</h3><div class="card"><div class="crow tot"><span>Toplam ödenen</span><b>${Object.entries(sum).map(([c, v]) => c === 'TRY' ? money(v, 'TRY') : c === 'USD' ? '$' + fmt(v) : money(v, 'KRW')).join(' · ')}</b></div>
+      ${wait.length ? `<div class="crow"><span>İadesi beklenen</span><b>${wait.length} ödeme</b></div>` : ''}</div>
+      <form class="card pform" data-form="ocakpay"><p class="small mute">Seçtiğin kontrol ödemesini Harcamalar tablosuna “Sağlık” olarak yazar; iade bekleniyorsa “Beklenen gelirler”e de ekler.</p>
+      ${field('Ödeme', `<select name="rec">${paid.map(r => `<option value="${esc(r.id)}">${esc([r.values.date, r.values.title, fmt(r.values.amount) + ' ' + (r.values.currency || 'KRW')].filter(Boolean).join(' · '))}</option>`).join('')}</select>`)}
+      ${field('Kart / hesap', '<select name="card" data-ocak-cards><option>Woori Bank hesabı</option></select>')}
+      <div class="inline"><button class="btn" type="submit">DEFTERDAR’a işle</button></div></form>`;
+  }
+  async function saveOcakPay(f) {
+    const recs = await window.TAMGA.localArchive.list(true);
+    const r = recs.find(x => x.id === f.rec.value); if (!r) throw new Error('Kayıt bulunamadı');
+    const v = r.values, iso = v.date || ymd(new Date());
+    const [h, g] = await read(IDS.fin, ['Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I200"]); const H = objs(h), G = objs(g);
+    const row = firstEmpty(H.list, 'Tarih');
+    const data = cellsFor('Harcamalar', H.h, row, { 'Tarih': trDate(iso), 'Açıklama / işyeri': 'Gebelik kontrolü · ' + v.title + (v.place ? ' (' + v.place + ')' : ''), 'Kategori': 'Sağlık', 'Kart / hesap': f.card.value, 'Tutar (kart para birimi)': +v.amount, 'Kaynak': 'Elle', 'Not': 'OCAK › Gebelik ve kontroller' + (v.refund === 'Bekleniyor' ? '; kurumdan iade bekleniyor' : '') });
+    if (v.refund === 'Bekleniyor') {
+      const gr = firstEmpty(G.list, 'Açıklama');
+      data.push(...cellsFor('Beklenen gelirler', G.h, gr, { 'Açıklama': 'Gebelik kontrolü iadesi · ' + v.title + ' (' + trDate(iso) + ')', 'Tutar': +v.amount, 'Para birimi': v.currency || 'KRW', 'Kesinlik': 'Belirsiz', 'Durum': 'Bekleniyor', 'Not': 'OCAK kaydından' }));
+    }
+    await write(IDS.fin, data); STATE.fin = null; toast('DEFTERDAR’a işlendi');
+  }
+  document.addEventListener('focusin', async e => {
+    const sel = e.target.closest('select[data-ocak-cards]'); if (!sel || sel.dataset.loaded) return; sel.dataset.loaded = '1';
+    try { const F = await loadFin(); const cur = sel.value; sel.innerHTML = activeCards(F).map(c => `<option ${c['Kart / hesap'] === cur ? 'selected' : ''}>${esc(c['Kart / hesap'])}</option>`).join(''); } catch (err) { }
+  });
+
   // ---------- BİLGE · Raporlar ----------
   // Talep (bilgiler + transkript + sunum fotoğrafları/PDF) Drive'da "TAMGA Raporlar/Gelen" altına klasör olarak yüklenir;
   // saatlik zamanlanmış görev Word raporu hazırlayıp "Hazır" klasörüne koyar ve "TAMGA Rapor kayıtları"na yazar.
@@ -1003,6 +1034,7 @@
       else if (f.dataset.form === 'bal') await saveBal(f);
       else if (f.dataset.form === 'bud') await saveBud(f);
       else if (f.dataset.form === 'rap') await saveRap(f);
+      else if (f.dataset.form === 'ocakpay') await saveOcakPay(f);
       else if (f.dataset.form === 'fuel') await saveFuel(f);
       else if (f.dataset.form === 'cexp') await saveCexp(f);
       else if (f.dataset.form === 'doc') await saveDoc(f);
@@ -1042,5 +1074,5 @@
     ].filter(row => row.title);
   }
 
-  window.BJKP = { feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  window.BJKP = { ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();
