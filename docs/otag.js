@@ -120,6 +120,8 @@
         <img src="img/otag/boru-genis.webp" alt="" decoding="async" draggable="false">
         <span class="k-boru-t"><b>BÖRÜ <em>AI</em></b><small>Dijital dünyanda yol göstericin.</small></span><span class="k-boru-sor">Bir şey sor</span></button>
       ${rows}
+      <button type="button" class="k-kunye" data-go="kunye"><span class="k-kunye-pic" aria-hidden="true"><img src="img/otag/kunye.webp" alt="" decoding="async" draggable="false"></span>
+        <span class="k-kunye-t"><b>KÜNYE</b><small>Öğrenim, meslek, görevler, eğitimler, CV ve hayat çizelgesi</small></span><span class="k-kunye-ok" aria-hidden="true">›</span></button>
       <div class="o-glance-wrap"><div class="o-h">Bugün ve yakında</div><div class="o-glance" data-glance>
         <span class="o-card iskelet"></span><span class="o-card iskelet"></span><span class="o-card iskelet"></span></div></div>
     </section>`;

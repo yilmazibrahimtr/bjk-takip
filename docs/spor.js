@@ -134,8 +134,9 @@
       <h2>${escape(section)}</h2><div class="radar-sites sport-news-sites">
         ${outlets.map(([id, name, url, logo]) => `<a class="radar-site radar-site-${id} sport-news-site" href="${escape(url)}"
           target="_blank" rel="noopener noreferrer">
-          <span class="radar-site-brand">${logo ? `<img src="${logo}" alt="${escape(name)}" decoding="async">` : `<b>${escape(name)}</b>`}</span>
-          <span class="radar-site-action">Siteyi aç <span aria-hidden="true">↗</span></span>
+          <span class="radar-site-brand">${logo ? `<img src="${logo}" alt="" decoding="async">` : `<b>${escape(name.slice(0, 2))}</b>`}</span>
+          <span class="haber-ad"><b>${escape(name)}</b><small>${escape(new URL(url).hostname.replace(/^www\./, ''))}</small></span>
+          <span class="radar-site-action" aria-hidden="true">↗</span>
         </a>`).join('')}
       </div></section>`).join('');
   }

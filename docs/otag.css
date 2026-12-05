@@ -3,9 +3,9 @@ body[data-view="otag"]{--otag-surface:#171b20}
 body[data-view="otag"] header.top{background:#0b0d10;background-image:none}
 body[data-view="otag"] main{padding-top:16px}
 #seg:empty{display:none}
-.otag-home{color:#e6e8eb;font-family:Barlow,system-ui,sans-serif}
+.otag-home{color:#e6e8eb;font-family:'Exo 2',system-ui,sans-serif}
 .otag-hero{border:1px solid #394149;border-radius:22px;padding:27px 22px 24px;background:radial-gradient(circle at 90% 0%,#323a43,#15191f 52%,#0d1014);box-shadow:0 14px 34px #0002}
-.otag-hero h1{font-family:'Barlow Condensed',sans-serif;font-size:clamp(52px,15vw,76px);letter-spacing:.1em;margin:0 0 12px;color:#d5d9de}
+.otag-hero h1{font-family:'Chakra Petch',sans-serif;font-size:clamp(52px,15vw,76px);letter-spacing:.1em;margin:0 0 12px;color:#d5d9de}
 .otag-date{display:inline-block;border-top:1px solid #505963;padding-top:12px;color:#aab2bb;font-size:13px;text-transform:capitalize}
 .otag-section{margin:18px 0}
 .otag-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}

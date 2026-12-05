@@ -24,7 +24,7 @@
 
   function navigation(module, current) {
     if (!Object.hasOwn(modules, module)) return '';
-    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'acikkaynak', 'baglantilar', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
+    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'acikkaynak', 'baglantilar', 'kariyer', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
     return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id)).map(([id, [title]]) =>
       `<button type="button" class="chip" data-go="${route(module, id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
@@ -153,6 +153,78 @@
     const row = ([t, u]) => `<a class="feed-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span>${esc(t)}</span><i aria-hidden="true">↗</i></a>`;
     return `<div class="feed-grid"><section class="card"><h4>Hazır aramalar</h4>${F.ara.map(row).join('')}</section><section class="card"><h4>Kaynaklar</h4>${F.kaynak.map(row).join('')}</section></div>
       <p class="small mute">Önemli bulduğun haberi aşağıya kaydet; BÖRÜ ve VAKANÜVİS kronolojisi bu kayıtları da kullanır.</p>`;
+  }
+
+  // KÜNYE · kayıtları tek yapıda topla (eski BÖRÜ › Meslek hayatım kayıtları da dahil)
+  const KUNYE_BOL = [
+    ['ogrenim', 'Öğrenim', 'Education'], ['meslek', 'Meslek hayatı', 'Professional experience'], ['yerler', 'Görev yerleri', 'Postings'],
+    ['gorevler', 'Yurt dışı ve özel görevler', 'Missions and assignments'], ['egitimler', 'Aldığı eğitimler', 'Training and certificates'],
+  ];
+  function kunyeData(records) {
+    const by = {}; KUNYE_BOL.forEach(([id]) => { by[id] = records.filter(r => r.scope === 'kunye/' + id).map(r => r.values); });
+    records.filter(r => r.scope === 'bilge/kariyer').forEach(r => { const v = r.values, k = v.kind === 'Görev' ? 'meslek' : 'egitimler'; by[k].push({ ...v, org: v.org || v.institution }); });
+    const key = v => dates().sortKey(v.date || '') || 0;
+    Object.values(by).forEach(list => list.sort((a, b) => key(b) - key(a)));
+    return by;
+  }
+  const yil = v => { const p = dates().parse(v || ''); return p ? (p.month ? `${p.month}.${p.year}` : p.year) : ''; };
+  const donem = (v, en) => { const a = yil(v.date), b = v.end ? yil(v.end) : ''; return a ? `${a} – ${b || (en ? 'present' : 'devam')}` : b; };
+  function cvText(D, opt) {
+    const en = opt.lang === 'en', L = [];
+    L.push(en ? 'İBRAHİM YILMAZ' : 'İBRAHİM YILMAZ', en ? 'Curriculum Vitae' : 'Özgeçmiş', '');
+    const line = (id, v) => {
+      if (id === 'ogrenim') return `${donem(v, en)}  ${v.title}${v.dept ? ', ' + v.dept : ''}${v.level ? ' (' + v.level + ')' : ''}${v.lang ? ', ' + (en ? 'language: ' : 'dil: ') + v.lang : ''}${v.place ? ' · ' + v.place : ''}${v.grade ? ' · ' + v.grade : ''}`;
+      if (id === 'meslek') return `${donem(v, en)}  ${v.title}${v.institution ? ', ' + v.institution : ''}${v.unit ? ' · ' + v.unit : ''}`;
+      if (id === 'yerler') return `${donem(v, en)}  ${v.title}${v.institution ? ' · ' + v.institution : ''}${v.role ? ' · ' + v.role : ''}`;
+      if (id === 'gorevler') return `${donem(v, en)}  ${v.title}${v.place ? ' · ' + v.place : ''}${v.org ? ' · ' + v.org : ''}${v.kind ? ' (' + v.kind + ')' : ''}`;
+      return `${donem(v, en)}  ${v.title}${v.org ? ' · ' + v.org : ''}${v.place ? ' · ' + v.place : ''}${v.hours ? ' · ' + v.hours + (en ? ' hrs' : ' saat') : ''}${v.cert === 'Var' ? (en ? ' · certificate' : ' · sertifikalı') : ''}`;
+    };
+    KUNYE_BOL.filter(([id]) => opt.parts.includes(id)).forEach(([id, tr, eng]) => {
+      const list = D[id]; if (!list.length) return;
+      L.push((en ? eng : tr).toLocaleUpperCase(en ? 'en' : 'tr'), ...list.map(v => '• ' + line(id, v) + (opt.notes && v.note ? '\n   ' + v.note.replace(/\n/g, '\n   ') : '')), '');
+    });
+    return L.join('\n').trim();
+  }
+  function cvBuilder(records) {
+    const D = kunyeData(records), say = id => D[id].length;
+    const opt = (() => { try { return JSON.parse(root.localStorage.getItem('tamga:cv:v1') || 'null') || {}; } catch (e) { return {}; } })();
+    const parts = opt.parts || KUNYE_BOL.map(([id]) => id), lang = opt.lang || 'tr', notes = opt.notes !== false;
+    const txt = cvText(D, { parts, lang, notes });
+    return `<form class="card cv-ayar" data-content-action="cv-ayar">
+        <h3>Bölümler</h3><div class="cv-sec">${KUNYE_BOL.map(([id, tr]) => `<label class="cv-cb"><input type="checkbox" name="parts" value="${id}" ${parts.includes(id) ? 'checked' : ''}><span>${tr} <b>${say(id)}</b></span></label>`).join('')}</div>
+        <div class="cv-sec"><label class="cv-cb"><input type="radio" name="lang" value="tr" ${lang === 'tr' ? 'checked' : ''}><span>Türkçe başlıklar</span></label><label class="cv-cb"><input type="radio" name="lang" value="en" ${lang === 'en' ? 'checked' : ''}><span>İngilizce başlıklar</span></label>
+        <label class="cv-cb"><input type="checkbox" name="notes" ${notes ? 'checked' : ''}><span>Açıklamaları ekle</span></label></div>
+        <button type="submit" class="btn">CV’yi yenile</button></form>
+      <div class="card"><textarea class="ozet-metin cv-metin" rows="18" aria-label="Oluşturulan CV">${esc(txt)}</textarea>
+      <div class="inline"><button type="button" class="btn" data-content-action="kopyala">Kopyala</button>
+      <button type="button" class="btn ghost" data-content-action="cv-word">Word dosyası</button>
+      <button type="button" class="btn ghost" data-content-action="export-text" data-name="Ibrahim-Yilmaz-CV.txt">Metin dosyası</button></div></div>
+      <p class="small mute">Yalnız bir bölümü istiyorsan diğer kutuları kaldır. Metin kutusunda düzenleyebilirsin; Word dosyası düzenlediğin hâliyle iner. Veriler telefondan yalnız sen paylaşırsan çıkar.</p>`;
+  }
+  // KÜNYE · Hayat çizelgesi: üstte yıllara yayılan dönem şeritleri, altta yıl yıl olaylar
+  const RENK = { ogrenim: ['#5b8def', 'Öğrenim'], meslek: ['#e8a948', 'Meslek'], yerler: ['#4ee0a0', 'Görev yeri'], gorevler: ['#7fd8ff', 'Görev'], egitimler: ['#b18cff', 'Eğitim'], kisisel: ['#ff7aa8', 'Kişisel / aile'] };
+  function lifeTimeline(records) {
+    const D = kunyeData(records);
+    const ev = [];
+    Object.entries(D).forEach(([k, list]) => list.forEach(v => v.date && ev.push({ k, v })));
+    records.filter(r => r.scope === 'ajanda/kronoloji' && r.values.date).forEach(r => ev.push({ k: r.values.kind === 'Kariyer' ? 'meslek' : 'kisisel', v: r.values }));
+    if (!ev.length) return '<div class="card"><b>Çizelge boş</b><p class="small mute">Öğrenim, meslek, görev ve eğitim kayıtlarını girdikçe hayat çizelgen burada oluşur. VAKANÜVİS › Hayat kronolojisi kayıtları da eklenir.</p></div>';
+    const yr = v => +String(v || '').slice(0, 4) || null;
+    const now = new Date().getFullYear();
+    const y0 = Math.min(...ev.map(e => yr(e.v.date)).filter(Boolean)), y1 = now, span = Math.max(1, y1 - y0 + 1);
+    const pos = v => { const p = dates().parse(v || ''); if (!p) return null; return ((+p.year - y0) + ((+p.month || 1) - 1) / 12) / span * 100; };
+    const lanes = ['ogrenim', 'meslek', 'yerler'].map(k => {
+      const bars = D[k].filter(v => v.date).map(v => { const a = pos(v.date), b = v.end ? pos(v.end) : 100; return `<i style="left:${a}%;width:${Math.max(1.2, (b ?? 100) - a)}%;--r:${RENK[k][0]}" title="${esc(v.title)}"><span>${esc(v.title)}</span></i>`; }).join('');
+      return `<div class="ct-lane"><small>${RENK[k][1]}</small><div class="ct-bars">${bars}</div></div>`;
+    }).join('');
+    const ticks = []; const step = span > 30 ? 10 : span > 14 ? 5 : 2;
+    for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) ticks.push(`<span style="left:${(y - y0) / span * 100}%">${y}</span>`);
+    const dots = ev.filter(e => ['gorevler', 'egitimler', 'kisisel'].includes(e.k)).map(e => `<b style="left:${pos(e.v.date)}%;--r:${RENK[e.k][0]}" title="${esc(e.v.title)}"></b>`).join('');
+    const byYear = {}; ev.forEach(e => { const y = yr(e.v.date); (byYear[y] = byYear[y] || []).push(e); });
+    const years = Object.keys(byYear).sort((a, b) => b - a);
+    const leg = Object.entries(RENK).map(([, [c, l]]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
+    return `<div class="card ct-ozet"><div class="ct-leg">${leg}</div>${lanes}<div class="ct-lane"><small>Görev, eğitim, olay</small><div class="ct-dots">${dots}</div></div><div class="ct-axis">${ticks.join('')}</div></div>
+      <div class="ct-list">${years.map(y => `<section class="ct-yil"><h3>${y}</h3>${byYear[y].sort((a, b) => dates().sortKey(b.v.date) - dates().sortKey(a.v.date)).map(e => `<div class="ct-olay" style="--r:${RENK[e.k][0]}"><i></i><div><b>${esc(e.v.title)}</b><small>${esc([RENK[e.k][1], donem(e.v, false), e.v.institution || e.v.org || e.v.place].filter(Boolean).join(' · '))}</small></div></div>`).join('')}</section>`).join('')}</div>`;
   }
 
   // SAĞLIK · Ben / Zeynep: kayıtlar kişiye göre ayrılır (eski kayıtlar "Ben" sayılır)
@@ -569,6 +641,8 @@
       if (ctx.key === 'ocak/hazirlik') content += babyPrep(records, ctx.key);
       if (kind === 'tripPlan') content += tripPlans(records, ctx.key);
       if (kind === 'feed') content += feedView(spec.feed);
+      if (kind === 'cvBuilder') { content += cvBuilder(records); return head + additional + content; }
+      if (kind === 'lifeTimeline') { content += lifeTimeline(records); return head + additional + content; }
       if (kind === 'medSchedule') { content += medSchedule(records); return head + additional + content; }
       if (kind === 'doctorSummary') { content += doctorSummary(records); return head + additional + content; }
       if (ctx.key === 'saglik/olcumler') content += `<div class="chips olcum-hazir">${[['Tansiyon', 'mmHg', 'ör. 128/82'], ['Nabız', 'atım/dk'], ['Kilo', 'kg'], ['Kan şekeri', 'mg/dL'], ['Ateş', '°C']].map(([t, u]) => `<button type="button" class="chip" data-content-action="oneri-doldur" data-key="${ctx.key}" data-title="${t}" data-unit="${u}">+ ${t}</button>`).join('')}</div>`;
@@ -631,6 +705,10 @@
     if (!form) return;
     event.preventDefault();
     const data = new FormData(form);
+    if (form.dataset.contentAction === 'cv-ayar') {
+      try { root.localStorage.setItem('tamga:cv:v1', JSON.stringify({ parts: data.getAll('parts'), lang: data.get('lang') || 'tr', notes: data.get('notes') === 'on' })); } catch (e) { }
+      await root.bjkRender(); return;
+    }
     const feedback = form.querySelector('[role="status"]');
     const button = form.querySelector('button[type="submit"]');
     if (button.disabled) return;
@@ -729,8 +807,14 @@
         try { root.localStorage.setItem(key, JSON.stringify(L)); } catch (e) { }
         await root.bjkRender(); return;
       }
+      if (action === 'cv-word') {
+        const t = document.querySelector('.cv-metin'); if (!t) return;
+        const html = '<html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.4}h1{font-size:20pt;margin:0}h2{font-size:12pt;color:#8c6a2a;border-bottom:1px solid #c9a25a;margin-top:14pt}</style></head><body>' +
+          t.value.split('\n').map((l, i) => { const x = esc(l); if (i === 0) return '<h1>' + x + '</h1>'; if (/^[A-ZÇĞİÖŞÜ ]{4,}$/.test(l.trim()) && i > 1) return '<h2>' + x + '</h2>'; return x ? '<p style="margin:2pt 0">' + x + '</p>' : ''; }).join('') + '</body></html>';
+        await download(new Blob(['\ufeff' + html], { type: 'application/msword' }), 'Ibrahim-Yilmaz-CV.doc'); return;
+      }
       if (action === 'kopyala') {
-        const t = document.querySelector('.ozet-metin'); if (!t) return;
+        const t = document.querySelector('.cv-metin') || document.querySelector('.ozet-metin'); if (!t) return;
         try { await navigator.clipboard.writeText(t.value); target.textContent = 'Kopyalandı'; } catch (e) { t.select(); }
         return;
       }

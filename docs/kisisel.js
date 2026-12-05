@@ -617,7 +617,7 @@
     const Y = objs(y), G = objs(g);
     const fuel = Y.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((p, q) => p.d - q.d || (+p['Km sayacı'] || 0) - (+q['Km sayacı'] || 0));
     const exp = G.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']), next: typeof o['Sonraki tarih'] === 'number' ? serialDate(o['Sonraki tarih']) : null })).sort((p, q) => q.d - p.d);
-    STATE.car = { info, Y, G, fuel, exp, old: objs(ea || []).list.filter(x => x['Marka']), trade: objs(as || []).list.filter(x => x['Araç']), rate: (kr || []).reduce((o, r) => (o[r[0]] = r[1], o), {}), types: l.slice(1).map(x => x[0]).filter(Boolean) };
+    STATE.car = { info, Y, G, fuel, exp, old: objs(ea || []).list.filter(x => x['Marka']), trade: objs(as || []).list.filter(x => x['Araç']).map(x => { const raw = (as || [])[x._row - 1] || []; return { ...x, _kurA: [raw[5], raw[6]], _kurS: [raw[17], raw[18]] }; }), rate: (kr || []).reduce((o, r) => (o[r[0]] = r[1], o), {}), types: l.slice(1).map(x => x[0]).filter(Boolean) };
     return STATE.car;
   }
   function consumption(fuel) { // tam depodan tam depoya L/100 km
@@ -739,23 +739,38 @@
     return (IMGC[id] = URL.createObjectURL(await r.blob()));
   }
   const fmtW = v => Math.abs(v) >= 1e6 ? fmt(v / 1e6, 1) + ' mn ₩' : fmt(v) + ' ₩';
-  function tradeLines(C, x) {
+  // Alım-satım: ana para birimi dolar. Alış ve satış o dönemin kuruyla $ ve ₩; satıştan elde edilen $ bugün kaç ₺ ve ₩ eder.
+  function tradeRow(C, x) {
     const name = (x['Marka'] + ' ' + x['Model']).toLowerCase();
-    const r = (C.trade || []).find(t => name.includes(String(t['Araç']).toLowerCase().split(' ').pop()) && name.includes(String(t['Araç']).toLowerCase().split(' ')[0]));
+    return (C.trade || []).find(t => name.includes(String(t['Araç']).toLowerCase().split(' ').pop()) && name.includes(String(t['Araç']).toLowerCase().split(' ')[0]));
+  }
+  function tradeLines(C, x) {
+    const r = tradeRow(C, x);
     if (!r) return '';
-    const n = v => typeof v === 'number' ? v : null;
-    const line = (lab, when, tl, us, kw, tTl, tUs, tKw) => n(tl) == null ? '' : `<div class="gtr"><span>${lab}${when ? ' · ' + esc(when) : ''}</span>
-      <b>$${fmt(us)}</b><small>${fmt(tl)} ₺ · ${fmtW(kw)}</small>${n(tUs) != null ? `<small class="gnowv">Bugünkü kurla: $${fmt(tUs)} · ${fmt(tTl)} ₺ · ${fmtW(tKw)}</small>` : ''}</div>`;
-    const a = line('Alış', r['Alış (ay/yıl)'], r['Alış ₺'], r['Alış $'], r['Alış ₩'], r['Alış bugünkü kurla ₺'], r['Alış bugünkü kurla $'], r['Alış bugünkü kurla ₩']);
-    const b = line('Satış', r['Satış (ay/yıl)'], r['Satış ₺'], r['Satış $'], r['Satış ₩'], r['Satış bugünkü kurla ₺'], r['Satış bugünkü kurla $'], r['Satış bugünkü kurla ₩']);
-    const d = n(r['Fark $ (satış − alış)']);
-    return a || b ? `<div class="gtrade">${a}${b}${d != null ? `<div class="gtr diff"><span>Dolar bazında fark</span><b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : '−'}$${fmt(Math.abs(d))}</b></div>` : ''}</div>` : '';
+    const n = v => typeof v === 'number' ? v : (typeof v === 'string' && v.trim() && !isNaN(+v.replace(/\./g, '').replace(',', '.')) ? +v.replace(/\./g, '').replace(',', '.') : null);
+    const uTry = n(C.rate && C.rate['1 USD = ? ₺']), uKrw = n(C.rate && C.rate['1 USD = ? ₩']);
+    const kurTxt = (k, w) => n(k) ? `<small class="gkur">o dönem 1 $ = ${fmt(n(k), 2)} ₺${n(k) && n(w) ? ' · ' + fmt(n(k) / n(w)) + ' ₩' : ''}</small>` : '';
+    const blok = (lab, when, us, tl, kw, k, w) => n(us) == null ? '' : `<div class="gtr"><span>${lab}${when ? ' · ' + esc(when) : ''}</span><b>$${fmt(n(us))}</b><small>${fmt(n(tl))} ₺ · ${fmtW(n(kw))}</small>${kurTxt(k, w)}</div>`;
+    const a = blok('Alış', r['Alış (ay/yıl)'], r['Alış $'], r['Alış ₺'], r['Alış ₩'], (r._kurA || [])[0], (r._kurA || [])[1]);
+    const sUs = n(r['Satış $']);
+    const b = blok('Satış', r['Satış (ay/yıl)'], r['Satış $'], r['Satış ₺'], r['Satış ₩'], (r._kurS || [])[0], (r._kurS || [])[1]);
+    const now = (us, lab) => n(us) != null && uTry && uKrw ? `<div class="gtr gnow2"><span>${lab}</span><b>${fmt(n(us) * uTry)} ₺</b><small>${fmtW(n(us) * uKrw)} · bugün 1 $ = ${fmt(uTry, 2)} ₺ · ${fmt(uKrw)} ₩</small></div>` : '';
+    const d = sUs != null && n(r['Alış $']) != null ? sUs - n(r['Alış $']) : null;
+    return `<div class="gtrade">${a}${b}${sUs != null ? now(sUs, 'Satıştan gelen $' + fmt(sUs) + ' bugün') : now(r['Alış $'], 'Alış bedeli ($' + fmt(n(r['Alış $'])) + ') bugün')}
+      ${d != null ? `<div class="gtr diff"><span>Dolar bazında sonuç</span><b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : '−'}$${fmt(Math.abs(d))}</b><small>%${fmt(Math.abs(d) / n(r['Alış $']) * 100, 1)} ${d >= 0 ? 'kazanç' : 'kayıp'}</small></div>` : ''}</div>`;
+  }
+  function tradeSummary(C) {
+    const rows = (C.trade || []).filter(r => typeof r['Satış $'] === 'number' && typeof r['Alış $'] === 'number');
+    if (!rows.length) return '';
+    const al = rows.reduce((t, r) => t + r['Alış $'], 0), sat = rows.reduce((t, r) => t + r['Satış $'], 0), d = sat - al;
+    return `<div class="kpis"><div class="kpi"><b>$${fmt(al)}</b><span>Satılan ${rows.length} aracın alış toplamı</span></div><div class="kpi"><b>$${fmt(sat)}</b><span>Satış toplamı</span></div>
+      <div class="kpi"><b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : '−'}$${fmt(Math.abs(d))}</b><span>Dolar bazında toplam sonuç</span></div></div>`;
   }
   function historyBlock(C) {
     if (!C.old || !C.old.length) return '';
     const items = [...C.old, { 'Dönem': '20.10.2026 – bugün', 'Marka': 'KGM', 'Model': C.info['Marka / model'] ? String(C.info['Marka / model']).replace(/^KGM\s*/i, '') : 'Torres', 'Model yılı': C.info['Model yılı'], 'Motor': C.info['Motor'], 'Renk': C.info['Renk'], _now: true }];
     setTimeout(() => document.querySelectorAll('img[data-drive]').forEach(im => driveImg(im.dataset.drive).then(u => { im.src = u; im.classList.add('on'); }).catch(() => { })), 40);
-    return `<h2>Araç geçmişim</h2><div class="garage">${items.map(x => `<article class="gcar${x._now ? ' now' : ''}">
+    return `<h2>Araç geçmişim</h2>${tradeSummary(C)}<div class="garage">${items.map(x => `<article class="gcar${x._now ? ' now' : ''}">
       <div class="gimg">${x['Görsel'] ? `<img data-drive="${esc(x['Görsel'])}" alt="${esc(x['Marka'] + ' ' + x['Model'])}">` : '<span class="gnow">Şimdiki aracım</span>'}</div>
       <div class="gbody"><span class="gyear">${esc(x['Dönem'])}</span><b>${esc(x['Marka'] + ' ' + x['Model'])}</b>
       <small>${esc([x['Model yılı'] && x['Model yılı'] + ' model', x['Renk']].filter(Boolean).join(' · '))}</small>

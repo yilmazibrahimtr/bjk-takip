@@ -72,8 +72,8 @@ function logoOf(name) {
   if (G[k]) return G[k];
   if (isBJK(name)) return (D && D.logos && D.logos.besiktas) || G.besiktas || null;
   // yakın eşleşme (ör. "Fenerbahçe Tarfin İstanbul" ~ "Fenerbahçe")
-  const t = toks(name)[0];
-  if (t) { for (const src of [D && D.logos, G]) if (src) for (const key in src) if (key !== '__loaded' && t.length >= 4 && key.startsWith(t)) return src[key]; }
+  // sponsor adlı takımlar ("Pizzabulls Bordo Bandırma") için her sözcüğü sırayla dene
+  for (const t of toks(name)) { if (t.length < 4) continue; for (const src of [D && D.logos, G]) if (src) for (const key in src) if (key !== '__loaded' && (key.startsWith(t) || (key.length >= 5 && t.startsWith(key)))) return src[key]; }
   return null;
 }
 function tlogo(name, cls = 'logo') {
@@ -111,7 +111,7 @@ function ligComps() { return state.s === 'b' ? [['EuroLeague', 'EuroLeague'], ['
 const ligKey = lg => state.s === 'b' ? (/euro/i.test(lg) ? 'el' : 'bsl') : (isEuro(lg) ? 'uel' : 'sl');
 // ---------- yönlendirme ----------
 const PERSONAL = new Set(['otag', 'spor', 'sporhaber', 'sporxtakibi', 'gundem', 'finans', 'arac', 'saglik', 'ajanda', 'kasa',
-  'ocak', 'seyahat', 'notlar', 'bilge', 'gorevler', 'belgeler', 'kore', 'ayarlar']);
+  'ocak', 'seyahat', 'notlar', 'kunye', 'bilge', 'gorevler', 'belgeler', 'kore', 'ayarlar']);
 let state = { s: 'f', view: 'maclar', section: null, arg: null, filter: {} };
 try { const s = localStorage.getItem('bjk:sport'); if (s === 'b' || s === 'f') state.s = s; } catch (e) { }
 function go(hash) { if (location.hash === '#' + hash) route(); else location.hash = hash; }
@@ -152,7 +152,7 @@ const MODULE_LINKS = [
 function sectionNav(view, personal) {
   if (view === 'otag') return '';
   const link = ([route, label]) => `<button type="button" data-go="${route}" aria-pressed="${view === route}">${label}</button>`;
-  const home = link(['otag', '‹ OTAĞ']);
+  const home = `<button type="button" class="geri-otag" data-go="otag" aria-label="OTAĞ’a dön"><span aria-hidden="true">‹</span><img src="img/otag/otag.webp" alt="" decoding="async"></button>`;
   if (personal) {
     if (view === 'sporhaber' || view === 'sporxtakibi') {
       return home + [['spor', 'SPOR'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
@@ -166,7 +166,7 @@ function sectionNav(view, personal) {
     </button>`).join('');
 }
 // Komuta merkezi: künyenin altına durum şeridi, panellere sıra numarası (giriş animasyonu için)
-const HUD_MOD = ['ajanda', 'gundem', 'spor', 'ocak', 'saglik', 'seyahat', 'arac', 'finans', 'kasa', 'notlar', 'bilge'];
+const HUD_MOD = ['ajanda', 'gundem', 'spor', 'ocak', 'saglik', 'seyahat', 'arac', 'finans', 'kasa', 'notlar', 'kunye', 'bilge'];
 const HUD_ALIAS = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
 function hud(el) {
   if (!document.body.classList.contains('komuta')) return;
@@ -916,12 +916,17 @@ function rankSelect(STS, cur, LD) {
   if (!LD || !LD.length) return `<div class="field"><label for="rkStat">İstatistik</label><select id="rkStat">${STS.map(x => o(x[0], x[1])).join('')}</select></div>`;
   return `<div class="field"><label for="rkStat">İstatistik</label><select id="rkStat"><optgroup label="Tüm oyuncular (ESPN)">${STS.map(x => o(x[0], x[1])).join('')}</optgroup><optgroup label="Detaylı ilk 10 listeleri (lig dosyası)">${LD.map((b, i) => o('L' + i, leaderTitle(b.k))).join('')}</optgroup></select></div>`;
 }
+function rosterName(name, team) {
+  if (!isBJK(team)) return name;
+  const p = (DATA[state.s]?.players || []).find(x => normName(x.name) === normName(name));
+  return p ? p.name : name;
+}
 function playerPortrait(name, team, source) {
   const keyOf = value => nameToks(value).sort().join(' ');
   const key = keyOf(name);
   if (!key) return '';
   const roster = isBJK(team) ? DATA[state.s]?.players || [] : [];
-  const local = roster.filter(player => keyOf(player.name) === key);
+  const local = roster.filter(player => keyOf(player.name) === key || normName(player.name) === normName(name));
   let photo = (local.length === 1 && local[0].photo) || source;
   if (!photo && state.s === 'b') {
     const league = (API.b?.players || []).filter(player => player.img && keyOf(player.name) === key && sim(player.team, team) > 3);
@@ -934,7 +939,7 @@ function playerPortrait(name, team, source) {
 function leaderView(LD, i, L, lg) {
   const b = LD[i], me = x => /be[sş]ikta[sş]/i.test(x.team);
   let html = rankSelect(RANK_STATS[state.s], 'L' + i, LD);
-  html += `<h2>${esc(leaderTitle(b.k))} · ilk 10</h2><div class="tbl"><table><thead><tr><th>#</th><th class="l">Oyuncu</th><th class="l">Takım</th><th>Değer</th></tr></thead><tbody>${b.list.map(x => `<tr class="${me(x) ? 'me' : ''}"><td>${x.r ?? ''}</td><td class="l"><span class="tn">${playerPortrait(x.name, x.team)}${esc(x.name)}</span></td><td class="l mute"><span class="tn">${tlogo(x.team)}${esc(x.team)}</span></td><td><b>${esc(leaderVal(x.v))}</b></td></tr>`).join('')}</tbody></table></div>`;
+  html += `<h2>${esc(leaderTitle(b.k))} · ilk 10</h2><div class="tbl"><table><thead><tr><th>#</th><th class="l">Oyuncu</th><th class="l">Takım</th><th>Değer</th></tr></thead><tbody>${b.list.map(x => `<tr class="${me(x) ? 'me' : ''}"><td>${x.r ?? ''}</td><td class="l"><span class="tn">${playerPortrait(x.name, x.team)}${esc(rosterName(x.name, x.team))}</span></td><td class="l mute"><span class="tn">${tlogo(x.team)}${esc(x.team)}</span></td><td><b>${esc(leaderVal(x.v))}</b></td></tr>`).join('')}</tbody></table></div>`;
   const mine = LD.map(bl => ({ k: leaderTitle(bl.k), xs: bl.list.filter(me) })).filter(x => x.xs.length);
   const byP = {}; mine.forEach(m => m.xs.forEach(x => (byP[x.name] = byP[x.name] || []).push({ k: m.k, r: x.r })));
   const rows = Object.entries(byP).sort((a, b) => b[1].length - a[1].length);
@@ -987,11 +992,11 @@ async function rankView(teamOverview = false) {
   const best = {};
   STS.forEach(st => { const R = rankList(all, st).L; R.forEach(x => { if (!isMe(x.p) || x.r > 10) return; (best[x.p.name] = best[x.p.name] || []).push({ k: st[1], r: x.r, n: R.length }); }); });
   const bestRows = Object.entries(best).map(([n, a]) => ({ n, a: a.sort((x, y) => x.r - y.r) })).sort((x, y) => x.a[0].r - y.a[0].r || y.a.length - x.a.length);
-  const row = x => `<tr class="${isMe(x.p) ? 'me' : ''}"><td>${x.r}</td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.img)}${esc(x.p.name)}</span></td><td class="l mute"><span class="tn">${tlogo(x.p.team)}${esc(x.p.team)}</span></td><td><b>${fmt(x.v)}</b></td></tr>`;
+  const row = x => `<tr class="${isMe(x.p) ? 'me' : ''}"><td>${x.r}</td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.img)}${esc(rosterName(x.p.name, x.p.team))}</span></td><td class="l mute"><span class="tn">${tlogo(x.p.team)}${esc(x.p.team)}</span></td><td><b>${fmt(x.v)}</b></td></tr>`;
   const top = L.slice(0, 10);
   const extra = mine.filter(x => !top.includes(x));
   let html = head + rankSelect(STS, sk[0], LD);
-  html += `<h2>Beşiktaş oyuncularının sırası</h2>` + (mine.length ? `<div class="tbl"><table><thead><tr><th>Sıra</th><th class="l">Oyuncu</th><th>${esc(sk[1])}</th></tr></thead><tbody>${mine.map(x => `<tr class="me"><td>${x.r}. <span class="mute small">/ ${L.length}</span></td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.img)}${esc(x.p.name)}</span></td><td><b>${fmt(x.v)}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Bu istatistikte sıralamaya giren Beşiktaş oyuncusu yok.</div>`);
+  html += `<h2>Beşiktaş oyuncularının sırası</h2>` + (mine.length ? `<div class="tbl"><table><thead><tr><th>Sıra</th><th class="l">Oyuncu</th><th>${esc(sk[1])}</th></tr></thead><tbody>${mine.map(x => `<tr class="me"><td>${x.r}. <span class="mute small">/ ${L.length}</span></td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.img)}${esc(rosterName(x.p.name, x.p.team))}</span></td><td><b>${fmt(x.v)}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Bu istatistikte sıralamaya giren Beşiktaş oyuncusu yok.</div>`);
   html += `<h2>${esc(lg)} ilk 10</h2><div class="tbl"><table><thead><tr><th>#</th><th class="l">Oyuncu</th><th class="l">Takım</th><th>${esc(sk[1])}</th></tr></thead><tbody>${top.map(row).join('')}${extra.length ? `<tr><td colspan="4" class="mute small">…</td></tr>` + extra.map(row).join('') : ''}</tbody></table></div>`;
   if (bestRows.length) html += `<h2>Beşiktaş'tan ilk 10'a girenler</h2><div class="tbl"><table><thead><tr><th>Oyuncu</th><th class="l">İlk 10'da olduğu istatistikler</th></tr></thead><tbody>${bestRows.map(b => `<tr class="me"><td>${esc(b.n)}</td><td class="l" style="white-space:normal">${b.a.map(a => `${esc(a.k)} <b>${a.r}.</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`;
   html += `<p class="note">${bb ? (all[0] && all[0].src === 'excel' ? esc(lg) + ' dosyanızdaki maç maç oyuncu verileri, maç başı ortalama.' : 'EuroLeague resmî istatistikleri, maç başı ortalama.') : 'ESPN istatistikleri (' + esc(lg) + '). xG, xA, reyting, koşu ve sprint gibi detaylı listeler için istatistik menüsündeki “Detaylı ilk 10 listeleri” bölümüne bakın.'} ${sk[3] === 'rate' ? `Ortalama ve yüzde sıralamalarına en az ${minG} maç oynayan oyuncular girer.` : 'Toplam değerler.'} Eşit değerdeki oyuncular aynı sırayı paylaşır. </p>`;
