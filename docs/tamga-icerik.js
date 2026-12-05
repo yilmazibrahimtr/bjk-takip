@@ -428,6 +428,8 @@
         if (kind === 'today') return head + await todayView(await withFeed(views)) + '<p class="small mute">Şifreli kayıtlarındaki tarihleri de görmek için arşivi aç.</p>' + await unlockCard();
         return head + (kind === 'alerts' ? alerts(await withFeed(views)) : resultList(chronology(views))) + await unlockCard();
       }
+      if (kind === 'assistant') return head + await assistantView([]) + '<p class="small mute" style="margin-top:12px">Hafızayı ve şifreli kayıtlarını (belgeler, OCAK, rehber) da kullanması için arşivi aç.</p>' + await unlockCard();
+      if (kind === 'pregnancy') return head + '<div class="card"><h3>Gebelik sayacı</h3><p class="small mute">Gebelik bilgileri sağlık verisi olduğu için şifreli tutulur. Sayacı ve kontrol takvimini görmek için arşivi aç.</p></div>' + await unlockCard();
       return head + additional + await unlockCard();
     }
 
@@ -543,7 +545,7 @@
           const paint = () => { if (box) box.innerHTML = chatHtml(); };
           if (!AI.log.length && box) box.innerHTML = '';
           AI.log.push({ role: 'user', text: q }); paint(); form.reset();
-          const records = await archive.list(true);
+          const records = await archive.list(archive.unlocked());
           let m;
           if (/^hatırla\s*:/i.test(q)) {
             if (!archive.unlocked()) throw Error('Hafızaya eklemek için önce şifreli arşivi aç.');

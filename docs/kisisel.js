@@ -1124,13 +1124,13 @@
   // Çevirici: her birim için 1 biriminin ₩ karşılığı
   function rateMap(P) {
     const usd = piyVal(P, 'USD/KRW'), eur = piyVal(P, 'EUR/KRW'), tl = piyVal(P, 'TRY/KRW'), g = piyVal(P, 'Gram altın (KRW, yaklaşık)');
-    return { KRW: 1, USD: usd, EUR: eur, TRY: tl, GAU: g, DON: g ? g * 3.75 : null };
+    return { KRW: 1, USD: usd, EUR: eur, TRY: tl, GAU: g };
   }
-  const UNITS = [['KRW', 'Won (₩)'], ['USD', 'Dolar ($)'], ['EUR', 'Euro (€)'], ['TRY', 'Lira (₺)'], ['GAU', 'Gram altın'], ['DON', 'Altın (don)']];
+  const UNITS = [['KRW', 'Won (₩)'], ['USD', 'Dolar ($)'], ['EUR', 'Euro (€)'], ['TRY', 'Lira (₺)'], ['GAU', 'Gram altın']];
   function convert(P, amount, from) {
     const R = rateMap(P); if (!R[from] || !isFinite(amount)) return '';
     const krw = amount * R[from];
-    const show = (u, v) => u === 'KRW' ? money(v, 'KRW') : u === 'TRY' ? money(v, 'TRY') : u === 'USD' ? '$' + fmt(v, 2) : u === 'EUR' ? '€' + fmt(v, 2) : fmt(v, 3) + (u === 'GAU' ? ' g' : ' don');
+    const show = (u, v) => u === 'KRW' ? money(v, 'KRW') : u === 'TRY' ? money(v, 'TRY') : u === 'USD' ? '$' + fmt(v, 2) : u === 'EUR' ? '€' + fmt(v, 2) : fmt(v, 3) + ' g';
     return UNITS.filter(([u]) => u !== from && R[u]).map(([u, l]) => `<div class="crow"><span>${esc(l)}</span><b>${show(u, krw / R[u])}</b></div>`).join('');
   }
   async function viewPiyasa() {
@@ -1141,7 +1141,7 @@
         <div class="sel2">${field('Tutar', `<input name="amt" inputmode="decimal" value="${esc(String(amt).replace('.', ','))}" data-cv-amt>`)}${field('Birim', `<select name="from" data-cv-from>${UNITS.map(([u, l]) => `<option value="${u}" ${u === sel ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>
         <div data-cv-out>${convert(P, num(String(amt)), sel)}</div></form>
       <h3>Türkiye</h3><div class="card kurlar"><div class="kur-grid">${piyRow(P, 'USD/TRY', 'Dolar', 4, ' ₺')}${piyRow(P, 'EUR/TRY', 'Euro', 4, ' ₺')}${piyRow(P, 'Gram altın (TRY, yaklaşık)', 'Gram altın (24 ayar)', 0, ' ₺')}</div></div>
-      <h3>Kore</h3><div class="card kurlar"><div class="kur-grid">${piyRow(P, 'USD/KRW', 'Dolar', 2, ' ₩')}${piyRow(P, 'EUR/KRW', 'Euro', 2, ' ₩')}${piyRow(P, 'Gram altın (KRW, yaklaşık)', 'Gram altın', 0, ' ₩')}${piyRow(P, '1 don altın (KRW, yaklaşık)', '1 don (3,75 g)', 0, ' ₩')}</div></div>
+      <h3>Kore</h3><div class="card kurlar"><div class="kur-grid">${piyRow(P, 'USD/KRW', 'Dolar', 2, ' ₩')}${piyRow(P, 'EUR/KRW', 'Euro', 2, ' ₩')}${piyRow(P, 'Gram altın (KRW, yaklaşık)', 'Gram altın', 0, ' ₩')}</div></div>
       <h3>Çapraz</h3><div class="card kurlar"><div class="kur-grid">${piyRow(P, 'TRY/KRW', '1 lira', 2, ' ₩')}${piyRow(P, 'EUR/USD', '1 euro', 4, ' $')}${piyRow(P, 'Ons altın (USD, yaklaşık)', 'Ons altın', 0, ' $')}</div></div>
       <div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="piy-refresh">Yenile</button></div>
       <p class="note">Piyasa ortası kurlar, Google Finance · ${esc(when)}${P.cached ? ' · bağlantı yok, son alınan değerler' : ''} · yaklaşık 20 dk gecikmeli. Değişim önceki kapanışa göredir. Banka ve döviz bürosu alış-satış fiyatları %1–2 farklı olabilir. Altın, uluslararası fiyattan hesaplanır; Kapalıçarşı ve Kore iç piyasası (KRX) fiyatları biraz farklı olabilir.</p>`;

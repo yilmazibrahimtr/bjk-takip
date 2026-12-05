@@ -48,7 +48,7 @@ async function getJSON(url) {
     try {
       const base = remoteBase(url);
       const r = await fetch(base + url, { cache: 'no-cache', signal: ac.signal });
-      if (r.ok) { const j = await r.json(); clearTimeout(t); return remoteImgs(j, base); }
+      if (r.ok) { const j = await r.json(); clearTimeout(t); return j; }
     } catch (e) { /* çevrimdışı ya da yavaş: yerel kopya */ }
     clearTimeout(t);
   }
@@ -78,7 +78,7 @@ function logoOf(name) {
 }
 function tlogo(name, cls = 'logo') {
   const src = logoOf(name);
-  if (src) return `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" data-image-error="hide">`;
+  if (src) return `<img class="${cls}" src="${esc(src)}" alt="" decoding="async" data-image-error="hide">`;
   const ini = String(name || '?').replace(/[^A-Za-zÇĞİÖŞÜçğıöşü0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr');
   return `<span class="${cls} ini">${esc(ini)}</span>`;
 }
@@ -204,6 +204,7 @@ async function render() {
     if (id === renderId) el.innerHTML = errBox(e);
   }
   if (id === renderId) {
+    el.classList.remove('sayfa-gir'); void el.offsetWidth; el.classList.add('sayfa-gir');
     window.scrollTo(0, 0); after(); startMatchCountdown();
     if (seyir) window.TAMGA?.seyir?.after?.();
     const radar = ['transfer', 'radaroyuncu'].includes(state.view) ? el.querySelector?.('[data-radar-lookup]') : null;
@@ -233,7 +234,7 @@ function bars(rows) { // rows: {k, a, b, fa, fb, low}
 function noData(sport) {
   return `<div class="card"><b>${sport === 'f' ? 'Futbol' : 'Basketbol'} verisi bulunamadı</b><p class="small mute">Drive’daki Excel dosyası henüz işlenmemiş olabilir. Birkaç dakika sonra yeniden deneyin.</p><button class="btn ghost" data-refresh="1">Yenile</button></div>`;
 }
-function logo(src) { return src ? `<img class="logo" src="${esc(src)}" alt="" loading="lazy" data-image-error="remove">` : ''; }// ---------- FUTBOL: maçlar ----------
+function logo(src) { return src ? `<img class="logo" src="${esc(src)}" alt="" decoding="async" data-image-error="remove">` : ''; }// ---------- FUTBOL: maçlar ----------
 function orgShort(o) { o = o || ''; return /süper lig/i.test(o) ? 'SL' : /şampiyonlar/i.test(o) ? 'UCL' : /konferans/i.test(o) ? 'UECL' : /avrupa ligi/i.test(o) ? 'UEL' : /kupa/i.test(o) ? 'TK' : /süper kupa/i.test(o) ? 'SK' : o; }
 const ORG_LONG = { SL: 'Süper Lig', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi', UCL: 'Şampiyonlar Ligi', TK: 'Türkiye Kupası', SK: 'Süper Kupa' };
 function fMatches() {

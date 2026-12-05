@@ -1,7 +1,11 @@
 /* TAMGA açılış ekranı: amblem parça parça birleşir, ardından yazı belirir. Kişisel veriye erişmez. */
 (function(){
+  // Yerel görsel yoksa önce depodaki kopyalar denenir, sonra gizlenir/kaldırılır.
+  const ROOTS=['https://raw.githubusercontent.com/yilmazibrahimtr/bjk-takip/tamga-development/docs/','https://raw.githubusercontent.com/yilmazibrahimtr/bjk-takip/main/docs/'];
   function imageError(image) {
     if (image?.tagName !== 'IMG') return;
+    const m=/(?:^|\/)(img\/[^?#]+)$/.exec(image.getAttribute('src')||''), n=+(image.dataset.fb||0);
+    if (m && n < ROOTS.length) { image.dataset.fb=n+1; image.src=ROOTS[n]+m[1]; return; }
     if (image.dataset.imageError === 'remove') image.remove();
     if (image.dataset.imageError === 'hide') image.style.visibility = 'hidden';
   }
