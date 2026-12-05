@@ -26,6 +26,12 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import org.json.JSONObject
+import com.google.mlkit.genai.prompt.FeatureStatus
+import com.google.mlkit.genai.prompt.Generation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -41,7 +47,46 @@ class MainActivity : Activity() {
     private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
 
     /** Web sayfasının çağırdığı köprü: window.Android */
+    // BİLGE: cihaz içi Gemini Nano (ML Kit GenAI Prompt API). Veri cihazdan çıkmaz.
+    private val aiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val aiModel by lazy { Generation.getClient() }
+    private fun aiJs(fn: String, vararg args: String) {
+        val a = args.joinToString(",") { JSONObject.quote(it) }
+        runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("window.$fn && window.$fn($a)", null) }
+    }
+
     inner class Bridge {
+        @JavascriptInterface
+        fun aiStatus() {
+            aiScope.launch {
+                val st = try {
+                    when (aiModel.checkStatus()) {
+                        FeatureStatus.AVAILABLE -> "hazir"
+                        FeatureStatus.DOWNLOADABLE -> "indirilebilir"
+                        FeatureStatus.DOWNLOADING -> "iniyor"
+                        else -> "yok"
+                    }
+                } catch (e: Throwable) { "yok" }
+                aiJs("bjkAiStatus", st)
+            }
+        }
+        @JavascriptInterface
+        fun aiDownload() {
+            aiScope.launch {
+                try { aiModel.download().collect { } ; aiJs("bjkAiStatus", "hazir") }
+                catch (e: Throwable) { aiJs("bjkAiStatus", "yok", e.message ?: "indirilemedi") }
+            }
+        }
+        @JavascriptInterface
+        fun aiPrompt(id: String, prompt: String) {
+            aiScope.launch {
+                try {
+                    val r = aiModel.generateContent(prompt)
+                    aiJs("bjkAiResult", id, r.candidates.firstOrNull()?.text ?: "", "")
+                } catch (e: Throwable) { aiJs("bjkAiResult", id, "", e.message ?: "BİLGE yanıt veremedi") }
+            }
+        }
+
         @JavascriptInterface
         fun requestToken() { runOnUiThread { authorize() } }
 
