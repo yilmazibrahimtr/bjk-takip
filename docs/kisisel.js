@@ -1045,6 +1045,18 @@
   });
 
   // ---------- GÜNDEM ----------
+  // AHVAL · Kurlar kartı (Harcamalar tablosundaki "Piyasa" sayfası, Google Finance)
+  async function kurCard() {
+    try {
+      const [r] = await read(IDS.fin, ['Piyasa!A1:D6']);
+      const rows = r.slice(1, 5).filter(x => x[0] && typeof x[1] === 'number');
+      if (!rows.length) return '';
+      const upd = r[5] && typeof r[5][1] === 'number' ? serialDate(r[5][1]) : null;
+      const dig = k => /altın/i.test(k) ? 0 : /KRW/.test(k) ? 2 : 4;
+      return `<div class="card kurlar"><div class="kur-grid">${rows.map(([k, v, , ch]) => `<div class="kur"><span>${esc(k.replace(' (TRY, yaklaşık)', ''))}</span><b>${fmt(v, dig(k))}${/altın/i.test(k) ? ' ₺' : ''}</b>${typeof ch === 'number' ? `<small class="${ch > 0 ? 'pos' : ch < 0 ? 'neg' : 'mute'}">${ch > 0 ? '▲' : ch < 0 ? '▼' : '•'} %${fmt(Math.abs(ch * 100), 2)}</small>` : ''}</div>`).join('')}</div>
+        <p class="small mute" style="margin:6px 0 0">Önceki kapanışa göre · Google Finance${upd ? ' · ' + upd.toLocaleDateString('tr-TR') : ''} · gram altın yaklaşık</p></div>`;
+    } catch (e) { return ''; }
+  }
   async function viewGundem(section) {
     const title = section === 'arsiv' ? '<h3>Seoul Gündem arşivi</h3>' : '<h1>AHVAL</h1>';
     try {
@@ -1054,7 +1066,8 @@
     if (!L.length) return `${title}<div class="card"><b>Henüz sayı yok</b><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
     const i = section === 'bulten' ? 0 : Math.min(STATE.newsIdx || 0, L.length - 1), n = L[i];
     const lines = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
-    return `${title}
+    const kur = section === 'arsiv' ? '' : await kurCard();
+    return `${title}${kur}
     <div class="hero news"><div class="meta"><span>Seoul Gündem</span><span>${esc(n['Tarih'])}</span><span>Sayı ${esc(n['Sayı'])}</span></div><div class="nm" style="font-size:26px;margin:8px 0">${esc(n['Manşet'])}</div>
     ${n['PDF'] ? `<a class="btn" style="display:inline-flex;align-items:center;background:#fff;color:#111;border-color:#fff;text-decoration:none" href="${esc(n['PDF'])}">PDF’yi aç</a>` : '<span class="small">PDF yok</span>'}</div>
     ${lines(n['Piyasa özeti']).length ? `<h2>Piyasa</h2><div class="card">${lines(n['Piyasa özeti']).map(x => `<div class="crow"><span>${esc(x)}</span></div>`).join('')}</div>` : ''}

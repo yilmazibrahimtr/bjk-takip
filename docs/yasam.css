@@ -18,3 +18,9 @@
 .life-empty,.life-note{color:#9ba8b5;font-size:12px;line-height:1.6}
 .life-note{margin-top:22px}
 body[data-view=gorevler],body[data-view=belgeler],body[data-view=seyahat],body[data-view=kore],body[data-view=saglik]{background:#0b0e12}
+.life-sub{margin:18px 0 4px}
+.life-phrases{border:1px solid rgba(128,128,128,.25);border-radius:12px;padding:8px 12px;margin:8px 0}
+.life-phrases summary{font-weight:700;cursor:pointer}
+.life-phrase{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(128,128,128,.15);padding:8px 0;color:inherit;font:inherit;cursor:pointer}
+.life-phrase small{opacity:.7}
+.life-phrase.is-copied span::after{content:'  ✓ kopyalandı';font-size:.8rem;color:#178a4c}

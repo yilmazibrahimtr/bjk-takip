@@ -22,6 +22,16 @@ const defs={
  saglik:{title:'Sağlık',sub:'Randevu ve sağlık hazırlığı',icon:'✚',kind:'check',examples:['Bir sonraki kontrol tarihini ajandaya ekle','Sorularımı doktor görüşmesi öncesi hazırla','İlaç listemi güvenli bir yerde güncelle']}
 };
 const links=[['HiKorea · Göçmenlik','https://www.hikorea.go.kr'],['Government24 · Resmî işlemler','https://www.gov.kr'],['Korea Tourism · Seyahat','https://english.visitkorea.or.kr'],['Naver Map · Haritalar','https://map.naver.com'],['Papago · Çeviri','https://papago.naver.com']];
+const phrases=[
+ ['Apartman ve güvenlik ofisi (경비실)',[['안녕하세요. ○○동 ○○호입니다. 택배가 도착했는지 확인 부탁드립니다.','Merhaba, ○○ blok ○○ numara. Kargomun gelip gelmediğini kontrol eder misiniz?'],['전자제품 폐기물은 어디에 두면 되는지 알려 주세요.','Elektronik atığı nereye bırakacağımı söyler misiniz?'],['부재중이니 택배를 경비실에 맡겨 주세요.','Evde yokum, kargoyu güvenlik ofisine bırakın lütfen.']]],
+ ['Araç ve park',[['차량 이동 부탁드립니다. 대사관 차량 출입구를 막고 있습니다.','Aracınızı çeker misiniz? Büyükelçilik araç girişini kapatıyor.'],['방문 차량 주차 등록 부탁드립니다. 차량 번호는 ○○○○입니다.','Ziyaretçi araç park kaydı yapar mısınız? Plaka ○○○○.'],['주유 영수증 부탁드립니다.','Yakıt fişini verir misiniz?']]],
+ ['Kargo ve teslimat',[['문 앞에 놓아 주세요.','Kapının önüne bırakın lütfen.'],['배송 예정 시간을 알려 주세요.','Tahmini teslim saatini bildirir misiniz?']]],
+ ['Servis ve tamir',[['수리 방문 가능한 날짜와 시간을 알려 주세요.','Tamir için gelebileceğiniz tarih ve saati bildirir misiniz?'],['보증 기간 내 무상 수리가 가능한지 확인 부탁드립니다.','Garanti kapsamında ücretsiz onarım mümkün mü, kontrol eder misiniz?']]],
+ ['Hastane',[['예약을 변경하고 싶습니다. 가능한 날짜를 알려 주세요.','Randevumu değiştirmek istiyorum; uygun tarihleri söyler misiniz?'],['영어로 설명해 주실 수 있나요?','İngilizce açıklayabilir misiniz?'],['진료비 영수증과 진료비 세부내역서를 발급해 주세요.','Ödeme makbuzunu ve ayrıntılı ücret dökümünü verir misiniz? (iade için gerekir)']]],
+ ['Restoran',[['임산부가 먹어도 되는 음식인가요?','Hamileler bu yemeği yiyebilir mi?'],['고기는 완전히 익혀 주세요.','Eti tamamen pişirin lütfen.'],['맵지 않게 해 주세요.','Acısız olsun lütfen.']]],
+ ['Taksi',[['이 주소로 가 주세요.','Bu adrese gidin lütfen.'],['카드로 결제할게요.','Kartla ödeyeceğim.']]],
+ ['Resmî yazışma',[['안녕하세요. 주한 튀르키예 대사관의 이브라힘 일마즈입니다.','Merhaba, Türkiye\'nin Seul Büyükelçiliğinden İbrahim Yılmaz.'],['확인 후 회신 부탁드립니다.','Kontrol edip dönüş yapar mısınız?'],['관련 자료를 이메일로 보내 주시면 감사하겠습니다.','İlgili belgeleri e-postayla gönderirseniz memnun oluruz.']]]
+];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function read(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return v&&typeof v==='object'?v:{}}catch(_){return {}}}
 function write(v){try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch(_){return false}}
@@ -39,6 +49,7 @@ function view(name){
  (name==='saglik'?'<p class="life-note">Sağlık kayıtlarını, tanıları ve ilaç ayrıntılarını bu listede saklama. Bu alan şifreli sağlık dosyası değildir.</p>':'')+
  (name==='dogum'?'<p class="life-note">Genel bir kontrol listesidir; süreler ve belgeler değişebilir. Her adımı konsolosluk birimi, kurumun ve hastaneyle teyit et.</p>':'')+
  (name==='belgeler'?'<p class="life-note">Belge dosyaları, kimlik numaraları veya gizli içerikler burada tutulmaz. Yalnızca kontrol maddeleri kaydedilir.</p>':'')+
+ (name==='kore'?'<h2 class="life-sub">Korece mesaj kalıpları</h2><p class="life-note">Dokununca Korece metin kopyalanır; ○ işaretli yerleri kendi bilginle değiştir.</p>'+phrases.map(([g,list])=>'<details class="life-phrases"><summary>'+esc(g)+'</summary>'+list.map(([ko,tr])=>'<button type="button" class="life-phrase" data-life-copy="'+esc(ko)+'"><span lang="ko">'+esc(ko)+'</span><small>'+esc(tr)+'</small></button>').join('')+'</details>').join(''):'')+
  (d.kind==='links'?'<p class="life-note">Bağlantılar ilgili resmî veya üçüncü taraf siteleri açar; uygulama bu sitelerin içeriğini yönetmez.</p>':'<p class="life-note">Kontrol listesi yalnızca bu cihazdaki uygulama verilerinde saklanır. Uygulama kaldırılırsa silinebilir; şifreli depolama değildir.</p>')+
  '</section>';
 }
@@ -46,5 +57,6 @@ function rerender(){if(window.bjkRender)window.bjkRender()}
 document.addEventListener('submit',e=>{const form=e.target.closest('form[data-life-form]');if(!form)return;e.preventDefault();const name=form.dataset.lifeForm;const title=(new FormData(form).get('title')||'').toString().trim();if(!defs[name]||!title)return;const items=get(name);items.push({id:'item-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),title,done:false});if(save(name,items))rerender();else alert('Kayıt yapılamadı. Cihaz depolamasını kontrol et.');});
 document.addEventListener('change',e=>{const input=e.target.closest('input[data-life-check]');if(!input)return;const name=input.dataset.lifeCheck;const items=get(name);const item=items.find(x=>x.id===input.dataset.id);if(item){item.done=input.checked;save(name,items);rerender();}});
 document.addEventListener('click',e=>{const btn=e.target.closest('button[data-life-remove]');if(!btn)return;const name=btn.dataset.lifeRemove;save(name,get(name).filter(x=>x.id!==btn.dataset.id));rerender();});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-life-copy]');if(!b)return;const t=b.dataset.lifeCopy;const done=()=>{b.classList.add('is-copied');setTimeout(()=>b.classList.remove('is-copied'),1200)};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,()=>{});else{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(_){}a.remove()}});
 window.TAMGA=window.TAMGA||{};window.TAMGA.life=view;
 })();
