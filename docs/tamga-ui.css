@@ -387,3 +387,14 @@ body.personal main>h1::before{width:58px;height:46px}
 .k-boru-t b em{font-style:normal;background:linear-gradient(180deg,#ffe3a3,#e0a64a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .k-boru-t small{margin-top:5px;font-size:13px;color:var(--platin2);font-style:italic}
 .k-boru-sor{align-self:flex-start;margin-top:10px;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:#cfe0ff;background:rgba(90,130,255,.16);border:1px solid rgba(120,160,255,.4)}
+/* BÖRÜ: satırı kaplayan geniş kart */
+.k-boru3{position:relative;display:block;width:100%;aspect-ratio:1144/560;padding:0;margin:0 0 6px;border-radius:24px;overflow:hidden;cursor:pointer;text-align:left;color:var(--platin);
+  border:1px solid rgba(120,160,255,.4);background:#0c1017;
+  box-shadow:0 0 0 1px rgba(0,0,0,.6),0 16px 34px -16px rgba(90,130,255,.7),inset 0 -18px 28px -22px rgba(236,150,60,.7);transition:transform .16s var(--ease)}
+.k-boru3:active{transform:scale(.985)}
+.k-boru3>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.k-boru3::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(6,9,14,.88) 100%);pointer-events:none}
+.k-boru3 .k-boru-t{position:absolute;left:16px;bottom:13px;z-index:1}
+.k-boru3 .k-boru-t b{font-size:28px}
+.k-boru3 .k-boru-t small{margin-top:3px;font-size:12.5px;color:#d5dcea}
+.k-boru3 .k-boru-sor{position:absolute;right:14px;bottom:15px;z-index:1;margin:0;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
