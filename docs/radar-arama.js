@@ -311,16 +311,31 @@
     return `https://www.${source.domain}/`;
   }
 
-  function cards({ kind, links = {} }, sport = 'f') {
-    return `<div class="radar-sites">${sources[sport].filter(source => !source.optional || profileUrl(source, links[source.id], kind, sport)).map(source => {
+  // YouTube: oyuncu için arama sonuçları (özetler, goller, röportajlar)
+  const YT_ICON = '<svg viewBox="0 0 48 34" aria-hidden="true"><rect width="48" height="34" rx="9" fill="#ff0033"/><path d="M19 10.5v13l11.5-6.5z" fill="#fff"/></svg>';
+  function youtubeCard(name, sport) {
+    const q = `${name} ${sport === 'b' ? 'basketball' : 'football'} highlights`;
+    return `<a class="radar-site radar-card radar-site-youtube" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer"
+      aria-description="Maç özetleri, öne çıkanlar ve röportajlar">
+      <span class="radar-site-brand radar-yt">${YT_ICON}<b>YouTube</b></span>
+      <span class="radar-card-meta"><b>YouTube</b><small>Maç özetleri, öne çıkanlar ve röportajlar</small></span>
+      <span class="radar-site-action">Videoları ara <span aria-hidden="true">↗</span></span>
+    </a>`;
+  }
+
+  function cards({ kind, links = {}, name }, sport = 'f') {
+    const site = source => {
       const profile = profileUrl(source, links[source.id], kind, sport);
       const href = profile || siteUrl(source, kind, sport);
-      return `<a class="radar-site radar-site-${source.id}" href="${escape(href)}" target="_blank" rel="noopener noreferrer"
+      return `<a class="radar-site radar-card radar-site-${source.id}" href="${escape(href)}" target="_blank" rel="noopener noreferrer"
         aria-description="${source[kind === 'team' ? 'team' : 'player']}">
         <span class="radar-site-brand"><img src="img/radar/${source.logo}" alt="${source.name}" decoding="async"></span>
+        <span class="radar-card-meta"><b>${source.name}</b><small>${escape(source[kind === 'team' ? 'team' : 'player'])}</small></span>
         <span class="radar-site-action">${profile ? 'Profili aç' : source.action || 'Siteyi aç'} <span aria-hidden="true">↗</span></span>
       </a>`;
-    }).join('')}</div>`;
+    };
+    const yt = kind !== 'team' && name ? youtubeCard(name, sport) : '';
+    return `<div class="radar-sites radar-cards">${sources[sport].filter(source => !source.optional || profileUrl(source, links[source.id], kind, sport)).map(site).join('')}${yt}</div>`;
   }
 
   function render(sport, record) {

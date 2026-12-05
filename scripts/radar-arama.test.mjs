@@ -61,7 +61,7 @@ test('without a known profile every fallback opens the source site directly', ()
   for (const kind of ['all', 'player', 'team']) {
     const html = cards({ name: 'Bilinmeyen', kind });
     const urls = [...html.matchAll(/href="([^"]+)"/g)].map(match => new URL(match[1]));
-    assert.deepEqual(urls.map(url => url.hostname), ['www.sofascore.com', 'www.transfermarkt.com', 'www.capology.com']);
+    assert.deepEqual(urls.map(url => url.hostname), ['www.sofascore.com', 'www.transfermarkt.com', 'www.capology.com', ...(kind === 'team' ? [] : ['www.youtube.com'])]);
     assert.match(html, /Siteyi aç/);
     assert.doesNotMatch(html, /google\.com|Profili aç/);
   }

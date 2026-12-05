@@ -392,6 +392,7 @@
     const ctx = { entry, module, id, key: route(module, id) };
     if (kind === 'news') return root.BJKP.gundem('bulten');
     if (kind === 'market') return head + await root.BJKP.piyasa();
+    if (kind === 'navigation') return head + root.TAMGA.yol.render();
     if (kind === 'xFollow') return head + await root.TAMGA.xFollow.render('ahval');
     if (kind === 'bulletinArchive') return head + await root.BJKP.gundem('arsiv');
     if (kind === 'finance' && module === 'finans' && id === 'odemeler') return await root.BJKP.finans(id) + projection();

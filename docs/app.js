@@ -520,6 +520,18 @@ function bFixtures(api) {
   }).filter(f => f.status === 'TBD' ? f.date >= today : Date.parse(f.date) > now - 3 * 3600e3);
   return fromApi.concat(fromXl).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
 }
+// Futbol: API lig adını Excel kulvar koduna çevirir (Süper Lig → SL, UEFA Avrupa Ligi → UEL …)
+function fOrgOf(f) {
+  const n = String((f.league && (f.league.id || '') + ' ' + (f.league.name || '')) || '').toLowerCase();
+  if (/tur\.1|süper lig|super lig/.test(n)) return 'SL';
+  if (/europa\b|avrupa ligi/.test(n) && !/conference|konferans/.test(n)) return 'UEL';
+  if (/conference|konferans/.test(n)) return 'UECL';
+  if (/champions|şampiyonlar/.test(n)) return 'UCL';
+  if (/tur\.cup|türkiye kupas|turkish cup/.test(n)) return 'TK';
+  if (/super cup|süper kupa/.test(n)) return 'SK';
+  return 'other';
+}
+const fOrgFilter = list => { const cur = state.filter.fOrg || 'all'; return cur === 'all' ? list.filter(f => fOrgOf(f) !== 'other') : list.filter(f => fOrgOf(f) === cur); };
 const bOrgFilter = list => { const cur = state.filter.bOrg || 'all'; return cur === 'all' ? list : list.filter(f => f.org === cur); };
 const MATCH_DATE = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long' });
 const MATCH_DATE_TIME = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long', timeStyle: 'short' });
@@ -544,9 +556,10 @@ async function viewSportMatches() {
   const api = await ensureApi(sport);
   const now = Date.now();
   const bOrg = state.filter.bOrg || 'all';
-  const match = window.TAMGA.sports.nextFixture(sport === 'b' ? bOrgFilter(bFixtures(api)) : (api?.teamFixtures ?? []), now);
+  const fOrg = state.filter.fOrg || 'all';
+  const match = window.TAMGA.sports.nextFixture(sport === 'b' ? bOrgFilter(bFixtures(api)) : fOrgFilter(api?.teamFixtures ?? []), now);
   const bsl = sport === 'b' ? ` BSL maçları Excel fikstürünüzden. <a href="${BSL_FIXTURES}" target="_blank" rel="noopener noreferrer">BSL’nin resmî program duyuruları</a>` : '';
-  const heading = sport === 'b' && bOrg !== 'all' ? `Sıradaki ${bOrg} maçı` : 'Sıradaki maç';
+  const heading = sport === 'b' && bOrg !== 'all' ? `Sıradaki ${bOrg} maçı` : sport === 'f' && fOrg !== 'all' ? `Sıradaki ${ORG_LONG[fOrg] || fOrg} maçı` : 'Sıradaki maç';
   const checked = Date.parse(api?.checked);
   const footer = `<p class="small mute">${api?.source ? `${esc(api.source)}${Number.isFinite(checked) ? ` · Son kontrol ${esc(MATCH_DATE_TIME.format(checked))} (TSİ)` : ''}.` : ''}${bsl}</p>`;
   let content = '<p>Fikstürde yaklaşan maç görünmüyor.</p>';

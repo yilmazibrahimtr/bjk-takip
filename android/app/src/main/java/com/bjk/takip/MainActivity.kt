@@ -395,7 +395,19 @@ class MainActivity : Activity() {
                 if (url.scheme == "https" && url.authority == Uri.parse(Config.SITE).authority &&
                     url.path?.startsWith("/assets/") == true) return false
                 if (!request.isForMainFrame) return true
-                // Dış bağlantılar (Naver Map vb.) ilgili uygulamada / tarayıcıda açılır
+                // intent:// bağlantıları (Naver Map, Kakao Map): uygulama yoksa web adresine düşer
+                if (url.scheme == "intent") {
+                    try {
+                        val it = Intent.parseUri(url.toString(), Intent.URI_INTENT_SCHEME)
+                        it.addCategory(Intent.CATEGORY_BROWSABLE); it.component = null; it.selector = null
+                        try { startActivity(it) } catch (_: android.content.ActivityNotFoundException) {
+                            val fb = it.getStringExtra("browser_fallback_url")
+                            if (fb != null && (fb.startsWith("https://") || fb.startsWith("http://"))) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fb)))
+                        }
+                    } catch (_: Exception) { }
+                    return true
+                }
+                // Dış bağlantılar ilgili uygulamada / tarayıcıda açılır
                 try { startActivity(Intent(Intent.ACTION_VIEW, url)) } catch (_: Exception) { }
                 return true
             }

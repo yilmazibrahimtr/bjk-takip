@@ -531,10 +531,12 @@
     // hesaplar
     const netT = sumBy('TRY', false) - sumBy('TRY', true), netK = sumBy('KRW', false) - sumBy('KRW', true), netU = sumBy('USD', false) - sumBy('USD', true);
     const allK = netK + netT * (F.tryKrw || 0) + netU * (F.usdKrw || 0);
-    const grp = ['Türkiye', 'Kore'].map(u => `<h3>${u}</h3><div class="list">${F.cards.filter(c => c['Ülke'] === u).map(cardRow).join('')}</div>`).join('');
+    const ulke = (u, cur, sym, open) => { const bal = sumBy(cur, false), debt = sumBy(cur, true), cards = F.cards.filter(c => c['Ülke'] === u);
+      return `<details class="ulke" data-ulke="${u}"${open ? ' open' : ''}><summary><span class="ulke-ad">${u}</span><span class="ulke-net ${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</span><small>${cards.length} hesap ve kart</small><i aria-hidden="true"></i></summary>
+        <div class="ulke-ic">${block(u + ' (' + sym + ')', cur)}<div class="list">${cards.map(cardRow).join('')}</div></div></details>`; };
+    const grp = ulke('Kore', 'KRW', '₩', true) + ulke('Türkiye', 'TRY', '₺', false);
     return heading + '<h2>Hesaplar ve borçlar</h2>' +
       `<div class="card"><div class="crow tot"><span>Hesaplardaki toplam net</span><b class="${allK < 0 ? 'neg' : 'pos'}">${tri(allK, F)}</b></div><p class="small mute" style="margin:6px 0 0">Kurlar: 1 $ = ${fmt(F.usdKrw)} ₩ · 1 ₺ = ${fmt(F.tryKrw, 2)} ₩${F.usdTry ? ' · 1 $ = ' + fmt(F.usdTry, 2) + ' ₺' : ''}</p></div>
-      <div class="cblocks">${block('Türkiye (₺)', 'TRY')}${block('Kore (₩)', 'KRW')}</div>
       <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-bal">+ Bakiye</button>${refresh}</div>${STATE.form === 'bal' ? balForm(F) : ''}${grp}` + source;
   }
   const PAL = ['#111111', '#d7141e', '#2f6db5', '#e0a100', '#178a4c', '#8a4fbf', '#e2627d', '#5a8f9e', '#a86b2d', '#7a7a74'];

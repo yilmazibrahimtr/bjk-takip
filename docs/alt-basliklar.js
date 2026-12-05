@@ -54,6 +54,7 @@
       ])],
       'bakim-drive': ['Drive bakım kayıtları', 'garage'],
       surusler: ['Sürüşler', 'garage'],
+      yol: ['Yol tarifi', 'navigation'],
     } },
     saglik: { title: 'SAĞLIK', sections: {
       randevular: ['Randevular ve hazırlık', 'life'],
