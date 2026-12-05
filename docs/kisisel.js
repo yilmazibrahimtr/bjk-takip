@@ -960,20 +960,27 @@
     let N;
     try { N = await loadNotes(); } catch (e) { return `<h1>NOTLAR</h1>${errCard(e)}`; }
     if (STATE.noteEdit) return noteEditor(N);
+    // Bağlantılı (şifreli, cihazdaki) notlar aynı listede, etiketleriyle
+    const A = window.TAMGA && window.TAMGA.localArchive, acik = !!(A && A.unlocked && A.unlocked());
+    let yerel = [];
+    if (acik) { try { yerel = (await A.list(true)).filter(r => r.scope === 'notlar/baglantilar').map(r => ({ yerel: true, ID: r.id, 'Başlık': r.values.title || '', 'İçerik': [r.values.note, r.values.related && 'İlgili: ' + r.values.related, r.values.url].filter(Boolean).join('\n'), 'Etiket': r.values.tags || '', 'Güncelleme': r.values.date || '', t: new Date(r.updated || 0) })); } catch (e) { } }
+    const tagsOf = o => String(o['Etiket'] || '').split(/[,#]/).map(x => x.trim()).filter(Boolean);
+    const all = N.items.concat(yerel);
     const q = (STATE.noteQ || '').toLocaleLowerCase('tr'), tag = STATE.noteTag || 'Tümü';
-    const tags = ['Tümü', ...[...new Set(N.items.map(o => String(o['Etiket']).trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))];
-    const L = N.items.filter(o => (tag === 'Tümü' || String(o['Etiket']).trim() === tag) && (!q || (o['Başlık'] + ' ' + o['İçerik'] + ' ' + o['Etiket']).toLocaleLowerCase('tr').includes(q)))
+    const tags = ['Tümü', ...[...new Set(all.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'tr')), ...(yerel.length ? ['🔒 Şifreli'] : [])];
+    const L = all.filter(o => (tag === 'Tümü' || (tag === '🔒 Şifreli' ? o.yerel : tagsOf(o).includes(tag))) && (!q || (o['Başlık'] + ' ' + o['İçerik'] + ' ' + o['Etiket']).toLocaleLowerCase('tr').includes(q)))
       .sort((a, b) => (b['Sabit'] === 'Evet') - (a['Sabit'] === 'Evet') || b.t - a.t);
-    const card = o => { const c = NOTE_COLORS[o['Renk']] || ''; const body = String(o['İçerik']); return `<button class="ncard${c ? ' tinted' : ''}" data-p="note-open" data-id="${esc(o['ID'])}" style="${c ? `background:${c}` : ''}">
+    const card = o => { const c = NOTE_COLORS[o['Renk']] || ''; const body = String(o['İçerik']); return `<button class="ncard${c ? ' tinted' : ''}${o.yerel ? ' yerel' : ''}" ${o.yerel ? 'data-go="notlar/baglantilar"' : `data-p="note-open" data-id="${esc(o['ID'])}"`} style="${c ? `background:${c}` : ''}">${o.yerel ? '<span class="pin">🔒</span>' : ''}
       ${o['Sabit'] === 'Evet' ? '<span class="pin">📌</span>' : ''}${o['Başlık'] ? `<b>${esc(o['Başlık'])}</b>` : ''}<p>${esc(body.length > 220 ? body.slice(0, 220) + '…' : body).replace(/\n/g, '<br>')}</p>
       <small>${esc([o['Etiket'], o['Güncelleme'] || o['Oluşturma']].filter(Boolean).join(' · '))}</small></button>`; };
     setTimeout(() => { const i = document.getElementById('noteq'); if (i) i.oninput = () => { STATE.noteQ = i.value; clearTimeout(STATE._nq); STATE._nq = setTimeout(() => { rerender(); setTimeout(() => { const j = document.getElementById('noteq'); if (j) { j.focus(); j.setSelectionRange(j.value.length, j.value.length); } }, 30); }, 300); }; }, 30);
     return `<h1>NOTLAR</h1>
-      <div class="inline" style="margin-bottom:10px"><button class="btn" data-p="note-new">+ Yeni not</button><button class="btn ghost" data-p="note-refresh">Yenile</button></div>
+      <div class="inline" style="margin-bottom:10px"><button class="btn" data-p="note-new">+ Yeni not</button><button class="btn ghost" data-go="notlar/baglantilar">+ Şifreli not</button><button class="btn ghost" data-p="note-refresh">Yenile</button></div>
+      ${acik ? '' : '<p class="small mute">Şifreli (bağlantılı) notların da burada görünmesi için yerel arşivi aç.</p>'}
       <input class="search" id="noteq" placeholder="Notlarda ara" value="${esc(STATE.noteQ || '')}">
       ${tags.length > 1 ? `<div class="chips">${tags.map(t => `<button class="chip" data-p="note-tag" data-v="${esc(t)}" aria-pressed="${t === tag}">${esc(t)}</button>`).join('')}</div>` : ''}
       ${L.length ? `<div class="notes">${L.map(card).join('')}</div>` : `<div class="empty">${N.items.length ? 'Sonuç yok.' : 'Henüz not yok.'}</div>`}
-      <p class="note">Notlar Drive’daki gizli “Notlar” tablosunda durur. Bana sohbette “not al: …” yazarsanız ben de ekleyebilirim.</p>`;
+      <p class="note">Notlar Drive’daki gizli “Notlar” tablosunda durur; 🔒 işaretliler yalnız bu telefonda, şifreli. Etiketler iki kaynakta ortak süzülür. Bana sohbette “not al: …” yazarsanız ben de ekleyebilirim.</p>`;
   }
   function noteEditor(N) {
     const id = STATE.noteEdit, o = id === 'new' ? {} : (N.items.find(x => String(x['ID']) === String(id)) || {});

@@ -409,3 +409,75 @@ body.personal main>h1::before{width:58px;height:46px}
 .k-otag .k-saat{flex-direction:column;align-items:flex-end;gap:4px}
 .k-otag .k-saat span{display:flex;align-items:baseline;gap:6px}
 .k-otag .k-saat b{margin:0;font-size:17px}
+.life-tel b{font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--altin2);margin-right:8px}
+.life-tips{margin:8px 0 4px;padding-left:18px;color:var(--platin2);font-size:14px;line-height:1.5}.life-tips li{margin:4px 0}
+.bebek-bar{height:10px;border-radius:99px;background:var(--grafit3);overflow:hidden;margin:2px 0 10px}.bebek-bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#e0866a,var(--altin2))}
+.bebek-kat{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.bebek-kat span{font-size:12px;color:var(--platin2);background:var(--grafit3);border-radius:99px;padding:5px 10px}.bebek-kat b{color:var(--platin)}
+.bebek-h{margin:12px 0 6px;font-size:13px;color:var(--gumus);font-weight:600}
+
+/* ================= İÇ EKRANLAR: bölüm künyesi, alt sekme şeridi ve yön bilen geçişler ================= */
+body.personal{background:#09121a}
+body.personal header.top{background:rgba(9,14,20,.9)!important}
+/* alt sekmeler: tek satır, kaydırılabilir; seçili sekme altın */
+.content-tools,.sport-tools{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;
+  max-width:760px;margin:0 auto;padding:10px 14px 12px;background:transparent;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 28px),transparent)}
+.content-tools::-webkit-scrollbar,.sport-tools::-webkit-scrollbar{display:none}
+.content-tools .chip,.sport-tools .chip{flex:none;scroll-snap-align:center;display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:999px;white-space:nowrap;
+  font:600 14px/1 Barlow,sans-serif;color:var(--platin2);border:1px solid rgba(214,160,90,.22);background:linear-gradient(180deg,#1a1f26,#11151a);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);transition:background .25s var(--ease),color .25s var(--ease),box-shadow .25s var(--ease),transform .12s var(--ease)}
+.content-tools .chip:active,.sport-tools .chip:active{transform:scale(.95)}
+body.personal .content-tools [aria-current=page],.content-tools .chip[aria-current=page],.sport-tools .chip[aria-current=page]{color:#1a1408;border-color:transparent;font-weight:700;
+  background:linear-gradient(180deg,#f3dca6,#c9a25a);box-shadow:0 6px 16px -6px rgba(236,150,60,.75),inset 0 1px 0 rgba(255,255,255,.5)}
+/* bölüm künyesi: görsel + ad + açıklama, OTAĞ karolarıyla aynı altın kenar */
+body.personal:not([data-view=ayarlar]):not([data-view=otag]) main>h1{display:grid;grid-template-columns:78px minmax(0,1fr);grid-template-areas:'ikon ad' 'ikon alt';align-items:center;column-gap:14px;row-gap:4px;
+  margin:2px 0 16px;padding:10px 14px 10px 10px;border-radius:22px;border:1px solid rgba(214,160,90,.34);
+  background:radial-gradient(90% 160% at 0% 50%,color-mix(in srgb,var(--mod,#c9a25a) 24%,transparent),transparent 62%),linear-gradient(160deg,#171c23,#0d1116);
+  box-shadow:0 0 0 1px rgba(0,0,0,.6),0 12px 26px -16px rgba(236,150,60,.55),inset 0 -14px 22px -18px rgba(236,150,60,.6),inset 0 1px 0 rgba(255,255,255,.06);
+  font:800 30px/1 "Barlow Condensed",sans-serif;letter-spacing:.1em;color:#f3e3bd;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+body.personal:not([data-view=ayarlar]):not([data-view=otag]) main>h1::before{grid-area:ikon;align-self:center;width:78px!important;height:78px!important;border-radius:16px!important;
+  background:var(--ikon) center/cover no-repeat!important;filter:none!important;box-shadow:0 8px 18px -8px rgba(0,0,0,.8)!important}
+body.personal:not([data-view=ayarlar]):not([data-view=otag]) main>h1::after{grid-area:alt;align-self:start;content:var(--alt,'');display:block!important;position:static!important;
+  width:auto!important;height:auto!important;margin:0!important;background:none!important;-webkit-mask:none!important;mask:none!important;
+  font:400 13.5px/1.35 Barlow,sans-serif;letter-spacing:0;color:var(--platin2);text-shadow:none}
+body[data-view=ajanda],body[data-view=gorevler]{--alt:'Takvim, görev ve kronoloji';--mod:#8f7ae0}
+body[data-view=gundem]{--alt:'Gündem, haber ve analiz';--mod:#4f86d9}
+body[data-view=spor]{--alt:'Futbol, basketbol ve istatistik';--mod:#c9a25a}
+body[data-view=sporhaber]{--alt:'Beşiktaş gündemi';--ikon:url(img/otag/spor.webp)}
+body[data-view=sporxtakibi]{--alt:'Hesap akışları';--ikon:url(img/otag/spor.webp)}
+body[data-view=ocak]{--alt:'Aile, ev ve yaşam';--mod:#e0a04a}
+body[data-view=saglik]{--alt:'Sağlık takibi ve iyi yaşam';--mod:#3f8fe0}
+body[data-view=seyahat]{--alt:'Seyahat, görev ve keşif';--mod:#4fa8e0}
+body[data-view=arac]{--alt:'Araçlarım ve sürüş verileri';--mod:#e0a04a}
+body[data-view=finans]{--alt:'Bütçe, harcama ve finans';--mod:#d9a84c}
+body[data-view=kasa],body[data-view=belgeler]{--alt:'Belge, şifre ve yedek';--mod:#d9a84c}
+body[data-view=notlar],body[data-view=kore]{--alt:'Not, fikir ve rehber';--mod:#c98a5a}
+body[data-view=bilge]{--alt:'Dijital dünyanda yol göstericin';--mod:#5a82ff}
+/* bölüm içi başlık (h2) */
+body.personal main>h2:first-of-type{margin-top:4px}
+/* geçişler: aynı bölümde sağa/sola kayar, bölüm değişince yumuşak belirir */
+#main.gecis-sag{animation:gecis-sag .28s var(--ease) both}
+#main.gecis-sol{animation:gecis-sol .28s var(--ease) both}
+@keyframes gecis-sag{from{opacity:0;transform:translate3d(28px,0,0)}to{opacity:1;transform:none}}
+@keyframes gecis-sol{from{opacity:0;transform:translate3d(-28px,0,0)}to{opacity:1;transform:none}}
+#main.sayfa-gir{animation:tamga-sayfa2 .32s var(--ease) both}
+@keyframes tamga-sayfa2{from{opacity:0;transform:translate3d(0,12px,0) scale(.99)}to{opacity:1;transform:none}}
+body.personal main>h1{animation:kunye .4s var(--ease) both}
+@keyframes kunye{from{opacity:0;transform:translate3d(0,-6px,0)}to{opacity:1;transform:none}}
+#main.gecis-sag>h1,#main.gecis-sol>h1{animation:none}
+/* kişisel ekranlarda kartlar ve listeler: OTAĞ ile aynı dil */
+body.personal .card,body.personal .cblock,body.personal details.ulke{border-color:rgba(214,160,90,.18);background:linear-gradient(180deg,#171c23,#11151a)}
+body.personal h2::before{background:linear-gradient(180deg,#f3dca6,#c9a25a)}
+@media (prefers-reduced-motion:reduce){#main.gecis-sag,#main.gecis-sol,#main.sayfa-gir,body.personal main>h1{animation:none}}
+body.personal header .seg{background:transparent;padding:0 0 6px;margin-top:0}
+body.personal header .seg button{min-height:32px;background:rgba(27,32,39,.7)}
+/* yaşam listesi sayfaları (Kore rehberi, randevular, plan): aynı künye */
+body.personal .life-head{border-radius:22px;border:1px solid rgba(214,160,90,.34);background:radial-gradient(90% 160% at 0% 50%,color-mix(in srgb,var(--mod,#c9a25a) 24%,transparent),transparent 62%),linear-gradient(160deg,#171c23,#0d1116);
+  box-shadow:0 0 0 1px rgba(0,0,0,.6),0 12px 26px -16px rgba(236,150,60,.55),inset 0 -14px 22px -18px rgba(236,150,60,.6)}
+body.personal .life-glyph{width:78px;height:78px;border-radius:16px;font-size:0;color:transparent;background:var(--ikon) center/cover no-repeat;box-shadow:0 8px 18px -8px rgba(0,0,0,.8)}
+body.personal .life-head h1{color:#f3e3bd}
+.sefer-list{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.sefer-ust{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:8px}
+.sefer-ust b{font:700 20px/1.1 "Barlow Condensed",sans-serif;color:var(--platin)}.sefer-ust small{display:block;margin-top:4px;color:var(--gumus);font-size:12.5px}
+.sefer-sayac{flex:none;text-align:center;padding:6px 10px;border-radius:14px;background:rgba(79,168,224,.14);border:1px solid rgba(79,168,224,.35)}
+.sefer-sayac b{display:block;font:800 22px/1 "Barlow Condensed",sans-serif;color:#cfe8ff}.sefer-sayac small{font-size:11px;color:var(--platin2)}

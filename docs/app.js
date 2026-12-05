@@ -165,6 +165,13 @@ function sectionNav(view, personal) {
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[key]}</svg><span>${label}</span>
     </button>`).join('');
 }
+function centerTab(strip, from) {
+  const on = strip && strip.querySelector('[aria-current="page"]');
+  if (!on) return;
+  strip.scrollLeft = from || 0;
+  const to = Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2);
+  try { strip.scrollTo({ left: to, behavior: 'smooth' }); } catch (e) { strip.scrollLeft = to; }
+}
 function shell() {
   const cur = PARENT[state.view] || state.view;
   const personal = PERSONAL.has(state.view);
@@ -177,17 +184,20 @@ function shell() {
     `<button type="button" class="chip" data-tab="${key}" ${cur === key ? 'aria-current="page"' : ''}>${label}</button>`).join('');
   tools.hidden = personal;
   const subnav = $('#content-tools');
+  const prevLeft = subnav.scrollLeft;
   subnav.innerHTML = window.TAMGA?.content?.navigation(state.view, state.section) || '';
   subnav.hidden = !subnav.innerHTML;
+  centerTab(subnav, prevLeft); centerTab(tools, 0);
   document.querySelector('nav.nav').style.display = personal ? 'none' : '';
   document.body.classList.toggle('personal', personal);
 }
 let renderId = 0;
+let lastSig = '', lastView = '', lastIdx = -1;
 let countdownTimer;
 async function render() {
   clearInterval(countdownTimer);
   shell();
-  const seyir = state.view === 'seyahat' && state.section !== 'plan';
+  const seyir = state.view === 'seyahat' && !['plan', 'planlar'].includes(state.section);
   if (!seyir) window.TAMGA?.seyir?.leave?.();
   const id = ++renderId, el = $('#main');
   const V = VIEWS[state.view] || VIEWS.maclar;
@@ -204,7 +214,15 @@ async function render() {
     if (id === renderId) el.innerHTML = errBox(e);
   }
   if (id === renderId) {
-    el.classList.remove('sayfa-gir'); void el.offsetWidth; el.classList.add('sayfa-gir');
+    const sig = [state.view, state.section || '', state.arg || '', state.s].join('/');
+    if (sig !== lastSig) {
+      const tabs = [...document.querySelectorAll('#content-tools [data-go], #nav [data-tab]')];
+      const idx = tabs.findIndex(b => b.getAttribute('aria-current') === 'page');
+      const sameModule = lastView === state.view && idx >= 0 && lastIdx >= 0 && idx !== lastIdx;
+      const cls = sameModule ? (idx > lastIdx ? 'gecis-sag' : 'gecis-sol') : 'sayfa-gir';
+      el.classList.remove('sayfa-gir', 'gecis-sag', 'gecis-sol'); void el.offsetWidth; el.classList.add(cls);
+      lastSig = sig; lastView = state.view; lastIdx = idx;
+    }
     window.scrollTo(0, 0); after(); startMatchCountdown();
     if (seyir) window.TAMGA?.seyir?.after?.();
     const radar = ['transfer', 'radaroyuncu'].includes(state.view) ? el.querySelector?.('[data-radar-lookup]') : null;

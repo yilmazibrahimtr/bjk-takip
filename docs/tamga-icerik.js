@@ -24,7 +24,7 @@
 
   function navigation(module, current) {
     if (!Object.hasOwn(modules, module)) return '';
-    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'acikkaynak', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
+    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'acikkaynak', 'baglantilar', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
     return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id)).map(([id, [title]]) =>
       `<button type="button" class="chip" data-go="${route(module, id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
@@ -88,6 +88,56 @@
         <button type="button" class="btn ghost" data-content-action="edit" data-key="${key}" data-id="${esc(record.id)}">Düzenle</button>
         <button type="button" class="btn ghost" data-content-action="remove" data-key="${key}" data-id="${esc(record.id)}">Sil</button></div>${status}</details>`;
     }).join('')}</div>`;
+  }
+
+  // OCAK · Bebek hazırlıkları: ilerleme, bütçe, kategori özeti ve hazır öneriler
+  const BEBEK_ONERI = [
+    ['Hastane çantası', ['Anne için rahat gecelik ve terlik', 'Emzirme sütyeni ve pedleri', 'Bebek için 2–3 zıbın ve tulum', 'Bebek şapkası, çorap, battaniye', 'Yenidoğan bezi ve ıslak mendil', 'Kimlikler, sigorta ve hastane evrakı']],
+    ['Bebek odası', ['Beşik ve yatak', 'Alt değiştirme ünitesi', 'Bebek monitörü', 'Gece lambası', 'Oda nem ve sıcaklık ölçer']],
+    ['Araç ve puset', ['Yenidoğan oto koltuğu (Torres’e takılacak)', 'Puset / bebek arabası', 'Kanguru / ana kucağı']],
+    ['Beslenme', ['Biberon ve emzik seti', 'Biberon sterilizatörü', 'Göğüs pompası', 'Mama sandalyesi (ileride)']],
+    ['Bakım ve hijyen', ['Bebek küveti', 'Bebek şampuanı ve losyonu', 'Tırnak makası, burun aspiratörü', 'Bebek ateş ölçer']],
+  ];
+  const money0 = (v, c) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(v) + ' ' + (c === 'TRY' ? '₺' : c === 'USD' ? '$' : '₩');
+  function babyPrep(records, key) {
+    const rows = records.filter(r => r.scope === key);
+    const done = rows.filter(r => ['Alındı', 'Tamamlandı'].includes(r.values.status)).length;
+    const pct = rows.length ? Math.round(done / rows.length * 100) : 0;
+    const bud = {}, spent = {};
+    rows.forEach(r => { const a = +r.values.amount; if (!a) return; const c = r.values.currency || 'KRW'; bud[c] = (bud[c] || 0) + a; if (['Alındı', 'Tamamlandı'].includes(r.values.status)) spent[c] = (spent[c] || 0) + a; });
+    const cats = {}; rows.forEach(r => { const c = r.values.cat || 'Diğer'; cats[c] = cats[c] || [0, 0]; cats[c][0]++; if (['Alındı', 'Tamamlandı'].includes(r.values.status)) cats[c][1]++; });
+    const have = new Set(rows.map(r => String(r.values.title || '').toLocaleLowerCase('tr')));
+    return `<div class="card bebek-ozet"><div class="bebek-bar"><span style="width:${pct}%"></span></div>
+      <div class="crow tot"><span>Hazır olan</span><b>${done} / ${rows.length} · %${pct}</b></div>
+      ${Object.keys(bud).map(c => `<div class="crow"><span>Bütçe (${c})</span><b>${money0(spent[c] || 0, c)} / ${money0(bud[c], c)}</b></div>`).join('')}
+      ${Object.keys(cats).length ? `<div class="bebek-kat">${Object.entries(cats).map(([c, [n, d]]) => `<span>${esc(c)} <b>${d}/${n}</b></span>`).join('')}</div>` : ''}</div>
+      <details class="ulke"><summary><span class="ulke-ad">Hazır öneriler</span><span class="ulke-net"></span><small>Dokununca forma eklenir; kaydetmeden önce düzenleyebilirsin</small><i aria-hidden="true"></i></summary><div class="ulke-ic">
+      ${BEBEK_ONERI.map(([cat, list]) => `<h4 class="bebek-h">${esc(cat)}</h4><div class="chips">${list.filter(t => !have.has(t.toLocaleLowerCase('tr'))).map(t => `<button type="button" class="chip" data-content-action="oneri-doldur" data-key="${key}" data-id="${esc(cat)}" data-title="${esc(t)}">+ ${esc(t)}</button>`).join('') || '<span class="small mute">Hepsi listede.</span>'}</div>`).join('')}
+      </div></details>`;
+  }
+
+  // SEYİR · Seyahat planları: geri sayım, süre, vize uyarısı, bütçe
+  function tripPlans(records, key) {
+    const day = v => { const p = dates().parse(v); return p && p.day ? new Date(p.day + 'T00:00:00') : null; };
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const rows = records.filter(r => r.scope === key).map(r => ({ r, v: r.values, a: day(r.values.date), b: day(r.values.end) || day(r.values.date) }))
+      .filter(x => x.a).sort((x, y) => x.a - y.a);
+    const up = rows.filter(x => x.b >= today), past = rows.filter(x => x.b < today).reverse();
+    const fmtD = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+    const sym = c => ({ TRY: '₺', USD: '$', EUR: '€', JPY: '¥' }[c] || '₩');
+    const card = x => {
+      const left = Math.round((x.a - today) / 864e5), len = Math.round((x.b - x.a) / 864e5) + 1;
+      const visaWarn = ['Kontrol edilecek', 'Başvurulacak', 'Başvuruldu'].includes(x.v.visa);
+      const vdue = day(x.v.due), vleft = vdue ? Math.round((vdue - today) / 864e5) : null;
+      const bud = +x.v.budget, sp = +x.v.spent, cur = x.v.currency || 'KRW';
+      return `<div class="card sefer"><div class="sefer-ust"><div><b>${esc(x.v.title)}</b><small>${esc(fmtD(x.a))}${len > 1 ? ' – ' + esc(fmtD(x.b)) : ''} · ${len} gün${x.v.purpose ? ' · ' + esc(x.v.purpose) : ''}</small></div>
+        <span class="sefer-sayac">${left > 0 ? `<b>${left}</b><small>gün kaldı</small>` : '<b>Yolda</b><small>iyi yolculuklar</small>'}</span></div>
+        ${[x.v.transport && ['Ulaşım', x.v.transport], x.v.stay && ['Konaklama', x.v.stay], x.v.people && ['Kimlerle', x.v.people]].filter(Boolean).map(([k, v]) => `<div class="crow"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}
+        ${bud ? `<div class="crow"><span>Bütçe</span><b>${sp ? new Intl.NumberFormat('tr-TR').format(sp) + ' / ' : ''}${new Intl.NumberFormat('tr-TR').format(bud)} ${sym(cur)}</b></div><div class="bebek-bar"><span style="width:${Math.min(100, sp / bud * 100)}%"></span></div>` : ''}
+        ${x.v.visa ? `<div class="crow"><span>Vize</span><b class="${visaWarn ? 'neg' : 'pos'}">${esc(x.v.visa)}${vleft != null && visaWarn ? ` · son tarih ${vleft >= 0 ? vleft + ' gün' : 'geçti'}` : ''}</b></div>` : ''}</div>`;
+    };
+    return `${up.length ? `<div class="sefer-list">${up.map(card).join('')}</div>` : '<div class="card"><b>Planlanmış yolculuk yok</b><p class="small mute">Aşağıdan yeni bir plan ekle.</p></div>'}
+      ${past.length ? `<details class="ulke"><summary><span class="ulke-ad">Geçmiş planlar</span><span class="ulke-net">${past.length}</span><small>SEYİR arşivine ziyaret olarak da ekleyebilirsin</small><i aria-hidden="true"></i></summary><div class="ulke-ic">${past.map(card).join('')}</div></details>` : ''}`;
   }
 
   // SAĞLIK · Ben / Zeynep: kayıtlar kişiye göre ayrılır (eski kayıtlar "Ben" sayılır)
@@ -451,6 +501,8 @@
     else {
       if (kind === 'portfolio') content += portfolio(records, ctx.key);
       if (ctx.module === 'kasa' && id === 'belgeler') content += expiries(records);
+      if (ctx.key === 'ocak/hazirlik') content += babyPrep(records, ctx.key);
+      if (kind === 'tripPlan') content += tripPlans(records, ctx.key);
       if (kind === 'pregnancy') content += pregnancy(records) + (root.BJKP?.ocakPay ? root.BJKP.ocakPay(records.filter(r => r.scope === ctx.key)) : '');
       if (kind === 'cooperation') content += cooperation(records, ctx.key);
       if (kind === 'directory') content += directory(records, ctx.key);
@@ -602,6 +654,11 @@
     const { contentAction: action, key, id } = target.dataset;
     const feedback = target.closest('.content-record, .content-backup')?.querySelector('[role="status"]');
     try {
+      if (action === 'oneri-doldur') {
+        const form = document.querySelector(`form[data-content-action="save"][data-key="${key}"]`);
+        if (form) { const t = form.elements.namedItem('title'), c = form.elements.namedItem('cat'); if (t) t.value = target.dataset.title; if (c) c.value = id; form.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (t) t.focus(); }
+        return;
+      }
       if (action === 'kisi') { try { root.localStorage.setItem(KISI_KEY, id); } catch (e) { } edits = null; await root.bjkRender(); return; }
       if (action === 'lock' || action === 'cancel') {
         if (action === 'lock') archive.lock();
