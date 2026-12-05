@@ -48,8 +48,8 @@ jobs:
           KS: ${{ secrets.TAMGA_DEBUG_KEYSTORE }}
         run: |
           if [ -n "$KS" ]; then
-            mkdir -p ~/.android
-            printf '%s' "$KS" | tr -d '\r\n ' | base64 -d > ~/.android/debug.keystore
+            printf '%s' "$KS" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/tamga.keystore"
+            echo "TAMGA_KEYSTORE=$RUNNER_TEMP/tamga.keystore" >> "$GITHUB_ENV"
             echo "IMZA=sabit" >> "$GITHUB_ENV"
           else
             echo "IMZA=gecici" >> "$GITHUB_ENV"

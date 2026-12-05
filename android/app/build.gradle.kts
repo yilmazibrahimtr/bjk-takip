@@ -17,8 +17,20 @@ android {
         versionName = "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
+    // Telefondaki TAMGA ile aynı imza: CI'da gizli ayardan gelen anahtar dosyası (yoksa varsayılan debug anahtarı)
+    val tamgaKeystore = System.getenv("TAMGA_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (tamgaKeystore != null) create("tamga") {
+            storeFile = tamgaKeystore
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         getByName("debug") {
+            if (tamgaKeystore != null) signingConfig = signingConfigs.getByName("tamga")
             if (seyirPreview) {
                 applicationIdSuffix = ".seyirpreview"
                 resValue("string", "app_name", "TAMGA SEYİR Test")
