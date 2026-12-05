@@ -20,7 +20,7 @@
 
   const modules = {
     gundem: { title: 'AHVAL', sections: {
-      bulten: ['Günlük bülten', 'news'],
+      bulten: ['Bülten ve arşiv', 'news'],
       piyasa: ['Kurlar ve altın', 'market'],
       arsiv: ['Haber arşivi', 'newsArchive', local([name('Haber başlığı'), date(), field('url', 'Haber bağlantısı', 'url', { required: true }), note('Kısa not')], { public: true })],
       'bulten-arsivi': ['Seoul Gündem arşivi', 'bulletinArchive'],
@@ -58,12 +58,12 @@
     } },
     saglik: { title: 'SAĞLIK', sections: {
       randevular: ['Randevular ve hazırlık', 'life'],
-      tahliller: ['Tahliller', 'local', local([name('Test adı'), date(), field('value', 'Sonuç'), field('unit', 'Birim'), field('range', 'Rapordaki referans aralığı'), note()])],
+      tahliller: ['Tahliller', 'local', local([pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Test adı'), date(), field('value', 'Sonuç'), field('unit', 'Birim'), field('range', 'Rapordaki referans aralığı'), note()])],
       ilaclar: ['İlaçlar', 'local', local([
-        name('İlaç adı'), field('instructions', 'Reçetedeki kullanım notu'), due('Hatırlatma tarihi'), field('time', 'Hatırlatma saati', 'time'), note(),
+        pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('İlaç adı'), field('instructions', 'Reçetedeki kullanım notu'), due('Hatırlatma tarihi'), field('time', 'Hatırlatma saati', 'time'), note(),
       ], { help: 'Hatırlatmalar VAKANÜVİS içindeki Uyarı Merkezi’nde gösterilir.' })],
-      olcumler: ['Ölçümler', 'local', local([name('Ölçüm adı'), date(), field('value', 'Değer'), field('unit', 'Birim'), note()])],
-      belgeler: ['Sağlık belgeleri', 'local', document('Belge başlığı')],
+      olcumler: ['Ölçümler', 'local', local([pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Ölçüm adı'), date(), field('value', 'Değer'), field('unit', 'Birim'), note()])],
+      belgeler: ['Sağlık belgeleri', 'local', { fields: [pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Belge başlığı'), date(), field('category', 'Kategori'), note('Açıklama veya aranabilir metin')], files: true }],
     } },
     ajanda: { title: 'VAKANÜVİS', sections: {
       bugun: ['Bugün', 'today', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true })])],

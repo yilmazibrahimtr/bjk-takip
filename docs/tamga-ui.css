@@ -367,3 +367,4 @@ body[data-view=arac]{--ikon:url(img/otag/arac.webp)}body[data-view=saglik]{--iko
 body[data-view=kasa],body[data-view=belgeler]{--ikon:url(img/otag/kasa.webp)}body[data-view=ocak]{--ikon:url(img/otag/ocak.webp)}body[data-view=seyahat]{--ikon:url(img/otag/seyahat.webp)}
 body[data-view=notlar],body[data-view=kore]{--ikon:url(img/otag/notlar.webp)}body[data-view=bilge]{--ikon:url(img/otag/borui.webp)}
 body.personal main>h1::before{width:58px;height:46px}
+.kisi-bar{display:flex;gap:8px;margin:0 0 12px}.kisi-bar .chip{flex:1;justify-content:center;min-height:40px;font-weight:600}

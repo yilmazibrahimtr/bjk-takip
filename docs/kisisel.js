@@ -1162,7 +1162,7 @@
     } catch (e) { return title + errCard(e); }
     const L = STATE.news;
     if (!L.length) return `${title}<div class="card"><b>Henüz sayı yok</b><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
-    const i = section === 'bulten' ? 0 : Math.min(STATE.newsIdx || 0, L.length - 1), n = L[i];
+    const i = Math.min(STATE.newsIdx || 0, L.length - 1), n = L[i];
     const lines = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
     const kur = section === 'arsiv' ? '' : await kurCard();
     return `${title}${kur}
@@ -1171,8 +1171,9 @@
     ${lines(n['Piyasa özeti']).length ? `<h2>Piyasa</h2><div class="card">${lines(n['Piyasa özeti']).map(x => `<div class="crow"><span>${esc(x)}</span></div>`).join('')}</div>` : ''}
     <h2>Başlıklar</h2><div class="card">${lines(n['Başlıklar']).map(x => /^#/.test(x) ? `<h3>${esc(x.replace(/^#+\s*/, ''))}</h3>` : `<div class="hl">${esc(x.replace(/^[-•]\s*/, ''))}</div>`).join('')}</div>
     ${n['Not'] ? `<p class="note">${esc(n['Not'])}</p>` : ''}
-    ${section === 'bulten' ? '<button class="btn ghost" type="button" data-go="gundem/arsiv">Haber arşivi</button>' : `<h2>Önceki sayılar</h2><div class="list">${L.map((x, k) => `<button class="row" data-p="news-old" data-v="${k}" ${k === i ? 'aria-current="true"' : ''}><span class="d"><b>${esc(String(x['Tarih']).split('.')[0])}</b>${esc(AY[(+String(x['Tarih']).split('.')[1] || 1) - 1].slice(0, 3))}</span><span class="t">${esc(x['Manşet'])}<small>Sayı ${esc(x['Sayı'])}</small></span><span></span></button>`).join('')}</div>`}
-    <div class="inline" style="margin-top:12px"><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
+    ${i ? `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="news-old" data-v="0">En son sayıya dön</button></div>` : ''}
+    <details class="ulke arsiv-acil"${i ? ' open' : ''}><summary><span class="ulke-ad">Önceki sayılar</span><span class="ulke-net">${L.length}</span><small>Seoul Gündem arşivi, sayıya dokununca açılır</small><i aria-hidden="true"></i></summary><div class="ulke-ic"><div class="list">${L.map((x, k) => `<button class="row" data-p="news-old" data-v="${k}" ${k === i ? 'aria-current="true"' : ''}><span class="d"><b>${esc(String(x['Tarih']).split('.')[0])}</b>${esc(AY[(+String(x['Tarih']).split('.')[1] || 1) - 1].slice(0, 3))}</span><span class="t">${esc(x['Manşet'])}<small>Sayı ${esc(x['Sayı'])}</small></span><span></span></button>`).join('')}</div></div></details>
+    <div class="inline" style="margin-top:12px"><button class="btn ghost" type="button" data-go="gundem/arsiv">Haber arşivi</button><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
   }
 
   function contentSnapshot() {

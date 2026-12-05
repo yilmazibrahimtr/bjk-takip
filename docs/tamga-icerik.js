@@ -24,7 +24,7 @@
 
   function navigation(module, current) {
     if (!Object.hasOwn(modules, module)) return '';
-    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
+    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'acikkaynak', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
     return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id)).map(([id, [title]]) =>
       `<button type="button" class="chip" data-go="${route(module, id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
@@ -90,6 +90,11 @@
     }).join('')}</div>`;
   }
 
+  // SAĞLIK · Ben / Zeynep: kayıtlar kişiye göre ayrılır (eski kayıtlar "Ben" sayılır)
+  const KISI_KEY = 'tamga:saglik:kisi';
+  const kisiSec = () => { try { return root.localStorage.getItem(KISI_KEY) === 'Zeynep' ? 'Zeynep' : 'Ben'; } catch (e) { return 'Ben'; } };
+  const kisiOf = r => (r.values && r.values.kisi) || 'Ben';
+  const kisiBar = () => { const k = kisiSec(); return `<div class="kisi-bar" role="group" aria-label="Kişi">${['Ben', 'Zeynep'].map(x => `<button type="button" class="chip" data-content-action="kisi" data-id="${x}" aria-pressed="${k === x}">${x === 'Ben' ? 'Ben' : 'Zeynep'}</button>`).join('')}</div>`; };
   function register(ctx, records) {
     const spec = ctx.entry[2];
     const items = records.filter(row => row.scope === ctx.key).sort((a, b) => b.updated - a.updated);
@@ -97,7 +102,7 @@
     return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${recordList(spec, ctx.key, items)}
       <form class="card content-form" data-content-action="save" data-key="${ctx.key}" data-id="${esc(edit?.id)}" data-revision="${edit?.revision ?? 0}">
         <h3>${edit ? 'Kaydı düzenle' : 'Yeni kayıt'}</h3><div class="content-fields">
-        ${spec.fields.map(f => input(f, edit?.values[f.key])).join('')}
+        ${spec.fields.map(f => input(f, edit?.values[f.key] ?? (f.key === 'kisi' ? kisiSec() : undefined))).join('')}
         ${spec.files ? `<div class="field content-wide"><label for="content-file">${spec.capture ? 'Fotoğraf veya dosya seç' : 'Dosya seç'}</label><input id="content-file" name="attachment" type="file" accept="image/*,application/pdf,application/octet-stream,.txt,.docx,.xlsx,.pptx"><small>En çok 10 MB.</small></div>
           ${spec.capture ? '<div class="field content-wide"><label class="btn ghost">📷 Fotoğraf çek<input name="attachmentCamera" type="file" accept="image/*,application/pdf" capture="environment" hidden></label></div>' : ''}
           ${edit?.attachment ? `<label class="content-wide"><input name="removeAttachment" type="checkbox"> Eski eki kaldır · ${esc(edit.attachment.name)}</label>` : ''}` : ''}</div>
@@ -434,8 +439,9 @@
       return head + additional + await unlockCard();
     }
 
-    const records = await archive.list(!spec?.public);
+    let records = await archive.list(!spec?.public);
     let content = spec?.public ? '' : `<div class="inline content-lock">${lockButton()}</div>`;
+    if (ctx.module === 'saglik' && spec?.fields?.some(f => f.key === 'kisi')) { const k = kisiSec(); records = records.filter(r => r.scope !== ctx.key || kisiOf(r) === k); content = kisiBar() + content; }
     if (kind === 'search') content += `<form class="card content-form" data-content-action="search">
         <p class="small mute">Cihazındaki kayıtlar ve bu oturumda açılmış bölümler içinde ara.</p>
         <div class="field"><label for="content-query">Aranacak sözcükler</label><input id="content-query" name="query" required maxlength="180"></div>
@@ -596,6 +602,7 @@
     const { contentAction: action, key, id } = target.dataset;
     const feedback = target.closest('.content-record, .content-backup')?.querySelector('[role="status"]');
     try {
+      if (action === 'kisi') { try { root.localStorage.setItem(KISI_KEY, id); } catch (e) { } edits = null; await root.bjkRender(); return; }
       if (action === 'lock' || action === 'cancel') {
         if (action === 'lock') archive.lock();
         edits = null;
