@@ -22,3 +22,7 @@
 [data-content-output]{display:block;margin:10px 0 0}
 [data-content-output][hidden]{display:none}
 @media(max-width:540px){.content-fields,.content-source-grid{grid-template-columns:1fr}}
+.content-expiry{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+.content-expiry .small{grid-column:1}
+.content-expiry b:last-child{grid-row:1/span 2;grid-column:2;text-align:right}
+.content-expiry .warn{color:#b8860b}

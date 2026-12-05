@@ -289,9 +289,9 @@ class MainActivity : Activity() {
             ): Boolean {
                 webFileCallback?.onReceiveValue(null)
                 webFileCallback = filePathCallback
-                val types = fileChooserParams?.acceptTypes.orEmpty().joinToString(",")
-                // DEFTERDAR fiş/ekstre: kamera ya da çoklu görsel + PDF seçimi
-                if (types.contains("application/pdf") && types.contains("image/")) {
+                val types = fileChooserParams?.acceptTypes.orEmpty().flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() }
+                // Fiş/ekstre ve belge fotoğrafı: yalnız görsel + PDF kabul eden alanlar (kamera ya da çoklu seçim)
+                if (types.contains("application/pdf") && types.all { it.startsWith("image/") || it == "application/pdf" }) {
                     return try {
                         if (fileChooserParams?.isCaptureEnabled == true) {
                             val dir = java.io.File(cacheDir, "fis").apply { mkdirs() }

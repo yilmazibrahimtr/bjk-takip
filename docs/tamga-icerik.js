@@ -24,7 +24,7 @@
 
   function navigation(module, current) {
     if (!Object.hasOwn(modules, module)) return '';
-    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'grafikler', 'varliklar', 'analiz'];
+    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek'];
     return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id)).map(([id, [title]]) =>
       `<button type="button" class="chip" data-go="${route(module, id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
@@ -99,6 +99,7 @@
         <h3>${edit ? 'Kaydı düzenle' : 'Yeni kayıt'}</h3><div class="content-fields">
         ${spec.fields.map(f => input(f, edit?.values[f.key])).join('')}
         ${spec.files ? `<div class="field content-wide"><label for="content-file">${spec.capture ? 'Fotoğraf veya dosya seç' : 'Dosya seç'}</label><input id="content-file" name="attachment" type="file" accept="image/*,application/pdf,application/octet-stream,.txt,.docx,.xlsx,.pptx"><small>En çok 10 MB.</small></div>
+          ${spec.capture ? '<div class="field content-wide"><label class="btn ghost">📷 Fotoğraf çek<input name="attachmentCamera" type="file" accept="image/*,application/pdf" capture="environment" hidden></label></div>' : ''}
           ${edit?.attachment ? `<label class="content-wide"><input name="removeAttachment" type="checkbox"> Eski eki kaldır · ${esc(edit.attachment.name)}</label>` : ''}` : ''}</div>
         <div class="inline"><button type="submit" class="btn">Kaydet</button>${edit ? '<button type="button" class="btn ghost" data-content-action="cancel">Vazgeç</button>' : ''}</div>${status}
       </form>`;
@@ -107,6 +108,22 @@
   function proposals() {
     return `<h3>Önerilen haber kaynakları</h3><div class="content-source-grid">${sources.map(([title, list]) =>
       `<section class="card"><h4>${esc(title)}</h4><ul>${list.map(([label, url]) => `<li>${link(url, label)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  }
+
+  // Kasa · Belgeler ve süreler: kalan gün sayaçları (belgeler + eski "Belge süreleri" kayıtları)
+  const MUST = ['Pasaport', 'Diplomatik kimlik', 'Yabancı kimlik kartı (ARC)', 'Ehliyet'];
+  function expiries(records) {
+    const day = d => Date.parse(d + 'T00:00:00');
+    const now = day(today());
+    const rows = records.filter(r => ['kasa/belgeler', 'kasa/sureler'].includes(r.scope) && r.values.due)
+      .map(r => ({ title: r.values.title, kind: r.values.kind || '', owner: r.values.owner || '', due: r.values.due, left: Math.round((day(r.values.due) - now) / 864e5) }))
+      .sort((a, b) => a.left - b.left);
+    const missing = MUST.filter(k => !rows.some(r => r.kind === k));
+    const tone = n => n < 0 ? 'neg' : n <= 30 ? 'neg' : n <= 90 ? 'warn' : 'pos';
+    const label = n => n < 0 ? `${-n} gün önce doldu` : n === 0 ? 'bugün doluyor' : n < 60 ? `${n} gün kaldı` : n < 730 ? `${Math.round(n / 30)} ay kaldı` : `${(n / 365).toFixed(1).replace('.', ',')} yıl kaldı`;
+    return `<h3>Süre sayaçları</h3>${rows.length ? `<div class="list">${rows.map(r => `<div class="card content-expiry"><b>${esc(r.title)}</b><span class="small mute">${esc([r.kind, r.owner, 'bitiş ' + formatDate(r.due)].filter(Boolean).join(' · '))}</span><b class="${tone(r.left)}">${label(r.left)}</b></div>`).join('')}</div>` : empty('Bitiş tarihi girilmiş belge yok.')}
+      ${missing.length ? `<p class="small mute">Henüz eklenmeyen: ${missing.map(esc).join(', ')}.</p>` : ''}
+      <p class="note">90 gün kala sarı, 30 gün kala kırmızı görünür; tüm tarihler Uyarı merkezine de düşer.</p>`;
   }
 
   function totals(items, key) {
@@ -261,7 +278,8 @@
     if (kind === 'life') return root.TAMGA.life(spec || module);
     if (kind === 'drive') return root.BJKP.kasa();
     if (kind === 'vault') return head + vaultCard(false);
-    if (kind === 'vaultBackup') return head + backupCard() + vaultCard(true);
+    if (kind === 'vaultBackup') return head + backupCard() + vaultCard(true) +
+      `<div class="card" style="margin-top:12px"><h3>SEYİR arşivi</h3><p class="small mute">Seyahat ziyaretleri, harita ve fotoğrafların yedeği ayrı dosyaya alınır.</p>${button('seyahat/yedek', 'SEYİR yedeğini al veya geri yükle')}</div>`;
     if (kind === 'seyir') return root.TAMGA.seyir.view(id);
     if (kind === 'projection') return head + projection() + button('finans/odemeler', 'Bu ay');
 
@@ -287,6 +305,7 @@
     else if (kind === 'draft') content += draft();
     else {
       if (kind === 'portfolio') content += portfolio(records, ctx.key);
+      if (ctx.module === 'kasa' && id === 'belgeler') content += expiries(records);
       if (kind === 'alerts') content += alerts(await relatedItems(records));
       if (kind === 'timeline') content += resultList(chronology(await relatedItems(records)), 'date');
       if (ctx.module === 'saglik' && ['tahliller', 'olcumler'].includes(id)) content += measurementHistory(records, ctx.key);
@@ -323,7 +342,8 @@
     const spec = ctx?.entry[2];
     if (!spec?.fields) return;
     const values = validate(spec, fields);
-    const file = spec.files ? fields.get('attachment') : null;
+    const pickFile = key => { const f = fields.get(key); return f && f.size ? f : null; };
+    const file = spec.files ? (pickFile('attachment') || pickFile('attachmentCamera')) : null;
     if (ctx.key === 'bilge/dokumantasyon' && !values.note && file?.size && /\.(?:txt|md|csv)$/i.test(file.name)) {
       values.note = (await file.slice(0, 96000).text()).slice(0, 24000);
     }

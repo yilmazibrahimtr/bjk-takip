@@ -70,15 +70,20 @@
       kronoloji: ['Hayat kronolojisi', 'timeline', local([name('Olay'), date(), pick('kind', 'Alan', ['Kişisel', 'Kariyer', 'Aile', 'Garaj', 'Seyahat', 'Diğer']), note()])],
     } },
     kasa: { title: 'Kasa', sections: {
-      belgeler: ['Kişisel belgeler', 'documents', document('Belge başlığı')],
+      belgeler: ['Belgeler ve süreler', 'documents', { fields: [
+        name('Belge başlığı'), pick('kind', 'Belge türü', ['Pasaport', 'Diplomatik kimlik', 'Yabancı kimlik kartı (ARC)', 'Ehliyet', 'Nüfus cüzdanı', 'Sigorta', 'Sözleşme', 'Diğer']),
+        field('owner', 'Kime ait'), date('Düzenlenme tarihi'), due('Geçerlilik bitiş tarihi'), field('category', 'Kategori'), note('Açıklama veya aranabilir metin'),
+      ], files: true, capture: true, help: 'Belgeyi fotoğrafla ya da dosya olarak ekle; bitiş tarihini girersen süre sayacı ve uyarı kendiliğinden kurulur.' }],
       sifreler: ['Şifreler', 'vault'],
-      sureler: ['Belge süreleri', 'local', local([name('Belge adı'), date('Düzenlenme tarihi'), due('Geçerlilik bitiş tarihi'), note()])],
       yedekleme: ['Yedekleme ve geri yükleme', 'vaultBackup'],
-      teknoloji: ['Teknoloji envanteri', 'local', local([
-        name('Cihaz veya abonelik'), pick('kind', 'Tür', ['Telefon', 'Tablet', 'Bilgisayar', 'Abonelik', 'Diğer']),
-        date('Alış veya başlangıç tarihi'), due('Garanti veya yenileme tarihi'), number('amount', 'Alış tutarı', { min: 0 }), field('currency', 'Para birimi'), note('Servis veya yenileme notları'),
-      ])],
-      tarayici: ['Belge tarayıcı', 'local', { ...document('Belge başlığı'), capture: true, help: 'Çektiğin fotoğrafı veya belgeyi seç. Dilersen aranacak metni elle ekle.' }],
+      teknoloji: ['Teknoloji envanteri', 'local', { fields: [
+        name('Cihaz veya abonelik'), pick('kind', 'Tür', ['Telefon', 'Tablet', 'Bilgisayar', 'Saat', 'Araç içi', 'Ev elektroniği', 'Abonelik', 'Diğer']),
+        field('serial', 'Seri numarası'), date('Alış veya başlangıç tarihi'), due('Garanti veya yenileme bitişi'),
+        number('amount', 'Alış tutarı', { min: 0 }), pick('currency', 'Para birimi', ['KRW', 'TRY', 'USD', 'EUR']), field('place', 'Nerede / kimde'), note('Servis veya yenileme notları'),
+      ], files: true, capture: true, help: 'Faturayı ya da garanti belgesini ekleyebilirsin; garanti bitişi uyarı merkezine düşer.' }],
+      // Menüde ayrı görünmez; eski kayıtlar korunur ve "Belgeler ve süreler"de gösterilir.
+      sureler: ['Belge süreleri (eski kayıtlar)', 'local', local([name('Belge adı'), date('Düzenlenme tarihi'), due('Geçerlilik bitiş tarihi'), note()])],
+      tarayici: ['Taranan belgeler (eski kayıtlar)', 'local', { ...document('Belge başlığı'), capture: true }],
       drive: ['Google Drive belgeleri', 'drive'],
     } },
     ocak: { title: 'OCAK', sections: {
