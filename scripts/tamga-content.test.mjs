@@ -76,14 +76,18 @@ function setup() {
 
 const pass = 'deneme parolası 1234';
 
-test('lists all 50 subsections without adding service routes to the menu', () => {
+test('lists the 48 menu subsections without adding service routes to the menu', () => {
   const { content, contentPlan } = setup();
   const accessible = Object.entries(contentPlan.modules).flatMap(([id, module]) => {
     const menu = content.navigation(id, content.defaultSection(id));
     assert.match(menu, /aria-current="page"/);
     return Object.entries(module.sections).filter(([section]) => menu.includes(`data-go="${id}/${section}"`));
   });
-  assert.equal(accessible.length, 50);
+  assert.equal(accessible.length, 48);
+  // DEFTERDAR: 4 başlık; varlıklar ve projeksiyon menüde ayrı görünmez ama rotaları korunur
+  assert.deepEqual(Object.entries(contentPlan.modules.finans.sections).filter(([s]) => content.navigation('finans', 'odemeler').includes(`data-go="finans/${s}"`)).map(([, v]) => v[0]), ['Bu ay', 'Harcamalar', 'Hesaplar ve borçlar', 'Geri ödemeler']);
+  assert.equal(content.defaultSection('finans'), 'odemeler');
+  assert.ok(content.definition('finans', 'varliklar'));
   assert.equal(content.definition('gundem', 'xtakibi')[0], 'X Takibi');
   assert.equal(content.definition('arac', 'surusler')[0], 'Sürüşler');
   assert.equal(content.definition('bilge', 'dokumantasyon')[2].files, true);

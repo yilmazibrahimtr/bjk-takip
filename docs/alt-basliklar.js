@@ -29,15 +29,18 @@
       ], { public: true, help: 'Sosyal medyada takip etmek istediğin paylaşım ve etiketleri kaynak bağlantısıyla kaydet.' })],
     } },
     finans: { title: 'DEFTERDAR', sections: {
+      odemeler: ['Bu ay', 'finance'],
       harcamalar: ['Harcamalar', 'finance'],
-      hesaplar: ['Kartlar ve hesaplar', 'finance'],
-      odemeler: ['Gelir ve ödemeler', 'finance'],
-      iade: ['Vergi ve geri ödemeler', 'finance'],
+      hesaplar: ['Hesaplar ve borçlar', 'finance'],
+      iade: ['Geri ödemeler', 'finance'],
+      // Aşağıdakiler menüde ayrı görünmez; eski bağlantılar ve kayıtlar korunur
+      // (varlıklar "Hesaplar ve borçlar"da, projeksiyon "Bu ay"da, grafikler "Harcamalar"da gösterilir).
+
       varliklar: ['Varlıklar ve borçlar', 'portfolio', local([
         name('Kayıt adı'), pick('kind', 'Tür', ['Varlık', 'Alacak', 'Borç']),
         pick('currency', 'Birim', ['TRY', 'KRW', 'USD', 'EUR', 'Gram altın']), number('amount', 'Tutar', { min: 0, required: true }), date(), note(),
       ])],
-      analiz: ['Analiz ve projeksiyon', 'projection'],
+      analiz: ['Birikim senaryosu', 'projection'],
       grafikler: ['Harcama grafikleri', 'financeStats'],
     } },
     arac: { title: 'Garaj', sections: {

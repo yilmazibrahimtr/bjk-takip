@@ -24,7 +24,7 @@
 
   function navigation(module, current) {
     if (!Object.hasOwn(modules, module)) return '';
-    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'grafikler'];
+    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'grafikler', 'varliklar', 'analiz'];
     return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id)).map(([id, [title]]) =>
       `<button type="button" class="chip" data-go="${route(module, id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
@@ -245,6 +245,14 @@
     if (kind === 'news') return root.BJKP.gundem('bulten');
     if (kind === 'xFollow') return head + await root.TAMGA.xFollow.render('ahval');
     if (kind === 'bulletinArchive') return head + await root.BJKP.gundem('arsiv');
+    if (kind === 'finance' && module === 'finans' && id === 'odemeler') return await root.BJKP.finans(id) + projection();
+    if (kind === 'finance' && module === 'finans' && id === 'hesaplar') {
+      const sub = { entry: definition('finans', 'varliklar'), module: 'finans', id: 'varliklar', key: 'finans/varliklar' };
+      let extra = '<h2>Varlıklar, alacaklar ve borçlar</h2><p class="small mute">Bankada görünmeyen kalemler: verilen borçlar, alacaklar, altın, Türkiye bakiyeleri. Yalnız bu cihazda, şifreli tutulur.</p>';
+      if (!archive.unlocked()) extra += await unlockCard();
+      else { const records = await archive.list(true); extra += `<div class="inline content-lock">${lockButton()}</div>` + portfolio(records, sub.key) + register(sub, records); }
+      return await root.BJKP.finans(id) + extra;
+    }
     if (kind === 'finance') return root.BJKP.finans(id);
     if (kind === 'financeStats') return head + await root.BJKP.finans('analiz');
     if (kind === 'garage') return root.BJKP.arac(id);
@@ -255,7 +263,7 @@
     if (kind === 'vault') return head + vaultCard(false);
     if (kind === 'vaultBackup') return head + backupCard() + vaultCard(true);
     if (kind === 'seyir') return root.TAMGA.seyir.view(id);
-    if (kind === 'projection') return head + projection() + button('finans/grafikler', 'Drive harcama grafikleri');
+    if (kind === 'projection') return head + projection() + button('finans/odemeler', 'Bu ay');
 
     if (kind === 'newsArchive') return head + button('gundem/bulten-arsivi', 'Seoul Gündem arşivini aç') +
       proposals() + '<h3>Kaydettiğin bağlantılar</h3>' + register(ctx, await archive.list());

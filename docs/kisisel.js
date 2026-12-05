@@ -123,6 +123,9 @@
     if (STATE.fin && !force) return STATE.fin;
     const [k, h, g, kur, l, tk, od] = await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I100", 'Kurlar!A1:B10', 'Listeler!A1:A40', 'Taksitler!A1:N50', "'Ödemeler'!A1:E200"]).catch(async e => { const r = await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501', "'Beklenen gelirler'!A1:I100", 'Kurlar!A1:B10', 'Listeler!A1:A40']); return [...r, [], []]; });
     const [kf] = await read(IDS.fin, ['Kartlar!A1:A40'], 'FORMULA');
+    const [hd, bt] = await read(IDS.fin, ['Hedefler!A1:C20', "'Aylık özet'!A4:G30"]).catch(() => [[], []]);
+    const goals = {}; hd.slice(1).forEach(r => { if (r[0]) goals[r[0]] = { v: +r[1] || 0, u: r[2] || '' }; });
+    const budget = {}; bt.slice(1).forEach((r, i) => { if (r[0] && r[0] !== 'Toplam') budget[r[0]] = { v: +r[6] || 0, row: i + 5 }; });
     const K = objs(k), H = objs(h), G = objs(g);
     const logo = i => { const m = /IMAGE\("([^"]+)"/i.exec((kf[i + 1] || [])[0] || ''); return m ? m[1] : ''; };
     const cards = K.list.filter(c => c['Kart / hesap']).map((c, i) => ({ ...c, _logo: logo(i) }));
@@ -131,7 +134,7 @@
     const exp = H.list.filter(o => typeof o['Tarih'] === 'number' && o['Tutar (kart para birimi)'] !== '').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((a, b) => b.d - a.d);
     const inst = objs(tk || []).list.filter(x => x['Kart'] && x['Kalan taksit'] !== '');
     const dues = objs(od || []).list.filter(x => x['Kart'] && x['Durum'] !== 'Ödendi' && typeof x['Son ödeme tarihi'] === 'number').map(x => ({ ...x, d: serialDate(x['Son ödeme tarihi']) })).sort((a, b) => a.d - b.d);
-    STATE.fin = { cards, H, exp, inst, dues, inc: G.list.filter(x => x['Açıklama']), tryKrw, usdKrw, cats: l.slice(1).map(x => x[0]).filter(Boolean) };
+    STATE.fin = { cards, H, exp, inst, dues, inc: G.list.filter(x => x['Açıklama']), tryKrw, usdKrw, usdTry: +kv['1 USD = ? TL (canlı)'] || (usdKrw && tryKrw ? usdKrw / tryKrw : null), goals, budget, cats: l.slice(1).map(x => x[0]).filter(Boolean) };
     return STATE.fin;
   }
   const AYK = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -187,36 +190,116 @@
       ${credit && limit ? `<div class="lbar"><i style="width:${pct * 100}%;background:${pct >= .8 ? 'var(--loss)' : 'var(--ink)'}"></i></div><small>Kalan limit ${money(c['Kalan limit'], cur)} / ${money(limit, cur)}</small>` : ''}</div>
       <div class="fv">${cur0 === '' ? '<span class="mute">–</span>' : `<b class="${credit && +cur0 > 0 ? 'neg' : ''}">${credit && +cur0 > 0 ? '−' : ''}${money(Math.abs(+cur0), cur)}</b>`}<small>${credit ? 'borç' : 'bakiye'}</small></div>${credit ? cardExtra(c) : ''}</div>`;
   }
+  // ---------- DEFTERDAR ----------
+  // Bölümler: odemeler = "Bu ay", harcamalar, hesaplar = "Hesaplar ve borçlar", iade = "Geri ödemeler"
+  const krwOf = (x, F) => { const k = +x['₩ karşılığı']; if (k) return k; const v = +x['Tutar (kart para birimi)'] || 0; return x['Para birimi'] === 'TRY' ? v * (F.tryKrw || 0) : x['Para birimi'] === 'USD' ? v * (F.usdKrw || 0) : v; };
+  const fmtUsd = v => v == null || isNaN(v) ? '–' : (v < 0 ? '−$' : '$') + fmt(Math.abs(v));
+  function tri(krw, F) { // ₩ tutarını üç para biriminde göster
+    const parts = [money(krw, 'KRW')];
+    if (F.usdKrw) parts.push(fmtUsd(krw / F.usdKrw));
+    if (F.tryKrw) parts.push(money(krw / F.tryKrw, 'TRY'));
+    return parts.join(' · ');
+  }
+  const monthStart = k => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() - k, 1); };
+  const spendIn = (F, m0) => { const m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1); return F.exp.filter(x => x.d >= m0 && x.d < m1 && x['Kategori'] !== 'Para transferi'); };
+  const sumK = (rows, F) => rows.reduce((t, x) => t + krwOf(x, F), 0);
+  function monthChips(sel) {
+    return `<div class="chips">${[0, 1, 2].map(i => { const m = monthStart(i); return `<button class="chip" data-p="spendm" data-v="${i}" aria-pressed="${i === sel}">${AY[m.getMonth()]} ${m.getFullYear()}</button>`; }).join('')}</div>`;
+  }
+  function incomeKrw(F) { const g = F.goals['Aylık net gelir']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
+  function goalKrw(F) { const g = F.goals['Aylık birikim hedefi']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
+  function budgetRows(F, rows) {
+    const by = {}; rows.forEach(x => { const k = x['Kategori'] || 'Diğer'; by[k] = (by[k] || 0) + krwOf(x, F); });
+    return Object.entries(F.budget).filter(([k, b]) => b.v > 0 || by[k]).map(([k, b]) => ({ k, spent: by[k] || 0, limit: b.v })).sort((p, q) => (q.limit ? q.spent / q.limit : 0) - (p.limit ? p.spent / p.limit : 0) || q.spent - p.spent);
+  }
+  function budgetBlock(F, rows, compact) {
+    const list = budgetRows(F, rows), any = list.some(r => r.limit);
+    if (!any && compact) return '';
+    const bar = r => { const pct = r.limit ? r.spent / r.limit : 0, cls = pct >= 1 ? 'neg' : pct >= 0.8 ? 'warn' : 'pos';
+      return `<div class="sp-bar"><span>${esc(r.k)}</span><div><i style="width:${Math.min(100, pct * 100)}%;background:${pct >= 1 ? '#c0392b' : pct >= 0.8 ? '#d4a017' : '#178a4c'}"></i></div><b class="${r.limit ? cls : ''}">${r.limit ? Math.round(pct * 100) + '%' : money(r.spent, 'KRW')}</b></div>`; };
+    const over = list.filter(r => r.limit && r.spent > r.limit);
+    if (compact) return `<h2>Bütçe durumu</h2>${over.length ? `<div class="card warn"><b>Bütçesi aşılan: ${over.map(r => esc(r.k)).join(', ')}</b></div>` : '<p class="small mute">Bütçesi aşılan kategori yok.</p>'}<div class="sp-bars">${list.filter(r => r.limit).slice(0, 6).map(bar).join('')}</div>`;
+    return `<h2>Kategori bütçeleri</h2>${any ? `<div class="sp-bars">${list.map(bar).join('')}</div>` : '<p class="small mute">Henüz bütçe tanımlanmadı.</p>'}
+      <div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-bud">${any ? 'Bütçeleri düzenle' : 'Bütçe tanımla'}</button></div>${STATE.form === 'bud' ? budForm(F) : ''}
+      <p class="note">Bütçeler aylık ve ₩ karşılığıdır; Türkiye harcamaları güncel kurla çevrilir.</p>`;
+  }
+  function budForm(F) {
+    return `<form class="card pform" data-form="bud"><p class="small mute">Her kategori için aylık sınırı ₩ olarak yazın. Boş bırakılan kategoride bütçe olmaz.</p>
+      ${Object.entries(F.budget).filter(([k]) => k !== 'Para transferi').map(([k, b], i) => field(k, `<input name="b${i}" data-cat="${esc(k)}" inputmode="numeric" value="${b.v || ''}" placeholder="ör. 600000">`)).join('')}
+      <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>`;
+  }
+  async function saveBud(f) {
+    const data = [];
+    for (const el of f.querySelectorAll('input[data-cat]')) {
+      const b = STATE.fin.budget[el.dataset.cat]; if (!b) continue;
+      const v = el.value.trim() === '' ? '' : num(el.value); if (v !== '' && isNaN(v)) throw new Error(el.dataset.cat + ' tutarı okunamadı');
+      data.push({ range: `'Aylık özet'!G${b.row}`, values: [[v]] });
+    }
+    await write(IDS.fin, data); STATE.fin = null; STATE.form = null; toast('Bütçeler kaydedildi');
+  }
+  function trend(F) { // son 6 ay: harcama ve tasarruf oranı
+    const inc = incomeKrw(F), first = F.exp.length ? F.exp[F.exp.length - 1].d : null;
+    const rows = [5, 4, 3, 2, 1, 0].map(k => { const m = monthStart(k); const has = first && m >= new Date(first.getFullYear(), first.getMonth(), 1); const sp = has ? sumK(spendIn(F, m), F) : null; return { m, sp, rate: inc && sp != null ? (inc - sp) / inc : null }; });
+    const max = Math.max(1, ...rows.map(r => r.sp || 0));
+    return `<h2>Tasarruf oranı eğilimi</h2><div class="sp-bars">${rows.map(r => `<div class="sp-bar"><span>${AYK[r.m.getMonth()]} ${String(r.m.getFullYear()).slice(2)}</span><div><i style="width:${(r.sp || 0) / max * 100}%;background:#b8975a"></i></div><b class="${r.rate == null ? '' : r.rate >= 0 ? 'pos' : 'neg'}">${r.rate == null ? 'kayıt yok' : Math.round(r.rate * 100) + '%'}</b></div>`).join('')}</div>
+      <p class="note">Çubuk: o ayın harcaması (para transferleri hariç). Yüzde: aylık net gelire göre tasarruf oranı. Kayıtlar ${first ? AY[first.getMonth()] + ' ' + first.getFullYear() : '—'} ayından başlıyor.</p>`;
+  }
+  function viewBuAy(F) {
+    const sel = STATE.spendMonth || 0, m0 = monthStart(sel), rows = spendIn(F, m0), spent = sumK(rows, F);
+    const inc = incomeKrw(F), goal = goalKrw(F), saved = inc != null ? inc - spent : null, rate = inc ? saved / inc : null;
+    const kpi = (v, l, cls = '') => `<div class="kpi"><b class="${cls}">${v}</b><span>${l}</span></div>`;
+    const pend = F.inc.filter(x => x['Durum'] === 'Bekleniyor');
+    const soon = F.dues.filter(x => (x.d - new Date()) / 864e5 <= 31);
+    return `${monthChips(sel)}
+      <div class="kpis">${kpi(inc != null ? money(inc, 'KRW') : '–', 'Aylık net gelir')}${kpi(money(spent, 'KRW'), 'Harcama')}
+      ${kpi(saved != null ? money(saved, 'KRW') : '–', sel === 0 ? 'Birikim (bugüne kadar)' : 'Birikim', saved != null && saved < 0 ? 'neg' : 'pos')}${kpi(rate != null ? Math.round(rate * 100) + '%' : '–', 'Tasarruf oranı')}</div>
+      <div class="card" style="margin-top:10px"><div class="crow"><span>Harcama</span><b>${tri(spent, F)}</b></div>${saved != null ? `<div class="crow"><span>Birikim</span><b class="${saved < 0 ? 'neg' : 'pos'}">${tri(saved, F)}</b></div>` : ''}
+      ${goal ? `<div class="crow tot"><span>Birikim hedefi (${fmtUsd(F.goals['Aylık birikim hedefi'].v)})</span><b class="${saved >= goal ? 'pos' : 'neg'}">${saved >= goal ? 'Hedef tuttu' : 'Hedefe ' + money(goal - saved, 'KRW') + ' kaldı'}</b></div>` : ''}</div>
+      ${budgetBlock(F, rows, true)}
+      <h2>Yaklaşan kart ödemeleri</h2>${soon.length ? `<div class="list">${soon.map(dueRow(F)).join('')}</div>` : '<div class="empty">31 gün içinde kart ödemesi yok.</div>'}
+      <h2>Beklenen gelirler</h2>${pend.length ? `<div class="list">${pend.map(incRow).join('')}</div>` : '<div class="empty">Beklenen gelir kaydı yok.</div>'}
+      ${trend(F)}
+      <p class="note">Gelir ve birikim hedefi Harcamalar tablosundaki “Hedefler” sayfasından, kurlar “Kurlar” sayfasından gelir. Para transferleri harcamaya sayılmaz.</p>`;
+  }
+  const incRow = x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'])}</b><small>${esc([typeof x['Beklenen tarih'] === 'number' ? serialDate(x['Beklenen tarih']).toLocaleDateString('tr-TR') : 'tarih belli değil', x['Kesinlik']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="pos">+${x['Para birimi'] === 'USD' ? fmtUsd(x['Tutar']) : money(x['Tutar'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' && x['₩ karşılığı'] ? `<small>≈ ${money(x['₩ karşılığı'], 'KRW')}</small>` : ''}</div></div>`;
+  const dueRow = F => x => {
+    const unit = x['Para birimi'] || F.cards.find(c => c['Kart / hesap'] === x['Kart'])?.['Para birimi'];
+    const amount = ['TRY', 'KRW'].includes(unit) ? money(x['Tutar'], unit) : [fmt(x['Tutar'], 2), unit].filter(Boolean).join(' ');
+    const days = Math.ceil((x.d - new Date()) / 864e5);
+    return `<div class="fcard noimg"><div class="fb"><b>${esc(x['Kart'])}</b><small>${esc(x.d.toLocaleDateString('tr-TR'))} · ${days < 0 ? 'gecikti' : days === 0 ? 'bugün' : days + ' gün kaldı'}</small></div><div class="fv">${esc(amount)}</div></div>`;
+  };
   async function viewFinans(section) {
     const heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
+    const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
+    const source = '<p class="note">Kaynak: Google Drive’daki Harcamalar tablosu.</p>';
     if (section === 'iade') {
       const info = await vatBlock();
-      return heading + (info || '<h2>Vergi ve geri ödemeler</h2><div class="empty">Vergi iadesi tablosu açılamadı.</div>') + '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
+      let F = null; try { F = await loadFin(); } catch (e) { }
+      const refunds = F ? F.inc.filter(x => x['Durum'] === 'Bekleniyor' && /iade|geri|merkez/i.test(x['Açıklama'] + ' ' + (x['Not'] || ''))) : [];
+      return heading + '<h2>Geri ödemeler</h2>' + (refunds.length ? `<h3>Beklenen iadeler</h3><div class="list">${refunds.map(incRow).join('')}</div>` : '') +
+        (info || '<div class="empty">Vergi iadesi tablosu açılamadı.</div>') + refresh;
     }
     let F;
     try { F = await loadFin(); } catch (e) { return heading + errCard(e); }
     if (section === 'analiz') return spendCharts(F);
+    if (section === 'odemeler' || section === 'buay') return heading + '<h2>Bu ay</h2>' + viewBuAy(F) + refresh;
     const sumBy = (cur, credit) => F.cards.filter(c => c['Para birimi'] === cur && (c['Tür'] === 'Kredi kartı') === credit && c['Güncel bakiye / borç (tahmini)'] !== '').reduce((t, c) => t + (+c['Güncel bakiye / borç (tahmini)'] || 0), 0);
     const block = (title, cur) => { const bal = sumBy(cur, false), debt = sumBy(cur, true); return `<div class="cblock"><h3>${title}</h3><div class="crow"><span>Hesaplardaki bakiye</span><b>${money(bal, cur)}</b></div><div class="crow"><span>Kredi kartı borcu</span><b class="${debt > 0 ? 'neg' : ''}">${debt > 0 ? '−' : ''}${money(debt, cur)}</b></div><div class="crow tot"><span>Net</span><b class="${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</b></div></div>`; };
-    const pend = F.inc.filter(x => x['Durum'] === 'Bekleniyor');
-    const grp = ['Türkiye', 'Kore'].map(u => `<h2>${u}</h2><div class="list">${F.cards.filter(c => c['Ülke'] === u).map(cardRow).join('')}</div>`).join('');
-    const recent = F.exp.slice(0, 15);
-    const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
-    const balances = `<div class="cblocks">${block('Türkiye (₺)', 'TRY')}${block('Kore (₩)', 'KRW')}</div>`;
-    const expenses = `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>
-      ${STATE.form === 'exp' ? expForm(F) : ''}<h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama kaydı yok.</div>'}`;
-    const accounts = `${balances}<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-bal">+ Bakiye</button>${refresh}</div>${STATE.form === 'bal' ? balForm(F) : ''}${grp}`;
-    const income = `<h2>Beklenen gelirler</h2>${pend.length ? `<div class="list">${pend.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'])}</b><small>${esc([typeof x['Beklenen tarih'] === 'number' ? serialDate(x['Beklenen tarih']).toLocaleDateString('tr-TR') : 'tarih belli değil', x['Kesinlik']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="pos">+${x['Para birimi'] === 'USD' ? fmt(x['Tutar']) + ' $' : money(x['Tutar'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(x['₩ karşılığı'], 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Beklenen gelir kaydı yok.</div>'}`;
-    const payments = `<h2>Ödemeler</h2>${F.dues.length ? `<div class="list">${F.dues.map(x => {
-      const unit = x['Para birimi'] || F.cards.find(c => c['Kart / hesap'] === x['Kart'])?.['Para birimi'];
-      const amount = ['TRY', 'KRW'].includes(unit) ? money(x['Tutar'], unit) : [fmt(x['Tutar'], 2), unit].filter(Boolean).join(' ');
-      return `<div class="fcard noimg"><div class="fb"><b>${esc(x['Kart'])}</b><small>${esc(x.d.toLocaleDateString('tr-TR'))}</small></div><div class="fv">${esc(amount)}</div></div>`;
-    }).join('')}</div>` : '<div class="empty">Açık ödeme kaydı yok.</div>'}`;
-    const source = '<p class="note">Kaynak Google Drive’daki Harcamalar tablosu.</p>';
-    if (section === 'harcamalar') return heading + expenses + source;
-    if (section === 'hesaplar') return heading + accounts + source;
-    if (section === 'odemeler') return heading + income + payments + refresh + source;
-    return heading + accounts + spendCharts(F) + income + payments + expenses + source;
+    if (section === 'harcamalar') {
+      const sel = STATE.spendMonth || 0, rows = spendIn(F, monthStart(sel));
+      const recent = F.exp.slice(0, 15);
+      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` +
+        spendCharts(F) + budgetBlock(F, rows, false) +
+        `<h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama kaydı yok.</div>'}` + source;
+    }
+    // hesaplar
+    const netT = sumBy('TRY', false) - sumBy('TRY', true), netK = sumBy('KRW', false) - sumBy('KRW', true), netU = sumBy('USD', false) - sumBy('USD', true);
+    const allK = netK + netT * (F.tryKrw || 0) + netU * (F.usdKrw || 0);
+    const grp = ['Türkiye', 'Kore'].map(u => `<h3>${u}</h3><div class="list">${F.cards.filter(c => c['Ülke'] === u).map(cardRow).join('')}</div>`).join('');
+    return heading + '<h2>Hesaplar ve borçlar</h2>' +
+      `<div class="card"><div class="crow tot"><span>Hesaplardaki toplam net</span><b class="${allK < 0 ? 'neg' : 'pos'}">${tri(allK, F)}</b></div><p class="small mute" style="margin:6px 0 0">Kurlar: 1 $ = ${fmt(F.usdKrw)} ₩ · 1 ₺ = ${fmt(F.tryKrw, 2)} ₩${F.usdTry ? ' · 1 $ = ' + fmt(F.usdTry, 2) + ' ₺' : ''}</p></div>
+      <div class="cblocks">${block('Türkiye (₺)', 'TRY')}${block('Kore (₩)', 'KRW')}</div>
+      <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-bal">+ Bakiye</button>${refresh}</div>${STATE.form === 'bal' ? balForm(F) : ''}${grp}` + source;
   }
   const PAL = ['#111111', '#d7141e', '#2f6db5', '#e0a100', '#178a4c', '#8a4fbf', '#e2627d', '#5a8f9e', '#a86b2d', '#7a7a74'];
   function spendCharts(F) {
@@ -744,6 +827,7 @@
     else if (a === 'form-cal') { STATE.form = 'cal'; rerender(); }
     else if (a === 'form-exp') { STATE.form = 'exp'; rerender(); }
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
+    else if (a === 'form-bud') { STATE.form = 'bud'; rerender(); }
     else if (a === 'form-close') { STATE.form = null; rerender(); }
   });
   document.addEventListener('submit', async e => {
@@ -755,6 +839,7 @@
       if (f.dataset.form === 'cal') await saveCal(f);
       else if (f.dataset.form === 'exp') await saveExp(f);
       else if (f.dataset.form === 'bal') await saveBal(f);
+      else if (f.dataset.form === 'bud') await saveBud(f);
       else if (f.dataset.form === 'fuel') await saveFuel(f);
       else if (f.dataset.form === 'cexp') await saveCexp(f);
       else if (f.dataset.form === 'doc') await saveDoc(f);
