@@ -8,16 +8,18 @@ const S = v => (v == null ? '' : String(v)).replace(/\s+/g, ' ').trim();
 const N = v => (typeof v === 'number' && isFinite(v) ? v : null);
 const findHeader = (g, need, max = 15) => { for (let r = 0; r < Math.min(g.length, max); r++) { const row = (g[r] || []).map(S); if (need.every(k => row.includes(k))) return r; } return -1; };
 const nameKey = n => S(n).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').split(/[\s.,-]+/).filter(Boolean).sort().join(' ');
+const up = t => S(t).toLocaleUpperCase('tr');
+async function sheetCI(wb, name) { const n = wb.names.find(x => up(x) === up(name)); return n ? wb.sheet(n) : null; }
 const isoOf = v => (typeof v === 'number' ? X.serialToISO(v) : S(v).slice(0, 10)) || null;
 
 async function football(wb) {
   const out = { kind: 'futbol' };
-  const home = await wb.sheet('ANASAYFA');
+  const home = await sheetCI(wb, 'ANASAYFA');
   if (home) { out.title = S(home[0] && home[0][1]); out.note = S(home[1] && home[1][1]); }
-  const g = await wb.sheet('MAÇ VERİSİ');
+  const g = await sheetCI(wb, 'MAÇ VERİSİ');
   const hr = findHeader(g, ['Takım', 'Rakip', 'Atılan']);
   if (hr < 0) throw new Error('MAÇ VERİSİ başlığı bulunamadı');
-  const H = g[hr].map(S);
+  const H = Array.from(g[hr], S);
   const skip = new Set(['Maç ID', 'Tarih (KST)', 'Takım', 'Rakip', 'Saha', 'Sonuç', 'Anahtar', 'Gol atanlar', 'Takım maç no', 'Hafta', 'Maç günü']);
   const pctCols = H.filter(h => /%/.test(h));
   const teams = {}, matches = [];
@@ -38,16 +40,20 @@ async function football(wb) {
   out.teams = Object.values(teams);
   out.matches = matches.length;
   // Oyuncu liderleri: başlık satırı + "#, Oyuncu, Takım, Değer" blokları
-  const L = await wb.sheet('OYUNCU LİDERLERİ');
+  const L = await sheetCI(wb, 'OYUNCU LİDERLERİ');
   out.leaders = [];
   if (L) for (let r = 0; r < L.length - 1; r++) {
     const row = L[r], nx = L[r + 1]; if (!row || !nx) continue;
     for (let c = 0; c < row.length; c++) {
-      if (typeof row[c] !== 'string' || S(nx[c]) !== '#' || S(nx[c + 1]) !== 'Oyuncu') continue;
+      if (typeof row[c] !== 'string' || S(nx[c]) !== '#') continue;
+      // başlık satırında "Oyuncu", "Takım", "Değer" sütunlarını bul (arada fotoğraf/arma sütunları olabilir)
+      const find = k => { for (let j = c + 1; j <= c + 7; j++) if (S(nx[j]) === k) return j; return -1; };
+      const cO = find('Oyuncu'), cT = find('Takım'), cV = find('Değer');
+      if (cO < 0 || cT < 0 || cV < 0) continue;
       const list = [];
       for (let k = r + 2; k < L.length; k++) {
-        const x = L[k]; if (!x || x[c + 1] == null) break;
-        list.push({ r: N(x[c]), name: S(x[c + 1]), team: S(x[c + 2]), v: x[c + 3] });
+        const x = L[k]; if (!x || x[cO] == null || S(x[cO]) === '') break;
+        list.push({ r: N(x[c]), name: S(x[cO]), team: S(x[cT]), v: x[cV] });
       }
       if (list.length) out.leaders.push({ k: S(row[c]), list });
     }
@@ -57,12 +63,12 @@ async function football(wb) {
 
 async function basketball(wb) {
   const out = { kind: 'basketbol' };
-  const home = await wb.sheet('Ana Sayfa');
+  const home = await sheetCI(wb, 'Ana Sayfa');
   if (home) { out.title = S(home[0] && home[0][0]); out.note = S(home[1] && home[1][0]); }
-  const g = await wb.sheet('Oyuncu Maç Verisi');
+  const g = await sheetCI(wb, 'Oyuncu Maç Verisi');
   const hr = findHeader(g, ['Takım', 'Oyuncu', 'Dakika', 'PIR']);
   if (hr < 0) throw new Error('Oyuncu Maç Verisi başlığı bulunamadı');
-  const H = g[hr].map(S), ix = k => H.indexOf(k);
+  const H = Array.from(g[hr], S), ix = k => H.indexOf(k);
   const K = { min: 'Dakika', pts: 'Sayı', p2m: '2S is.', p2a: '2S den.', p3m: '3S is.', p3a: '3S den.', ftm: 'SA is.', fta: 'SA den.', reb: 'Ribaund', ast: 'Asist', stl: 'Top çalma', to: 'Top kaybı', blk: 'Blok', pir: 'PIR' };
   const P = {};
   let games = new Set();
@@ -79,37 +85,37 @@ async function basketball(wb) {
   }
   out.players = Object.values(P).map(p => { const name = Object.entries(p.names).sort((a, b) => b[1] - a[1])[0][0]; const o = { team: p.team, name, m: p.m, gs: p.gs }; for (const k of Object.keys(K)) o[k] = +(p.t[k] / p.m).toFixed(3); return o; });
   out.games = games.size;
-  const T = await wb.sheet('Takım İstatistikleri');
+  const T = await sheetCI(wb, 'Takım İstatistikleri');
   const th = T ? findHeader(T, ['Takım', 'Maç', 'Attığı / maç']) : -1;
   out.teamStats = [];
   if (th >= 0) {
-    const h = T[th].map(S);
+    const h = Array.from(T[th], S);
     for (let r = th + 1; r < T.length; r++) { const row = T[r]; if (!row || !S(row[0])) continue; const o = {}; h.forEach((k, i) => { if (k && k !== 'Logo') o[k] = typeof row[i] === 'number' ? +row[i].toFixed(4) : S(row[i]); }); out.teamStats.push(o); }
   }
-  const PD = await wb.sheet('Puan Durumu');
+  const PD = await sheetCI(wb, 'Puan Durumu');
   const ph = PD ? findHeader(PD, ['Sıra', 'Takım', 'Maç']) : -1;
   out.standings = [];
-  if (ph >= 0) { const h = PD[ph].map(S); for (let r = ph + 1; r < PD.length; r++) { const row = PD[r]; if (!row || row[0] == null) continue; const o = {}; h.forEach((k, i) => { if (k && k !== 'Logo') o[k] = row[i]; }); out.standings.push(o); } }
+  if (ph >= 0) { const h = Array.from(PD[ph], S); for (let r = ph + 1; r < PD.length; r++) { const row = PD[r]; if (!row || row[0] == null) continue; const o = {}; h.forEach((k, i) => { if (k && k !== 'Logo') o[k] = row[i]; }); out.standings.push(o); } }
   return out;
 }
 
 // Takım künyeleri: "Kulüp Bilgileri" + "Kadro ve Teknik Heyet" (her iki spor için aynı biçim)
 async function clubsAndRosters(wb, out) {
-  const K = await wb.sheet('Kulüp Bilgileri');
+  const K = await sheetCI(wb, 'Kulüp Bilgileri');
   const kh = K ? findHeader(K, ['Takım', 'Şehir']) : -1;
   if (kh >= 0) {
-    const h = K[kh].map(S), ix = k => h.findIndex(x => x.replace(/[¹²³]/g, '') === k);
-    const g = (row, k) => { const i = ix(k); return i < 0 ? '' : S(row[i]); };
+    const h = Array.from(K[kh], S), ix = k => h.findIndex(x => x.replace(/[¹²³]/g, '') === k);
+    const g = (row, ...ks) => { for (const k of ks) { const i = ix(k); if (i >= 0) return S(row[i]); } return ''; };
     out.clubs = [];
     for (let r = kh + 1; r < K.length; r++) {
-      const row = K[r]; if (!row || !S(row[0])) continue;
-      out.clubs.push({ team: S(row[0]), full: g(row, 'Tam ad / kulüp adı'), city: g(row, 'Şehir'), league: g(row, 'Ulusal / bölgesel lig'), founded: g(row, 'Kuruluş'), venue: g(row, 'Stadyum / salon'), history: g(row, 'Tarihçe'), honours: g(row, 'Öne çıkan başarılar'), coach: g(row, 'Teknik sorumlu') });
+      const row = K[r], tI = ix('Takım'); if (!row || tI < 0 || !S(row[tI])) continue;
+      out.clubs.push({ team: S(row[tI]), full: g(row, 'Tam ad / kulüp adı'), city: g(row, 'Şehir'), league: g(row, 'Ulusal / bölgesel lig', 'Ülke · lig'), founded: g(row, 'Kuruluş'), venue: g(row, 'Stadyum / salon', 'Stadyum'), history: g(row, 'Tarihçe'), honours: g(row, 'Öne çıkan başarılar'), coach: g(row, 'Teknik sorumlu') });
     }
   }
-  const R = await wb.sheet('Kadro ve Teknik Heyet');
+  const R = await sheetCI(wb, 'Kadro ve Teknik Heyet');
   const rh = R ? findHeader(R, ['Takım', 'Grup', 'Ad soyad']) : -1;
   if (rh >= 0) {
-    const h = R[rh].map(S), ix = k => h.indexOf(k);
+    const h = Array.from(R[rh], S), ix = k => h.indexOf(k);
     out.roster = [];
     for (let r = rh + 1; r < R.length; r++) {
       const row = R[r]; if (!row || !S(row[ix('Takım')]) || !S(row[ix('Ad soyad')])) continue;
@@ -126,8 +132,8 @@ async function clubsAndRosters(wb, out) {
 async function parseLeague(buf, JSZip) {
   const wb = await X.openWorkbook(buf, JSZip);
   let out = null;
-  if (wb.names.includes('MAÇ VERİSİ')) out = await football(wb);
-  else if (wb.names.includes('Oyuncu Maç Verisi')) out = await basketball(wb);
+  if (wb.names.some(n => up(n) === 'MAÇ VERİSİ')) out = await football(wb);
+  else if (wb.names.some(n => up(n) === up('Oyuncu Maç Verisi'))) out = await basketball(wb);
   if (out) { await clubsAndRosters(wb, out); return out; }
   throw new Error('Tanınmayan lig dosyası: ' + wb.names.slice(0, 5).join(', '));
 }

@@ -24,7 +24,7 @@ test('displays given names first across the existing basketball sheets and EuroL
   assert.equal(playerName('B.J. Boston, Jr.'), 'B.J. Boston, Jr.');
   assert.equal(playerName('LARKIN, SHANE'), 'Shane Larkin');
   assert.equal(playerName('LEAF, TJ'), 'TJ Leaf');
-  assert.equal(leagues.el.players[0].name, 'Fernando Bruno');
+  assert.equal(display(leagues.el.players[0].name, true), 'Bruno Fernando');
 });
 
 test('links news cards to the requested sites and keeps the saved-news form', () => {

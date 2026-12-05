@@ -26,10 +26,33 @@ const DATA = { f: null, b: null }, API = { f: undefined, b: undefined }, LIG = {
 const SP = { f: 'futbol', b: 'basketbol' };
 const SEASON = { f: null, b: null };
 try { SEASON.f = localStorage.getItem('bjk:season:f'); SEASON.b = localStorage.getItem('bjk:season:b'); } catch (e) { }
-async function getJSON(url) {
+// Spor verileri önce depodaki güncel kopyadan okunur; böylece veri güncellendiğinde yeni APK gerekmez.
+// Lig dosyaları (lig-*.json) TAMGA dalından; fikstür, skor ve takım dosyaları otomatik güncellenen
+// ana daldan salt okunur alınır. İnternet yoksa ya da yanıt gecikirse APK içindeki kopya kullanılır.
+const REMOTE_ROOT = 'https://raw.githubusercontent.com/yilmazibrahimtr/bjk-takip/';
+const remoteBase = url => REMOTE_ROOT + (/^data\/(lig-|x-takibi)/.test(url) ? 'tamga-development' : 'main') + '/docs/';
+function remoteImgs(v, base) {
+  if (typeof v === 'string') return /^img\//.test(v) ? base + v : v;
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = remoteImgs(v[i], base); return v; }
+  if (v && typeof v === 'object') { for (const k in v) v[k] = remoteImgs(v[k], base); }
+  return v;
+}
+async function getLocalJSON(url) {
   const r = await fetch(url, { cache: 'no-cache' });
   if (!r.ok) throw new Error('Veri alınamadı (' + r.status + '): ' + url);
   return r.json();
+}
+async function getJSON(url) {
+  if (/^data\//.test(url) && typeof AbortController === 'function') {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+    try {
+      const base = remoteBase(url);
+      const r = await fetch(base + url, { cache: 'no-cache', signal: ac.signal });
+      if (r.ok) { const j = await r.json(); clearTimeout(t); return remoteImgs(j, base); }
+    } catch (e) { /* çevrimdışı ya da yavaş: yerel kopya */ }
+    clearTimeout(t);
+  }
+  return getLocalJSON(url);
 }
 async function ensureIndex(force) { if (!IDX.v || force) IDX.v = await getJSON('data/index.json?t=' + Date.now()); return IDX.v; }
 async function ensureData(k, force) {
@@ -820,7 +843,7 @@ async function playerRanks() {
   }
   return out ? `<h2>Ligde sırası</h2>${out}<p class="note">En iyi olduğu istatistikler önce. ${state.s === 'f' ? 'Lig dosyanızdaki ilk 10 listeleri (SofaScore) ve ESPN' : 'Lig dosyalarınız (EuroLeague, BSL)'} verileri. Tüm sıralamalar İleri performans analizi ekranında.</p>` : '';
 }
-const LEADER_T = { 'GOL': 'Gol', 'ASIST': 'Asist', 'GOL + ASIST': 'Gol + asist', 'REYTING': 'Reyting', 'XG (BEKLENEN GOL)': 'xG (beklenen gol)', 'XA (BEKLENEN ASIST)': 'xA (beklenen asist)', 'ŞUT': 'Şut', 'İSABETLI ŞUT': 'İsabetli şut', 'YARATILAN NET FIRSAT': 'Yaratılan net fırsat', 'KILIT PAS': 'Kilit pas', 'İSABETLI PAS': 'İsabetli pas', 'BAŞARILI ÇALIM': 'Başarılı çalım', 'TOP KAPMA': 'Top kapma', 'PAS ARASI': 'Pas arası', 'UZAKLAŞTIRMA': 'Uzaklaştırma', 'KURTARIŞ (KALECI)': 'Kurtarış (kaleci)', 'GOL YEMEDEN (KALECI)': 'Gol yemeden (kaleci)', 'KURTARILAN GOL (KALECI, XGOT FARKI)': 'Kurtarılan gol (kaleci, xGOT farkı)', 'GOL SIKLIĞI (DAKIKA/GOL)': 'Gol sıklığı (dakika/gol)', 'KAÇIRILAN NET FIRSAT': 'Kaçırılan net fırsat', 'SARI KART': 'Sarı kart', 'KOŞU (KM / 90 DK)': 'Koşu (km / 90 dk)', 'SPRINT (90 DK BAŞINA)': 'Sprint (90 dk başına)', 'EN YÜKSEK HIZ (KM/S)': 'En yüksek hız (km/sa)' };
+const LEADER_T = { 'GOL': 'Gol', 'ASIST': 'Asist', 'GOL + ASIST': 'Gol + asist', 'REYTING': 'Reyting', 'XG (BEKLENEN GOL)': 'xG (beklenen gol)', 'XA (BEKLENEN ASIST)': 'xA (beklenen asist)', 'ŞUT': 'Şut', 'İSABETLI ŞUT': 'İsabetli şut', 'YARATILAN NET FIRSAT': 'Yaratılan net fırsat', 'KILIT PAS': 'Kilit pas', 'İSABETLI PAS': 'İsabetli pas', 'BAŞARILI ÇALIM': 'Başarılı çalım', 'TOP KAPMA': 'Top kapma', 'PAS ARASI': 'Pas arası', 'UZAKLAŞTIRMA': 'Uzaklaştırma', 'KURTARIŞ (KALECI)': 'Kurtarış (kaleci)', 'GOL YEMEDEN (KALECI)': 'Gol yemeden (kaleci)', 'KURTARILAN GOL (KALECI, XGOT FARKI)': 'Kurtarılan gol (kaleci, xGOT farkı)', 'GOL SIKLIĞI (DAKIKA/GOL)': 'Gol sıklığı (dakika/gol)', 'KAÇIRILAN NET FIRSAT': 'Kaçırılan net fırsat', 'SARI KART': 'Sarı kart', 'KOŞU (KM / 90 DK)': 'Koşu (km / 90 dk)', 'SPRINT (90 DK BAŞINA)': 'Sprint (90 dk başına)', 'EN YÜKSEK HIZ (KM/S)': 'En yüksek hız (km/sa)', 'KURTARILAN GOL (KALECI)': 'Kurtarılan gol (kaleci)', 'GOL SIKLIĞI (DK/GOL)': 'Gol sıklığı (dakika/gol)', 'SPRINT (90 DK)': 'Sprint (90 dk başına)' };
 function leaderTitle(k) { k = String(k || '').trim(); if (LEADER_T[k]) return LEADER_T[k]; const t = k.toLocaleLowerCase('tr'); return t.charAt(0).toLocaleUpperCase('tr') + t.slice(1); }
 function leaderVal(v) { return typeof v === 'number' ? (Number.isInteger(v) ? n0(v) : n1(v, v < 10 ? 2 : 1)) : String(v == null ? '' : v); }
 function rankSelect(STS, cur, LD) {
