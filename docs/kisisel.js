@@ -487,7 +487,7 @@
     const det = F ? detayBekleyen(F) : [];
     const yuklu = r => D.pending.some(f => f.name.startsWith('DETAY-H' + r + ' '));
     const detHtml = `<h2 id="detay">Detay bekleyen harcamalar ${det.length ? `<span class="sayi">${det.length}</span>` : ''}</h2>
-      <p class="small mute">Ekstreden ya da toplam olarak girilmiş, fişi henüz işlenmemiş harcamalar. Fişini ekle, sonra “Fişleri işlet”e bas: Claude fişi okuyup kalemleri kategorilere dağıtır ve onay için önüne koyar. Tutar tekrar eklenmez, yalnızca bu satırın detayı işlenir.</p>
+      <p class="small mute">Fişi henüz işlenmemiş bütün harcamalar (elle girdiklerin dahil). Fişini ekle, sonra “Fişleri işlet”e bas: Claude fişi okuyup kalemleri kategorilere dağıtır ve onay için önüne koyar. Tutar tekrar eklenmez, yalnızca bu satırın detayı işlenir.</p>
       ${det.length ? `<div class="list">${det.map(x => `<div class="fcard noimg detay-k"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap'], x['Kaynak']].filter(Boolean).join(' · '))}</small>${x['Not'] ? `<small class="mute">${esc(x['Not'])}</small>` : ''}
         <div class="inline" style="margin-top:8px">${yuklu(x._row) ? '<span class="chip pos">Fiş yüklendi · işletmeyi bekliyor</span>' : `<button class="btn" type="button" data-p="fis-al" data-m="camera" data-satir="${x._row}">📷 Fotoğraf</button><button class="btn ghost" type="button" data-p="fis-al" data-m="file" data-satir="${x._row}">📄 Dosya</button>`}<button class="chip" type="button" data-p="detay-yok" data-v="${x._row}">Detay gerekmiyor</button></div></div>
         <div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div>` : '<div class="empty">Detayı eksik harcama yok.</div>'}`;
@@ -601,8 +601,8 @@
     return h ? { tip: 'hareket', row: h._row, r: h } : null;
   }
   function detayBekleyen(F) {
-    return F.exp.filter(x => x['Kategori'] !== 'Para transferi' && !DETAY_RE.test(x['Not'] || '') && !/^Fiş/.test(x['Kaynak'] || '') &&
-      (/^(Ekstre|Claude|Ekran görüntüsü)$/.test(x['Kaynak'] || '') || /⚠|toplam|bilinmiyor/i.test((x['Not'] || '') + ' ' + (x['Açıklama / işyeri'] || '')) || (x['Kategori'] === 'Diğer' && !x['Not'])));
+    // fişi işlenmemiş her harcama (elle girilenler dahil); fiş detayı işlenen ya da "detay gerekmiyor" denenler çıkar
+    return F.exp.filter(x => x['Kategori'] !== 'Para transferi' && !DETAY_RE.test(x['Not'] || '') && !/^Fiş/.test(x['Kaynak'] || '')).sort((a, b) => b.d - a.d);
   }
   const isoOf = d => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
   function onayForm(F, x, mode) {
