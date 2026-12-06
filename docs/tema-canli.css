@@ -1,0 +1,44 @@
+/* TAMGA · canlı tema: modül renkleri geri geldi, sekmeler sadeleşti (tema-yumusak'tan sonra yüklenir) */
+:root{--yum-img:brightness(.9) contrast(.96) saturate(1.06)}
+body[data-view=ajanda],body[data-view=gorevler]{--mod:#9b7bff}
+body[data-view=gundem]{--mod:#4f9dff}
+body[data-view=spor],body[data-view=sporhaber],body[data-view=sporxtakibi]{--mod:#d9dee5}
+body[data-view=ocak]{--mod:#ff9f5a}
+body[data-view=saglik]{--mod:#3fc6b0}
+body[data-view=seyahat]{--mod:#38b6ff}
+body[data-view=arac]{--mod:#f0a33a}
+body[data-view=finans]{--mod:#4cc47f}
+body[data-view=kasa],body[data-view=belgeler]{--mod:#e2b13c}
+body[data-view=notlar]{--mod:#ef8a6a}
+body[data-view=kore]{--mod:#ff6b8a}
+body[data-view=kunye]{--mod:#e0627a}
+body[data-view=bilge]{--mod:#6f8cff}
+
+/* OTAĞ karoları: her modülün kendi rengi, ince alt çizgi ve hafif renk tonu */
+.k-tile[data-go^=ajanda]{--mod:#9b7bff}.k-tile[data-go^=gundem]{--mod:#4f9dff}.k-tile[data-go^=spor]{--mod:#d9dee5}
+.k-tile[data-go^=ocak]{--mod:#ff9f5a}.k-tile[data-go^=saglik]{--mod:#3fc6b0}.k-tile[data-go^=seyahat]{--mod:#38b6ff}
+.k-tile[data-go^=arac]{--mod:#f0a33a}.k-tile[data-go^=finans]{--mod:#4cc47f}.k-tile[data-go^=kasa]{--mod:#e2b13c}.k-tile[data-go^=notlar]{--mod:#ef8a6a}
+.k-tile{background:linear-gradient(180deg,rgba(255,255,255,.02) 40%,color-mix(in srgb,var(--mod,#c9b183) 13%,transparent))!important;border-color:color-mix(in srgb,var(--mod,#c9b183) 26%,#2a313b)!important;box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--mod,#c9b183) 70%,transparent)!important}
+.k-tile b{color:#f4efe4!important}
+.k-kunye{box-shadow:inset 0 -2px 0 #e0627a!important}
+
+/* İç ekranlar */
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]){--hud-a:var(--mod,#c9b183);--hud-a2:color-mix(in srgb,var(--mod,#c9b183) 70%,#fff)}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) main>h1{background:linear-gradient(100deg,color-mix(in srgb,var(--mod) 20%,#232a35),#1f252f 62%)!important;border-left:3px solid var(--mod)!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) main>h1::after{color:color-mix(in srgb,var(--mod) 55%,#cfd6de)!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) main h2::before{background:var(--mod)!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .hud-bar{border-left-color:var(--mod)!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .hud-bar b{color:color-mix(in srgb,var(--mod) 55%,#fff)!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .kpi{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--mod) 75%,transparent)!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .btn:not(.ghost){background:var(--mod)!important;color:#11151b!important;border:0!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .btn.ghost{background:color-mix(in srgb,var(--mod) 10%,transparent)!important;color:color-mix(in srgb,var(--mod) 60%,#fff)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mod) 45%,transparent)!important}
+body.komuta.personal .chip.on,body.komuta.personal .chips .chip.on,body.komuta.personal .kisi-bar .chip[aria-pressed=true]{background:var(--mod)!important;color:#11151b!important;border-color:transparent!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) a:not(.btn):not(.chip):not(.kaynak2):not(.tb-k):not(.fcard){color:color-mix(in srgb,var(--mod) 65%,#fff)}
+
+/* Sekmeler: sade metin, renkli alt çizgi; numara, kutu ve köşe kesiği yok */
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .content-tools{gap:2px!important;padding:6px 8px 0!important;border-bottom:1px solid rgba(255,255,255,.07)!important;-webkit-mask-image:none!important;mask-image:none!important;background:none!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .content-tools .chip{clip-path:none!important;background:none!important;border:0!important;border-radius:0!important;min-height:42px!important;padding:0 12px!important;
+  font:600 14px/1 'Archivo',sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#8e99a6!important;box-shadow:inset 0 -2px 0 transparent!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .content-tools .chip::before{content:none!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .content-tools .chip[aria-current=page]{color:#f4efe4!important;background:none!important;box-shadow:inset 0 -2px 0 var(--mod)!important}
+body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) .content-tools .chip:active{color:#cfd6de!important}
