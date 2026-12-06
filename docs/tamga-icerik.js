@@ -625,6 +625,7 @@
     const additional = kind === 'documents' ? `<div class="inline">${button('kasa/drive', 'Google Drive belgeleri')}${button('belgeler', 'Belge kontrol listesi')}</div>` :
       kind === 'carMaintenance' ? `<div class="inline">${button('arac/bakim-drive', 'Drive bakım kayıtları')}</div>` :
       ctx.key === 'bilge/dokumantasyon' && root.BJKP?.raporlar ? await root.BJKP.raporlar() + '<h3>Mesleki belgeler</h3>' : '';
+    if (kind === 'onThisDay') return head + (root.TAMGA.tarihteBugun ? root.TAMGA.tarihteBugun() : '');
     if (kind === 'healthConnect') return head + (root.TAMGA.aktivite ? root.TAMGA.aktivite() : '');
     if (!spec?.public && !archive.unlocked()) {
       if (kind === 'alerts' || kind === 'timeline' || kind === 'today') {

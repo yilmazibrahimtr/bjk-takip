@@ -23,6 +23,7 @@
       bulten: ['Bülten', 'news'],
       piyasa: ['Kurlar', 'market'],
       arsiv: ['Gündem', 'newsArchive', local([name('Haber başlığı'), date(), field('url', 'Haber bağlantısı', 'url', { required: true }), pick('tag', 'Konu', ['Türkiye', 'Kore', 'Dünya', 'Güvenlik', 'Ekonomi', 'Spor', 'Diğer']), note('Kısa not')], { public: true })],
+      tarih: ['Tarihte bugün', 'onThisDay'],
       'bulten-arsivi': ['Seoul Gündem arşivi', 'bulletinArchive'],
       acikkaynak: ['Açık kaynak özeti', 'local', local([
         name('Başlık'), date(), url('Paylaşım bağlantısı'), field('tags', 'Hashtag ve konular'), note('Kısa özet'),
