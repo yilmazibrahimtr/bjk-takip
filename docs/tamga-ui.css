@@ -650,3 +650,27 @@ fieldset.dag legend{font-size:12.5px;color:var(--altin2);padding:0 4px}fieldset.
 @keyframes fd-don{to{transform:rotate(360deg)}}
 .detay-k .inline .btn{padding:8px 12px;font-size:12.5px}
 .kutuphane .kut-ust{display:flex;gap:12px;align-items:center;margin-bottom:10px}.kutuphane .kut-ust span{font-size:26px}.kutuphane .kut-ust b{display:block;font-size:15px}.kutuphane .kut-ust small{color:var(--gumus);font-size:12px}
+/* KÜNYE · Kariyer çizelgesi */
+.kc-kunye{display:flex;gap:14px;align-items:center;padding:16px;background:linear-gradient(110deg,color-mix(in srgb,#e0627a 18%,#232a35),#1f252f 70%)!important;border-left:3px solid #e0627a}
+.kc-rozet{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font:800 18px 'Montserrat',sans-serif;color:#1b2029;background:radial-gradient(circle at 35% 30%,#f4d78f,#c99a3c);box-shadow:inset 0 0 0 3px rgba(255,255,255,.25)}
+.kc-k{display:flex;flex-direction:column;min-width:0}.kc-k small{font-size:11px;color:var(--gumus);text-transform:uppercase;letter-spacing:.08em}.kc-k b{font:800 20px/1.2 'Montserrat',sans-serif;color:#f4efe4}.kc-k span{font-size:14px;color:#dfe5ec;margin-top:2px}.kc-k em{font-style:normal;font-size:12px;color:var(--gumus);margin-top:3px}
+.kc-kpi{grid-template-columns:repeat(2,minmax(0,1fr))!important;margin:10px 0}.kc-kpi .kpi b{font-size:22px}.kc-kpi .kpi span{font-size:11px}
+.kc-gir{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.kc-gir .btn{text-decoration:none;font-size:13px;padding:9px 12px}
+.kc-sema{padding:12px 10px}.kc-scroll{overflow-x:auto;scrollbar-width:none;direction:rtl}.kc-scroll::-webkit-scrollbar{display:none}.kc-ic{position:relative;min-width:560px;padding-bottom:22px;direction:ltr}
+.kc-lane{margin:7px 0}.kc-lane small{display:none}
+.kc-bars{position:relative;height:30px;border-radius:8px;background:rgba(255,255,255,.035)}
+.kc-bars i{position:absolute;top:3px;bottom:3px;border-radius:6px;background:color-mix(in srgb,var(--r) calc(var(--o,1)*100%),#2a313b);overflow:hidden;display:flex;align-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.kc-bars i.acik{background:linear-gradient(90deg,var(--r) 70%,color-mix(in srgb,var(--r) 40%,transparent))}
+.kc-bars i span{padding:0 6px;font:700 10.5px/1 'Archivo',sans-serif;color:#11151b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc-axis{position:relative;height:16px}.kc-axis span{position:absolute;transform:translateX(-50%);font-size:10px;color:#7f90a1}
+.kc-now{position:absolute;top:-3px;bottom:-3px;width:2px;background:#f4efe4;opacity:.55;border-radius:2px}
+.kc-akis{position:relative;margin-left:8px;padding-left:18px;border-left:2px solid rgba(255,255,255,.08)}
+.kc-yil h3{margin:16px 0 6px -18px;padding-left:18px;font:800 16px 'Montserrat',sans-serif;color:#e8e2d4;position:relative}
+.kc-yil h3::before{content:'';position:absolute;left:-7px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#1b2029;border:2px solid #e8e2d4}
+.kc-olay{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;margin:6px 0;border-radius:12px;background:var(--sade-kart,var(--grafit2));border:1px solid rgba(255,255,255,.06);border-left:3px solid var(--r)}
+.kc-olay i{flex:none;font-style:normal;color:var(--r);font-size:14px;width:14px}.kc-olay div{min-width:0}.kc-olay small{display:block;font-size:11px;color:color-mix(in srgb,var(--r) 60%,#cfd6de);font-weight:600}
+.kc-olay b{display:block;font-size:14.5px;color:#f1ece0}.kc-olay span{display:block;font-size:12.5px;color:var(--gumus);margin-top:2px}
+.kc-olay.k-rutbe{background:linear-gradient(100deg,color-mix(in srgb,#e0627a 14%,#232a35),var(--sade-kart,#232a35))}
+.kc-on{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}.kc-on span{flex:none;font-size:11px;padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.07)}
+.kc-on div{flex:1;min-width:0}.kc-on b{display:block;font-size:13.5px}.kc-on small{display:block;font-size:11.5px;color:var(--gumus)}.kc-on em{font-style:normal;font-size:11px;color:#e0a96b}.kc-on.var{opacity:.55}.kc-on.hata b{color:#e59a8c}
+body.komuta.personal .kc-gir .btn{text-transform:none!important;letter-spacing:0!important;font:600 13px 'Archivo',sans-serif!important;padding:9px 12px!important;clip-path:none!important;border-radius:10px!important}
