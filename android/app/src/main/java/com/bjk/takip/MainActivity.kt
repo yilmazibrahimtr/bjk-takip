@@ -72,7 +72,7 @@ class MainActivity : Activity() {
         fun healthRequest() {
             runOnUiThread {
                 when (HealthBridge.sdk(this@MainActivity)) {
-                    "hazir" -> try { startActivityForResult(HealthBridge.requestIntent(this@MainActivity), HealthBridge.RC_HEALTH) } catch (e: Exception) { aiJs("bjkHealthError", "İzin ekranı açılamadı") }
+                    "hazir" -> try { startActivityForResult(HealthBridge.requestIntent(this@MainActivity), HealthBridge.RC_HEALTH) } catch (e: Exception) { healthOpenPermissions() }
                     else -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata"))) } catch (_: Exception) { }
                 }
             }
@@ -80,6 +80,18 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun healthRead(days: Int) {
             aiScope.launch { try { aiJs("bjkHealthData", HealthBridge.read(this@MainActivity, days.coerceIn(1, 90)).toString()) } catch (e: Throwable) { aiJs("bjkHealthError", e.message ?: "Okunamadı") } }
+        }
+        @JavascriptInterface
+        fun healthOpenPermissions() {
+            runOnUiThread {
+                val tries = listOf(
+                    Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, packageName),
+                    Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"),
+                    Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS"),
+                    Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:com.google.android.apps.healthdata")))
+                for (i in tries) { try { startActivity(i); return@runOnUiThread } catch (_: Exception) { } }
+                aiJs("bjkHealthError", "Health Connect ayarları açılamadı")
+            }
         }
         @JavascriptInterface
         fun healthOpenSettings() {
@@ -304,7 +316,7 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == HealthBridge.RC_HEALTH) { Bridge().healthStatus(); return }
+        if (requestCode == HealthBridge.RC_HEALTH) { aiJs("bjkHealthDondu"); Bridge().healthStatus(); return }
         if (requestCode == FisAlici.RC_CAM || requestCode == FisAlici.RC_FILE) {
             if (resultCode != RESULT_OK) { FisAlici.result(this, requestCode, resultCode, data); aiJs("bjkFisIptal"); return }
             aiJs("bjkFisHazirlaniyor")

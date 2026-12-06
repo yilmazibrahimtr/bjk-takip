@@ -499,6 +499,11 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       <button type="submit" class="btn">Hesapla</button>${status}</form>`;
   }
 
+  // İlaç hatırlatma tekrarı: her sabah / öğlen / akşam / her gün → bugünün tarihi ve dilim saati
+  const ILAC_SAAT = { 'Her sabah': '08:00', 'Her öğlen': '12:30', 'Her akşam': '20:00' };
+  const ilacTekrar = v => v && v.repeat && !/tek sefer/i.test(v.repeat);
+  const ilacSaat = v => v.time || ILAC_SAAT[v.repeat] || '';
+  const bugunYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   function itemFromRecord(entry) {
     const ctx = context(entry.scope);
     if (!ctx) return null;
@@ -506,7 +511,8 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const closed = ['Alındı', 'Tamamlandı'].includes(entry.values.status);
     return { title: entry.values.title, source: `${modules[ctx.module].title} · ${ctx.entry[0]}`, route: entry.scope,
       timeline: ['ajanda/kronoloji', 'bilge/kariyer', 'ocak/anilar', 'ocak/tarihler', 'arac/bakim'].includes(entry.scope),
-      date: entry.values.date, time: entry.values.time, due: closed ? '' : entry.values.due, body: values.join(' · '), excerpt: entry.values.note };
+      date: entry.values.date, time: entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? ilacSaat(entry.values) : entry.values.time,
+      due: closed ? '' : entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? bugunYmd() : entry.values.due, body: values.join(' · '), excerpt: entry.values.note };
   }
 
   async function relatedItems(records) {
@@ -611,12 +617,12 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   function medSchedule(records) {
     const k = kisiSec(), today = new Date().toISOString().slice(0, 10), KEY = 'tamga:ilac:' + k + ':' + today;
     let taken = []; try { taken = JSON.parse(root.localStorage.getItem(KEY) || '[]'); } catch (e) { }
-    const meds = records.filter(r => r.scope === 'saglik/ilaclar' && kisiOf(r) === k).sort((a, b) => String(a.values.time || '99').localeCompare(String(b.values.time || '99')));
+    const meds = records.filter(r => r.scope === 'saglik/ilaclar' && kisiOf(r) === k && (ilacTekrar(r.values) || !r.values.repeat || !r.values.due || r.values.due === today)).sort((a, b) => String(ilacSaat(a.values) || '99').localeCompare(String(ilacSaat(b.values) || '99')));
     if (!meds.length) return `<div class="card"><b>${k === 'Ben' ? 'Kayıtlı ilacın' : 'Zeynep için kayıtlı ilaç'} yok</b><p class="small mute">İlaçlar bölümünden ekle; saati yazılanlar burada sırayla görünür.</p><button type="button" class="btn ghost" data-go="saglik/ilaclar">İlaçlara git</button></div>`;
     const n = meds.filter(m => taken.includes(m.id)).length;
     return `<div class="card"><div class="bebek-bar"><span style="width:${n / meds.length * 100}%"></span></div><div class="crow tot"><span>Bugün</span><b>${n} / ${meds.length} alındı</b></div></div>
       <div class="ilac-list">${meds.map(m => { const on = taken.includes(m.id); return `<button type="button" class="card ilac${on ? ' alindi' : ''}" data-content-action="ilac" data-key="${KEY}" data-id="${esc(m.id)}" aria-pressed="${on}">
-        <span class="ilac-saat">${esc(m.values.time || '—')}</span><span class="ilac-ad"><b>${esc(m.values.title)}</b>${m.values.instructions ? `<small>${esc(m.values.instructions)}</small>` : ''}</span><span class="ilac-tik" aria-hidden="true">${on ? '✓' : ''}</span></button>`; }).join('')}</div>
+        <span class="ilac-saat">${esc(ilacSaat(m.values) || '—')}</span><span class="ilac-ad"><b>${esc(m.values.title)}</b><small>${esc([m.values.repeat, m.values.instructions].filter(Boolean).join(' · '))}</small></span><span class="ilac-tik" aria-hidden="true">${on ? '✓' : ''}</span></button>`; }).join('')}</div>
       <p class="note">Bu liste reçetedeki kullanım notunu gösterir; doz ya da saat değişikliğini doktorunla konuş.</p>`;
   }
 
@@ -727,6 +733,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     let records = await archive.list(!spec?.public);
     let content = spec?.public ? '' : `<div class="inline content-lock">${lockButton()}</div>`;
     if (ctx.module === 'saglik' && (spec?.fields?.some(f => f.key === 'kisi') || ['medSchedule', 'doctorSummary'].includes(kind))) { const k = kisiSec(); records = records.filter(r => r.scope !== ctx.key || kisiOf(r) === k); content = kisiBar() + content; }
+    if (ctx.key === 'saglik/tahliller' && root.BJKP?.tahlilPanel) { try { content += await root.BJKP.tahlilPanel(kisiSec()); } catch (e) { } }
     if (kind === 'search') content += `<form class="card content-form" data-content-action="search">
         <p class="small mute">Cihazındaki kayıtlar ve bu oturumda açılmış bölümler içinde ara.</p>
         <div class="field"><label for="content-query">Aranacak sözcükler</label><input id="content-query" name="query" required maxlength="180"></div>

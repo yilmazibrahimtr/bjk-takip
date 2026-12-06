@@ -37,7 +37,9 @@
     if (st.sdk !== 'hazir') return `<div class="card hc-bos"><b>${st.sdk === 'guncelle' ? 'Health Connect güncellenmeli' : 'Health Connect bulunamadı'}</b><p class="small mute">Play Store’dan Health Connect’i kur ya da güncelle, sonra bu ekrana dön.</p><button class="btn" data-hc="izin">Play Store’u aç</button></div>`;
     if (!st.izin && !st.kismi) return `<div class="card hc-bos"><b>Samsung Health’i bağla</b>
       <ol class="small hc-adim"><li>Samsung Health › Ayarlar › <b>Health Connect</b> › veri paylaşımını aç (Adımlar, Uyku, Yakılan kalori).</li><li>Aşağıdaki düğmeyle TAMGA’ya <b>okuma</b> izni ver.</li></ol>
-      <button class="btn" data-hc="izin">Health Connect izni ver</button><p class="small mute">TAMGA yalnızca okur; veriler cihazdan çıkmaz.</p></div>`;
+      <div class="inline"><button class="btn" data-hc="izin">Health Connect izni ver</button><button class="btn ghost" data-hc="izinayar">Health Connect’te aç</button></div>
+      ${S.dondu ? `<p class="small" style="color:#e2c27a">İzin penceresi açılmadıysa ya da izin verilmediyse “Health Connect’te aç”a bas: Uygulama izinleri › TAMGA › Adımlar, Uyku, Kalori anahtarlarını aç, sonra buraya dön.</p>` : ''}
+      ${S.err ? `<p class="small neg">${esc(S.err)}</p>` : ''}<p class="small mute">TAMGA yalnızca okur; veriler cihazdan çıkmaz.</p></div>`;
     const d = S.data;
     const ust = `<div class="chips hc-sec">${[7, 14, 30].map(g => `<button class="chip${S.gun === g ? ' on' : ''}" data-hc="gun" data-v="${g}">${g} gün</button>`).join('')}<button class="chip" data-hc="yenile">↻ Yenile</button>${st.izin ? '' : '<button class="chip" data-hc="izin">Eksik izinler</button>'}</div>`;
     if (!d) return ust + `<div class="card hc-bos"><p class="small mute">${S.err ? esc(S.err) : 'Veriler okunuyor…'}</p></div>`;
@@ -66,11 +68,15 @@
 
   root.bjkHealthStatus = j => { try { S.st = JSON.parse(j); } catch (e) { S.st = { sdk: 'yok' }; } if (S.st.sdk === 'hazir' && (S.st.izin || S.st.kismi)) oku(); ciz(); };
   root.bjkHealthData = j => { try { S.data = JSON.parse(j); localStorage.setItem(LS, j); } catch (e) { } ciz(); };
-  root.bjkHealthError = m => { S.err = 'Okunamadı: ' + m; ciz(); };
+  root.bjkHealthError = m => { S.err = m; ciz(); };
+  root.bjkHealthDondu = () => { S.dondu = true; };
+  // izin ekranından ya da Health Connect ayarlarından dönünce durumu yeniden sor
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.getElementById('hc-kok') && A()) A().healthStatus(); });
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-hc]'); if (!b) return; const an = A(); const k = b.dataset.hc;
-    if (k === 'izin' && an) an.healthRequest();
+    if (k === 'izin' && an) { S.err = ''; an.healthRequest(); setTimeout(() => { if (S.st && !S.st.izin) { S.dondu = true; ciz(); } }, 4000); }
+    else if (k === 'izinayar' && an) { if (an.healthOpenPermissions) an.healthOpenPermissions(); else an.healthOpenSettings(); }
     else if (k === 'yenile') { S.data = null; ciz(); oku(); }
     else if (k === 'ayar' && an) an.healthOpenSettings();
     else if (k === 'gun') { S.gun = +b.dataset.v; try { localStorage.setItem(LG, S.gun); } catch (x) { } ciz(); }

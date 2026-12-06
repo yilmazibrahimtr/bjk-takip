@@ -3,7 +3,7 @@
    Bu dosyada kişisel veri yoktur; veriler yalnızca telefonda, oturum sırasında belleğe alınır. */
 (function () {
   'use strict';
-  const IDS = { cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0', vat: '1JISw7JmyJPSOuh6cSnmybBDJSDMw5utgwtXn0R2NNDY', fisGelen: '1ErtYhXHsaYraDDF8y9Lx1Jmlu_HAelAJ', fisIslendi: '1eCPrXtqhJO4SkAJM_S3s3g6JoPEw7gmB', rapGelen: '1CFxEj0yzvulfx8Q6l1LypiGxg1khfiec', rapHazir: '1BEvihTzWAvP9gTaBusyEFuubrIzBu0fp', rapIslenen: '1EVi5p6uI1OPvaCRuBV1zwMMheFNc7CL3', rapLog: '1q0wNlmQE0FIMT8VkKY4j-L1nxPXVsFYHmxz59UzfbPE', oneri: '1SqWJ_vWX84Dxo0Jkaqt2R8Rcz2vWkoCNaN1wp1kLZ_k', oneriEk: '1fViATrC5LqDhN-uQBhMG3HyvGAcVpxtx' };
+  const IDS = { tahlil: '1JvGCZQQvnL_wq1AJlyvSm5aHosAkwEud', tahlilTablo: '18ZhUYGGewnn8E7XYKcmMOQr_omtbBj6AcogS2noQ758', cal: '1u4M0qiASTFB_afdVXsytu-o7HYd8qFPLLytovFVnpgk', fin: '1-5ZN1srsB0tw9wJZkHkHMfavgtHYq43Dl6dq97MwRc0', car: '1V7R9ae1BHmm2qgRidZtZkWQGNeMl-M3B9IG6_1I2nmc', docs: '14HCSX9u8RIN0okacUCXEsy5BC4nN5Lqz', notes: '1eBqzWBgcHh5CU8FIRzMrEiQHUyFrbRo4x5mjT8JpdM0', vat: '1JISw7JmyJPSOuh6cSnmybBDJSDMw5utgwtXn0R2NNDY', fisGelen: '1ErtYhXHsaYraDDF8y9Lx1Jmlu_HAelAJ', fisIslendi: '1eCPrXtqhJO4SkAJM_S3s3g6JoPEw7gmB', rapGelen: '1CFxEj0yzvulfx8Q6l1LypiGxg1khfiec', rapHazir: '1BEvihTzWAvP9gTaBusyEFuubrIzBu0fp', rapIslenen: '1EVi5p6uI1OPvaCRuBV1zwMMheFNc7CL3', rapLog: '1q0wNlmQE0FIMT8VkKY4j-L1nxPXVsFYHmxz59UzfbPE', oneri: '1SqWJ_vWX84Dxo0Jkaqt2R8Rcz2vWkoCNaN1wp1kLZ_k', oneriEk: '1fViATrC5LqDhN-uQBhMG3HyvGAcVpxtx' };
   const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -472,7 +472,9 @@
       if (file.size > 20 * 1024 * 1024) { toast(file.name + ': 20 MB sınırını aşıyor'); continue; }
       const d = new Date(), stamp = ymd(d).replace(/-/g, '') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
       const body = new FormData();
-      body.append('metadata', new Blob([JSON.stringify({ name: `${satir ? 'DETAY-H' + satir + ' ' : ''}${stamp} ${file.name || 'fis.jpg'}`, parents: [IDS.fisGelen] })], { type: 'application/json' }));
+      const tahlil = /^TAHLIL:/.test(String(satir || '')), kisi = tahlil ? String(satir).slice(7) : '';
+      const ad = tahlil ? `${kisi.toLocaleUpperCase('tr')} ${stamp} ${file.name || 'tahlil.pdf'}` : `${satir ? 'DETAY-H' + satir + ' ' : ''}${stamp} ${file.name || 'fis.jpg'}`;
+      body.append('metadata', new Blob([JSON.stringify({ name: ad, parents: [tahlil ? IDS.tahlil : IDS.fisGelen] })], { type: 'application/json' }));
       body.append('file', file);
       const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + t }, body });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.error && j.error.message) || 'Yükleme hatası ' + r.status); }
@@ -528,8 +530,10 @@
       fisDurum(`Fiş yükleniyor ${i + 1}/${list.length}…`, true);
       try { ok += await uploadFis([list[i].file], list[i].tag); } catch (err) { fisDurum(''); toast('Yüklenemedi: ' + (err.message || err)); return; }
     }
-    fisDurum(''); toast(`${ok} belge yüklendi${list.some(x => x.tag) ? ' ve harcamaya bağlandı' : ''}. “Yüklenenleri şimdi işlet” ile işletebilirsin.`);
-    if (/^#finans/.test(location.hash)) rerender();
+    const th = list.some(x => /^TAHLIL:/.test(x.tag));
+    fisDurum(''); toast(th ? `${ok} tahlil yüklendi. “Tahlilleri şimdi işlet” ile tabloya çevir.` : `${ok} belge yüklendi${list.some(x => x.tag) ? ' ve harcamaya bağlandı' : ''}. “Yüklenenleri şimdi işlet” ile işletebilirsin.`);
+    if (th) STATE.tahlil = null;
+    if (/^#finans|^#saglik/.test(location.hash)) rerender();
   }
   window.bjkFisHazirlaniyor = () => fisDurum('Fiş hazırlanıyor…', true);
   window.bjkFisIptal = () => fisDurum('');
@@ -555,6 +559,7 @@
     takvim: ['VAKANÜVİS Google Takvim eşitleme (düğmeyle)', 'Google Takvim ile şimdi eşitle'],
     fis: ['DEFTERDAR fiş ve ekstre işleme (düğmeyle)', 'Yüklenenleri şimdi işlet'],
     rapor: ['BÖRÜ rapor hazırlama ve Claude soruları (düğmeyle)', 'Rapor ve soruları şimdi işlet'],
+    tahlil: ['SAĞLIK tahlil işleme (düğmeyle)', 'Tahlilleri şimdi işlet'],
     kutuphane: ['BÖRÜ kütüphane işleme (düğmeyle)', 'Kütüphaneyi işle'],
   };
   const gorevBtn = (k, ghost) => `<button type="button" class="btn${ghost ? ' ghost' : ''} gorev-btn" data-p="gorev" data-v="${k}"><span aria-hidden="true">▶</span> ${GOREV[k][1]}</button>`;
@@ -754,6 +759,135 @@
       <h2>Hareketler</h2>${liste || '<div class="empty">Bu hesapta kayıtlı hareket yok.</div>'}`;
   }
 
+  // ---------- SAĞLIK · Tahlil karşılaştırma ----------
+  async function loadTahlil(force) {
+    if (STATE.tahlil && !force) return STATE.tahlil;
+    const [a] = await read(IDS.tahlilTablo, ['Sonuçlar!A1:N3000']); const T = objs(a || []);
+    const list = T.list.filter(x => x['Test'] && x['Tarih'] !== '').map(x => ({ ...x, d: typeof x['Tarih'] === 'number' ? serialDate(x['Tarih']) : parseTr(x['Tarih']), v: typeof x['Değer'] === 'number' ? x['Değer'] : num(String(x['Değer']).replace(/[<>≤≥]/g, '')) }));
+    return (STATE.tahlil = { T, list });
+  }
+  function tahlilDurum(x) {
+    const d = String(x['Durum'] || ''); if (d) return /yüksek/i.test(d) ? 'yuksek' : /düşük/i.test(d) ? 'dusuk' : /normal/i.test(d) ? 'normal' : '';
+    const lo = x['Referans alt'] === '' ? null : +String(x['Referans alt']).replace(',', '.'), hi = x['Referans üst'] === '' ? null : +String(x['Referans üst']).replace(',', '.');
+    if (isNaN(x.v)) return ''; if (hi != null && !isNaN(hi) && x.v > hi) return 'yuksek'; if (lo != null && !isNaN(lo) && x.v < lo) return 'dusuk'; return lo != null || hi != null ? 'normal' : '';
+  }
+  async function tahlilPanel(kisi) {
+    const ekle = `<div class="inline" style="margin:8px 0"><button class="btn" type="button" data-p="fis-al" data-m="file" data-satir="TAHLIL:${esc(kisi)}">📄 Tahlil PDF’i ekle</button><button class="btn ghost" type="button" data-p="fis-al" data-m="camera" data-satir="TAHLIL:${esc(kisi)}">📷 Fotoğraf</button>${gorevBtn('tahlil', true)}</div>`;
+    let W; try { W = await loadTahlil(); } catch (e) { return `<h2>Tahlil karşılaştırma</h2>${ekle}${errCard(e)}`; }
+    const L = W.list.filter(x => (x['Kişi'] || 'Ben') === kisi);
+    if (!L.length) return `<h2>Tahlil karşılaştırma</h2><div class="card"><p class="small">Tahlil sonuçlarının PDF’ini ya da fotoğrafını ekle, sonra “Tahlilleri şimdi işlet”e bas. Claude değerleri tabloya çevirir; bir sonraki tahlilde aynı testler burada yan yana karşılaştırılır.</p>${ekle}<p class="small mute">Dosyalar Drive’daki “TAMGA Tahliller” klasörüne, değerler “TAMGA Tahlil Sonuçları” tablosuna yazılır; ikisi de yalnızca sana açık.</p></div>`;
+    const tarihler = [...new Set(L.map(x => +x.d))].sort((a, b) => b - a), gos = tarihler.slice(0, STATE.tahlilTum ? 12 : 4).reverse();
+    const testler = {}; L.forEach(x => { const k = x['Test']; (testler[k] = testler[k] || { grup: x['Grup'] || 'Diğer', birim: x['Birim'], ref: x['Referans metni'] || [x['Referans alt'], x['Referans üst']].filter(v => v !== '').join(' – '), byD: {} }).byD[+x.d] = x; });
+    const gruplar = {}; Object.entries(testler).forEach(([k, t]) => (gruplar[t.grup] = gruplar[t.grup] || []).push([k, t]));
+    const son = tarihler[0], disari = L.filter(x => +x.d === son && /yuksek|dusuk/.test(tahlilDurum(x)));
+    const hucre = x => { if (!x) return '<td class="bos">–</td>'; const du = tahlilDurum(x); return `<td class="t-${du}">${esc(typeof x['Değer'] === 'number' ? fmt(x['Değer'], 2) : x['Değer'])}${du === 'yuksek' ? ' ▲' : du === 'dusuk' ? ' ▼' : ''}</td>`; };
+    const egilim = t => { const v = gos.map(d => t.byD[d]).filter(Boolean); if (v.length < 2) return ''; const a = v[v.length - 2].v, b = v[v.length - 1].v; if (isNaN(a) || isNaN(b) || !a) return ''; const p = (b - a) / Math.abs(a) * 100; return `<small class="${Math.abs(p) < 3 ? 'mute' : ''}">${p > 0 ? '↑' : p < 0 ? '↓' : '→'} %${fmt(Math.abs(p), 0)}</small>`; };
+    const tablo = `<div class="card th-kart"><div class="th-scroll"><table class="th-tablo"><thead><tr><th>Test</th>${gos.map(d => `<th>${new Date(d).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</th>`).join('')}<th>Referans</th></tr></thead><tbody>
+      ${Object.keys(gruplar).sort().map(g => `<tr class="th-grup"><td colspan="${gos.length + 2}">${esc(g)}</td></tr>` + gruplar[g].sort((a, b) => a[0].localeCompare(b[0], 'tr')).map(([k, t]) => `<tr><td><b>${esc(k)}</b><small>${esc(t.birim || '')} ${egilim(t)}</small></td>${gos.map(d => hucre(t.byD[d])).join('')}<td class="th-ref">${esc(t.ref || '')}</td></tr>`).join('')).join('')}
+      </tbody></table></div></div>`;
+    return `<h2>Tahlil karşılaştırma</h2>${ekle}
+      <div class="card th-ozet"><div><small>Son tahlil</small><b>${new Date(son).toLocaleDateString('tr-TR')}</b></div><div><small>Tahlil sayısı</small><b>${tarihler.length}</b></div><div><small>Referans dışı (son)</small><b class="${disari.length ? 'neg' : 'pos'}">${disari.length}</b></div></div>
+      ${disari.length ? `<div class="card th-disari">${disari.map(x => `<span class="t-${tahlilDurum(x)}">${esc(x['Test'])}: ${esc(typeof x['Değer'] === 'number' ? fmt(x['Değer'], 2) : x['Değer'])} ${esc(x['Birim'] || '')} ${tahlilDurum(x) === 'yuksek' ? '▲' : '▼'}</span>`).join('')}<p class="small mute">Referans dışı değerleri doktorunla konuş; bu ekran teşhis koymaz.</p></div>` : ''}
+      ${tablo}<div class="inline" style="margin:8px 0">${tarihler.length > 4 ? `<button class="btn ghost" data-p="tahlil-tum">${STATE.tahlilTum ? 'Son 4 tahlil' : 'Tüm tahliller'}</button>` : ''}<button class="btn ghost" data-p="tahlil-excel" data-v="${esc(kisi)}">Excel’i indir</button><a class="btn ghost" href="https://docs.google.com/spreadsheets/d/${IDS.tahlilTablo}/edit" target="_blank" rel="noopener">Tabloyu aç</a></div>`;
+  }
+  async function tahlilExcel(kisi) {
+    const W = await loadTahlil(), L = W.list.filter(x => (x['Kişi'] || 'Ben') === kisi);
+    const tarihler = [...new Set(L.map(x => +x.d))].sort((a, b) => a - b), testler = {};
+    L.forEach(x => { (testler[x['Test']] = testler[x['Test']] || { g: x['Grup'] || 'Diğer', b: x['Birim'] || '', r: x['Referans metni'] || '', d: {} }).d[+x.d] = x; });
+    const rows = [['Grup', 'Test', 'Birim', 'Referans', ...tarihler.map(d => new Date(d))]];
+    Object.entries(testler).sort((a, b) => a[1].g.localeCompare(b[1].g, 'tr') || a[0].localeCompare(b[0], 'tr')).forEach(([k, t]) => rows.push([t.g, k, t.b, t.r, ...tarihler.map(d => t.d[d] ? (typeof t.d[d]['Değer'] === 'number' ? t.d[d]['Değer'] : String(t.d[d]['Değer'])) : '')]));
+    const ham = [W.T.h, ...L.map(x => W.T.h.map(h => x[h]))];
+    const blob = window.TAMGA.xlsx([{ name: 'Karşılaştırma', header: true, widths: [18, 26, 10, 18, ...tarihler.map(() => 12)], rows }, { name: 'Tüm değerler', header: true, widths: W.T.h.map(() => 14), rows: ham }]);
+    const ad = `Tahliller-${kisi}.xlsx`;
+    if (window.Android && window.Android.isApp && window.TAMGA.localDownloads) await window.TAMGA.localDownloads(blob, ad);
+    else { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = ad; document.body.append(a); a.click(); a.remove(); }
+  }
+  // ---------- DEFTERDAR · Vergi iadesi (diplomatik KDV iadesi) ----------
+  // Kurallar (kullanıcıdan): fiş başına en az 50.000 ₩; restoran, alkol, sigara hariç (fişte varsa fişin tamamı geçersiz);
+  // iade edilen tutar fişteki 부가세; yıllık en fazla 20.000.000 ₩ harcama ve 2.000.000 ₩ iade; dönemler takvim çeyrekleri,
+  // başvuru son günü sonraki çeyreğin ilk ayının 15'i.
+  const VERGI = { min: 50000, yilHarcama: 20000000, yilKdv: 2000000 };
+  const ceyrek = d => `${d.getFullYear()}-Ç${Math.floor(d.getMonth() / 3) + 1}`;
+  const ceyrekBilgi = key => { const [y, q] = key.split('-Ç').map(Number); const bas = new Date(y, (q - 1) * 3, 1), bit = new Date(y, q * 3, 0), son = new Date(y, q * 3, 15);
+    const ay = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    return { y, q, bas, bit, son, ad: `${ay[(q - 1) * 3]} – ${ay[q * 3 - 1]} ${y}` }; };
+  const vNum = v => typeof v === 'number' ? v : num(String(v || '0'));
+  const vTarih = v => typeof v === 'number' ? serialDate(v) : parseTr(v);
+  async function loadVergi(force) {
+    if (STATE.vergi && !force) return STATE.vergi;
+    const [a, b] = await read(IDS.fin, ["'Vergi iadesi'!A1:M1000", "'Vergi dönemleri'!A1:G40"]);
+    const V = objs(a || []), D = objs(b || []);
+    const list = V.list.filter(x => x['Dönem'] && x['Satıcı Adı']).map(x => ({ ...x, d: vTarih(x['Tarih']), f: vNum(x['Fiyat (KDV Dahil)']), k: vNum(x['KDV']), ok: x['Uygun'] !== 'Hayır' }));
+    const donem = D.list.filter(x => x['Dönem']).map(x => ({ ...x, h: x['Harcama'] === '' ? null : vNum(x['Harcama']), kd: x['KDV'] === '' ? null : vNum(x['KDV']) }));
+    return (STATE.vergi = { V, D, list, donem });
+  }
+  // yıllık sınır içinde iadeyi en çok artıracak fişleri seç (KDV/fiyat oranı yüksek olan önce)
+  function sinirSec(rows, kalanH, kalanK) {
+    const sec = [], dis = []; let h = 0, k = 0;
+    rows.slice().sort((a, b) => b.k / b.f - a.k / a.f).forEach(r => { if (h + r.f <= kalanH && k + r.k <= kalanK) { sec.push(r); h += r.f; k += r.k; } else dis.push(r); });
+    return { sec: sec.sort((a, b) => a.d - b.d), dis, h, k };
+  }
+  async function vergiExcel(key) {
+    const W = await loadVergi(), qi = ceyrekBilgi(key);
+    const dolu = x => /sınır doldu/i.test(x['Durum'] || ''), bu = W.donem.find(x => x['Dönem'] === key), buDolu = bu && dolu(bu);
+    const onceki = W.donem.filter(x => x['Dönem'].startsWith(qi.y + '-') && x['Dönem'] < key && !dolu(x));
+    const kullH = onceki.reduce((t, x) => t + (x.h || 0), 0), kullK = onceki.reduce((t, x) => t + (x.kd || 0), 0);
+    const rows = W.list.filter(x => x['Dönem'] === key && x.ok);
+    const S = buDolu ? { sec: rows.slice().sort((a, b) => a.d - b.d), dis: [], h: 0, k: 0 } : sinirSec(rows, VERGI.yilHarcama - kullH, VERGI.yilKdv - kullK);
+    const data = [['S.N', 'Tarih', 'Satıcı Adı', 'Kayıt No.', 'Açıklama', 'Fiyat (KDV Dahil)', 'KDV'], ...S.sec.map((r, i) => [i + 1, r.d, r['Satıcı Adı'], String(r['Kayıt No.']), r['Açıklama'], r.f, r.k])];
+    const n = data.length; data.push(['', '', '', '', 'TOPLAM', { f: `SUM(F2:F${n})` }, { f: `SUM(G2:G${n})` }]);
+    if (buDolu) data.push(['', '', '', '', 'HESABA YANSIYACAK (yıllık sınır doldu)', '', 0]);
+    const ozet = [['Dönem', 'Kapsam', 'Son başvuru', 'Harcama', 'KDV', 'Durum'], ...W.donem.filter(x => x['Dönem'].startsWith(qi.y + '-')).map(x => [x['Dönem'], x['Kapsam'], x['Son başvuru'], dolu(x) ? 0 : x['Dönem'] === key ? S.h : x.h || 0, dolu(x) ? 0 : x['Dönem'] === key ? S.k : x.kd || 0, x['Durum']])];
+    const m = ozet.length; ozet.push(['TOPLAM', '', '', { f: `SUM(D2:D${m})` }, { f: `SUM(E2:E${m})` }, ''], ['KALAN', '', '', { f: `${VERGI.yilHarcama}-D${m + 1}` }, { f: `${VERGI.yilKdv}-E${m + 1}` }, '']);
+    const sheets = [{ name: key, header: true, widths: [6, 12, 34, 15, 28, 18, 12], formats: { 5: 'money', 6: 'money' }, boldRows: [n, n + 1], rows: data },
+      { name: 'Yıllık özet', header: true, widths: [12, 26, 14, 16, 14, 14], formats: { 3: 'money', 4: 'money' }, boldRows: [m, m + 1], rows: ozet }];
+    if (S.dis.length) sheets.push({ name: 'Sınır dışı kalan', header: true, widths: [12, 34, 15, 18, 12], formats: { 3: 'money', 4: 'money' }, rows: [['Tarih', 'Satıcı Adı', 'Kayıt No.', 'Fiyat (KDV Dahil)', 'KDV'], ...S.dis.map(r => [r.d, r['Satıcı Adı'], String(r['Kayıt No.']), r.f, r.k])] });
+    const blob = window.TAMGA.xlsx(sheets), ad = `Vergi-iadesi-${key}.xlsx`;
+    if (window.Android && window.Android.isApp && window.TAMGA.localDownloads) await window.TAMGA.localDownloads(blob, ad);
+    else { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = ad; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+    return S;
+  }
+  async function viewVergi(heading, refresh) {
+    let W; try { W = await loadVergi(); } catch (e) { return heading + errCard(e); }
+    const now = new Date(), yil = STATE.vergiYil || now.getFullYear();
+    const donem = W.donem.filter(x => x['Dönem'].startsWith(yil + '-'));
+    const dolu = x => /sınır doldu/i.test(x['Durum'] || '');
+    const H = donem.filter(x => !dolu(x)).reduce((t, x) => t + (x.h || 0), 0), K = donem.filter(x => !dolu(x)).reduce((t, x) => t + (x.kd || 0), 0);
+    const bar = (v, max, lab) => { const p = Math.min(100, v / max * 100), asim = v > max; return `<div class="vg-bar"><div class="vg-ust"><span>${lab}</span><b class="${asim ? 'neg' : ''}">${money(v, 'KRW')} <small>/ ${money(max, 'KRW')}</small></b></div><i><i style="width:${p}%" class="${asim ? 'asim' : p > 85 ? 'yakin' : ''}"></i></i><small class="${asim ? 'neg' : 'mute'}">${asim ? `Sınır ${money(v - max, 'KRW')} aşıldı` : `Kalan ${money(max - v, 'KRW')}`}</small></div>`; };
+    const simdiQ = ceyrek(now);
+    const kart = x => { const qi = ceyrekBilgi(x['Dönem']), gun = Math.ceil((qi.son - now) / 864e5), acik = x['Dönem'] === (STATE.vergiQ || simdiQ);
+      const durum = x['Durum'] || 'Yapılacak', renk = /sınır/i.test(durum) ? 'mute' : /onay/i.test(durum) ? 'pos' : /bekl|başvur/i.test(durum) ? 'gold' : gun < 0 ? 'neg' : '';
+      const n = W.list.filter(r => r['Dönem'] === x['Dönem']).length;
+      const vade = /onay|bekl|başvur|sınır/i.test(durum) ? '' : now < qi.bit ? `<small class="mute">Dönem sürüyor · başvuru ${qi.son.toLocaleDateString('tr-TR')}</small>` : gun >= 0 ? `<small class="${gun <= 7 ? 'neg' : 'gold'}">Son başvuruya ${gun} gün</small>` : `<small class="neg">Son başvuru ${qi.son.toLocaleDateString('tr-TR')} geçti</small>`;
+      return `<div class="card vg-q${acik ? ' acik' : ''}"><button class="vg-qb" data-p="vergi-q" data-v="${esc(x['Dönem'])}"><div><b>Ç${qi.q} · ${esc(qi.ad)}</b>${vade}</div><span class="vg-durum ${renk}">${esc(durum)}</span></button>
+        <div class="vg-qs"><div><small>Harcama</small><b>${x.h == null ? '–' : money(x.h, 'KRW')}</b></div><div><small>${dolu(x) ? 'İade (sınır doldu)' : 'İade (KDV)'}</small><b class="${dolu(x) ? '' : 'pos'}">${dolu(x) ? money(0, 'KRW') : x.kd == null ? '–' : money(x.kd, 'KRW')}</b></div><div><small>Fiş</small><b>${n || '–'}</b></div></div></div>`; };
+    const sec = STATE.vergiQ || simdiQ, rows = W.list.filter(r => r['Dönem'] === sec).sort((a, b) => b.d - a.d);
+    const uygun = rows.filter(r => r.ok), red = rows.filter(r => !r.ok), qi = ceyrekBilgi(sec);
+    const once = donem.filter(x => x['Dönem'] < sec && !dolu(x)), kH = once.reduce((t, x) => t + (x.h || 0), 0), kK = once.reduce((t, x) => t + (x.kd || 0), 0);
+    const secD0 = W.donem.find(x => x['Dönem'] === sec), secDolu = secD0 && dolu(secD0);
+    const S = secDolu ? { sec: [], dis: [], h: 0, k: 0 } : sinirSec(uygun, VERGI.yilHarcama - kH, VERGI.yilKdv - kK);
+    const topF = uygun.reduce((t, r) => t + r.f, 0), topK = uygun.reduce((t, r) => t + r.k, 0);
+    const satir = r => `<div class="fcard noimg vg-f${r.ok ? '' : ' red'}"><div class="fb"><b>${esc(r['Satıcı Adı'])}</b><small>${esc([r.d.toLocaleDateString('tr-TR'), r['Kayıt No.'], r['Açıklama']].filter(Boolean).join(' · '))}</small>${!r.ok && r['Neden'] ? `<small class="neg">${esc(r['Neden'])}</small>` : ''}${r.ok && !secDolu && S.dis.includes(r) ? '<small class="gold">Yıllık sınır nedeniyle bu dönemde bildirilemez</small>' : ''}</div><div class="fv"><b>${money(r.f, 'KRW')}</b><small class="${r.ok ? 'pos' : 'mute'}">KDV ${fmt(r.k)}</small></div></div>`;
+    const durumSec = x => `<select class="vg-sel" data-vergi-durum="${x._row}">${['Toplanıyor', 'Yapılacak', 'Başvuruldu', 'Bekliyor', 'Onaylandı', 'Sınır doldu'].map(o => `<option ${x['Durum'] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+    const secD = W.donem.find(x => x['Dönem'] === sec);
+    return heading + `<h2>Vergi iadesi ${yil}</h2>
+      <div class="card vg-sinir">${bar(H, VERGI.yilHarcama, 'Yıllık bildirilen harcama')}${bar(K, VERGI.yilKdv, 'Yıllık iade (KDV)')}</div>
+      <p class="small mute">Fiş başına en az 50.000 ₩ · restoran, alkol ve sigara içeren fişler geçersiz · iade edilen tutar fişteki 부가세 · başvuru son günü çeyreği izleyen ayın 15’i.</p>
+      <div class="vg-qlar">${donem.map(kart).join('')}</div>
+      <h2>${esc(qi.ad)} fişleri</h2>
+      <div class="card vg-ozet"><div><small>Uygun fiş</small><b>${uygun.length}</b></div><div><small>Fiş toplamı</small><b>${money(topF, 'KRW')}</b></div><div><small>Toplam KDV</small><b>${money(topK, 'KRW')}</b></div><div><small>Hesabına yansıyacak</small><b class="${S.k ? 'pos' : ''}">${money(S.k, 'KRW')}</b></div></div>
+      ${secDolu ? `<div class="card vg-uyari">${yil} yıllık iade sınırı doldu; bu dönemin fişleri yalnızca kayıt için listeleniyor, iade 0 ₩. ${yil + 1} yılından itibaren hesaplama normale döner.</div>` : ''}
+      ${!secDolu && S.dis.length ? `<div class="card vg-uyari">Yıllık sınır nedeniyle bu dönemde ${S.dis.length} fiş (${money(S.dis.reduce((t, r) => t + r.f, 0), 'KRW')}) bildirilemiyor. Excel’e iadeyi en çok artıracak fişler seçildi; kalanlar “Sınır dışı kalan” sayfasında.</div>` : ''}
+      <div class="inline" style="margin:10px 0"><button class="btn" data-p="vergi-excel" data-v="${esc(sec)}">Excel’i indir</button>${secD ? durumSec(secD) : ''}${gorevBtn('fis', true)}${refresh}</div>
+      ${uygun.length ? `<div class="list">${uygun.map(satir).join('')}</div>` : '<div class="empty">Bu dönemde henüz uygun fiş yok. Fişlerini “Fiş ve ekstre”den yükleyip işlettiğinde buraya düşer.</div>'}
+      ${red.length ? `<details class="ulke"><summary><span class="ulke-ad">Geçersiz fişler</span><span class="ulke-net"></span><small>${red.length} fiş · neden yanında</small><i aria-hidden="true"></i></summary><div class="ulke-ic"><div class="list">${red.map(satir).join('')}</div></div></details>` : ''}
+      <p class="note">Kaynak: Harcamalar tablosundaki “Vergi iadesi” ve “Vergi dönemleri” sayfaları. Fişler işlenirken 부가세, işyeri vergi numarası ve uygunluk otomatik doldurulur.</p>`;
+  }
+  document.addEventListener('change', async e => {
+    const s = e.target.closest('select[data-vergi-durum]'); if (!s) return;
+    try { const W = await loadVergi(true); await write(IDS.fin, cellsFor('Vergi dönemleri', W.D.h, +s.dataset.vergiDurum, { 'Durum': s.value })); STATE.vergi = null; toast('Dönem durumu: ' + s.value); rerender(); }
+    catch (err) { toast('Kaydedilemedi: ' + (err.message || err)); }
+  });
   async function viewFinans(section) {
     let heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
     if (section === 'onay') section = 'hesaplar';
@@ -761,6 +895,7 @@
     const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
     const source = '<p class="note">Kaynak: Google Drive’daki Harcamalar tablosu.</p>';
     if (section !== 'hesaplar') STATE.kartAc = null;
+    if (section === 'vergi') return viewVergi(heading, refresh);
     if (section === 'fisler') return viewFisler();
     if (section === 'iade') {
       const info = await vatBlock();
@@ -1410,7 +1545,7 @@
     const t = e.target.closest('[data-p]'); if (!t) return;
     const a = t.dataset.p;
     if (a === 'refresh-cal') { STATE.cal = null; rerender(); }
-    else if (a === 'refresh-fin') { STATE.fin = null; STATE.vat = null; rerender(); }
+    else if (a === 'refresh-fin') { STATE.vergi = null; STATE.fin = null; STATE.vat = null; rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
     else if (a === 'note-new') { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); }
@@ -1472,6 +1607,10 @@
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
     else if (a === 'form-hareket') { STATE.form = 'hareket'; rerender(); }
     else if (a === 'fis-al') fisAl(t.dataset.m, t.dataset.satir);
+    else if (a === 'tahlil-tum') { STATE.tahlilTum = !STATE.tahlilTum; rerender(); }
+    else if (a === 'tahlil-excel') { tahlilExcel(t.dataset.v).then(() => toast('Excel hazır')).catch(err => toast('Excel hazırlanamadı: ' + (err.message || err))); }
+    else if (a === 'vergi-q') { STATE.vergiQ = t.dataset.v; rerender(); }
+    else if (a === 'vergi-excel') { t.disabled = true; vergiExcel(t.dataset.v).then(S => { t.disabled = false; toast(`Excel hazır: ${S.sec.length} fiş, hesabına yansıyacak ${fmt(S.k)} ₩`); }).catch(err => { t.disabled = false; toast('Excel hazırlanamadı: ' + (err.message || err)); }); }
     else if (a === 'dag-ekle') { const fs = t.closest('fieldset.dag'); fs.querySelector('.dag-list').insertAdjacentHTML('beforeend', fs.querySelector('.dag-tpl').innerHTML); dagTopla(fs); }
     else if (a === 'magd') { STATE.magDon = t.dataset.v; rerender(); }
     else if (a === 'detay-yok') {
@@ -1544,6 +1683,46 @@
     return STATE.piy;
   }
   const piyVal = (P, k) => P.by[k] && P.by[k].v;
+  // Para birimi görselleri: gerçek banknot kopyası değil, her para birimi için özgün, renk kodlu banknot/külçe çizimi
+  const PARA = {
+    USD: { ad: 'ABD doları', sem: '$', a: '#2f6b4f', b: '#9cc9a4', yazi: 'DOLLAR' },
+    EUR: { ad: 'Euro', sem: '€', a: '#2b4f8f', b: '#9fbbe8', yazi: 'EURO' },
+    KRW: { ad: 'Kore wonu', sem: '₩', a: '#8a6a1f', b: '#f0d58a', yazi: 'WON' },
+    TRY: { ad: 'Türk lirası', sem: '₺', a: '#7a2f63', b: '#e6a6cf', yazi: 'LİRA' },
+    GAU: { ad: 'Gram altın', sem: 'Au', a: '#9a7418', b: '#ffe08a', yazi: '24 AYAR' },
+  };
+  function bayrak(k, x, y, r) {
+    const c = `<clipPath id="bc${k}${x}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><circle cx="${x}" cy="${y}" r="${r + 1.5}" fill="#fff" opacity=".9"/>`;
+    const g = inner => `${c}<g clip-path="url(#bc${k}${x})">${inner}</g>`;
+    if (k === 'TRY') return g(`<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="#e30a17"/><circle cx="${x - r * .18}" cy="${y}" r="${r * .5}" fill="#fff"/><circle cx="${x - r * .05}" cy="${y}" r="${r * .4}" fill="#e30a17"/><circle cx="${x + r * .42}" cy="${y}" r="${r * .14}" fill="#fff"/>`);
+    if (k === 'USD') return g(`${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${x - r}" y="${y - r + i * 2 * r / 7}" width="${2 * r}" height="${r / 7}" fill="#b22234"/>`).join('')}<rect x="${x - r}" y="${y - r}" width="${r}" height="${r}" fill="#3c3b6e"/>`);
+    if (k === 'EUR') return g(`<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="#003399"/>${Array.from({ length: 12 }, (_, i) => `<circle cx="${x + Math.cos(i * Math.PI / 6) * r * .58}" cy="${y + Math.sin(i * Math.PI / 6) * r * .58}" r="${r * .08}" fill="#ffcc00"/>`).join('')}`);
+    if (k === 'KRW') return g(`<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="#fff"/><path d="M${x - r * .45} ${y} a${r * .45} ${r * .45} 0 0 1 ${r * .9} 0 a${r * .225} ${r * .225} 0 0 1 -${r * .45} 0 a${r * .225} ${r * .225} 0 0 0 -${r * .45} 0z" fill="#cd2e3a"/><path d="M${x - r * .45} ${y} a${r * .45} ${r * .45} 0 0 0 ${r * .9} 0 a${r * .225} ${r * .225} 0 0 1 -${r * .45} 0 a${r * .225} ${r * .225} 0 0 0 -${r * .45} 0z" fill="#0047a0"/>`);
+    return g(`<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="#c9a43a"/>`);
+  }
+  function paraArt(k, w) {
+    const P = PARA[k]; if (!P) return ''; w = w || 120; const h = Math.round(w * .56);
+    if (k === 'GAU') return `<svg class="para-art" data-k="GAU" viewBox="0 0 160 90" width="${w}" height="${h}" aria-hidden="true"><defs><linearGradient id="au1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".45" stop-color="#e0b23e"/><stop offset="1" stop-color="#8a6512"/></linearGradient></defs>
+      <path d="M28 70 L48 22 H112 L132 70 Z" fill="url(#au1)" stroke="#6e500e" stroke-width="1.5"/><path d="M48 22 L56 30 H104 L112 22" fill="none" stroke="#fff7d1" stroke-opacity=".6"/><text x="80" y="55" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="800" font-size="15" fill="#5a400a">999.9</text><text x="80" y="66" text-anchor="middle" font-family="Archivo,sans-serif" font-size="7" fill="#5a400a" letter-spacing="1.5">FINE GOLD · 1 g</text></svg>`;
+    const id = 'pg' + k;
+    return `<svg class="para-art" data-k="${k}" viewBox="0 0 160 90" width="${w}" height="${h}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${P.b}"/><stop offset="1" stop-color="${P.a}"/></linearGradient>
+      <pattern id="${id}p" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 4 Q2 0 4 4 T8 4" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".6"/></pattern></defs>
+      <rect x="2" y="2" width="156" height="86" rx="7" fill="url(#${id})"/><rect x="2" y="2" width="156" height="86" rx="7" fill="url(#${id}p)"/>
+      <rect x="8" y="8" width="144" height="74" rx="4" fill="none" stroke="#fff" stroke-opacity=".45" stroke-dasharray="1 2"/>
+      <circle cx="118" cy="45" r="25" fill="#fff" fill-opacity=".14"/><circle cx="118" cy="45" r="19" fill="none" stroke="#fff" stroke-opacity=".35"/>
+      <text x="118" y="54" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="800" font-size="26" fill="#fff" fill-opacity=".92">${P.sem}</text>
+      <text x="16" y="24" font-family="Montserrat,sans-serif" font-weight="800" font-size="11" fill="#fff" letter-spacing="2">${P.yazi}</text>
+      <text x="16" y="76" font-family="Archivo,sans-serif" font-weight="700" font-size="9" fill="#fff" fill-opacity=".85">${k}</text>
+      ${bayrak(k, 34, 50, 10)}</svg>`;
+  }
+  const degisim = x => typeof x === 'number' ? `<small class="para-ch ${x > 0 ? 'pos' : x < 0 ? 'neg' : 'mute'}">${x > 0 ? '▲' : x < 0 ? '▼' : '•'} %${fmt(Math.abs(x * 100), 2)}</small>` : '';
+  function paraKart(P, k) {
+    const R = { USD: [['USD/KRW', '₩', 2], ['USD/TRY', '₺', 4]], EUR: [['EUR/KRW', '₩', 2], ['EUR/TRY', '₺', 4], ['EUR/USD', '$', 4]], TRY: [['TRY/KRW', '₩', 2]], GAU: [['Gram altın (KRW, yaklaşık)', '₩', 0], ['Gram altın (TRY, yaklaşık)', '₺', 0], ['Ons altın (USD, yaklaşık)', '$ /ons', 0]] }[k] || [];
+    const sat = R.filter(([key]) => P.by[key] && P.by[key].v != null);
+    if (!sat.length) return '';
+    return `<div class="para-kart" style="--pa:${PARA[k].a};--pb:${PARA[k].b}">${paraArt(k, 132)}<div class="para-bilgi"><small>${k === 'GAU' ? '1 gram' : '1 ' + k} · ${esc(PARA[k].ad)}</small>
+      ${sat.map(([key, u, dig], i) => `<div class="para-sat${i ? ' ikincil' : ''}"><b>${fmt(P.by[key].v, dig)} <em>${u}</em></b>${degisim(P.by[key].ch)}</div>`).join('')}</div></div>`;
+  }
   function piyRow(P, key, label, dig, unit = '') {
     const x = P.by[key]; if (!x || x.v == null) return '';
     const ch = x.ch;
@@ -1552,8 +1731,8 @@
   async function kurCard() {
     try {
       const P = await loadPiyasa();
-      return `<div class="card kurlar"><div class="kur-grid">${piyRow(P, 'USD/TRY', 'Dolar (₺)', 4)}${piyRow(P, 'EUR/TRY', 'Euro (₺)', 4)}${piyRow(P, 'USD/KRW', 'Dolar (₩)', 2)}${piyRow(P, 'Gram altın (TRY, yaklaşık)', 'Gram altın (₺)', 0)}</div>
-        <div class="inline" style="margin-top:8px"><button class="btn ghost" type="button" data-go="gundem/piyasa">Tüm kurlar ve çevirici</button></div></div>`;
+      const mini = (k, key, u, dig) => P.by[key] && P.by[key].v != null ? `<button type="button" class="para-mini" data-go="gundem/piyasa" style="--pa:${PARA[k].a};--pb:${PARA[k].b}">${paraArt(k, 64)}<span><small>${k === 'GAU' ? 'Gram altın' : '1 ' + k}</small><b>${fmt(P.by[key].v, dig)} ${u}</b>${degisim(P.by[key].ch)}</span></button>` : '';
+      return `<div class="para-serit">${mini('USD', 'USD/KRW', '₩', 0)}${mini('USD', 'USD/TRY', '₺', 2)}${mini('EUR', 'EUR/TRY', '₺', 2)}${mini('TRY', 'TRY/KRW', '₩', 1)}${mini('GAU', 'Gram altın (TRY, yaklaşık)', '₺', 0)}</div>`;
     } catch (e) { return ''; }
   }
   // Çevirici: her birim için 1 biriminin ₩ karşılığı
@@ -1566,14 +1745,16 @@
     const R = rateMap(P); if (!R[from] || !isFinite(amount)) return '';
     const krw = amount * R[from];
     const show = (u, v) => u === 'KRW' ? money(v, 'KRW') : u === 'TRY' ? money(v, 'TRY') : u === 'USD' ? '$' + fmt(v, 2) : u === 'EUR' ? '€' + fmt(v, 2) : fmt(v, 3) + ' g';
-    return UNITS.filter(([u]) => u !== from && R[u]).map(([u, l]) => `<div class="crow"><span>${esc(l)}</span><b>${show(u, krw / R[u])}</b></div>`).join('');
+    return `<div class="cv-sonuc">${UNITS.filter(([u]) => u !== from && R[u]).map(([u, l]) => `<div class="cv-s" style="--pa:${PARA[u].a};--pb:${PARA[u].b}">${paraArt(u, 54)}<span><small>${esc(l)}</small><b>${show(u, krw / R[u])}</b></span></div>`).join('')}</div>`;
   }
   async function viewPiyasa() {
     let P; try { P = await loadPiyasa(STATE.piyForce); STATE.piyForce = false; } catch (e) { return errCard(e); }
     const sel = STATE.cvFrom || 'USD', amt = STATE.cvAmt ?? 100;
     const when = new Date(P.upd).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
-    return `<form class="card pform" data-cv><h3>Kur çevirici</h3>
-        <div class="sel2">${field('Tutar', `<input name="amt" inputmode="decimal" value="${esc(String(amt).replace('.', ','))}" data-cv-amt>`)}${field('Birim', `<select name="from" data-cv-from>${UNITS.map(([u, l]) => `<option value="${u}" ${u === sel ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>
+    return `<div class="para-kartlar">${['USD', 'EUR', 'TRY', 'GAU'].map(k => paraKart(P, k)).join('')}</div>
+      <form class="card pform cv-kart" data-cv><h3>Kur çevirici</h3>
+        <div class="cv-gir">${paraArt(sel, 86)}<input name="amt" inputmode="decimal" value="${esc(String(amt).replace('.', ','))}" data-cv-amt aria-label="Tutar"></div>
+        <div class="cv-birim" role="radiogroup">${UNITS.map(([u, l]) => `<label class="cv-b${u === sel ? ' on' : ''}" style="--pa:${PARA[u].a};--pb:${PARA[u].b}"><input type="radio" name="from" value="${u}" ${u === sel ? 'checked' : ''}><span>${PARA[u].sem}</span>${u}</label>`).join('')}</div>
         <div data-cv-out>${convert(P, num(String(amt)), sel)}</div></form>
       <h3>Türkiye</h3><div class="card kurlar"><div class="kur-grid">${piyRow(P, 'USD/TRY', 'Dolar', 4, ' ₺')}${piyRow(P, 'EUR/TRY', 'Euro', 4, ' ₺')}${piyRow(P, 'Gram altın (TRY, yaklaşık)', 'Gram altın (24 ayar)', 0, ' ₺')}</div></div>
       <h3>Kore</h3><div class="card kurlar"><div class="kur-grid">${piyRow(P, 'USD/KRW', 'Dolar', 2, ' ₩')}${piyRow(P, 'EUR/KRW', 'Euro', 2, ' ₩')}${piyRow(P, 'Gram altın (KRW, yaklaşık)', 'Gram altın', 0, ' ₩')}</div></div>
@@ -1583,8 +1764,11 @@
   }
   document.addEventListener('input', e => {
     const f = e.target.closest('form[data-cv]'); if (!f || !STATE.piy) return;
-    STATE.cvAmt = f.amt.value; STATE.cvFrom = f.from.value;
-    const out = f.querySelector('[data-cv-out]'); if (out) out.innerHTML = convert(STATE.piy, num(f.amt.value), f.from.value);
+    const from = (f.querySelector('input[name=from]:checked') || {}).value || 'USD';
+    STATE.cvAmt = f.amt.value; STATE.cvFrom = from;
+    f.querySelectorAll('.cv-b').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    const art = f.querySelector('.cv-gir .para-art'); if (art && art.dataset.k !== from) { art.outerHTML = paraArt(from, 86); }
+    const out = f.querySelector('[data-cv-out]'); if (out) out.innerHTML = convert(STATE.piy, num(f.amt.value), from);
   });
   document.addEventListener('change', e => { const f = e.target.closest('form[data-cv]'); if (f) f.dispatchEvent(new Event('input', { bubbles: true })); });
   document.addEventListener('submit', e => { if (e.target.closest('form[data-cv]')) e.preventDefault(); }, true);
@@ -1619,5 +1803,5 @@
     ].filter(row => row.title);
   }
 
-  window.BJKP = { gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  window.BJKP = { tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();

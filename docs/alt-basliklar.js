@@ -36,6 +36,7 @@
       onay: ['Onay ve hareketler', 'finance'],
       iade: ['Geri ödemeler', 'finance'],
       fisler: ['Fiş ve ekstre', 'finance'],
+      vergi: ['Vergi iadesi', 'finance'],
       // Aşağıdakiler menüde ayrı görünmez; eski bağlantılar ve kayıtlar korunur
       // (varlıklar "Hesaplar ve borçlar"da, projeksiyon "Bu ay"da, grafikler "Harcamalar"da gösterilir).
 
@@ -61,8 +62,9 @@
       randevular: ['Randevular ve hazırlık', 'life'],
       tahliller: ['Tahliller', 'local', local([pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Test adı'), date(), field('value', 'Sonuç'), field('unit', 'Birim'), field('range', 'Rapordaki referans aralığı'), note()])],
       ilaclar: ['İlaçlar', 'local', local([
-        pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('İlaç adı'), field('instructions', 'Reçetedeki kullanım notu'), due('Hatırlatma tarihi'), field('time', 'Hatırlatma saati', 'time'), note(),
-      ], { help: 'Hatırlatmalar VAKANÜVİS içindeki Uyarı Merkezi’nde gösterilir.' })],
+        pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('İlaç adı'), field('instructions', 'Reçetedeki kullanım notu'),
+        pick('repeat', 'Hatırlatma', ['Her sabah', 'Her öğlen', 'Her akşam', 'Her gün', 'Tek sefer (tarihli)']), due('Hatırlatma tarihi (yalnızca tek seferde)'), field('time', 'Hatırlatma saati (boşsa sabah 08:00, öğlen 12:30, akşam 20:00)', 'time'), note(),
+      ], { help: 'Her sabah, öğlen, akşam ve her gün seçenekleri her gün tekrarlanır; hatırlatmalar VAKANÜVİS içindeki Uyarı Merkezi’nde ve İlaç programında görünür.' })],
       olcumler: ['Ölçümler', 'local', local([pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Ölçüm adı'), date(), field('value', 'Değer'), field('unit', 'Birim'), note()])],
       aktivite: ['Aktivite ve uyku', 'healthConnect'],
       program: ['İlaç programı', 'medSchedule'],
