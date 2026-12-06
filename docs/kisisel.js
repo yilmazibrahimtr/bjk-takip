@@ -484,12 +484,12 @@
     const ic = m => /pdf/.test(m) ? '📄' : '🧾';
     const st = s => s === 'İşlendi' || s === 'Onaya gönderildi' ? 'pos' : s === 'Mükerrer' ? 'mute' : 'neg';
     return `<h1>DEFTERDAR</h1><h2>Fiş ve ekstre</h2>
-      <p class="small mute">Fiş fotoğrafı, banka ekstresi (PDF) ya da ekran görüntüsü yükle. Yükledikten sonra “Yüklenenleri şimdi işlet”e bas; okunan kalemler <b>Onay ve hareketler</b>’e düşer, sen onaylayınca hesaplara girer.</p>
+      <p class="small mute">Fiş fotoğrafı, banka ekstresi (PDF) ya da ekran görüntüsü yükle. Yükledikten sonra “Yüklenenleri şimdi işlet”e bas; okunan kalemler <b>Hesaplar ve hareketler</b>’in en üstüne düşer, sen onaylayınca hesaplara girer.</p>
       <div class="inline" style="margin:10px 0">
         <label class="btn">📷 Fotoğraf çek<input type="file" accept="image/*,application/pdf" capture="environment" data-fis hidden></label>
         <label class="btn ghost">Dosya seç<input type="file" accept="image/*,application/pdf" multiple data-fis hidden></label>
         <button class="btn ghost" data-p="fis-refresh">Yenile</button></div>
-      <div class="inline" style="margin:0 0 10px">${gorevBtn('fis')}<button class="btn ghost" type="button" data-go="finans/onay">Onay bekleyenler</button></div>
+      <div class="inline" style="margin:0 0 10px">${gorevBtn('fis')}<button class="btn ghost" type="button" data-go="finans/hesaplar">Onay bekleyenler</button></div>
       <h3>İşlenmeyi bekleyen ${D.pending.length ? `(${D.pending.length})` : ''}</h3>
       ${D.pending.length ? `<div class="list">${D.pending.map(f => `<div class="fcard noimg"><div class="fb"><b>${ic(f.mimeType)} ${esc(f.name)}</b><small>${esc(new Date(f.createdTime).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }))} · işletmeyi bekliyor</small></div></div>`).join('')}</div>` : '<div class="empty">Bekleyen belge yok.</div>'}
       ${warn.length ? `<h3>Kontrol etmen gereken satırlar</h3><div class="list">${warn.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].join(' · '))}</small><small class="neg">${esc(x['Not'])}</small></div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div><p class="note">Düzeltmeyi Harcamalar tablosunda yapıp nottaki ⚠ işaretini silmen yeterli.</p>` : ''}
@@ -649,12 +649,12 @@
 
   async function viewFinans(section) {
     let heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
-    if (section === 'odemeler' || section === 'hesaplar') { try { const O = await loadOnay(); if (O.bekleyen.length) heading += `<button type="button" class="card onay-bant" data-go="finans/onay"><b>${O.bekleyen.length} kayıt onayını bekliyor</b><small>Fiş ve ekstrelerden gelenler onaylanınca hesaplamalara girer. Dokun, kontrol et.</small></button>`; } catch (e) { } }
+    if (section === 'onay') section = 'hesaplar';
+    if (section === 'odemeler') { try { const O = await loadOnay(); if (O.bekleyen.length) heading += `<button type="button" class="card onay-bant" data-go="finans/hesaplar"><b>${O.bekleyen.length} kayıt onayını bekliyor</b><small>Fiş ve ekstrelerden gelenler onaylanınca hesaplamalara girer. Dokun, kontrol et.</small></button>`; } catch (e) { } }
     const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
     const source = '<p class="note">Kaynak: Google Drive’daki Harcamalar tablosu.</p>';
     if (section !== 'hesaplar') STATE.kartAc = null;
     if (section === 'fisler') return viewFisler();
-    if (section === 'onay') { let F; try { F = await loadFin(); } catch (e) { return heading + errCard(e); } return viewOnay(F, heading, refresh); }
     if (section === 'iade') {
       const info = await vatBlock();
       let F = null; try { F = await loadFin(); } catch (e) { }
@@ -683,9 +683,15 @@
       return `<details class="ulke" data-ulke="${u}"${open ? ' open' : ''}><summary><span class="ulke-ad">${u}</span><span class="ulke-net ${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</span><small>${cards.length} hesap ve kart</small><i aria-hidden="true"></i></summary>
         <div class="ulke-ic">${block(u + ' (' + sym + ')', cur)}<div class="list">${cards.map(cardRow).join('')}</div></div></details>`; };
     const grp = ulke('Kore', 'KRW', '₩', true) + ulke('Türkiye', 'TRY', '₺', false);
-    return heading + '<h2>Hesaplar ve borçlar</h2>' +
+    let O = null; try { O = await loadOnay(); } catch (e) { }
+    const kuyruk = O && O.bekleyen.length ? `<h2>Onay bekleyenler <span class="sayi">${O.bekleyen.length}</span></h2><p class="small mute">Fiş ve ekstrelerden okunanlar; onaylayınca hesaplara işlenir.</p>${O.bekleyen.map(x => onayKalem(F, x)).join('')}` : '';
+    const son = O ? O.hareket.filter(x => x['Durum'] === 'Onaylandı').slice(0, 20) : [];
+    const sonHtml = son.length ? `<details class="ulke"><summary><span class="ulke-ad">Son hareketler</span><span class="ulke-net"></span><small>${son.length} onaylı hareket · gelen, ödeme, transfer</small><i aria-hidden="true"></i></summary><div class="ulke-ic"><div class="list">${son.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'])}</b><small>${esc([x.d && x.d.toLocaleDateString('tr-TR'), x['Tür'], [x['Kaynak hesap'], x['Hedef hesap']].filter(Boolean).join(' → ')].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(+String(x['Tutar']).replace(',', '.') || 0, x['Para birimi'])}</b><button class="chip" data-p="hareket-iptal" data-v="${x._row}">Geri al</button></div></div>`).join('')}</div></div></details>` : '';
+    return heading + '<h2>Hesaplar ve hareketler</h2>' + kuyruk +
       `<div class="card"><div class="crow tot"><span>Hesaplardaki toplam net</span><b class="${allK < 0 ? 'neg' : 'pos'}">${tri(allK, F)}</b></div><p class="small mute" style="margin:6px 0 0">Kurlar: 1 $ = ${fmt(F.usdKrw)} ₩ · 1 ₺ = ${fmt(F.tryKrw, 2)} ₩${F.usdTry ? ' · 1 $ = ' + fmt(F.usdTry, 2) + ' ₺' : ''}</p></div>
-      <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-bal">+ Bakiye</button>${refresh}</div>${STATE.form === 'bal' ? balForm(F) : ''}${grp}` + source;
+      <div class="inline" style="margin:12px 0">${gorevBtn('fis', true)}<button class="btn" data-p="form-hareket">+ Hareket</button><button class="btn ghost" data-p="form-bal">+ Bakiye</button>${refresh}</div>
+      ${STATE.form === 'hareket' ? onayForm(F, { 'Tür': 'Kart ödemesi', d: new Date(), 'Para birimi': 'KRW' }, 'hareket') : ''}${STATE.form === 'bal' ? balForm(F) : ''}
+      <p class="small mute">Bir karta ya da hesaba dokun: hareketleri, bakiye özeti ve düzeltme orada.</p>${grp}${sonHtml}` + source;
   }
   const PAL = ['#111111', '#d7141e', '#2f6db5', '#e0a100', '#178a4c', '#8a4fbf', '#e2627d', '#5a8f9e', '#a86b2d', '#7a7a74'];
   function spendCharts(F) {
@@ -760,7 +766,7 @@
   const loadCss = href => { if (!document.querySelector(`link[href="${href}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); } };
   async function loadCar(force) {
     if (STATE.car && !force) return STATE.car;
-    const [a, y, g, l, ea, as, kr] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:K601', 'Giderler!A1:I401', 'Listeler!A1:A30', "'Eski araçlar'!A1:L30", "'Alım-satım'!A1:AA20", 'Kurlar!A1:B5']);
+    const [a, y, g, l, ea, as, kr] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:M601', 'Giderler!A1:I401', 'Listeler!A1:A30', "'Eski araçlar'!A1:L30", "'Alım-satım'!A1:AA20", 'Kurlar!A1:B5']);
     const info = {}; a.slice(1).forEach(r => { if (r[0]) info[r[0]] = r[1] == null ? '' : r[1]; });
     const Y = objs(y), G = objs(g);
     const fuel = Y.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((p, q) => p.d - q.d || (+p['Km sayacı'] || 0) - (+q['Km sayacı'] || 0));
@@ -806,14 +812,14 @@
       return heading + `<h2>Drive bakım kayıtları</h2>${records.length ? `<div class="list">${records.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc([e['Tür'], e['Açıklama']].filter(Boolean).join(' · '))}</b><small>${esc(e.d.toLocaleDateString('tr-TR'))}${e.next ? ' · Sonraki tarih ' + esc(e.next.toLocaleDateString('tr-TR')) : ''}</small></div></div>`).join('')}</div>` : '<div class="empty">Bakım veya sigorta kaydı yok.</div>'}` + refresh;
     }
     const m0 = new Date(today0().getFullYear(), today0().getMonth(), 1);
-    const fuelM = C.fuel.filter(f => f.d >= m0).reduce((t, f) => t + (+f['Tutar (₩)'] || 0), 0);
+    const fuelM = C.fuel.filter(f => f.d >= m0).reduce((t, f) => t + fuelParts(f).e, 0);
     const priced = C.fuel.filter(f => +f['Litre'] && +f['Tutar (₩)']); const lastP = priced.length ? priced[priced.length - 1] : null;
     const cons = consumption(C.fuel);
     const ks = carStats(C, T, cons);
     const summary = `<div class="kpis two"><div class="kpi"><b>${fmt(ks.cityKm, 1)} km</b><span>Şehir içi (kayıtlı yolculuklar)</span></div>
     <div class="kpi"><b>${fmt(ks.interKm, 1)} km</b><span>Şehirlerarası (kayıtlı yolculuklar)</span></div>
     <div class="kpi"><b>${money(fuelM, 'KRW')}</b><span>Bu ay yakıt</span></div>
-    <div class="kpi"><b>${lastP ? fmt(+lastP['Tutar (₩)'] / +lastP['Litre']) + ' ₩' : '–'}</b><span>Son litre fiyatı</span></div></div>`;
+    <div class="kpi"><b>${lastP ? fmt(fuelParts(lastP).eL) + ' ₩' : '–'}</b><span>Son litre (indirimli)${lastP && fuelParts(lastP).dL ? ' · pompa ' + fmt(fuelParts(lastP).gL) + ' ₩' : ''}</span></div></div>`;
     if (section === 'guncel') {
       setTimeout(() => { if (document.getElementById('car3d')) draw3d(I).catch(() => { }); }, 30);
       return heading + carHero(I, ks) + summary + officialBlock(I, ks, T) + refresh;
@@ -821,7 +827,7 @@
     return `${heading}${summary}
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
     ${STATE.form === 'fuel' ? fuelForm(C) : STATE.form === 'cexp' ? cexpForm(C) : ''}
-    <h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(f['Tutar (₩)'], 'KRW')}</b>${f['₩ / litre'] ? `<small>${fmt(f['₩ / litre'])} ₩/L</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}
+    <h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', (p => p.dsc ? `pompa ${fmt(p.g)} ₩${p.L ? ` (${fmt(p.gL)} ₩/L, litre başı −${fmt(p.dL)})` : ''}` : '')(fuelParts(f)), f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv yakit-fv">${(p => `<b>${money(p.e, 'KRW')}</b>${p.dsc ? `<small class="pos">−${fmt(p.dsc)} ₩ indirim</small>` : ''}${p.L ? `<small>${fmt(p.eL)} ₩/L</small>` : ''}`)(fuelParts(f))}</div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}${fuelReport(C)}
     <h2>Giderler</h2>${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz gider kaydı yok.</div>'}
     <p class="note">Yakıt ve giderler Drive’daki Araç tablosundan gelir. Yolculuk kayıtları yalnızca telefonda tutulur, hiçbir yere gönderilmez.</p>`;
   }
@@ -1008,13 +1014,39 @@
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     (function loop() { if (!document.body.contains(el)) return; if (auto && !reduce) rot += 0.004; car.rotation.y = rot; r.render(scene, cam); requestAnimationFrame(loop); })();
   }
+  // Diplomatik yakıt indirimi: Shinhan yakıt kartı ekstresine pompa tutarının ~%42,475'i düşülerek yansıyor
+  // (8 Kas 85.957 → 36.511 indirim; 16 Kas 73.000 → 31.006 indirim). Araç sayfasındaki 'Diplomatik indirim (%)' varsa o kullanılır.
+  function fuelRate(C) { const v = parseFloat(String((C.info || {})['Diplomatik indirim (%)'] || '').replace(',', '.')); return v > 0 && v < 100 ? v / 100 : 0.42475; }
+  function fuelParts(f) {
+    const g = +f['Tutar (₩)'] || 0, e = f['Ekstre tutarı (₩)'] === '' || f['Ekstre tutarı (₩)'] == null ? g : +f['Ekstre tutarı (₩)'] || 0;
+    const dsc = f['Diplomatik indirim (₩)'] === '' || f['Diplomatik indirim (₩)'] == null ? g - e : +f['Diplomatik indirim (₩)'] || 0;
+    const L = +String(f['Litre'] || '').replace(',', '.') || 0;
+    return { g, e, dsc, L, gL: L ? g / L : 0, eL: L ? e / L : 0, dL: L ? dsc / L : 0 };
+  }
+  function kesimDonemi(d, gun) { // ekstre kesim günü 'gun': gun+1 .. sonraki ayın gun'ü bir dönem
+    const y = d.getFullYear(), m = d.getMonth(); const end = d.getDate() <= gun ? new Date(y, m, gun) : new Date(y, m + 1, gun);
+    return { key: end.getFullYear() + '-' + String(end.getMonth() + 1).padStart(2, '0'), end, start: new Date(end.getFullYear(), end.getMonth() - 1, gun + 1) };
+  }
+  function fuelReport(C) {
+    const gun = parseInt((C.info || {})['Ekstre kesim günü'], 10) || 5;
+    const per = {}, yil = {};
+    C.fuel.forEach(f => { if (!f.d) return; const p = fuelParts(f); const k = kesimDonemi(f.d, gun); const y = f.d.getFullYear();
+      for (const [M, key, extra] of [[per, k.key, k], [yil, y, null]]) { const o = M[key] || (M[key] = { g: 0, e: 0, dsc: 0, L: 0, n: 0, k: extra }); o.g += p.g; o.e += p.e; o.dsc += p.dsc; o.L += p.L; o.n++; } });
+    const row = (ad, o) => `<div class="crow"><span>${ad}<small class="mute"> · ${o.n} alım${o.L ? ' · ' + fmt(o.L, 1) + ' L' : ''}</small></span><b>${money(o.e, 'KRW')}<small class="pos" style="display:block;font-weight:600">−${money(o.dsc, 'KRW')} indirim</small></b></div>`;
+    const ps = Object.keys(per).sort().reverse().slice(0, 6), ys = Object.keys(yil).sort().reverse();
+    if (!ps.length) return '';
+    return `<h2>Ekstre dönemleri ve yıllık toplam</h2><p class="small mute">Kesim günü ${gun}: her dönem önceki ayın ${gun + 1}’inden bu ayın ${gun}’ine kadar. Tutarlar ekstreye yansıyan; altında uygulanan diplomatik indirim.</p>
+      <div class="card">${ps.map(k => { const o = per[k]; return row(`${o.k.start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} – ${o.k.end.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}`, o); }).join('')}</div>
+      <div class="card">${ys.map(y => row(`<b>${y} yılı</b>`, yil[y])).join('')}${ys.map(y => { const o = yil[y]; return o.g ? `<p class="small mute" style="margin:4px 0 0">${y}: pompa ${money(o.g, 'KRW')} → ekstre ${money(o.e, 'KRW')} · ortalama indirim %${fmt(o.dsc / o.g * 100, 1)}</p>` : ''; }).join('')}</div>`;
+  }
   function fuelForm(C) {
     return `<form class="card pform" data-form="fuel">
       <div class="sel2">${field('Tarih', `<input type="date" name="date" required value="${ymd(new Date())}">`)}${field('Km sayacı', '<input name="km" inputmode="numeric" placeholder="ör. 12345">')}</div>
-      <div class="sel2">${field('Litre', '<input name="lit" inputmode="decimal" placeholder="ör. 42,5">')}${field('Tutar (₩)', '<input name="amount" inputmode="numeric" required placeholder="ör. 72000">')}</div>
+      <div class="sel2">${field('Litre', '<input name="lit" inputmode="decimal" placeholder="ör. 42,5">')}${field('Pompa tutarı (₩)', '<input name="amount" inputmode="numeric" required placeholder="ör. 72000">')}</div>
       <div class="sel2">${field('Tam depo', '<select name="full"><option>Evet</option><option>Hayır</option></select>')}${field('İstasyon', '<input name="station" placeholder="ör. SK Enerji">')}</div>
       ${field('Kart', `<input name="card" value="${esc(C.info['Yakıt kartı'] || '')}">`)}
-      <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="toexp" checked> Harcamalar tablosuna da “Yakıt” olarak ekle</label>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="dip" checked> Diplomatik indirim uygula (%${fmt(fuelRate(C) * 100, 2)}; ekstreye indirimli tutar yansır)</label>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="toexp" checked> Harcamalar tablosuna ekstre tutarıyla “Yakıt” olarak ekle</label>
       <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>`;
   }
   function cexpForm(C) {
@@ -1030,13 +1062,15 @@
     const C = await loadCar(true); const row = firstEmpty(C.Y.list, 'Tarih');
     const v = { 'Tarih': trDate(f.date.value), 'Tutar (₩)': amount, 'Tam depo': f.full.value, 'İstasyon': f.station.value.trim(), 'Kart': f.card.value.trim(), 'Kaynak': 'Telefon' };
     if (f.km.value) v['Km sayacı'] = num(f.km.value); if (f.lit.value) v['Litre'] = num(f.lit.value);
+    const dsc = f.dip.checked ? Math.round(amount * fuelRate(C)) : 0, ekstre = amount - dsc;
+    v['Ekstre tutarı (₩)'] = ekstre; v['Diplomatik indirim (₩)'] = dsc;
     await write(IDS.car, cellsFor('Yakıt', C.Y.h, row, v));
     if (f.toexp.checked) {
       const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h); const r2 = firstEmpty(H.list, 'Tarih');
-      await write(IDS.fin, cellsFor('Harcamalar', H.h, r2, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kategori': 'Yakıt', 'Kart / hesap': f.card.value.trim(), 'Tutar (kart para birimi)': amount, 'Kaynak': 'Elle', 'Not': 'Araç sekmesinden' }));
+      await write(IDS.fin, cellsFor('Harcamalar', H.h, r2, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kategori': 'Yakıt', 'Kart / hesap': f.card.value.trim(), 'Tutar (kart para birimi)': ekstre, 'Kaynak': 'Elle', 'Not': dsc ? `Araç sekmesinden · pompa ${amount} ₩, diplomatik indirim ${dsc} ₩` : 'Araç sekmesinden' }));
       STATE.fin = null;
     }
-    STATE.car = null; STATE.form = null; toast('Yakıt kaydedildi');
+    STATE.car = null; STATE.form = null; toast(dsc ? `Yakıt kaydedildi · ekstreye ${fmt(ekstre)} ₩ (−${fmt(dsc)} ₩)` : 'Yakıt kaydedildi');
   }
   async function saveCexp(f) {
     const C = await loadCar(true); const row = firstEmpty(C.G.list, 'Tarih');

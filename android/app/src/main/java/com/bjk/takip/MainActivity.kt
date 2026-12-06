@@ -56,6 +56,28 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        // SAĞLIK › Aktivite ve uyku (Health Connect; Samsung Health verisi buradan gelir)
+        @JavascriptInterface
+        fun healthStatus() {
+            aiScope.launch { val r = try { HealthBridge.status(this@MainActivity).toString() } catch (e: Throwable) { JSONObject().put("sdk", "yok").put("hata", e.message ?: "").toString() }; aiJs("bjkHealthStatus", r) }
+        }
+        @JavascriptInterface
+        fun healthRequest() {
+            runOnUiThread {
+                when (HealthBridge.sdk(this@MainActivity)) {
+                    "hazir" -> try { startActivityForResult(HealthBridge.requestIntent(this@MainActivity), HealthBridge.RC_HEALTH) } catch (e: Exception) { aiJs("bjkHealthError", "İzin ekranı açılamadı") }
+                    else -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata"))) } catch (_: Exception) { }
+                }
+            }
+        }
+        @JavascriptInterface
+        fun healthRead(days: Int) {
+            aiScope.launch { try { aiJs("bjkHealthData", HealthBridge.read(this@MainActivity, days.coerceIn(1, 90)).toString()) } catch (e: Throwable) { aiJs("bjkHealthError", e.message ?: "Okunamadı") } }
+        }
+        @JavascriptInterface
+        fun healthOpenSettings() {
+            runOnUiThread { try { startActivity(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")) } catch (_: Exception) { try { startActivity(Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")) } catch (_: Exception) { } } }
+        }
         @JavascriptInterface
         fun aiStatus() {
             aiScope.launch {
@@ -275,6 +297,7 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == HealthBridge.RC_HEALTH) { Bridge().healthStatus(); return }
         if (requestCode == SeyirFiles.REQUEST_SAVE) {
             seyirFiles.onSaveResult(resultCode, data?.data)
             return

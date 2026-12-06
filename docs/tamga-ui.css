@@ -582,3 +582,30 @@ body[data-view=kunye]{--ikon:url(img/otag/kunye.webp);--alt:'Öğrenim, meslek, 
 .kd-kayit{border-left-color:var(--altin);background:rgba(232,169,72,.08)}.kd-kayit .kd-tutar{color:var(--altin2)}
 .kd-eski,.kd-once{opacity:.55}
 .kd-satir .chip{min-height:30px;padding:0 10px}
+/* marka rozetleri */
+.mlogo{display:inline-grid;place-items:center;flex:none;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.mlogo b{font:800 14px/1 'Chakra Petch',sans-serif;letter-spacing:-.02em}
+.kaynak-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+.kaynak{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;text-decoration:none;color:var(--platin);background:var(--sade-kart,var(--grafit2));border:1px solid var(--sade-cizgi,#2a313b);min-width:0}
+.kaynak:active{transform:scale(.98)}
+.kaynak span.ad{display:flex;flex-direction:column;min-width:0;flex:1}.kaynak span.ad b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kaynak span.ad small{font-size:11px;color:var(--gumus);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kaynak i{font-style:normal;color:var(--altin2)}
+.kaynak-h{margin:14px 2px 4px;font-size:12px;color:var(--gumus);letter-spacing:.08em;text-transform:uppercase}
+/* SAĞLIK › Aktivite ve uyku */
+.hc-bos b{display:block;margin-bottom:4px}.hc-adim{margin:8px 0 12px;padding-left:18px;line-height:1.5}
+.hc-sec{margin:4px 0 10px}
+.hc-kpi .kpi{position:relative}.hc-hat{display:block;height:4px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden}.hc-hat i{display:block;height:100%;background:var(--zumrut,#5fa48a)}
+.hc-grafik{position:relative}.hc-bar{position:relative;display:flex;align-items:flex-end;gap:3px;height:150px;padding-bottom:18px}
+.hc-s{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.hc-s i{display:block;width:100%;max-width:22px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--altin2,#e1d0a6),var(--altin,#c9b183));opacity:.75;max-height:86%}
+.hc-s.ok i{background:linear-gradient(180deg,#8fd0b4,var(--zumrut,#5fa48a));opacity:1}
+.hc-s small{position:absolute;bottom:-16px;font-size:10px;color:var(--gumus)}
+.hc-s{position:relative}
+.hc-hedef{position:absolute;left:0;right:0;border-top:1px dashed rgba(225,208,166,.45);pointer-events:none}
+.hc-gece{padding:12px 14px}.hc-gb{display:flex;justify-content:space-between;align-items:center;gap:10px}.hc-gb small{display:block;color:var(--gumus);font-size:12px}
+.hc-puan{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:700 16px 'Chakra Petch',sans-serif;border:2px solid}
+.hc-puan.p3{color:#8fd0b4;border-color:#5fa48a}.hc-puan.p2{color:var(--altin2);border-color:var(--altin)}.hc-puan.p1{color:#e59a8c;border-color:#b5675a}
+.hc-evre{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:10px 0 6px;background:rgba(255,255,255,.06)}
+.hc-evre i{display:block;height:100%}.e-derin{background:#3f5f9e}.e-rem{background:#8a6fc4}.e-hafif{background:#6fa3d8}.e-uyanik{background:#d9a35b}.e-diger{background:#5a6472}
+.yakit-fv{flex:none;text-align:right}.yakit-fv small{display:block;white-space:nowrap}
+.hc-sec .chip.on{background:var(--altin,#c9b183);color:#1b2029;border-color:transparent}

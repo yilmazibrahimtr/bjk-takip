@@ -24,3 +24,5 @@ body[data-view=gorevler],body[data-view=belgeler],body[data-view=seyahat],body[d
 .life-phrase{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(128,128,128,.15);padding:8px 0;color:inherit;font:inherit;cursor:pointer}
 .life-phrase small{opacity:.7}
 .life-phrase.is-copied span::after{content:'  ✓ kopyalandı';font-size:.8rem;color:#178a4c}
+.life-row.life-logo{display:flex;align-items:center;gap:12px}
+.life-logo .ll-ad{flex:1;display:flex;flex-direction:column;min-width:0}.life-logo .ll-ad b{font-weight:600}.life-logo .ll-ad small{font-size:12px;opacity:.65}

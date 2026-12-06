@@ -24,7 +24,7 @@
 
   function navigation(module, current) {
     if (!Object.hasOwn(modules, module)) return '';
-    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'acikkaynak', 'baglantilar', 'kariyer', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
+    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'onay', 'acikkaynak', 'baglantilar', 'kariyer', 'kronoloji', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
     return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id)).map(([id, [title]]) =>
       `<button type="button" class="chip" data-go="${route(module, id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
@@ -247,6 +247,17 @@
       </form>`;
   }
 
+  // AHVAL › Gündem: logolu haber kaynakları (kullanıcıyla birlikte belirlenecek liste)
+  const GUNDEM = [
+    ['Türkiye', [['aa', 'Anadolu Ajansı', 'https://www.aa.com.tr/tr'], ['trt', 'TRT Haber', 'https://www.trthaber.com'], ['ntv', 'NTV', 'https://www.ntv.com.tr'], ['haberturk', 'Habertürk', 'https://www.haberturk.com'], ['hurriyet', 'Hürriyet', 'https://www.hurriyet.com.tr'], ['sozcu', 'Sözcü', 'https://www.sozcu.com.tr']]],
+    ['Kore', [['yonhap', 'Yonhap', 'https://en.yna.co.kr'], ['koreaherald', 'The Korea Herald', 'https://www.koreaherald.com'], ['joongang', 'Korea JoongAng Daily', 'https://koreajoongangdaily.joins.com'], ['kbs', 'KBS World', 'https://world.kbs.co.kr'], ['koreatimes', 'The Korea Times', 'https://www.koreatimes.co.kr'], ['navernews', 'Naver Haber', 'https://news.naver.com']]],
+    ['Dünya', [['reuters', 'Reuters', 'https://www.reuters.com'], ['bbc', 'BBC News', 'https://www.bbc.com/news'], ['ap', 'AP News', 'https://apnews.com'], ['aljazeera', 'Al Jazeera', 'https://www.aljazeera.com'], ['guardian', 'The Guardian', 'https://www.theguardian.com/international'], ['googlenews', 'Google Haberler', 'https://news.google.com/?hl=tr&gl=TR&ceid=TR:tr']]],
+  ];
+  function gundemKaynak() {
+    const L = root.TAMGA.logo || (() => '');
+    return GUNDEM.map(([g, list]) => `<div class="kaynak-h">${esc(g)}</div><div class="kaynak-grid">${list.map(([k, ad, u]) => `<a class="kaynak" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${L(k)}<span class="ad"><b>${esc(ad)}</b><small>${esc(new URL(u).hostname.replace(/^www\./, ''))}</small></span><i aria-hidden="true">↗</i></a>`).join('')}</div>`).join('')
+      + `<div class="inline" style="margin:12px 0 0">${button('gundem/bulten-arsivi', 'Seoul Gündem arşivi')}</div>`;
+  }
   function proposals() {
     return `<h3>Önerilen haber kaynakları</h3><div class="content-source-grid">${sources.map(([title, list]) =>
       `<section class="card"><h4>${esc(title)}</h4><ul>${list.map(([label, url]) => `<li>${link(url, label)}</li>`).join('')}</ul></section>`).join('')}</div>`;
@@ -609,12 +620,12 @@
     if (kind === 'seyir') return root.TAMGA.seyir.view(id);
     if (kind === 'projection') return head + projection() + button('finans/odemeler', 'Bu ay');
 
-    if (kind === 'newsArchive') return head + button('gundem/bulten-arsivi', 'Seoul Gündem arşivini aç') +
-      proposals() + '<h3>Kaydettiğin bağlantılar</h3>' + register(ctx, await archive.list());
+    if (kind === 'newsArchive') return head + gundemKaynak() + '<h3>Haber kaydet</h3>' + register(ctx, await archive.list());
 
     const additional = kind === 'documents' ? `<div class="inline">${button('kasa/drive', 'Google Drive belgeleri')}${button('belgeler', 'Belge kontrol listesi')}</div>` :
       kind === 'carMaintenance' ? `<div class="inline">${button('arac/bakim-drive', 'Drive bakım kayıtları')}</div>` :
       ctx.key === 'bilge/dokumantasyon' && root.BJKP?.raporlar ? await root.BJKP.raporlar() + '<h3>Mesleki belgeler</h3>' : '';
+    if (kind === 'healthConnect') return head + (root.TAMGA.aktivite ? root.TAMGA.aktivite() : '');
     if (!spec?.public && !archive.unlocked()) {
       if (kind === 'alerts' || kind === 'timeline' || kind === 'today') {
         const views = await relatedItems(await archive.list());
