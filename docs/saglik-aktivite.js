@@ -67,7 +67,7 @@
   function oku() { const an = A(); if (an) { S.err = ''; an.healthRead(30); } }
 
   root.bjkHealthStatus = j => { try { S.st = JSON.parse(j); } catch (e) { S.st = { sdk: 'yok' }; } if (S.st.sdk === 'hazir' && (S.st.izin || S.st.kismi)) oku(); ciz(); };
-  root.bjkHealthData = j => { try { S.data = JSON.parse(j); localStorage.setItem(LS, j); } catch (e) { } ciz(); };
+  root.bjkHealthData = j => { try { S.data = JSON.parse(j); localStorage.setItem(LS, j); } catch (e) { } ciz(); try { root.TAMGA.widget && root.TAMGA.widget.gonder(true); } catch (e) { } };
   root.bjkHealthError = m => { S.err = m; ciz(); };
   root.bjkHealthDondu = () => { S.dondu = true; };
   // izin ekranından ya da Health Connect ayarlarından dönünce durumu yeniden sor

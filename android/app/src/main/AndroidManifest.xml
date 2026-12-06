@@ -63,6 +63,18 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_leaders" />
         </receiver>
+        <receiver android:name=".BugunWidget" android:exported="false" android:label="TAMGA · Bugün">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_bugun" />
+        </receiver>
+        <receiver android:name=".GarajSaglikWidget" android:exported="false" android:label="TAMGA · Garaj ve sağlık">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_garaj" />
+        </receiver>
+        <receiver android:name=".HizliWidget" android:exported="false" android:label="TAMGA · Hızlı eylem">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_hizli" />
+        </receiver>
         <activity android:name=".ConfigActivity" android:exported="true" android:theme="@style/ConfigTheme" android:label="Widget ayarı">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>

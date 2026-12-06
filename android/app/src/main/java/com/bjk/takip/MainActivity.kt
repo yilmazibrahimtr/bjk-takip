@@ -58,6 +58,8 @@ class MainActivity : Activity() {
     inner class Bridge {
         // DEFTERDAR fiş alıcı (kamera / dosya); WebView dosya seçicisinden bağımsız
         @JavascriptInterface
+        fun setWidgetData(json: String) { try { TamgaWidgetData.put(this@MainActivity, json) } catch (_: Exception) { } }
+        @JavascriptInterface
         fun pickReceipt(mode: String, tag: String) { runOnUiThread { try { FisAlici.start(this@MainActivity, mode, tag) } catch (e: Exception) { aiJs("bjkFisHata", if (mode == "camera") "Kamera açılamadı" else "Dosya seçici açılamadı") } } }
         @JavascriptInterface
         fun receiptCount(): Int = FisAlici.count(this@MainActivity)
@@ -461,6 +463,7 @@ class MainActivity : Activity() {
             }
         }
         if (intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
+        if (savedInstanceState == null) widgetEylem(intent)
         val start = intent?.getStringExtra("hash")
         val preview = packageName == "com.tamga.otag.seyirpreview"
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
@@ -475,8 +478,21 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         if (intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
+        widgetEylem(intent)
         val h = intent?.getStringExtra("hash") ?: return
         web.evaluateJavascript("location.hash=" + JSONObject.quote(h), null)
+    }
+
+    /** Hızlı eylem widget'ı: fiş kamerası doğrudan açılır; diğer eylemler sayfa yüklenince JS'e iletilir. */
+    private fun widgetEylem(i: Intent?) {
+        if (i == null) return
+        if (i.getBooleanExtra("fisKamera", false)) {
+            i.removeExtra("fisKamera")
+            web.postDelayed({ try { FisAlici.start(this, "camera", "") } catch (_: Exception) { } }, 400)
+        }
+        val e = i.getStringExtra("eylem") ?: return
+        i.removeExtra("eylem")
+        web.postDelayed({ web.evaluateJavascript("window.bjkEylem && bjkEylem(" + JSONObject.quote(e) + ")", null) }, 1800)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

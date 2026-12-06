@@ -60,6 +60,7 @@ object TripStore {
         val from = maxOf(0, list.length() - 3000)
         for (i in from until list.length()) keep.put(list.get(i))
         file(ctx).writeText(keep.toString())
+        try { TamgaWidgetData.updateAll(ctx) } catch (_: Exception) { }
     }
 
     private fun round5(v: Double) = Math.round(v * 1e5) / 1e5

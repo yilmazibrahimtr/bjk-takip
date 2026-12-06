@@ -1803,5 +1803,14 @@
     ].filter(row => row.title);
   }
 
-  window.BJKP = { tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  // Ana ekran widget'ı için araç özeti (km çapası: son gösterge ya da km'li yakıt kaydı; sonraki yolculuklar telefonda eklenir)
+  async function widgetArac() {
+    const C = await loadCar(); const I = C.info;
+    const base = +String(I['Başlangıç kilometresi']).replace(',', '.') || 0, t0 = +serialDT(I['Kilometre kayıt zamanı']) || 0;
+    const ok = [{ km: base, t: t0 }, ...C.fuel.filter(f => +f['Km sayacı']).map(f => ({ km: +f['Km sayacı'], t: +f.d + 12 * 3600e3 }))].filter(o => o.km).sort((a, b) => b.t - a.t)[0];
+    const lf = C.fuel.filter(f => f.d).sort((a, b) => b.d - a.d)[0], p = lf ? fuelParts(lf) : null;
+    const yakit = lf ? ['Son yakıt ' + lf.d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }), p.L ? fmt(p.L, 1) + ' L' : '', fmt(p.e) + ' ₩', p.eL ? fmt(p.eL) + ' ₩/L' : ''].filter(Boolean).join(' · ') : '';
+    return { ad: I['Marka / model'] || '', capaKm: ok ? ok.km : 0, capaT: ok ? ok.t : 0, yakit };
+  }
+  window.BJKP = { widgetArac, eylem: e => { if (e === 'form-exp') { STATE.form = 'exp'; rerender(); setTimeout(() => document.querySelector('form[data-form=exp]')?.scrollIntoView({ block: 'start' }), 300); } }, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();

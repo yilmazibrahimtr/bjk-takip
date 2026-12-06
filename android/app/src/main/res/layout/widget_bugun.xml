@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tw_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/tw_bg" android:orientation="vertical" android:padding="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/b_tarih" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="BUGÜN" android:textColor="#E1D0A6" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.08" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TAMGA" android:textColor="#66E1D0A6" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.2" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content" android:timeZone="Asia/Seoul" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textColor="#F4EFE4" android:textSize="30sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Seul" android:textColor="#9AA6B3" android:textSize="11sp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="end">
+            <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content" android:timeZone="Europe/Istanbul" android:format24Hour="HH:mm" android:format12Hour="HH:mm"
+                android:textColor="#CFD6DE" android:textSize="22sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="İstanbul" android:textColor="#9AA6B3" android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/b_ajanda_k" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:background="@drawable/tw_kart" android:padding="10dp" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/b_ajanda_s" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SIRADAKİ" android:textColor="#9B7BFF" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.08" />
+        <TextView android:id="@+id/b_ajanda" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Uygulamayı bir kez aç"
+            android:textColor="#F4EFE4" android:textSize="14sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/b_ilac_k" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:background="@drawable/tw_kart" android:padding="10dp" android:layout_marginTop="6dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="İLAÇLAR" android:textColor="#3FC6B0" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.08" />
+        <TextView android:id="@+id/b_ilac" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—"
+            android:textColor="#DFE5EC" android:textSize="13sp" android:maxLines="4" android:ellipsize="end" android:lineSpacingExtra="2dp" />
+    </LinearLayout>
+    <TextView android:id="@+id/b_upd" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="end"
+        android:text="" android:textColor="#667480" android:textSize="9sp" />
+</LinearLayout>
