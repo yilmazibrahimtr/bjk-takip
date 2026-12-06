@@ -1,0 +1,81 @@
+# TAMGA — geliştirici ve yapay zekâ devir notu
+
+Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk okuması gereken yerdir. Depo **herkese açıktır**: buraya kişisel veri, parola, anahtar, kart/IBAN bilgisi yazılmaz.
+
+## 1. Değişmez kurallar
+
+1. Yalnızca `tamga-development` dalında çalış. `main` dalı ve oradaki **Kafkas Kartalı** kurulumu (paket `com.bjk.takip`, `apk.yml`, `site.yml`) korunur, dokunulmaz.
+2. TAMGA'nın mevcut Android ve web akışlarını koru. Özellikle **SEYİR arşivi** (telefondaki yerel IndexedDB/dosyalar) ve **Finans verileri** (Google E-Tablolar) asla silinmez, yapısı bozulmaz. Uygulamayı kaldırmayı ya da veri temizlemeyi önerme: yerel arşiv silinir.
+3. Google ve imzalama sırları yalnızca GitHub Secrets'ta durur (`TAMGA_DEBUG_KEYSTORE` vb.). Koda, APK'ya, depoya sır yazılmaz.
+4. Kart numarası, CVV, parola, IBAN, banka giriş bilgisi hiçbir dosyaya ya da E-Tabloya yazılmaz.
+5. Kişisel veri koda girmez. Kariyer/kişisel bilgiler uygulamadaki **Hızlı giriş** (KÜNYE → aktar) ile kullanıcı tarafından girilir.
+6. Arayüz dili Türkçe. Yatırım tavsiyesi verilmez. Sitelerin engellerini aşmaya çalışılmaz.
+7. Drive'da "Gizli" / "Hizmete Özel" belgeler okunmaz, işlenmez. "3 - İşleme alma" klasörüne dokunulmaz.
+8. Her istekte önce ilgili modülün depodaki **mevcut durumunu** incele, değişikliği mevcut yapının üzerine kur. Teslimde: ne değişti, hangi testler geçti, telefonda neyin denenmesi gerektiği açıkça yazılır.
+
+## 2. Mimari
+
+- **Android kabuğu** `android/` — Kotlin, tek `MainActivity` içinde WebView. Paket kimliği `com.tamga.otag` (namespace `com.bjk.takip`). Web dosyaları derlemede `docs/` klasöründen APK'ya kopyalanır ve `https://appassets.androidplatform.net/assets/index.html` adresinden yerel sunulur (`Config.SITE`).
+- **Köprü**: `MainActivity.Bridge` içindeki `@JavascriptInterface` yöntemleri JS'te `window.Android.*` olarak görünür. Yerelden JS'e dönüşler `aiJs(fonksiyonAdı, argüman)` ile yapılır (argümanı tırnaklar).
+- **Web uygulaması** `docs/` — derleme adımı yok, düz JS/CSS. `index.html` betikleri `?v=N` sürüm parametresiyle yükler; `sw.js` servis çalışanı önbellek adı `tamga-vNN`.
+- **Veri**: Kullanıcının kendi Google E-Tabloları (Android'deki Google girişinden alınan belirteçle Sheets/Drive REST API). Kimlikler `docs/kisisel.js` başındaki `IDS` nesnesinde. Okuma `UNFORMATTED_VALUE` + seri tarih; yazma `USER_ENTERED`. Formüllerde ayırıcı `;` (TR yerel ayarı).
+- **Yerel şifreli arşiv**: `docs/yerel-arsiv.js` → `window.TAMGA.localArchive` (`unlocked()`, `list(true)`, `save`, …). İlaçlar, sağlık kayıtları vb. burada; kilitliyken okunamaz.
+
+### Önemli dosyalar
+
+| Dosya | İçerik |
+|---|---|
+| `docs/kisisel.js` | AJANDA, DEFTERDAR (harcamalar, kartlar, onay kuyruğu, fişler, detay/dağılım, vergi iadesi), GARAJ (araç, yakıt, km), döviz kartları, tahlil paneli. `window.BJKP` dışa aktarımları |
+| `docs/tamga-icerik.js` | KÜNYE (kariyer, çizelge, hızlı giriş), SAĞLIK içerikleri, ilaç programı (`ILAC_SAAT`, tekrar) |
+| `docs/alt-basliklar.js` | Modül alt menüleri (test menü sayısını denetler) |
+| `docs/saglik-aktivite.js` | Health Connect adım/uyku; önbellek `localStorage['tamga:hc:son']` |
+| `docs/widget-veri.js` | Ana ekran widget'larına özet gönderir (`Android.setWidgetData`), `window.bjkEylem` |
+| `docs/seyir*.js`, `seyir.html` | SEYİR seyahat arşivi (çok hassas, bkz. kural 2) |
+| `docs/xlsx-mini.js`, `yerel-indirme.js` | Tarayıcıda .xlsx üretme ve indirme |
+| `docs/tema-*.css`, `tamga-ui.css` | Temalar |
+| `android/.../MainActivity.kt` | WebView, köprü, intent `hash` / `fisKamera` / `eylem` ekstraları |
+| `android/.../FisAlici.kt` | Fiş/tahlil kamera ve dosya seçici; `TAHLIL:<kişi>` etiketi tahlil klasörüne yönlendirir |
+| `android/.../HealthBridge.kt` | Health Connect |
+| `android/.../TripService.kt`, `TripStore.kt` | Araç yolculuk kaydı (`trips.json`) |
+| `android/.../TamgaWidgets.kt` | TAMGA widget'ları: Bugün, Garaj ve sağlık, Hızlı eylem |
+| `android/.../BjkWidget.kt`, `ListWidgets.kt`, `WidgetWorker.kt` | Beşiktaş widget'ları (korunur) |
+
+## 3. Her değişiklikte
+
+1. `docs/` içinde bir dosyayı değiştirdiysen `index.html`'deki `?v=` değerini **ve** `sw.js`'deki aynı girdiyi artır; `sw.js` önbellek adını (`tamga-vNN`) bir artır. Yeni dosya eklediysen ikisine de ekle.
+2. `node --check docs/<dosya>.js`
+3. `node --test scripts/*.test.mjs` — hepsi geçmeli. Menü sayısı değişirse `scripts/tamga-content.test.mjs` güncellenir.
+4. `git push origin tamga-development` → GitHub Actions **TAMGA Android (ayrı test APK)** imzalı APK'yı üretir ve şuraya koyar:
+   `https://github.com/yilmazibrahimtr/bjk-takip/releases/download/tamga-guncel/TAMGA.apk`
+   Durum: `gh run list --branch tamga-development --limit 1`. Maven `429 Too Many Requests` hatası geçicidir: `gh run rerun <id> --failed`.
+5. Commit mesajları Türkçe, modül adıyla başlar (ör. `GARAJ: …`).
+
+## 4. Modüller (özet)
+
+- **OTAĞ** ana ekran; **AJANDA/VAKANÜVİS** takvim; **DEFTERDAR** finans; **GARAJ** araç; **SAĞLIK** (program, ilaçlar, tahliller, aktivite); **KÜNYE** kariyer; **BÖRÜ** raporlar ve kütüphane; **AHVAL** bülten/kurlar; **SEYİR** seyahat; spor (Beşiktaş futbol/basketbol).
+- GARAJ km'si: son gösterge ya da km'li yakıt okuması (çapa) + çapadan sonraki yolculuklar. `max()` kullanılmaz.
+- DEFTERDAR "Detay bekleyen": transfer olmayan ve fiş/detay işareti olmayan tüm harcamalar.
+
+## 5. Düğmeyle çalışan işleme görevleri
+
+Uygulamadaki `gorevBtn(k)` düğmeleri (`GOREV` nesnesi) Claude'daki zamanlanmış görevleri tetiklemek için bir mesaj hazırlar. Başka bir asistanla çalışılıyorsa bu işler elle, aşağıdaki kurallarla yapılır:
+
+- **Fiş ve ekstre (DEFTERDAR)**: Drive "Fiş Gelen" klasöründeki fiş/ekstreleri oku → Harcamalar dosyasındaki **Onay kuyruğu** sayfasına `Durum = Onay bekliyor` ile yaz (doğrudan Harcamalar'a değil) → dosyayı "Fiş İşlendi" klasörüne taşı. Kalem dağılımı ve mevcut harcama satırıyla eşleştirme yapılır. Vergi iadesine uygun fişler aşağıdaki kurallarla "Vergi iadesi" sayfasına da yazılır.
+- **Tahlil (SAĞLIK)**: Tahliller klasöründeki PDF/fotoğraflardan değerler çıkarılır → Tahlil dosyası "Sonuçlar" sayfası (Kişi, Tarih, Kurum, Grup, Test, Orijinal ad, Değer, Birim, Referans alt, Referans üst, Referans metni, Durum, Dosya, Not) → dosya "İşlendi" klasörüne.
+- **Kütüphane (BÖRÜ)**: Kütüphane klasöründeki belgeler sınıflandırılır; gizlilik kuralı (madde 1.7) geçerlidir.
+
+### Vergi iadesi kuralları (Kore, diplomatik)
+
+- Fiş başına alt sınır 50.000 ₩. Restoran, alkol ya da sigara içeren fişin tamamı geçersizdir.
+- İade tutarı fişteki 부가세 (KDV) tutarıdır.
+- Yıllık tavan: 20.000.000 ₩ harcama, 2.000.000 ₩ iade.
+- Dönemler takvim çeyrekleri; başvuru son günü sonraki ayın 15'i (Ocak, Nisan, Temmuz, Ekim).
+- 2026 sınırı doldu: 2026 Q4 "Sınır doldu", yansıyan iade 0 gösterilir. 2027'den itibaren normal hesap.
+- Sayfalar: "Vergi iadesi" (A–M: Dönem, Tarih, Satıcı Adı, Kayıt No., Açıklama, Fiyat (KDV Dahil), KDV, Uygun, Neden, Durum, Harcama satırı, Dosya, Not) ve "Vergi dönemleri" (SUMIFS formülleri).
+
+## 6. Sık hatalar
+
+- Sürüm numarasını artırmamak → telefon eski önbelleği gösterir.
+- `docs/img/haber` adını başka amaçla kullanmak (haber logoları `img/gundem`).
+- Yerel `aiJs` dışında elle JS dizesi kurmak → tırnak hataları.
+- WebView yeniden oluşturulunca intent ekstralarının ikinci kez işlenmesi (`savedInstanceState` denetimi var).
