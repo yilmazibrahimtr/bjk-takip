@@ -463,13 +463,13 @@
     }
     return { pending: (j.files || []).filter(f => !done.has(f.id)), log: log.reverse() };
   }
-  async function uploadFis(files) {
+  async function uploadFis(files, satir) {
     const t = await getToken(); let n = 0;
     for (const file of files) {
       if (file.size > 20 * 1024 * 1024) { toast(file.name + ': 20 MB sınırını aşıyor'); continue; }
       const d = new Date(), stamp = ymd(d).replace(/-/g, '') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
       const body = new FormData();
-      body.append('metadata', new Blob([JSON.stringify({ name: `${stamp} ${file.name || 'fis.jpg'}`, parents: [IDS.fisGelen] })], { type: 'application/json' }));
+      body.append('metadata', new Blob([JSON.stringify({ name: `${satir ? 'DETAY-H' + satir + ' ' : ''}${stamp} ${file.name || 'fis.jpg'}`, parents: [IDS.fisGelen] })], { type: 'application/json' }));
       body.append('file', file);
       const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + t }, body });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.error && j.error.message) || 'Yükleme hatası ' + r.status); }
@@ -480,8 +480,14 @@
   async function viewFisler() {
     let D; try { D = await loadFis(); } catch (e) { return '<h1>DEFTERDAR</h1><h2>Fiş ve ekstre</h2>' + errCard(e); }
     let F = null; try { F = await loadFin(); } catch (e) { }
-    const warn = F ? F.exp.filter(x => /^(Fiş|Ekstre)$/.test(x['Kaynak']) && /⚠/.test(x['Not'] || '')).slice(0, 10) : [];
     const ic = m => /pdf/.test(m) ? '📄' : '🧾';
+    const det = F ? detayBekleyen(F) : [];
+    const yuklu = r => D.pending.some(f => f.name.startsWith('DETAY-H' + r + ' '));
+    const detHtml = `<h2 id="detay">Detay bekleyen harcamalar ${det.length ? `<span class="sayi">${det.length}</span>` : ''}</h2>
+      <p class="small mute">Ekstreden ya da toplam olarak girilmiş, fişi henüz işlenmemiş harcamalar. Fişini ekle, sonra “Fişleri işlet”e bas: Claude fişi okuyup kalemleri kategorilere dağıtır ve onay için önüne koyar. Tutar tekrar eklenmez, yalnızca bu satırın detayı işlenir.</p>
+      ${det.length ? `<div class="list">${det.map(x => `<div class="fcard noimg detay-k"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap'], x['Kaynak']].filter(Boolean).join(' · '))}</small>${x['Not'] ? `<small class="mute">${esc(x['Not'])}</small>` : ''}
+        <div class="inline" style="margin-top:8px">${yuklu(x._row) ? '<span class="chip pos">Fiş yüklendi · işletmeyi bekliyor</span>' : `<label class="btn">🧾 Fiş ekle<input type="file" accept="image/*,application/pdf" multiple data-fis data-satir="${x._row}" hidden></label>`}<button class="chip" type="button" data-p="detay-yok" data-v="${x._row}">Detay gerekmiyor</button></div></div>
+        <div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div>` : '<div class="empty">Detayı eksik harcama yok.</div>'}`;
     const st = s => s === 'İşlendi' || s === 'Onaya gönderildi' ? 'pos' : s === 'Mükerrer' ? 'mute' : 'neg';
     return `<h1>DEFTERDAR</h1><h2>Fiş ve ekstre</h2>
       <p class="small mute">Fiş fotoğrafı, banka ekstresi (PDF) ya da ekran görüntüsü yükle. Yükledikten sonra “Yüklenenleri şimdi işlet”e bas; okunan kalemler <b>Hesaplar ve hareketler</b>’in en üstüne düşer, sen onaylayınca hesaplara girer.</p>
@@ -490,9 +496,9 @@
         <label class="btn ghost">Dosya seç<input type="file" accept="image/*,application/pdf" multiple data-fis hidden></label>
         <button class="btn ghost" data-p="fis-refresh">Yenile</button></div>
       <div class="inline" style="margin:0 0 10px">${gorevBtn('fis')}<button class="btn ghost" type="button" data-go="finans/hesaplar">Onay bekleyenler</button></div>
+      ${detHtml}
       <h3>İşlenmeyi bekleyen ${D.pending.length ? `(${D.pending.length})` : ''}</h3>
       ${D.pending.length ? `<div class="list">${D.pending.map(f => `<div class="fcard noimg"><div class="fb"><b>${ic(f.mimeType)} ${esc(f.name)}</b><small>${esc(new Date(f.createdTime).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }))} · işletmeyi bekliyor</small></div></div>`).join('')}</div>` : '<div class="empty">Bekleyen belge yok.</div>'}
-      ${warn.length ? `<h3>Kontrol etmen gereken satırlar</h3><div class="list">${warn.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].join(' · '))}</small><small class="neg">${esc(x['Not'])}</small></div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div><p class="note">Düzeltmeyi Harcamalar tablosunda yapıp nottaki ⚠ işaretini silmen yeterli.</p>` : ''}
       <h3>Son işlenenler</h3>
       ${D.log.length ? `<div class="list">${D.log.slice(0, 15).map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Dosya adı'])}</b><small>${esc([x['İşlenme'], x['Tür'], x['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="${st(x['Durum'])}">${esc(x['Durum'])}</b>${+x['Eklenen satır'] ? `<small>${x['Eklenen satır']} satır · ${money(x['Toplam (₩ karşılığı)'], 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz işlenen belge yok.</div>'}
       <p class="note">Belgeler Drive’ındaki “TAMGA Fişler” klasöründe kalır. Kart ve hesap numaraları tabloya yazılmaz.</p>`;
@@ -501,7 +507,7 @@
     const inp = e.target.closest('input[data-fis]'); if (!inp || !inp.files.length) return;
     const files = [...inp.files]; inp.value = '';
     toast(files.length + ' belge yükleniyor…');
-    try { const n = await uploadFis(files); toast(n + ' belge yüklendi; “Yüklenenleri şimdi işlet” ile işletebilirsin'); rerender(); }
+    try { const n = await uploadFis(files, inp.dataset.satir); toast(n + ' belge yüklendi; “Fişleri işlet” ile Claude detayı dağıtır'); rerender(); }
     catch (err) { toast('Yüklenemedi: ' + (err.message || err)); }
   });
   // ---------- Elle başlatılan görevler ----------
@@ -526,12 +532,38 @@
   const TURLER = ['Harcama', 'Gelen para', 'Kart ödemesi', 'Transfer', 'Nakit çekim', 'İade'];
   async function loadOnay(force) {
     if (STATE.onay && !force) return STATE.onay;
-    const [q, h] = await read(IDS.fin, ["'Onay kuyruğu'!A1:P500", 'Hareketler!A1:M1000']);
+    const [q, h] = await read(IDS.fin, ["'Onay kuyruğu'!A1:R500", 'Hareketler!A1:M1000']);
     const Q = objs(q || []), H = objs(h || []);
     const dt = v => typeof v === 'number' ? serialDate(v) : null;
     STATE.onay = { Q, H, bekleyen: Q.list.filter(x => x['ID'] && x['Durum'] === 'Onay bekliyor').map(x => ({ ...x, d: dt(x['Tarih']) })),
       hareket: H.list.filter(x => typeof x['Tarih'] === 'number').map(x => ({ ...x, d: dt(x['Tarih']) })).sort((a, b) => b.d - a.d) };
     return STATE.onay;
+  }
+  // Fiş dağılımı: "Market / gıda: 52000 (et, süt); Giyim: 38000 (mont)"
+  function dagParse(str, cat, amount) {
+    const out = String(str || '').split(';').map(t => t.trim()).filter(Boolean).map(t => { const m = /^(.+?):\s*([\d.,]+)\s*(?:\((.*)\))?$/.exec(t); return m ? { cat: m[1].trim(), amt: num(m[2]), note: (m[3] || '').trim() } : null; }).filter(x => x && x.amt);
+    return out.length ? out : [{ cat: cat || '', amt: amount === '' || amount == null ? '' : +String(amount).replace(',', '.') || '', note: '' }];
+  }
+  const dagStr = parts => parts.map(p => `${p.cat}: ${p.amt}${p.note ? ` (${p.note})` : ''}`).join('; ');
+  const DETAY_RE = /Fiş detayı|Fiş dağılımı|Fişten|detay gerekmiyor/i;
+  // Geriye dönük fiş: aynı kart, aynı tutar (±1), ±3 gün içindeki kayıtlı harcama ya da hareketle eşleşir; eşleşen kayıt yeniden eklenmez, yalnızca detay/dağılım işlenir.
+  function eslesme(F, O, x) {
+    const amt = +String(x['Tutar']).replace(',', '.') || 0, gun = 3 * 864e5;
+    const ref = /^H(\d+)$/.exec(String(x['Eşleşen satır'] || '').trim());
+    if ((x['Tür'] || 'Harcama') === 'Harcama') {
+      if (ref) { const r = F.exp.find(e => e._row === +ref[1]); if (r) return { tip: 'harcama', row: r._row, r }; }
+      if (!x.d) return null;
+      const r = F.exp.filter(e => e['Kart / hesap'] === x['Kaynak hesap'] && Math.abs((+e['Tutar (kart para birimi)'] || 0) - amt) < 1.5 && Math.abs(e.d - x.d) <= gun && !DETAY_RE.test(e['Not'] || ''))
+        .sort((a, b) => Math.abs(a.d - x.d) - Math.abs(b.d - x.d))[0];
+      return r ? { tip: 'harcama', row: r._row, r } : null;
+    }
+    if (!x.d || !O) return null;
+    const h = O.hareket.find(e => e['Durum'] === 'Onaylandı' && e['Tür'] === x['Tür'] && Math.abs((+String(e['Tutar']).replace(',', '.') || 0) - amt) < 1.5 && Math.abs(e.d - x.d) <= gun && (e['Kaynak hesap'] || '') === (x['Kaynak hesap'] || '') && (e['Hedef hesap'] || '') === (x['Hedef hesap'] || ''));
+    return h ? { tip: 'hareket', row: h._row, r: h } : null;
+  }
+  function detayBekleyen(F) {
+    return F.exp.filter(x => x['Kategori'] !== 'Para transferi' && !DETAY_RE.test(x['Not'] || '') && !/^Fiş/.test(x['Kaynak'] || '') &&
+      (/^(Ekstre|Claude|Ekran görüntüsü)$/.test(x['Kaynak'] || '') || /⚠|toplam|bilinmiyor/i.test((x['Not'] || '') + ' ' + (x['Açıklama / işyeri'] || '')) || (x['Kategori'] === 'Diğer' && !x['Not'])));
   }
   const isoOf = d => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
   function onayForm(F, x, mode) {
@@ -544,17 +576,32 @@
       <div class="sel2">${field('Kaynak hesap / kart', acc('src', x['Kaynak hesap'], true))}${field('Hedef hesap / kart', acc('dst', x['Hedef hesap'], true))}</div>
       <div class="sel2">${field('Tutar', `<input name="amount" inputmode="decimal" required value="${x['Tutar'] !== undefined && x['Tutar'] !== '' ? esc(String(x['Tutar'])) : ''}">`)}${field('Para birimi', `<select name="cur">${['KRW', 'TRY', 'USD', 'EUR'].map(c => `<option ${c === (x['Para birimi'] || 'KRW') ? 'selected' : ''}>${c}</option>`).join('')}</select>`)}</div>
       ${field('Hedefe geçen tutar (farklı para birimiyse)', `<input name="amount2" inputmode="decimal" value="${x['Hedef tutar'] !== undefined && x['Hedef tutar'] !== '' && x['Hedef tutar'] !== x['Tutar'] ? esc(String(x['Hedef tutar'])) : ''}" placeholder="boşsa aynı tutar">`)}
-      ${field('Kategori (yalnız harcamada)', `<select name="cat"><option value="">—</option>${F.cats.map(c => `<option ${c === x['Kategori'] ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`)}
+      ${dagEditor(F, x)}${x._es ? `<input type="hidden" name="match" value="${x._es.tip === 'harcama' ? x._es.row : ''}"><input type="hidden" name="matchH" value="${x._es.tip === 'hareket' ? x._es.row : ''}">` : ''}
       ${field('Not', `<input name="note" value="${esc(mode === 'onay' ? '' : x['Not'] || '')}">`)}
       <div class="inline"><button class="btn" type="submit">${mode === 'onay' ? 'Onayla' : 'Kaydet'}</button>${mode === 'onay' ? `<button class="btn ghost" type="button" data-p="onay-red" data-v="${x._row}">Reddet</button>` : '<button class="btn ghost" type="button" data-p="form-close">Vazgeç</button>'}</div></form>`;
   }
+  function dagEditor(F, x) {
+    const parts = dagParse(x['Dağılım'], x['Kategori'], x['Tutar']);
+    const sat = p => `<div class="dag-s"><select name="dcat"><option value="">—</option>${F.cats.filter(c => c !== 'Para transferi').map(c => `<option ${c === p.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select><input name="damt" inputmode="decimal" placeholder="tutar" value="${esc(String(p.amt))}"><input name="dnote" placeholder="ne alındı" value="${esc(p.note || '')}"></div>`;
+    return `<fieldset class="dag"><legend>Kategori dağılımı <small>(yalnız harcamada; fişte farklı türden ürün varsa satırlara böl)</small></legend><div class="dag-list">${parts.map(sat).join('')}</div>
+      <div class="dag-alt"><button class="chip" type="button" data-p="dag-ekle">+ Kalem</button><span class="dag-top small"></span></div><template class="dag-tpl">${sat({ cat: '', amt: '', note: '' })}</template></fieldset>`;
+  }
+  function dagTopla(fs) {
+    const f = fs.closest('form'), top = num(f.amount.value || '') || 0;
+    const t = [...fs.querySelectorAll('[name=damt]')].reduce((a, i) => a + (num(i.value || '') || 0), 0), el = fs.querySelector('.dag-top');
+    if (el) { const fark = top - t; el.className = 'dag-top small ' + (Math.abs(fark) <= 1 ? 'pos' : 'neg'); el.textContent = Math.abs(fark) <= 1 ? 'Dağılım fiş toplamına eşit' : `Dağılım ${fmt(t)} · kalan ${fmt(fark)}`; }
+  }
+  document.addEventListener('input', e => { const fs = e.target.closest('fieldset.dag') || (e.target.name === 'amount' && e.target.form && e.target.form.querySelector('fieldset.dag')); if (fs) dagTopla(fs); });
   function onayKalem(F, x) {
     const yon = [x['Kaynak hesap'], x['Hedef hesap']].filter(Boolean).join(' → ');
     const uyar = /⚠/.test(x['Not'] || '');
+    const es = x._es, parts = dagParse(x['Dağılım'], x['Kategori'], x['Tutar']);
+    const esHtml = es ? `<small class="eslesti">↺ Zaten kayıtlı: ${esc(es.tip === 'harcama' ? (es.r['Açıklama / işyeri'] || '') + ' · ' + es.r.d.toLocaleDateString('tr-TR') + ' · ' + money(+es.r['Tutar (kart para birimi)'] || 0, es.r['Para birimi']) : (es.r['Açıklama'] || '') + ' · ' + (es.r.d ? es.r.d.toLocaleDateString('tr-TR') : ''))}. Tekrar eklenmez; ${es.tip === 'harcama' ? 'yalnızca fiş detayı ve kategori dağılımı o kayda işlenir' : 'onaylarsan yalnızca kuyruktan düşer'}.</small>` : '';
+    const dagHtml = parts.length > 1 ? `<div class="dag-ozet">${parts.map(p => `<span>${esc(p.cat)} <b>${fmt(p.amt)}</b>${p.note ? ` <small>${esc(p.note)}</small>` : ''}</span>`).join('')}</div>` : '';
     return `<div class="card onay-ozet${uyar ? ' uyar' : ''}"><div class="onay-satir"><div><span class="onay-tur">${esc(x['Tür'])}</span><b>${esc(x['Açıklama'])}</b>
-      <small>${esc([x.d && x.d.toLocaleDateString('tr-TR'), x['Saat'], yon, x['Kategori']].filter(Boolean).join(' · '))}</small>${x['Not'] ? `<small class="${uyar ? 'neg' : 'mute'}">${esc(x['Not'])}</small>` : ''}</div>
+      <small>${esc([x.d && x.d.toLocaleDateString('tr-TR'), x['Saat'], yon, x['Kategori']].filter(Boolean).join(' · '))}</small>${x['Not'] ? `<small class="${uyar ? 'neg' : 'mute'}">${esc(x['Not'])}</small>` : ''}${esHtml}${dagHtml}</div>
       <b class="onay-tutar">${money(+x['Tutar'] || 0, x['Para birimi'])}</b></div>
-      <div class="inline"><button class="btn" type="button" data-p="onay-hizli" data-v="${x._row}">Onayla</button><button class="btn ghost" type="button" data-p="onay-duzenle" data-v="${x._row}">Düzenle</button><button class="btn ghost" type="button" data-p="onay-red" data-v="${x._row}">Reddet</button></div>
+      <div class="inline"><button class="btn" type="button" data-p="onay-hizli" data-v="${x._row}">${es ? 'Detayı işle' : 'Onayla'}</button><button class="btn ghost" type="button" data-p="onay-duzenle" data-v="${x._row}">Düzenle</button><button class="btn ghost" type="button" data-p="onay-red" data-v="${x._row}">Reddet</button></div>
       <div class="onay-form" data-onay-form="${x._row}" ${STATE.onayAcik === x._row ? '' : 'hidden'}>${onayForm(F, x, 'onay')}</div></div>`;
   }
   async function viewOnay(F, heading, refresh) {
@@ -574,7 +621,7 @@
     const son = O.hareket.filter(x => x['Durum'] === 'Onaylandı').slice(0, 25);
     return heading + `<h2>Onay ve hareketler</h2>
       <div class="kpis"><div class="kpi"><b>${O.bekleyen.length}</b><span>Onay bekleyen</span></div><div class="kpi"><b>${son.length}</b><span>Son onaylı hareket</span></div></div>
-      <h3>Onay bekleyenler</h3>${O.bekleyen.length ? O.bekleyen.map(x => onayKalem(F, x)).join('') : '<div class="empty">Onay bekleyen kayıt yok. Yüklediğin fiş ve ekstreler işlenince burada düzenleyip onaylarsın.</div>'}
+      <h3>Onay bekleyenler</h3>${O.bekleyen.length ? O.bekleyen.map(x => onayKalem(F, { ...x, _es: eslesme(F, O, x) })).join('') : '<div class="empty">Onay bekleyen kayıt yok. Yüklediğin fiş ve ekstreler işlenince burada düzenleyip onaylarsın.</div>'}
       <div class="inline" style="margin:14px 0">${gorevBtn('fis', true)}<button class="btn" data-p="form-hareket">+ Hareket ekle</button><button class="btn ghost" data-p="form-bal">+ Bakiye</button><button class="btn ghost" data-p="onay-yenile">Yenile</button></div>
       ${STATE.form === 'hareket' ? onayForm(F, { 'Tür': 'Kart ödemesi', d: new Date(), 'Para birimi': 'KRW' }, 'hareket') : ''}${STATE.form === 'bal' ? balForm(F) : ''}
       <h3>Hesap mutabakatı</h3><p class="small mute">Her hesap ve kart için: son kayıtlı bakiye, sonraki harcamalar, onaylı gelen ve giden hareketler, güncel durum.</p>
@@ -586,10 +633,31 @@
     const F = await loadFin(); const tur = f.tur.value, amount = num(f.amount.value); if (!amount) throw new Error('Tutar okunamadı');
     const amount2 = f.amount2.value.trim() ? num(f.amount2.value) : amount;
     const src = f.src.value, dst = f.dst.value, desc = f.desc.value.trim(), note = f.note.value.trim();
+    const all = n => [...f.querySelectorAll(`[name="${n}"]`)].map(i => i.value.trim());
+    let parts = all('dcat').map((c, i) => ({ cat: c, amt: num(all('damt')[i] || ''), note: all('dnote')[i] || '' })).filter(p => p.amt);
+    const match = f.match && +f.match.value, matchH = f.matchH && +f.matchH.value;
+    let durum = 'Onaylandı';
     if (tur === 'Harcama') {
       if (!src) throw new Error('Harcamanın yapıldığı kartı seç');
+      if (!parts.length) parts = [{ cat: all('dcat')[0] || 'Diğer', amt: amount, note: '' }];
+      if (parts.length === 1 && !all('damt')[0]) parts[0].amt = amount;
+      const top = parts.reduce((t, p) => t + p.amt, 0);
+      if (Math.abs(top - amount) > 1) throw new Error(`Dağılım toplamı ${fmt(top)}, fiş toplamı ${fmt(amount)}; eşitle`);
+      parts.forEach(p => { if (!p.cat) p.cat = 'Diğer'; });
       const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h);
-      await write(IDS.fin, cellsFor('Harcamalar', H.h, firstEmpty(H.list, 'Tarih'), { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': desc, 'Kategori': f.cat.value || 'Diğer', 'Kart / hesap': src, 'Tutar (kart para birimi)': amount, 'Kaynak': kuyrukRow ? 'Fiş (onaylı)' : 'Elle', 'Not': note }));
+      let yeni = firstEmpty(H.list, 'Tarih'); const cells = [];
+      const ozet = parts.length > 1 ? dagStr(parts) : (parts[0].note || '');
+      if (match) { // mevcut kayıt: tutar toplamı değişmez, ilk parça mevcut satıra, kalanlar yeni satırlara
+        const eski = H.list.find(r => r._row === match); if (!eski) throw new Error('Eşleşen satır bulunamadı; Yenile');
+        cells.push(...cellsFor('Harcamalar', H.h, match, { 'Kategori': parts[0].cat, 'Tutar (kart para birimi)': parts[0].amt, 'Not': [eski['Not'], `Fiş detayı${parts.length > 1 ? ' (' + parts.length + ' kaleme bölündü, toplam ' + fmt(amount) + ')' : ''}: ${ozet || desc}`].filter(Boolean).join(' · ') }));
+        parts.slice(1).forEach(p => { cells.push(...cellsFor('Harcamalar', H.h, yeni++, { 'Tarih': typeof eski['Tarih'] === 'number' ? trDate(isoOf(serialDate(eski['Tarih']))) : eski['Tarih'], 'Açıklama / işyeri': eski['Açıklama / işyeri'], 'Kategori': p.cat, 'Kart / hesap': eski['Kart / hesap'], 'Tutar (kart para birimi)': p.amt, 'Kaynak': 'Fiş (dağılım)', 'Not': `Fiş dağılımı (satır ${match} ile aynı işlem): ${p.note || p.cat}` })); });
+        durum = 'Eşleşti (detay işlendi)';
+      } else {
+        parts.forEach((p, i) => { cells.push(...cellsFor('Harcamalar', H.h, yeni++, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': desc, 'Kategori': p.cat, 'Kart / hesap': src, 'Tutar (kart para birimi)': p.amt, 'Kaynak': kuyrukRow ? (parts.length > 1 ? 'Fiş (dağılım)' : 'Fiş (onaylı)') : 'Elle', 'Not': [parts.length > 1 ? `Fiş dağılımı ${i + 1}/${parts.length} (toplam ${fmt(amount)}): ${p.note || p.cat}` : 'Fiş detayı: ' + (p.note || desc), note].filter(Boolean).join(' · ') })); });
+      }
+      await write(IDS.fin, cells);
+    } else if (matchH) {
+      durum = 'Eşleşti (zaten kayıtlı)';
     } else {
       if (!src && !dst) throw new Error('Kaynak ya da hedef hesabı seç');
       if (tur === 'Kart ödemesi' && !F.cards.some(c => c['Kart / hesap'] === dst && c['Tür'] === 'Kredi kartı')) throw new Error('Kart ödemesinde hedef bir kredi kartı olmalı');
@@ -603,9 +671,9 @@
     }
     if (kuyrukRow) {
       const O = await loadOnay(true);
-      await write(IDS.fin, cellsFor('Onay kuyruğu', O.Q.h, kuyrukRow, { 'Tarih': trDate(f.date.value), 'Tür': tur, 'Açıklama': desc, 'Kategori': f.cat.value, 'Kaynak hesap': src, 'Hedef hesap': dst, 'Tutar': amount, 'Hedef tutar': amount2, 'Para birimi': f.cur.value, 'Durum': 'Onaylandı' }));
+      await write(IDS.fin, cellsFor('Onay kuyruğu', O.Q.h, kuyrukRow, { 'Tarih': trDate(f.date.value), 'Tür': tur, 'Açıklama': desc, 'Kategori': tur === 'Harcama' ? parts[0].cat : '', 'Kaynak hesap': src, 'Hedef hesap': dst, 'Tutar': amount, 'Hedef tutar': amount2, 'Para birimi': f.cur.value, 'Durum': durum, 'Dağılım': tur === 'Harcama' && parts.length > 1 ? dagStr(parts) : '', 'Eşleşen satır': match ? 'H' + match : matchH ? 'R' + matchH : '' }));
     }
-    STATE.fin = null; STATE.onay = null; STATE.form = null; toast(kuyrukRow ? 'Onaylandı ve hesaplara işlendi' : 'Hareket kaydedildi');
+    STATE.fin = null; STATE.onay = null; STATE.form = null; toast(durum !== 'Onaylandı' ? 'Mevcut kayda detay işlendi; tutar tekrar eklenmedi' : kuyrukRow ? 'Onaylandı ve hesaplara işlendi' : 'Hareket kaydedildi');
   }
 
   // ---------- DEFTERDAR · Kart / hesap hareketleri ----------
@@ -672,7 +740,7 @@
       const sel = STATE.spendMonth || 0, rows = spendIn(F, monthStart(sel));
       const recent = F.exp.slice(0, 15);
       return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` +
-        spendCharts(F) + budgetBlock(F, rows, false) +
+        spendCharts(F) + magazaGrafik(F) + budgetBlock(F, rows, false) +
         `<h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama kaydı yok.</div>'}` + source;
     }
     // hesaplar
@@ -684,14 +752,50 @@
         <div class="ulke-ic">${block(u + ' (' + sym + ')', cur)}<div class="list">${cards.map(cardRow).join('')}</div></div></details>`; };
     const grp = ulke('Kore', 'KRW', '₩', true) + ulke('Türkiye', 'TRY', '₺', false);
     let O = null; try { O = await loadOnay(); } catch (e) { }
-    const kuyruk = O && O.bekleyen.length ? `<h2>Onay bekleyenler <span class="sayi">${O.bekleyen.length}</span></h2><p class="small mute">Fiş ve ekstrelerden okunanlar; onaylayınca hesaplara işlenir.</p>${O.bekleyen.map(x => onayKalem(F, x)).join('')}` : '';
+    const kuyruk = O && O.bekleyen.length ? `<h2>Onay bekleyenler <span class="sayi">${O.bekleyen.length}</span></h2><p class="small mute">Fiş ve ekstrelerden okunanlar; onaylayınca hesaplara işlenir.</p>${O.bekleyen.map(x => onayKalem(F, { ...x, _es: eslesme(F, O, x) })).join('')}` : '';
     const son = O ? O.hareket.filter(x => x['Durum'] === 'Onaylandı').slice(0, 20) : [];
     const sonHtml = son.length ? `<details class="ulke"><summary><span class="ulke-ad">Son hareketler</span><span class="ulke-net"></span><small>${son.length} onaylı hareket · gelen, ödeme, transfer</small><i aria-hidden="true"></i></summary><div class="ulke-ic"><div class="list">${son.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'])}</b><small>${esc([x.d && x.d.toLocaleDateString('tr-TR'), x['Tür'], [x['Kaynak hesap'], x['Hedef hesap']].filter(Boolean).join(' → ')].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(+String(x['Tutar']).replace(',', '.') || 0, x['Para birimi'])}</b><button class="chip" data-p="hareket-iptal" data-v="${x._row}">Geri al</button></div></div>`).join('')}</div></div></details>` : '';
-    return heading + '<h2>Hesaplar ve hareketler</h2>' + kuyruk +
+    const detN = detayBekleyen(F).length;
+    const detBant = detN ? `<button type="button" class="card onay-bant detay-bant" data-go="finans/fisler"><b>${detN} harcamanın fiş detayı eksik</b><small>Fişlerini ekle; Claude kalemleri kategorilere dağıtsın. Tutarlar tekrar eklenmez.</small></button>` : '';
+    return heading + '<h2>Hesaplar ve hareketler</h2>' + kuyruk + detBant +
       `<div class="card"><div class="crow tot"><span>Hesaplardaki toplam net</span><b class="${allK < 0 ? 'neg' : 'pos'}">${tri(allK, F)}</b></div><p class="small mute" style="margin:6px 0 0">Kurlar: 1 $ = ${fmt(F.usdKrw)} ₩ · 1 ₺ = ${fmt(F.tryKrw, 2)} ₩${F.usdTry ? ' · 1 $ = ' + fmt(F.usdTry, 2) + ' ₺' : ''}</p></div>
       <div class="inline" style="margin:12px 0">${gorevBtn('fis', true)}<button class="btn" data-p="form-hareket">+ Hareket</button><button class="btn ghost" data-p="form-bal">+ Bakiye</button>${refresh}</div>
       ${STATE.form === 'hareket' ? onayForm(F, { 'Tür': 'Kart ödemesi', d: new Date(), 'Para birimi': 'KRW' }, 'hareket') : ''}${STATE.form === 'bal' ? balForm(F) : ''}
       <p class="small mute">Bir karta ya da hesaba dokun: hareketleri, bakiye özeti ve düzeltme orada.</p>${grp}${sonHtml}` + source;
+  }
+  // ---------- DEFTERDAR · Alışveriş yerleri ----------
+  const MAGAZA = [
+    [/coupang ?eats|쿠팡이츠/i, 'coupangeats', 'Coupang Eats'], [/costco|코스트코/i, 'costco', 'Costco'], [/coupang|쿠팡/i, 'coupang', 'Coupang'], [/nespresso|네스프레소/i, 'nespresso', 'Nespresso'],
+    [/7.?eleven|세븐일레븐/i, 'seveneleven', '7-Eleven'], [/gs25/i, 'gs25', 'GS25'], [/\bcu\b|씨유/i, 'cu', 'CU'], [/starbucks|스타벅스/i, 'starbucks', 'Starbucks'], [/paul ?bassett|폴바셋/i, 'paulbassett', 'Paul Bassett'],
+    [/e-?mart|이마트/i, 'emart', 'E-mart'], [/homeplus|홈플러스/i, 'homeplus', 'Homeplus'], [/lotte ?mart|롯데마트/i, 'lottemart', 'Lotte Mart'], [/olive ?young|올리브영/i, 'oliveyoung', 'Olive Young'],
+    [/daiso|다이소/i, 'daiso', 'Daiso'], [/sk ?(enerji|energy)|sk에너지/i, 'skenerji', 'SK Enerji'], [/gs ?caltex|gs칼텍스/i, 'gscaltex', 'GS Caltex'], [/s-?oil|에쓰오일/i, 'soil', 'S-OIL'],
+    [/t-?money|티머니/i, 'tmoney', 'T-money'], [/toss|토스/i, 'toss', 'Toss Pay'], [/kakao ?t\b|카카오 ?t/i, 'kakaot', 'Kakao T'], [/baemin|배달의민족/i, 'baemin', 'Baemin'], [/ikea|이케아/i, 'ikea', 'IKEA'],
+    [/uniqlo|유니클로/i, 'uniqlo', 'Uniqlo'], [/mcdonald|맥도날드/i, 'mcdonalds', "McDonald's"], [/burger ?king|버거킹/i, 'burgerking', 'Burger King'], [/\bkfc\b/i, 'kfc', 'KFC'],
+    [/partner food/i, 'partnerfood', 'Partner Food'], [/salam/i, 'salam', 'Salam Express'], [/foreign food/i, 'foreignfood', 'Foreign Food Mart'], [/cleantopia|크린토피아/i, 'cleantopia', 'Cleantopia'],
+  ];
+  function magazaOf(x) {
+    const t = (x['Açıklama / işyeri'] || '').trim();
+    for (const [re, k, ad] of MAGAZA) if (re.test(t)) return { k, ad };
+    let ad = t.replace(/\s*\(.*\)\s*$/, '').replace(/\s+(ödemesi|toplamı?)\b.*$/i, '').trim() || x['Kategori'] || 'Diğer';
+    const p = /\(([^)]+)\)/.exec(t); if (/[\uac00-\ud7a3]/.test(ad) && p) ad = p[1];
+    return { k: 'ad:' + ad, ad };
+  }
+  function magazaGrafik(F) {
+    const don = STATE.magDon || 'ay', now = new Date();
+    const bas = don === 'ay' ? new Date(now.getFullYear(), now.getMonth(), 1) : don === '3ay' ? new Date(now.getFullYear(), now.getMonth() - 2, 1) : new Date(now.getFullYear(), 0, 1);
+    const rows = F.exp.filter(x => x.d >= bas && x['Kategori'] !== 'Para transferi' && !/toplam/i.test(x['Açıklama / işyeri'] || ''));
+    const M = {};
+    rows.forEach(x => { const m = magazaOf(x), v = krwOf(x, F) || 0; const o = M[m.k] || (M[m.k] = { ...m, v: 0, n: 0, cat: {} }); o.v += v; o.n++; o.cat[x['Kategori'] || 'Diğer'] = (o.cat[x['Kategori'] || 'Diğer'] || 0) + v; });
+    const L = Object.values(M).sort((a, b) => b.v - a.v), top = L.slice(0, 10), kalan = L.slice(10), max = top[0] ? top[0].v : 1, tum = L.reduce((t, o) => t + o.v, 0);
+    const ct = {}; rows.forEach(x => { const c = x['Kategori'] || 'Diğer'; ct[c] = (ct[c] || 0) + (krwOf(x, F) || 0); }); const cats = Object.keys(ct).sort((a, b) => ct[b] - ct[a]), renk = c => { const r = PAL[cats.indexOf(c) % PAL.length]; return r === '#111111' ? '#e8e2d4' : r; };
+    const logo = (window.TAMGA && window.TAMGA.logo) || (() => '');
+    const satir = o => `<div class="mg-s"><span class="mg-logo">${logo(o.k, 34)}</span><div class="mg-m"><div class="mg-ust"><b>${esc(o.ad)}</b><span>${money(o.v, 'KRW')}</span></div>
+      <div class="mg-bar" style="width:${Math.max(4, o.v / max * 100)}%">${Object.entries(o.cat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<i style="flex:${v};background:${renk(c)}" title="${esc(c)} ${fmt(v)}"></i>`).join('')}</div>
+      <small>${o.n} işlem · %${fmt(o.v / (tum || 1) * 100, 1)}${Object.keys(o.cat).length > 1 ? ' · ' + Object.entries(o.cat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c} ${fmt(v)}`).join(', ') : ' · ' + Object.keys(o.cat)[0]}</small></div></div>`;
+    return `<h2>Alışveriş yerleri</h2><div class="chips" style="margin:4px 0 8px">${[['ay', 'Bu ay'], ['3ay', 'Son 3 ay'], ['yil', 'Bu yıl']].map(([k, ad]) => `<button class="chip${don === k ? ' on' : ''}" data-p="magd" data-v="${k}">${ad}</button>`).join('')}</div>
+      ${top.length ? `<div class="card mg">${top.map(satir).join('')}${kalan.length ? `<p class="small mute" style="margin:8px 0 0">Diğer ${kalan.length} yer: ${money(kalan.reduce((t, o) => t + o.v, 0), 'KRW')}</p>` : ''}
+      <div class="mg-lej">${cats.map(c => `<span><i style="background:${renk(c)}"></i>${esc(c)}</span>`).join('')}</div></div>
+      <p class="small mute">Çubuk renkleri o yerdeki harcamanın kategorilere dağılımı (fiş detayı girildikçe netleşir). Toplam olarak girilmiş satırlar dışarıda tutuldu.</p>` : '<div class="empty">Bu dönemde harcama yok.</div>'}`;
   }
   const PAL = ['#111111', '#d7141e', '#2f6db5', '#e0a100', '#178a4c', '#8a4fbf', '#e2627d', '#5a8f9e', '#a86b2d', '#7a7a74'];
   function spendCharts(F) {
@@ -1270,6 +1374,14 @@
     else if (a === 'form-exp') { STATE.form = 'exp'; rerender(); }
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
     else if (a === 'form-hareket') { STATE.form = 'hareket'; rerender(); }
+    else if (a === 'dag-ekle') { const fs = t.closest('fieldset.dag'); fs.querySelector('.dag-list').insertAdjacentHTML('beforeend', fs.querySelector('.dag-tpl').innerHTML); dagTopla(fs); }
+    else if (a === 'magd') { STATE.magDon = t.dataset.v; rerender(); }
+    else if (a === 'detay-yok') {
+      t.disabled = true;
+      (async () => { try { const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h); const r = H.list.find(x => x._row === +t.dataset.v);
+        if (r) await write(IDS.fin, cellsFor('Harcamalar', H.h, r._row, { 'Not': [r['Not'], 'detay gerekmiyor'].filter(Boolean).join(' · ') }));
+        STATE.fin = null; toast('Listeden çıkarıldı'); rerender(); } catch (err) { t.disabled = false; toast('Kaydedilemedi: ' + (err.message || err)); } })();
+    }
     else if (a === 'kart-ac') { STATE.kartAc = t.dataset.v; STATE.form = null; rerender(); window.scrollTo(0, 0); }
     else if (a === 'kart-kapat') { STATE.kartAc = null; STATE.form = null; rerender(); }
     else if (a === 'form-hareket-kart') { STATE.form = 'hareket'; rerender(); }

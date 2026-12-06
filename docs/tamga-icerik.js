@@ -249,13 +249,15 @@
 
   // AHVAL › Gündem: logolu haber kaynakları (kullanıcıyla birlikte belirlenecek liste)
   const GUNDEM = [
-    ['Türkiye', [['aa', 'Anadolu Ajansı', 'https://www.aa.com.tr/tr'], ['trt', 'TRT Haber', 'https://www.trthaber.com'], ['ntv', 'NTV', 'https://www.ntv.com.tr'], ['haberturk', 'Habertürk', 'https://www.haberturk.com'], ['hurriyet', 'Hürriyet', 'https://www.hurriyet.com.tr'], ['sozcu', 'Sözcü', 'https://www.sozcu.com.tr']]],
+    ['Türkiye', [['aa', 'Anadolu Ajansı', 'https://www.aa.com.tr/tr'], ['trt', 'TRT Haber', 'https://www.trthaber.com'], ['ntv', 'NTV', 'https://www.ntv.com.tr'], ['haberturk', 'Habertürk', 'https://www.haberturk.com'], ['hurriyet', 'Hürriyet', 'https://www.hurriyet.com.tr'], ['sozcu', 'Sözcü', 'https://www.sozcu.com.tr'], ['gzt', 'GZT', 'https://www.gzt.com'], ['qoshe', 'Qoshe', 'https://qoshe.com']],
+      'İngilizce yayın', [['anews', 'A News', 'https://www.anews.com.tr'], ['trtworld', 'TRT World', 'https://www.trtworld.com']]],
     ['Kore', [['yonhap', 'Yonhap', 'https://en.yna.co.kr'], ['koreaherald', 'The Korea Herald', 'https://www.koreaherald.com'], ['joongang', 'Korea JoongAng Daily', 'https://koreajoongangdaily.joins.com'], ['kbs', 'KBS World', 'https://world.kbs.co.kr'], ['koreatimes', 'The Korea Times', 'https://www.koreatimes.co.kr'], ['navernews', 'Naver Haber', 'https://news.naver.com']]],
     ['Dünya', [['reuters', 'Reuters', 'https://www.reuters.com'], ['bbc', 'BBC News', 'https://www.bbc.com/news'], ['ap', 'AP News', 'https://apnews.com'], ['aljazeera', 'Al Jazeera', 'https://www.aljazeera.com'], ['guardian', 'The Guardian', 'https://www.theguardian.com/international'], ['googlenews', 'Google Haberler', 'https://news.google.com/?hl=tr&gl=TR&ceid=TR:tr']]],
   ];
   function gundemKaynak() {
-    const L = root.TAMGA.logo || (() => '');
-    return GUNDEM.map(([g, list]) => `<div class="kaynak-h">${esc(g)}</div><div class="kaynak-grid">${list.map(([k, ad, u]) => `<a class="kaynak" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${L(k)}<span class="ad"><b>${esc(ad)}</b><small>${esc(new URL(u).hostname.replace(/^www\./, ''))}</small></span><i aria-hidden="true">↗</i></a>`).join('')}</div>`).join('')
+    const kart = ([k, ad, u]) => `<a class="kaynak2" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><img src="img/gundem/${k}.webp" alt="${esc(ad)}" loading="lazy" width="360" height="120"><span><b>${esc(ad)}</b><small>${esc(new URL(u).hostname.replace(/^www\./, ''))}</small></span></a>`;
+    const grid = list => `<div class="kaynak2-grid">${list.map(kart).join('')}</div>`;
+    return GUNDEM.map(([g, list, alt, list2]) => `<div class="kaynak-h">${esc(g)}</div>${grid(list)}${alt ? `<div class="kaynak-alt">${esc(alt)}</div>${grid(list2)}` : ''}`).join('')
       + `<div class="inline" style="margin:12px 0 0">${button('gundem/bulten-arsivi', 'Seoul Gündem arşivi')}</div>`;
   }
   function proposals() {
