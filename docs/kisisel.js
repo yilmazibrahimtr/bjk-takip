@@ -425,7 +425,10 @@
     const lists = err ? errCard(err) : `<h3>Hazırlanan ${D.pending.length ? `(${D.pending.length})` : ''}</h3>${D.pending.length ? `<div class="list">${D.pending.map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f.name)}</b><small>en geç bir saat içinde hazır olur</small></div></div>`).join('')}</div>` : '<div class="empty">Bekleyen talep yok.</div>'}
       <h3>Hazır raporlar</h3>${D.ready.length ? `<div class="list">${D.ready.slice(0, 20).map(f => `<a class="fcard noimg" href="${esc(f.webViewLink || 'https://drive.google.com/file/d/' + f.id + '/view')}" target="_blank" rel="noopener"><div class="fb"><b>📄 ${esc(f.name)}</b><small>${esc(new Date(f.createdTime).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }))}</small></div></a>`).join('')}</div>` : '<div class="empty">Henüz hazır rapor yok.</div>'}
       ${D.log.filter(x => x['Durum'] !== 'Hazır').slice(0, 5).map(x => `<div class="card warn"><b>${esc(x['Talep adı'])}</b><p class="small"><span class="${st(x['Durum'])}">${esc(x['Durum'])}</span> · ${esc(x['Not'])}</p></div>`).join('')}`;
-    return `<h3>Raporlar</h3>${form}<div class="inline" style="margin:0 0 12px">${gorevBtn('rapor')}</div>${lists}${tmpl}<p class="note">Talepler ve raporlar Drive’ındaki “TAMGA Raporlar” klasöründe tutulur.</p>`;
+    const kut = `<div class="card kutuphane"><div class="kut-ust"><span aria-hidden="true">📚</span><div><b>Mesleki kütüphane</b><small>TADOC · Zagreb · Iğdır · Seul — BÖRÜ’nün öğrendikleri</small></div></div>
+      <div class="inline"><a class="btn ghost" href="https://docs.google.com/document/d/1OltC0QHGQFWQvuzrFYB6nOefqI09_l6tT4gRaw4A-k8/edit" target="_blank" rel="noopener">Bilgi özeti</a><a class="btn ghost" href="https://drive.google.com/drive/folders/1QdpZT4tI3qRdPuJBhxLLDZuaYWiYWzWE" target="_blank" rel="noopener">Klasörü aç</a>${gorevBtn('kutuphane')}</div>
+      <p class="small mute">Yalnızca “Açık evrak” ve “Deneyim notları” okunur; “İşleme alma” klasörüne hiç dokunulmaz.</p></div>`;
+    return kut + `<h3>Raporlar</h3>${form}<div class="inline" style="margin:0 0 12px">${gorevBtn('rapor')}</div>${lists}${tmpl}<p class="note">Talepler ve raporlar Drive’ındaki “TAMGA Raporlar” klasöründe tutulur.</p>`;
   }
   async function saveRap(f) {
     const baslik = f.baslik.value.trim(); if (!baslik) throw new Error('Başlık gerekli');
@@ -552,6 +555,7 @@
     takvim: ['VAKANÜVİS Google Takvim eşitleme (düğmeyle)', 'Google Takvim ile şimdi eşitle'],
     fis: ['DEFTERDAR fiş ve ekstre işleme (düğmeyle)', 'Yüklenenleri şimdi işlet'],
     rapor: ['BÖRÜ rapor hazırlama ve Claude soruları (düğmeyle)', 'Rapor ve soruları şimdi işlet'],
+    kutuphane: ['BÖRÜ kütüphane işleme (düğmeyle)', 'Kütüphaneyi işle'],
   };
   const gorevBtn = (k, ghost) => `<button type="button" class="btn${ghost ? ' ghost' : ''} gorev-btn" data-p="gorev" data-v="${k}"><span aria-hidden="true">▶</span> ${GOREV[k][1]}</button>`;
   async function gorevCalistir(k) {
