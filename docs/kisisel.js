@@ -931,13 +931,12 @@
     const strip = ks ? `<div class="c3stats"><div><b>${ks.km ? fmt(ks.km) : '–'}</b><span>km</span></div>
       <div><b>${ks.life ? fmt(ks.life, 1) : '–'}</b><span>L/100 km · 0 km'den beri</span></div>
       <div><b>${ks.since ? fmt(ks.since, 1) : '–'}</b><span>L/100 km · son yakıttan beri${ks.sinceKm ? ' (' + fmt(ks.sinceKm, 0) + ' km)' : ''}</span></div></div>` : '';
-    const info = `<div class="c3info"><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>`;
+    const info = `<div class="c3info"><span class="c3eyebrow">Garajım</span><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>`;
     const tools = inApp() && window.Android.pickCarPhotos ? `<div class="c3tools"><button class="btn sm" data-p="carphoto-add">+ Fotoğraf</button>${P.length ? '<button class="btn sm ghost" data-p="carphoto-del">Bu fotoğrafı sil</button>' : ''}</div>` : '';
-    if (P.length) {
-      return `<div class="car3d photo"><div class="cgal" id="cgal">${P.map(x => `<img src="${x.src}" data-id="${esc(x.id)}" alt="Araç fotoğrafı">`).join('')}</div>${info}${strip}
-        ${P.length > 1 ? `<div class="cdots">${P.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>${tools}`;
-    }
-    return `<div class="car3d"><div id="car3d" class="c3"></div>${info}${strip}</div>${tools}`;
+    // ilk kare her zaman Torres görseli (uygulama içinde); kullanıcının eklediği fotoğraflar arkasından gelir
+    const all = [{ src: 'img/otag/garaj-arac.webp', id: '' }, ...P];
+    return `<div class="car3d photo"><div class="cgal" id="cgal">${all.map(x => `<img src="${x.src}" ${x.id ? `data-id="${esc(x.id)}"` : ''} alt="Araç fotoğrafı" decoding="async">`).join('')}</div>${info}${strip}
+      ${all.length > 1 ? `<div class="cdots">${all.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>${tools}`;
   }
   document.addEventListener('scroll', e => {
     const g = e.target; if (!g || g.id !== 'cgal') return;
@@ -1217,6 +1216,7 @@
       const g = document.getElementById('cgal'); if (!g) return;
       const imgs = g.querySelectorAll('img'); const img = imgs[Math.round(g.scrollLeft / g.clientWidth)] || imgs[0];
       if (!img) return;
+      if (!img.dataset.id) { toast('Uygulamanın kendi araç görseli silinemez; kendi fotoğrafına kaydır'); return; }
       if (STATE.delArm !== img.dataset.id) { STATE.delArm = img.dataset.id; t.textContent = 'Silmek için tekrar dokunun'; setTimeout(() => { STATE.delArm = null; t.textContent = 'Bu fotoğrafı sil'; }, 4000); return; }
       STATE.delArm = null; window.Android.deleteCarPhoto(img.dataset.id); toast('Fotoğraf silindi'); rerender();
     }
