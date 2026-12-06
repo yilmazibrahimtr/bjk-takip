@@ -61,4 +61,4 @@ body.komuta.personal:not([data-view=ayarlar]):not([data-view=otag]) #main.gecis-
 /* GARAJ: büyük araç kartı (görsel üstte, yazılar altta) */
 .car3d.photo{border-radius:22px!important;overflow:hidden;border:1px solid var(--sade-cizgi)!important;background:#15191f!important;box-shadow:var(--sade-golge)!important}
 .car3d.photo .cgal img{object-fit:cover;aspect-ratio:976/560}
-.c3eyebrow{display:block;font:600 11px/1 'Chakra Petch',sans-serif;letter-spacing:.28em;text-transform:uppercase;color:var(--altin2);margin-bottom:6px}
+.c3eyebrow{display:block;font:600 11px/1 'Montserrat',sans-serif;letter-spacing:.28em;text-transform:uppercase;color:var(--altin2);margin-bottom:6px}

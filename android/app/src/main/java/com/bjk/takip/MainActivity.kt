@@ -56,6 +56,13 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        // DEFTERDAR fiş alıcı (kamera / dosya); WebView dosya seçicisinden bağımsız
+        @JavascriptInterface
+        fun pickReceipt(mode: String, tag: String) { runOnUiThread { try { FisAlici.start(this@MainActivity, mode, tag) } catch (e: Exception) { aiJs("bjkFisHata", if (mode == "camera") "Kamera açılamadı" else "Dosya seçici açılamadı") } } }
+        @JavascriptInterface
+        fun receiptCount(): Int = FisAlici.count(this@MainActivity)
+        @JavascriptInterface
+        fun takeReceipts(): String = try { FisAlici.take(this@MainActivity) } catch (_: Throwable) { "[]" }
         // SAĞLIK › Aktivite ve uyku (Health Connect; Samsung Health verisi buradan gelir)
         @JavascriptInterface
         fun healthStatus() {
@@ -298,6 +305,12 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == HealthBridge.RC_HEALTH) { Bridge().healthStatus(); return }
+        if (requestCode == FisAlici.RC_CAM || requestCode == FisAlici.RC_FILE) {
+            if (resultCode != RESULT_OK) { FisAlici.result(this, requestCode, resultCode, data); aiJs("bjkFisIptal"); return }
+            aiJs("bjkFisHazirlaniyor")
+            Thread { val n = try { FisAlici.result(this, requestCode, resultCode, data) } catch (_: Throwable) { 0 }; if (n > 0) aiJs("bjkFisHazir") else aiJs("bjkFisHata", "Seçilen dosya okunamadı") }.start()
+            return
+        }
         if (requestCode == SeyirFiles.REQUEST_SAVE) {
             seyirFiles.onSaveResult(resultCode, data?.data)
             return

@@ -2,7 +2,7 @@
 VOICE: maç günü defteri — net, sıkı, sayılar önde; tribün değil istatistik masası.
 IDEA: siyah-beyaz çubuklu forma ve maç bülteni; her ekran bir bülten sayfası gibi.
 PICTURE: skor kartları, form şeritleri ve karşılıklı istatistik çubukları.
-COLOUR and TYPE: siyah zemin bant, kâğıt beyazı gövde, kırmızı yalnızca vurgu; 'Chakra Petch' rakamlar, 'Exo 2' metin.
+COLOUR and TYPE: siyah zemin bant, kâğıt beyazı gövde, kırmızı yalnızca vurgu; 'Montserrat' rakamlar, 'Archivo' metin.
 LAYOUT: tek sütun telefon düzeni, üstte sabit başlık, altta sabit sekme çubuğu; geniş ekranda 760px orta sütun.
 */
 :root{color-scheme:light dark;
@@ -12,18 +12,18 @@ LAYOUT: tek sütun telefon düzeni, üstte sabit başlık, altta sabit sekme çu
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Exo 2',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Archivo',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
-.num,.cond{font-family:'Chakra Petch','Exo 2',system-ui,sans-serif}
+.num,.cond{font-family:'Montserrat','Archivo',system-ui,sans-serif}
 header.top{position:sticky;top:0;z-index:20;background:var(--band);color:var(--bandInk);padding:calc(env(safe-area-inset-top) + 10px) 14px 0;
 background-image:repeating-linear-gradient(90deg,#0b0b0b 0 22px,#151515 22px 44px)}
 .toprow{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto}
-.brand{font:700 24px/1 'Chakra Petch',sans-serif;letter-spacing:.5px;flex:1;display:flex;align-items:center;gap:8px}
+.brand{font:700 24px/1 'Montserrat',sans-serif;letter-spacing:.5px;flex:1;display:flex;align-items:center;gap:8px}
 .brand i{display:inline-block;width:10px;height:22px;background:linear-gradient(90deg,#fff 0 50%,#0b0b0b 50%);border:1px solid #fff}
 .iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid #333;background:#111;color:#fff;display:grid;place-items:center;cursor:pointer}
 .iconbtn:focus-visible,.seg button:focus-visible,.nav button:focus-visible,.chip:focus-visible,.btn:focus-visible,.row:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .seg{display:flex;gap:4px;max-width:760px;margin:10px auto 0;background:#1b1b1b;border-radius:12px 12px 0 0;padding:4px 4px 0}
-.seg button{flex:1;min-height:44px;border:0;border-radius:9px 9px 0 0;background:transparent;color:#aaa;font:600 18px 'Chakra Petch',sans-serif;cursor:pointer}
+.seg button{flex:1;min-height:44px;border:0;border-radius:9px 9px 0 0;background:transparent;color:#aaa;font:600 18px 'Montserrat',sans-serif;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
 main{max-width:760px;margin:0 auto;padding:14px 14px calc(env(safe-area-inset-bottom) + 92px)}
 nav.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -32,9 +32,9 @@ nav.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card)
 .nav button svg{width:22px;height:22px}
 .nav button[aria-current=page]{color:var(--ink);font-weight:700}
 .nav button[aria-current=page] svg{stroke:var(--acc)}
-h1{font:700 30px/1.05 'Chakra Petch',sans-serif;margin:4px 0 12px;text-wrap:balance}
-h2{font:700 21px/1.1 'Chakra Petch',sans-serif;margin:22px 0 10px}
-h3{font:600 16px/1.2 'Exo 2',sans-serif;margin:16px 0 8px;color:var(--mute)}
+h1{font:700 30px/1.05 'Montserrat',sans-serif;margin:4px 0 12px;text-wrap:balance}
+h2{font:700 21px/1.1 'Montserrat',sans-serif;margin:22px 0 10px}
+h3{font:600 16px/1.2 'Archivo',sans-serif;margin:16px 0 8px;color:var(--mute)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .card+.card{margin-top:10px}
 .mute{color:var(--mute)}.small{font-size:13.5px}
@@ -48,32 +48,32 @@ h3{font:600 16px/1.2 'Exo 2',sans-serif;margin:16px 0 8px;color:var(--mute)}
 /* özet */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
-.kpi b{display:block;font:700 clamp(24px,7vw,32px)/1 'Chakra Petch',sans-serif;white-space:nowrap}
+.kpi b{display:block;font:700 clamp(24px,7vw,32px)/1 'Montserrat',sans-serif;white-space:nowrap}
 .kpi span{font-size:12.5px;color:var(--mute)}
 .form{display:flex;gap:4px}
-.r{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;font:700 14px 'Chakra Petch',sans-serif;color:#fff}
+.r{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;font:700 14px 'Montserrat',sans-serif;color:#fff}
 .r.G,.r.W{background:var(--win)}.r.B,.r.D{background:var(--draw)}.r.M,.r.L{background:var(--loss)}
 /* maç listesi */
 .list{display:flex;flex-direction:column;gap:8px}
 .row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left;width:100%}
-.row .d{font:600 15px/1.1 'Chakra Petch',sans-serif;color:var(--mute);text-align:center}
+.row .d{font:600 15px/1.1 'Montserrat',sans-serif;color:var(--mute);text-align:center}
 .row .d b{display:block;font-size:22px;color:var(--ink)}
 .row .t{font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
 .row .t small{display:block;font-weight:400;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.score{font:700 24px/1 'Chakra Petch',sans-serif;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.score{font:700 24px/1 'Montserrat',sans-serif;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .logo{width:22px;height:22px;object-fit:contain;flex:none}
 /* maç detay */
 .hero{background:var(--band);color:#fff;border-radius:18px;padding:16px;background-image:repeating-linear-gradient(90deg,#0b0b0b 0 28px,#141414 28px 56px)}
 .hero .teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin:10px 0}
-.hero .nm{font:700 20px/1.1 'Chakra Petch',sans-serif;text-wrap:balance}
+.hero .nm{font:700 20px/1.1 'Montserrat',sans-serif;text-wrap:balance}
 .hero .nm.r{text-align:right}
-.hero .big{font:700 clamp(40px,12vw,56px)/1 'Chakra Petch',sans-serif;white-space:nowrap}
+.hero .big{font:700 clamp(40px,12vw,56px)/1 'Montserrat',sans-serif;white-space:nowrap}
 .hero .meta{font-size:13.5px;color:#bdbdb7;display:flex;flex-wrap:wrap;gap:4px 12px}
 .goals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 14px;font-size:14px;margin-top:8px}
 .goals .o{text-align:right}
 .bars .b{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .bars .b:last-child{border-bottom:0}
-.bars .v{font:600 17px 'Chakra Petch',sans-serif;white-space:nowrap;color:var(--mute)}.bars .v.o{text-align:right}
+.bars .v{font:600 17px 'Montserrat',sans-serif;white-space:nowrap;color:var(--mute)}.bars .v.o{text-align:right}
 .bars .v.win{color:var(--ink);font-weight:700;font-size:19px}
 .bars .lab{font-size:13.5px;text-align:center;line-height:1.2}
 .bars .track{display:flex;height:6px;gap:3px;margin-top:4px}
@@ -91,7 +91,7 @@ td.l,th.l{text-align:left}
 /* kadro */
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pl{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;text-align:left;width:100%}
-.pl .no{flex:none;width:40px;height:40px;border-radius:10px;background:var(--band);color:#fff;display:grid;place-items:center;font:700 19px 'Chakra Petch',sans-serif}
+.pl .no{flex:none;width:40px;height:40px;border-radius:10px;background:var(--band);color:#fff;display:grid;place-items:center;font:700 19px 'Montserrat',sans-serif}
 .pl .n{font-weight:600;line-height:1.2}.pl .n small{display:block;color:var(--mute);font-weight:400;font-size:12.5px}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .facts div{background:var(--card);padding:9px 11px}
@@ -115,14 +115,14 @@ td.l,th.l{text-align:left}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 72px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14.5px;z-index:40;max-width:90vw}
 .vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-bottom:10px}
-.vs .s{font:700 19px/1.1 'Chakra Petch',sans-serif}.vs .s.o{text-align:right}
+.vs .s{font:700 19px/1.1 'Montserrat',sans-serif}.vs .s.o{text-align:right}
 ol.steps{padding-left:20px;margin:8px 0}ol.steps li{margin:4px 0}
 a{color:inherit}
 @media(max-width:380px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}}
 /* logolar ve fotoğraflar */
 .tn{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%}
 .logo{width:24px;height:24px;object-fit:contain;flex:none;border-radius:4px}
-.logo.ini,.hlogo.ini{display:inline-grid;place-items:center;background:var(--soft);color:var(--mute);font:700 11px 'Chakra Petch',sans-serif;border-radius:50%}
+.logo.ini,.hlogo.ini{display:inline-grid;place-items:center;background:var(--soft);color:var(--mute);font:700 11px 'Montserrat',sans-serif;border-radius:50%}
 .hlogo{width:36px;height:36px;object-fit:contain;display:block;margin-bottom:6px;background:#fff;border-radius:50%;padding:3px}
 .hero .nm.r .hlogo{margin-left:auto}
 .hlogo.big{width:52px;height:52px;margin:0}
@@ -137,7 +137,7 @@ td .tn{gap:6px}td .logo{width:20px;height:20px}
 body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .seg button{font-size:16px}
 .ev{display:grid;grid-template-columns:54px minmax(0,1fr);gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
-.ev .tm{font:700 18px/1.1 'Chakra Petch',sans-serif}.ev .tm small{display:block;font-size:14px;color:var(--mute);font-weight:600}
+.ev .tm{font:700 18px/1.1 'Montserrat',sans-serif}.ev .tm small{display:block;font-size:14px;color:var(--mute);font-weight:600}
 .ev .bd b{display:block;line-height:1.25}.ev .bd small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .ev.clash{border-color:var(--loss);background:color-mix(in srgb,var(--loss) 8%,var(--card))}
 .ev.cancel .bd b{text-decoration:line-through;color:var(--mute)}
@@ -147,7 +147,7 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .fcard .cimg{width:72px;height:auto;max-height:72px;object-fit:contain;border-radius:6px}
 .fcard .limg{width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff;display:block}
 .fcard .fb b{display:block;line-height:1.2}.fcard .fb small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
-.fcard .fv{text-align:right;white-space:nowrap}.fcard .fv b{font:700 18px 'Chakra Petch',sans-serif;display:block}.fcard .fv small{color:var(--mute);font-size:12px}
+.fcard .fv{text-align:right;white-space:nowrap}.fcard .fv b{font:700 18px 'Montserrat',sans-serif;display:block}.fcard .fv small{color:var(--mute);font-size:12px}
 .neg{color:var(--loss)}.pos{color:var(--win)}
 .lbar{height:6px;border-radius:3px;background:var(--soft);margin-top:6px;overflow:hidden}.lbar i{display:block;height:100%;border-radius:3px}
 .pform{margin:0 0 14px}.pform .field{margin:8px 0}
@@ -157,23 +157,23 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .cblocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:420px){.cblocks{grid-template-columns:minmax(0,1fr)}}
 .cblock{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}.cblock h3{margin:0 0 6px;color:var(--ink)}
-.crow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14.5px}.crow b{font:700 17px 'Chakra Petch',sans-serif;white-space:nowrap}
+.crow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14.5px}.crow b{font:700 17px 'Montserrat',sans-serif;white-space:nowrap}
 .crow.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
 .spend{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}.spend h3{margin:0 0 10px;color:var(--ink)}
 .sp-top{display:grid;grid-template-columns:140px minmax(0,1fr);gap:14px;align-items:center}
 .donut{width:140px;height:140px;border-radius:50%;display:grid;place-items:center;position:relative}
 .donut span{width:88px;height:88px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center;line-height:1.1}
-.donut b{font:700 15px 'Chakra Petch',sans-serif}.donut small{font-size:11px;color:var(--mute)}
+.donut b{font:700 15px 'Montserrat',sans-serif}.donut small{font-size:11px;color:var(--mute)}
 .sp-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13.5px;padding:2px 0}.sp-row i{width:12px;height:12px;border-radius:3px}
 .sp-bars{margin-top:12px}.sp-bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;padding:3px 0}
-.sp-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sp-bar div{height:8px;background:var(--soft);border-radius:4px}.sp-bar i{display:block;height:100%;border-radius:4px}.sp-bar b{font:600 14px 'Chakra Petch',sans-serif;white-space:nowrap}
+.sp-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sp-bar div{height:8px;background:var(--soft);border-radius:4px}.sp-bar i{display:block;height:100%;border-radius:4px}.sp-bar b{font:600 14px 'Montserrat',sans-serif;white-space:nowrap}
 .hero.news{background-image:none}
 .hl{padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}.hl:last-child{border-bottom:0}
 .seg{overflow-x:auto;scrollbar-width:none}.seg button{flex:1 0 auto;min-width:62px}
 .car3d{background:linear-gradient(180deg,#e9e4dc,#cfc6b8);border-radius:18px;overflow:hidden;position:relative;margin-bottom:10px}
 :root[data-theme=dark] .car3d,@media (prefers-color-scheme:dark){.car3d{background:linear-gradient(180deg,#2a2723,#171614)}}
 .c3{height:230px;touch-action:pan-y;cursor:grab}
-.c3info{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:2px}.c3info b{font:700 22px 'Chakra Petch',sans-serif;color:#111}.c3info small{color:#444;font-size:13px}
+.c3info{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:2px}.c3info b{font:700 22px 'Montserrat',sans-serif;color:#111}.c3info small{color:#444;font-size:13px}
 .plate{display:inline-block;margin-top:4px;background:#fff;border:2px solid #111;border-radius:4px;padding:1px 8px;font:700 14px sans-serif;color:#111;width:max-content}
 .c3note{position:absolute;left:14px;right:14px;bottom:6px;margin:0;font-size:11px;color:#555}
 .tripmap{height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-top:10px;background:var(--soft)}
@@ -238,7 +238,7 @@ header.top{background:var(--navy);background-image:
   linear-gradient(180deg,var(--navy2),var(--navy));
   padding-bottom:0;box-shadow:0 1px 0 rgba(255,255,255,.06)}
 header.top::after{content:"";display:block;height:3px;background:linear-gradient(90deg,var(--acc),var(--acc2),var(--acc));max-width:none}
-.brand{font:700 23px/1 'Chakra Petch',sans-serif;letter-spacing:.2px;color:#fff}
+.brand{font:700 23px/1 'Montserrat',sans-serif;letter-spacing:.2px;color:#fff}
 .brand .mark{width:34px;height:34px;flex:none}
 .iconbtn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px}
 .iconbtn:hover{background:rgba(255,255,255,.12)}
@@ -247,7 +247,7 @@ header.top::after{content:"";display:block;height:3px;background:linear-gradient
 .seg{background:none;border-radius:0;padding:12px 2px 12px;gap:6px;margin-top:6px;scroll-snap-type:x proximity}
 .seg::-webkit-scrollbar{display:none}
 .seg button{flex:0 0 auto;min-width:64px;min-height:62px;padding:8px 8px 6px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-  color:#AEB8CE;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);font:600 13px/1 'Exo 2',sans-serif;scroll-snap-align:center;transition:background .2s,color .2s,transform .2s}
+  color:#AEB8CE;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);font:600 13px/1 'Archivo',sans-serif;scroll-snap-align:center;transition:background .2s,color .2s,transform .2s}
 .seg button svg{width:22px;height:22px}
 .seg button:hover{color:#fff;background:rgba(255,255,255,.08)}
 .seg button[aria-pressed=true]{color:#0B1120;background:linear-gradient(160deg,var(--acc2),var(--acc));border-color:transparent;box-shadow:0 6px 18px -6px var(--acc)}
@@ -273,7 +273,7 @@ h2::before{content:"";width:4px;height:18px;border-radius:2px;background:linear-
 .kpi::after{content:"";position:absolute;inset:auto -20% -60% auto;width:70%;aspect-ratio:1;border-radius:50%;background:radial-gradient(color-mix(in srgb,var(--acc) 22%,transparent),transparent 70%)}
 .kpi b{color:var(--ink)}
 .cblock{border-radius:18px;padding:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 10%,var(--card)),var(--card) 60%)}
-.cblock h3{font:700 17px 'Chakra Petch',sans-serif;letter-spacing:.2px}
+.cblock h3{font:700 17px 'Montserrat',sans-serif;letter-spacing:.2px}
 .crow.tot b{font-size:20px}
 .pos{color:var(--win)}.neg{color:var(--loss)}
 
@@ -331,17 +331,17 @@ body[data-view=ayarlar] main>h1::after{-webkit-mask-image:url("data:image/svg+xm
   background:linear-gradient(180deg,transparent,rgba(11,17,32,.82) 35%);padding-top:26px}
 .c3stats div{padding:6px 12px 12px;color:#fff;border-left:1px solid rgba(255,255,255,.14)}
 .c3stats div:first-child{border-left:0}
-.c3stats b{display:block;font:700 26px/1 'Chakra Petch',sans-serif;letter-spacing:.3px;background:linear-gradient(180deg,#fff,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.c3stats b{display:block;font:700 26px/1 'Montserrat',sans-serif;letter-spacing:.3px;background:linear-gradient(180deg,#fff,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .c3stats span{display:block;font-size:11.5px;line-height:1.25;color:#D5DCEA;margin-top:3px}
 .car3d .cdots{bottom:auto;top:12px;right:14px;left:auto;justify-content:flex-end}
 .split{display:flex;gap:16px;flex-wrap:wrap;margin:10px 2px 0;font-size:14px;color:var(--mute)}.split b{color:var(--ink);margin-left:4px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.dot.c{background:var(--acc)}.dot.x{background:#3D7BFD}
-.ttag{display:inline-block;font:600 11px/1 'Exo 2',sans-serif;padding:3px 7px;border-radius:999px;vertical-align:2px;margin-left:4px}
+.ttag{display:inline-block;font:600 11px/1 'Archivo',sans-serif;padding:3px 7px;border-radius:999px;vertical-align:2px;margin-left:4px}
 .ttag.c{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}.ttag.x{background:rgba(61,123,253,.16);color:#3D7BFD}
 .offcmp .chips{padding-bottom:6px}
 .ocmp{padding:8px 0;border-top:1px solid var(--line)}.ocmp:first-of-type{border-top:0}
 .oc-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:14px}
-.oc-h b{font:700 18px 'Chakra Petch',sans-serif;white-space:nowrap}.oc-h b small{font:500 12px 'Exo 2',sans-serif;color:var(--mute)}
+.oc-h b{font:700 18px 'Montserrat',sans-serif;white-space:nowrap}.oc-h b small{font:500 12px 'Archivo',sans-serif;color:var(--mute)}
 .oc-t{height:8px;border-radius:4px;background:var(--soft);margin-top:6px;overflow:hidden}
 .oc-t i{display:block;height:100%;border-radius:4px;background:color-mix(in srgb,var(--mute) 55%,var(--soft))}
 .ocmp.me .oc-t i{background:linear-gradient(90deg,var(--acc),var(--acc2))}
@@ -353,14 +353,14 @@ body[data-view=ayarlar] main>h1::after{-webkit-mask-image:url("data:image/svg+xm
 .gcar{flex:0 0 72%;max-width:280px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
 .gcar .gimg{height:120px;background:linear-gradient(180deg,#fff,#EEF1F5);display:grid;place-items:center}
 .gcar .gimg img{width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .3s}.gcar .gimg img.on{opacity:1}
-.gcar.now .gimg{background:linear-gradient(150deg,var(--acc2),var(--acc))}.gnow{color:#fff;font:700 18px 'Chakra Petch',sans-serif}
-.gbody{padding:10px 12px 12px}.gbody b{display:block;font:700 19px/1.1 'Chakra Petch',sans-serif;margin-top:2px}
+.gcar.now .gimg{background:linear-gradient(150deg,var(--acc2),var(--acc))}.gnow{color:#fff;font:700 18px 'Montserrat',sans-serif}
+.gbody{padding:10px 12px 12px}.gbody b{display:block;font:700 19px/1.1 'Montserrat',sans-serif;margin-top:2px}
 .gbody small{display:block;color:var(--mute);font-size:12.5px;margin-top:3px;line-height:1.35}
-.gyear{font:700 13px 'Chakra Petch',sans-serif;color:var(--acc)}
+.gyear{font:700 13px 'Montserrat',sans-serif;color:var(--acc)}
 .gq{color:color-mix(in srgb,var(--acc) 70%,var(--mute))!important}
 @media (prefers-reduced-motion:reduce){.gcar .gimg img{transition:none}}
 .gtrade{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);display:grid;gap:6px}
-.gtr span{display:block;font-size:11.5px;color:var(--mute)}.gtr b{font:700 18px/1.1 'Chakra Petch',sans-serif}
+.gtr span{display:block;font-size:11.5px;color:var(--mute)}.gtr b{font:700 18px/1.1 'Montserrat',sans-serif}
 .gtr small{margin-top:1px!important}.gtr .gnowv{color:color-mix(in srgb,var(--acc) 75%,var(--mute))!important}
 .gtr.diff{display:flex;justify-content:space-between;align-items:baseline}
 

@@ -486,14 +486,14 @@
     const detHtml = `<h2 id="detay">Detay bekleyen harcamalar ${det.length ? `<span class="sayi">${det.length}</span>` : ''}</h2>
       <p class="small mute">Ekstreden ya da toplam olarak girilmiş, fişi henüz işlenmemiş harcamalar. Fişini ekle, sonra “Fişleri işlet”e bas: Claude fişi okuyup kalemleri kategorilere dağıtır ve onay için önüne koyar. Tutar tekrar eklenmez, yalnızca bu satırın detayı işlenir.</p>
       ${det.length ? `<div class="list">${det.map(x => `<div class="fcard noimg detay-k"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap'], x['Kaynak']].filter(Boolean).join(' · '))}</small>${x['Not'] ? `<small class="mute">${esc(x['Not'])}</small>` : ''}
-        <div class="inline" style="margin-top:8px">${yuklu(x._row) ? '<span class="chip pos">Fiş yüklendi · işletmeyi bekliyor</span>' : `<label class="btn">🧾 Fiş ekle<input type="file" accept="image/*,application/pdf" multiple data-fis data-satir="${x._row}" hidden></label>`}<button class="chip" type="button" data-p="detay-yok" data-v="${x._row}">Detay gerekmiyor</button></div></div>
+        <div class="inline" style="margin-top:8px">${yuklu(x._row) ? '<span class="chip pos">Fiş yüklendi · işletmeyi bekliyor</span>' : `<button class="btn" type="button" data-p="fis-al" data-m="camera" data-satir="${x._row}">📷 Fotoğraf</button><button class="btn ghost" type="button" data-p="fis-al" data-m="file" data-satir="${x._row}">📄 Dosya</button>`}<button class="chip" type="button" data-p="detay-yok" data-v="${x._row}">Detay gerekmiyor</button></div></div>
         <div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b></div></div>`).join('')}</div>` : '<div class="empty">Detayı eksik harcama yok.</div>'}`;
     const st = s => s === 'İşlendi' || s === 'Onaya gönderildi' ? 'pos' : s === 'Mükerrer' ? 'mute' : 'neg';
     return `<h1>DEFTERDAR</h1><h2>Fiş ve ekstre</h2>
       <p class="small mute">Fiş fotoğrafı, banka ekstresi (PDF) ya da ekran görüntüsü yükle. Yükledikten sonra “Yüklenenleri şimdi işlet”e bas; okunan kalemler <b>Hesaplar ve hareketler</b>’in en üstüne düşer, sen onaylayınca hesaplara girer.</p>
       <div class="inline" style="margin:10px 0">
-        <label class="btn">📷 Fotoğraf çek<input type="file" accept="image/*,application/pdf" capture="environment" data-fis hidden></label>
-        <label class="btn ghost">Dosya seç<input type="file" accept="image/*,application/pdf" multiple data-fis hidden></label>
+        <button class="btn" type="button" data-p="fis-al" data-m="camera">📷 Fotoğraf çek</button>
+        <button class="btn ghost" type="button" data-p="fis-al" data-m="file">📄 Dosya seç</button>
         <button class="btn ghost" data-p="fis-refresh">Yenile</button></div>
       <div class="inline" style="margin:0 0 10px">${gorevBtn('fis')}<button class="btn ghost" type="button" data-go="finans/hesaplar">Onay bekleyenler</button></div>
       ${detHtml}
@@ -503,8 +503,43 @@
       ${D.log.length ? `<div class="list">${D.log.slice(0, 15).map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Dosya adı'])}</b><small>${esc([x['İşlenme'], x['Tür'], x['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="${st(x['Durum'])}">${esc(x['Durum'])}</b>${+x['Eklenen satır'] ? `<small>${x['Eklenen satır']} satır · ${money(x['Toplam (₩ karşılığı)'], 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz işlenen belge yok.</div>'}
       <p class="note">Belgeler Drive’ındaki “TAMGA Fişler” klasöründe kalır. Kart ve hesap numaraları tabloya yazılmaz.</p>`;
   }
+  // Fiş alma: uygulamada yerel kamera/dosya seçici (FisAlici), tarayıcıda gizli dosya alanı
+  function fisDurum(t, kal) {
+    let el = document.getElementById('fis-durum');
+    if (!t) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'fis-durum'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.innerHTML = `<span class="fd-spin" aria-hidden="true"></span><span>${esc(t)}</span>`;
+    clearTimeout(fisDurum._t); if (!kal) fisDurum._t = setTimeout(() => fisDurum(''), 4000);
+  }
+  function fisAl(mode, satir) {
+    if (window.Android && window.Android.pickReceipt) { fisDurum(mode === 'camera' ? 'Kamera açılıyor…' : 'Dosya seçici açılıyor…'); window.Android.pickReceipt(mode, String(satir || '')); return; }
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.multiple = mode !== 'camera'; if (mode === 'camera') inp.setAttribute('capture', 'environment');
+    inp.dataset.fis = '1'; if (satir) inp.dataset.satir = satir; inp.hidden = true; document.body.appendChild(inp);
+    inp.addEventListener('change', () => { fisYukle([...inp.files].map(f => ({ file: f, tag: satir || '' }))); inp.remove(); }, { once: true });
+    inp.click();
+  }
+  async function fisYukle(list) {
+    if (!list.length) { fisDurum(''); return; }
+    let ok = 0;
+    for (let i = 0; i < list.length; i++) {
+      fisDurum(`Fiş yükleniyor ${i + 1}/${list.length}…`, true);
+      try { ok += await uploadFis([list[i].file], list[i].tag); } catch (err) { fisDurum(''); toast('Yüklenemedi: ' + (err.message || err)); return; }
+    }
+    fisDurum(''); toast(`${ok} belge yüklendi${list.some(x => x.tag) ? ' ve harcamaya bağlandı' : ''}. “Yüklenenleri şimdi işlet” ile işletebilirsin.`);
+    if (/^#finans/.test(location.hash)) rerender();
+  }
+  window.bjkFisHazirlaniyor = () => fisDurum('Fiş hazırlanıyor…', true);
+  window.bjkFisIptal = () => fisDurum('');
+  window.bjkFisHata = m => { fisDurum(''); toast(m); };
+  window.bjkFisHazir = () => {
+    let arr = []; try { arr = JSON.parse(window.Android.takeReceipts() || '[]'); } catch (e) { }
+    const list = arr.map(o => { const bin = atob(o.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return { file: new File([u], o.name || 'fis.jpg', { type: o.mime || 'image/jpeg' }), tag: o.tag || '' }; });
+    fisYukle(list);
+  };
+  // Uygulama arka planda kapanıp yeniden açıldıysa bekleyen fişleri yükle
+  setTimeout(() => { try { if (window.Android && window.Android.receiptCount && window.Android.receiptCount() > 0) window.bjkFisHazir(); } catch (e) { } }, 2500);
   document.addEventListener('change', async e => {
-    const inp = e.target.closest('input[data-fis]'); if (!inp || !inp.files.length) return;
+    const inp = e.target.closest('input[data-fis]'); if (!inp || inp.dataset.fis === '1' || !inp.files.length) return;
     const files = [...inp.files]; inp.value = '';
     toast(files.length + ' belge yükleniyor…');
     try { const n = await uploadFis(files, inp.dataset.satir); toast(n + ' belge yüklendi; “Fişleri işlet” ile Claude detayı dağıtır'); rerender(); }
@@ -1374,6 +1409,7 @@
     else if (a === 'form-exp') { STATE.form = 'exp'; rerender(); }
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
     else if (a === 'form-hareket') { STATE.form = 'hareket'; rerender(); }
+    else if (a === 'fis-al') fisAl(t.dataset.m, t.dataset.satir);
     else if (a === 'dag-ekle') { const fs = t.closest('fieldset.dag'); fs.querySelector('.dag-list').insertAdjacentHTML('beforeend', fs.querySelector('.dag-tpl').innerHTML); dagTopla(fs); }
     else if (a === 'magd') { STATE.magDon = t.dataset.v; rerender(); }
     else if (a === 'detay-yok') {
