@@ -910,11 +910,11 @@
   async function loadCar(force) {
     if (STATE.car && !force) return STATE.car;
     const [a, y, g, l, ea, as, kr] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:M601', 'Giderler!A1:I401', 'Listeler!A1:A30', "'Eski araçlar'!A1:L30", "'Alım-satım'!A1:AA20", 'Kurlar!A1:B5']);
-    const info = {}; a.slice(1).forEach(r => { if (r[0]) info[r[0]] = r[1] == null ? '' : r[1]; });
+    const info = {}, infoRow = {}; a.slice(1).forEach((r, i) => { if (r[0]) { info[r[0]] = r[1] == null ? '' : r[1]; infoRow[r[0]] = i + 2; } });
     const Y = objs(y), G = objs(g);
     const fuel = Y.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((p, q) => p.d - q.d || (+p['Km sayacı'] || 0) - (+q['Km sayacı'] || 0));
     const exp = G.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']), next: typeof o['Sonraki tarih'] === 'number' ? serialDate(o['Sonraki tarih']) : null })).sort((p, q) => q.d - p.d);
-    STATE.car = { info, Y, G, fuel, exp, old: objs(ea || []).list.filter(x => x['Marka']), trade: objs(as || []).list.filter(x => x['Araç']).map(x => { const raw = (as || [])[x._row - 1] || []; return { ...x, _kurA: [raw[5], raw[6]], _kurS: [raw[17], raw[18]] }; }), rate: (kr || []).reduce((o, r) => (o[r[0]] = r[1], o), {}), types: l.slice(1).map(x => x[0]).filter(Boolean) };
+    STATE.car = { info, infoRow, rows: a.length, Y, G, fuel, exp, old: objs(ea || []).list.filter(x => x['Marka']), trade: objs(as || []).list.filter(x => x['Araç']).map(x => { const raw = (as || [])[x._row - 1] || []; return { ...x, _kurA: [raw[5], raw[6]], _kurS: [raw[17], raw[18]] }; }), rate: (kr || []).reduce((o, r) => (o[r[0]] = r[1], o), {}), types: l.slice(1).map(x => x[0]).filter(Boolean) };
     return STATE.car;
   }
   function consumption(fuel) { // tam depodan tam depoya L/100 km
@@ -923,7 +923,7 @@
     const a = full[full.length - 2], b = full[full.length - 1];
     const lit = fuel.filter(f => f.d > a.d || (f.d - a.d === 0 && f !== a && +f['Km sayacı'] > +a['Km sayacı'])).filter(f => f.d <= b.d && f !== a).reduce((t, f) => t + (+f['Litre'] || 0), 0);
     const km = +b['Km sayacı'] - +a['Km sayacı'];
-    return km > 0 && lit > 0 ? { l100: lit / km * 100, km, lit } : null;
+    return km > 0 && lit > 0 ? { l100: lit / km * 100, km, lit, d0: a.d, d: b.d } : null;
   }
   function trips() { try { return inApp() && window.Android.getTrips ? JSON.parse(window.Android.getTrips()) : []; } catch (e) { return []; } }
   function tripStatus() { try { return inApp() && window.Android.getTripStatus ? JSON.parse(window.Android.getTripStatus()) : null; } catch (e) { return null; } }
@@ -965,12 +965,17 @@
     <div class="kpi"><b>${lastP ? fmt(fuelParts(lastP).eL) + ' ₩' : '–'}</b><span>Son litre (indirimli)${lastP && fuelParts(lastP).dL ? ' · pompa ' + fmt(fuelParts(lastP).gL) + ' ₩' : ''}</span></div></div>`;
     if (section === 'guncel') {
       setTimeout(() => { if (document.getElementById('car3d')) draw3d(I).catch(() => { }); }, 30);
-      return heading + carHero(I, ks) + summary + officialBlock(I, ks, T) + refresh;
+      const odo = STATE.form === 'odo' ? `<form class="card" data-form="odo"><p class="small mute">Gösterge panelindeki değerleri yaz. Kilometre yeni başlangıç noktası olur, sonraki kayıtlı sürüşler üzerine eklenir. Ortalamalar, bu andan sonra iki tam depo yakıt kaydı oluşana kadar göstergedeki değer olarak gösterilir. Boş bıraktığın alan değişmez.</p>
+        ${field('Göstergedeki km', `<input name="km" inputmode="numeric" required value="${ks.km || ''}">`)}
+        <div class="sel2">${field("Ortalama L/100 km · 0 km'den beri (Trip A)", `<input name="lifeA" inputmode="decimal" placeholder="ör. 13,1" value="${ks.life ? String(Math.round(ks.life * 10) / 10).replace('.', ',') : ''}">`)}${field('Ortalama L/100 km · son yakıttan beri (Trip B)', `<input name="sinceB" inputmode="decimal" placeholder="ör. 14,1" value="${ks.since ? String(Math.round(ks.since * 10) / 10).replace('.', ',') : ''}">`)}</div>
+        ${field('Son yakıttan beri km (Trip B)', `<input name="sinceKm" inputmode="decimal" placeholder="ör. 237,1" value="${ks.sinceKm ? String(Math.round(ks.sinceKm * 10) / 10).replace('.', ',') : ''}">`)}<div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>` : '';
+      const kayitYok = inApp() && !T.length ? `<div class="card"><p class="small">Henüz kayıtlı sürüş yok, bu yüzden kilometre ilerlemiyor. <a href="#arac/surusler">Sürüşler</a> sekmesinde aracın Bluetooth’unu seç ve izinleri ver; bağlanınca kayıt kendiliğinden başlar.</p></div>` : '';
+      return heading + carHero(I, ks) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh;
     }
     return `${heading}${summary}
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
-    ${STATE.form === 'fuel' ? fuelForm(C) : STATE.form === 'cexp' ? cexpForm(C) : ''}
-    <h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', (p => p.dsc ? `pompa ${fmt(p.g)} ₩${p.L ? ` (${fmt(p.gL)} ₩/L, litre başı −${fmt(p.dL)})` : ''}` : '')(fuelParts(f)), f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv yakit-fv">${(p => `<b>${money(p.e, 'KRW')}</b>${p.dsc ? `<small class="pos">−${fmt(p.dsc)} ₩ indirim</small>` : ''}${p.L ? `<small>${fmt(p.eL)} ₩/L</small>` : ''}`)(fuelParts(f))}</div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}${fuelReport(C)}
+    ${STATE.form === 'fuel' ? fuelForm(C, STATE.fuelEdit ? C.fuel.find(o => o._row === STATE.fuelEdit) : null) : STATE.form === 'cexp' ? cexpForm(C) : ''}
+    <h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', (p => p.dsc ? `pompa ${fmt(p.g)} ₩${p.L ? ` (${fmt(p.gL)} ₩/L, litre başı −${fmt(p.dL)})` : ''}` : '')(fuelParts(f)), f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv yakit-fv">${(p => `<b>${money(p.e, 'KRW')}</b>${p.dsc ? `<small class="pos">−${fmt(p.dsc)} ₩ indirim</small>` : ''}${p.L ? `<small>${fmt(p.eL)} ₩/L</small>` : ''}`)(fuelParts(f))}<button class="chip" data-p="fuel-duzenle" data-v="${f._row}" style="margin-top:4px">Düzenle</button></div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}${fuelReport(C)}
     <h2>Giderler</h2>${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz gider kaydı yok.</div>'}
     <p class="note">Yakıt ve giderler Drive’daki Araç tablosundan gelir. Yolculuk kayıtları yalnızca telefonda tutulur, hiçbir yere gönderilmez.</p>`;
   }
@@ -982,24 +987,32 @@
   function isInter(t) { return isSiCity(cityOf(t, 'to')) || isSiCity(cityOf(t, 'from')); }
   const serialDT = v => typeof v === 'number' ? new Date((v - 25569) * 864e5 + new Date().getTimezoneOffset() * 6e4) : parseTr(v);
   function carStats(C, T, cons) {
-    const I = C.info, base = +I['Başlangıç kilometresi'] || 0, t0 = +serialDT(I['Kilometre kayıt zamanı']) || 0;
+    const I = C.info, base = +String(I['Başlangıç kilometresi']).replace(',', '.') || 0, t0 = +serialDT(I['Kilometre kayıt zamanı']) || 0;
     const after = T.filter(t => t.start >= t0);
     const tripKm = after.reduce((a, t) => a + (+t.km || 0), 0);
-    const logKm = Math.max(0, ...C.fuel.map(f => +f['Km sayacı'] || 0));
-    const km = Math.max(base + tripKm, logKm) || null;
+    // Kilometre: en son okunan gösterge değeri (Araç sayfası ya da km'li son yakıt kaydı) + ondan sonraki kayıtlı yolculuklar.
+    // Yakıt kaydının saati yok; o günün öğlesi kabul edilir.
+    const okumalar = [{ km: base, t: t0, kaynak: 'gösterge kaydı' }, ...C.fuel.filter(f => +f['Km sayacı']).map(f => ({ km: +f['Km sayacı'], t: +f.d + 12 * 3600e3, kaynak: 'yakıt kaydı' }))].filter(o => o.km);
+    const capa = okumalar.sort((a, b) => b.t - a.t)[0] || { km: 0, t: 0, kaynak: '' };
+    const sonra = T.filter(t => t.start >= capa.t), sonraKm = sonra.reduce((a, t) => a + (+t.km || 0), 0);
+    const km = capa.km ? Math.round(capa.km + sonraKm) : null;
+    const kmAcik = capa.km ? { capaKm: capa.km, capaT: capa.t, kaynak: capa.kaynak, n: sonra.length, sonraKm } : null;
     // son yakıt alımı gösterge kaydından sonraysa "son yakıttan beri" sıfırdan sayılır
     const lastFuel = C.fuel.filter(f => +f['Litre']).slice(-1)[0];
     const fuelAfter = lastFuel && +lastFuel.d >= t0 - 864e5;
-    let sinceKm = +I['Son yakıttan beri km'] || 0;
+    const nm = v => +String(v == null ? '' : v).replace(',', '.') || 0;
+    let sinceKm = nm(I['Son yakıttan beri km']);
     if (fuelAfter) sinceKm = after.filter(t => t.start >= +lastFuel.d).reduce((a, t) => a + (+t.km || 0), 0);
     else sinceKm += tripKm;
-    const lifeG = +I["Ortalama tüketim (0 km'den beri)"] || null, sinceG = +I['Ortalama tüketim (son yakıttan beri)'] || null;
+    const lifeG = nm(I["Ortalama tüketim (0 km'den beri)"]) || null, sinceG = nm(I['Ortalama tüketim (son yakıttan beri)']) || null;
+    // gösterge değerleri elle girildiyse, o andan sonra iki tam depo oluşana kadar göstergedeki ortalama esas alınır
+    const consYeni = cons && +cons.d0 >= t0 - 864e5 ? cons : null;
     // iki tam depodan sonra: ömür boyu ortalamayı gösterge + yakıt defteriyle birleştir
     let life = lifeG, lifeSrc = 'gösterge';
-    if (cons && lifeG && base) { const L0 = lifeG * base / 100; life = (L0 + cons.lit) / (base + cons.km) * 100; lifeSrc = 'gösterge + yakıt defteri'; }
-    const since = cons ? cons.l100 : (fuelAfter ? null : sinceG), sinceSrc = cons ? 'son iki tam depo' : 'gösterge';
+    if (consYeni && lifeG && base) { const L0 = lifeG * base / 100; life = (L0 + cons.lit) / (base + cons.km) * 100; lifeSrc = 'gösterge + yakıt defteri'; }
+    const since = cons && +cons.d >= t0 - 864e5 ? cons.l100 : (fuelAfter ? (cons ? cons.l100 : null) : sinceG), sinceSrc = cons && (+cons.d >= t0 - 864e5 || fuelAfter) ? 'son iki tam depo' : 'gösterge';
     const all = T;
-    return { km, tripKm, sinceKm, life, lifeSrc, since, sinceSrc,
+    return { km, kmAcik, tripKm, sinceKm, life, lifeSrc, since, sinceSrc,
       cityKm: all.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), interKm: all.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0) };
   }
 
@@ -1077,7 +1090,7 @@
   }
   function carHero(I, ks) {
     const P = carPhotos();
-    const strip = ks ? `<div class="c3stats"><div><b>${ks.km ? fmt(ks.km) : '–'}</b><span>km</span></div>
+    const strip = ks ? `<div class="c3stats"><div><b>${ks.km ? fmt(ks.km) : '–'}</b><span>km${ks.kmAcik ? ` · ${new Date(ks.kmAcik.capaT).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} ${ks.kmAcik.kaynak} ${fmt(ks.kmAcik.capaKm)} + ${ks.kmAcik.n} sürüş ${fmt(ks.kmAcik.sonraKm, 1)} km` : ''}</span></div>
       <div><b>${ks.life ? fmt(ks.life, 1) : '–'}</b><span>L/100 km · 0 km'den beri</span></div>
       <div><b>${ks.since ? fmt(ks.since, 1) : '–'}</b><span>L/100 km · son yakıttan beri${ks.sinceKm ? ' (' + fmt(ks.sinceKm, 0) + ' km)' : ''}</span></div></div>` : '';
     const info = `<div class="c3info"><span class="c3eyebrow">Garajım</span><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>`;
@@ -1182,15 +1195,23 @@
       <div class="card">${ps.map(k => { const o = per[k]; return row(`${o.k.start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} – ${o.k.end.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}`, o); }).join('')}</div>
       <div class="card">${ys.map(y => row(`<b>${y} yılı</b>`, yil[y])).join('')}${ys.map(y => { const o = yil[y]; return o.g ? `<p class="small mute" style="margin:4px 0 0">${y}: pompa ${money(o.g, 'KRW')} → ekstre ${money(o.e, 'KRW')} · ortalama indirim %${fmt(o.dsc / o.g * 100, 1)}</p>` : ''; }).join('')}</div>`;
   }
-  function fuelForm(C) {
-    return `<form class="card pform" data-form="fuel">
-      <div class="sel2">${field('Tarih', `<input type="date" name="date" required value="${ymd(new Date())}">`)}${field('Km sayacı', '<input name="km" inputmode="numeric" placeholder="ör. 12345">')}</div>
-      <div class="sel2">${field('Litre', '<input name="lit" inputmode="decimal" placeholder="ör. 42,5">')}${field('Pompa tutarı (₩)', '<input name="amount" inputmode="numeric" required placeholder="ör. 72000">')}</div>
-      <div class="sel2">${field('Tam depo', '<select name="full"><option>Evet</option><option>Hayır</option></select>')}${field('İstasyon', '<input name="station" placeholder="ör. SK Enerji">')}</div>
-      ${field('Kart', `<input name="card" value="${esc(C.info['Yakıt kartı'] || '')}">`)}
-      <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="dip" checked> Diplomatik indirim uygula (%${fmt(fuelRate(C) * 100, 2)}; ekstreye indirimli tutar yansır)</label>
-      <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="toexp" checked> Harcamalar tablosuna ekstre tutarıyla “Yakıt” olarak ekle</label>
-      <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>`;
+  function fuelForm(C, x) {
+    const p = x ? fuelParts(x) : null, nv = v => v === '' || v == null ? '' : String(v).replace('.', ',');
+    return `<form class="card pform" data-form="fuel">${x ? `<input type="hidden" name="row" value="${x._row}"><h3 style="margin-top:0">Yakıt kaydını düzenle</h3>` : ''}
+      <div class="sel2">${field('Tarih', `<input type="date" name="date" required value="${x ? ymd(x.d) : ymd(new Date())}">`)}${field('Km sayacı', `<input name="km" inputmode="numeric" placeholder="ör. 12345" value="${x ? esc(x['Km sayacı']) : ''}">`)}</div>
+      <div class="sel2">${field('Litre', `<input name="lit" inputmode="decimal" placeholder="ör. 42,5" value="${x ? esc(nv(x['Litre'])) : ''}">`)}${field('Pompa tutarı (₩)', `<input name="amount" inputmode="numeric" required placeholder="ör. 72000" value="${p ? p.g : ''}">`)}</div>
+      <div class="sel2">${field('Tam depo', `<select name="full">${['Evet', 'Hayır'].map(o => `<option ${x && x['Tam depo'] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`)}${field('İstasyon', `<input name="station" placeholder="ör. SK Enerji" value="${x ? esc(x['İstasyon']) : ''}">`)}</div>
+      ${field('Kart', `<input name="card" value="${esc(x ? x['Kart'] : C.info['Yakıt kartı'] || '')}">`)}
+      ${x ? field('Ekstreye yansıyan (₩) — boş bırakırsan indirim oranıyla hesaplanır', `<input name="ekstre" inputmode="numeric" value="${p && p.dsc ? p.e : ''}">`) : ''}
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="dip" ${!x || (p && p.dsc) ? 'checked' : ''}> Diplomatik indirim uygula (%${fmt(fuelRate(C) * 100, 2)}; ekstreye indirimli tutar yansır)</label>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="toexp" checked> ${x ? 'Harcamalar tablosundaki karşılığını da güncelle' : 'Harcamalar tablosuna ekstre tutarıyla “Yakıt” olarak ekle'}</label>
+      <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button>${x ? `<button class="btn ghost" type="button" data-p="fuel-sil" data-v="${x._row}" style="margin-left:auto">${STATE.silOnay === x._row ? 'Eminim, sil' : 'Sil'}</button>` : ''}</div></form>`;
+  }
+  // Yakıtın Harcamalar'daki karşılığı: aynı gün, Yakıt kategorisi, aynı kart, eski ekstre tutarı
+  async function fuelHarcama(x) {
+    const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h), e = fuelParts(x).e;
+    const r = H.list.find(o => o['Kategori'] === 'Yakıt' && typeof o['Tarih'] === 'number' && +serialDate(o['Tarih']) === +x.d && Math.abs((+o['Tutar (kart para birimi)'] || 0) - e) < 1.5 && (!x['Kart'] || o['Kart / hesap'] === x['Kart']));
+    return { H, r };
   }
   function cexpForm(C) {
     return `<form class="card pform" data-form="cexp">
@@ -1202,18 +1223,43 @@
   }
   async function saveFuel(f) {
     const amount = num(f.amount.value); if (!amount) throw new Error('Tutar okunamadı');
-    const C = await loadCar(true); const row = firstEmpty(C.Y.list, 'Tarih');
-    const v = { 'Tarih': trDate(f.date.value), 'Tutar (₩)': amount, 'Tam depo': f.full.value, 'İstasyon': f.station.value.trim(), 'Kart': f.card.value.trim(), 'Kaynak': 'Telefon' };
-    if (f.km.value) v['Km sayacı'] = num(f.km.value); if (f.lit.value) v['Litre'] = num(f.lit.value);
-    const dsc = f.dip.checked ? Math.round(amount * fuelRate(C)) : 0, ekstre = amount - dsc;
+    const C = await loadCar(true), editRow = f.row ? +f.row.value : 0, eski = editRow ? C.fuel.find(o => o._row === editRow) : null;
+    if (editRow && !eski) throw new Error('Kayıt bulunamadı; Yenile');
+    const row = editRow || firstEmpty(C.Y.list, 'Tarih');
+    const v = { 'Tarih': trDate(f.date.value), 'Tutar (₩)': amount, 'Tam depo': f.full.value, 'İstasyon': f.station.value.trim(), 'Kart': f.card.value.trim(), 'Kaynak': eski ? (eski['Kaynak'] || 'Telefon') : 'Telefon' };
+    if (f.km.value || eski) v['Km sayacı'] = f.km.value ? num(f.km.value) : ''; if (f.lit.value || eski) v['Litre'] = f.lit.value ? num(f.lit.value) : '';
+    const elle = f.ekstre && f.ekstre.value ? num(f.ekstre.value) : 0;
+    const dsc = !f.dip.checked ? 0 : elle ? amount - elle : Math.round(amount * fuelRate(C)), ekstre = amount - dsc;
     v['Ekstre tutarı (₩)'] = ekstre; v['Diplomatik indirim (₩)'] = dsc;
     await write(IDS.car, cellsFor('Yakıt', C.Y.h, row, v));
+    if (eski) {
+      let not = '';
+      if (f.toexp.checked) { const { H, r } = await fuelHarcama(eski);
+        if (r) { await write(IDS.fin, cellsFor('Harcamalar', H.h, r._row, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kart / hesap': f.card.value.trim(), 'Tutar (kart para birimi)': ekstre })); STATE.fin = null; not = ' · Harcamalar da güncellendi'; }
+        else not = ' · Harcamalar’da eşleşen kayıt bulunamadı, oraya dokunulmadı'; }
+      STATE.car = null; STATE.form = null; STATE.fuelEdit = null; toast('Yakıt kaydı güncellendi' + not); return;
+    }
     if (f.toexp.checked) {
       const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h); const r2 = firstEmpty(H.list, 'Tarih');
       await write(IDS.fin, cellsFor('Harcamalar', H.h, r2, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kategori': 'Yakıt', 'Kart / hesap': f.card.value.trim(), 'Tutar (kart para birimi)': ekstre, 'Kaynak': 'Elle', 'Not': dsc ? `Araç sekmesinden · pompa ${amount} ₩, diplomatik indirim ${dsc} ₩` : 'Araç sekmesinden' }));
       STATE.fin = null;
     }
     STATE.car = null; STATE.form = null; toast(dsc ? `Yakıt kaydedildi · ekstreye ${fmt(ekstre)} ₩ (−${fmt(dsc)} ₩)` : 'Yakıt kaydedildi');
+  }
+  async function saveOdo(f) {
+    const km = num(f.km.value); if (!km || km < 0) throw new Error('Kilometre okunamadı');
+    const C = await loadCar(true), R = C.infoRow, d = new Date(), p2 = n => String(n).padStart(2, '0');
+    const zaman = `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    const yeni = (k, i) => R[k] || C.rows + 1 + i;
+    const data = [{ range: `'Araç'!A${yeni('Başlangıç kilometresi', 0)}:C${yeni('Başlangıç kilometresi', 0)}`, values: [['Başlangıç kilometresi', km, `Göstergeden uygulamayla girildi (${zaman})`]] },
+      { range: `'Araç'!A${yeni('Kilometre kayıt zamanı', 1)}:B${yeni('Kilometre kayıt zamanı', 1)}`, values: [['Kilometre kayıt zamanı', zaman]] }];
+    let ek = 2;
+    for (const [alan, ad, not] of [['lifeA', "Ortalama tüketim (0 km'den beri)", 'Gösterge Trip A'], ['sinceB', 'Ortalama tüketim (son yakıttan beri)', 'Gösterge Trip B'], ['sinceKm', 'Son yakıttan beri km', 'Gösterge Trip B']]) {
+      const v = f[alan] && f[alan].value.trim(); if (!v) continue; const n = num(v); if (!(n >= 0)) throw new Error(ad + ' okunamadı');
+      const r = R[ad] || C.rows + 1 + ek++; data.push({ range: `'Araç'!A${r}:C${r}`, values: [[ad, n, `${not} (${zaman}, uygulamadan)`]] });
+    }
+    await write(IDS.car, data);
+    STATE.car = null; STATE.form = null; toast(`Kilometre ${fmt(km)} olarak kaydedildi`);
   }
   async function saveCexp(f) {
     const C = await loadCar(true); const row = firstEmpty(C.G.list, 'Tarih');
@@ -1398,7 +1444,19 @@
       STATE.delArm = null; window.Android.deleteCarPhoto(img.dataset.id); toast('Fotoğraf silindi'); rerender();
     }
     else if (a === 'refresh-car') { STATE.car = null; rerender(); }
-    else if (a === 'form-fuel') { STATE.form = 'fuel'; rerender(); }
+    else if (a === 'form-fuel') { STATE.form = 'fuel'; STATE.fuelEdit = null; rerender(); }
+    else if (a === 'form-odo') { STATE.form = 'odo'; rerender(); }
+    else if (a === 'fuel-duzenle') { STATE.form = 'fuel'; STATE.fuelEdit = +t.dataset.v; STATE.silOnay = null; rerender(); setTimeout(() => document.querySelector('form[data-form=fuel]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80); }
+    else if (a === 'fuel-sil') {
+      const r = +t.dataset.v; if (STATE.silOnay !== r) { STATE.silOnay = r; rerender(); return; }
+      t.disabled = true;
+      (async () => { try { const C = await loadCar(true), x = C.fuel.find(o => o._row === r); if (!x) throw new Error('Kayıt bulunamadı');
+        const { H, r: hr } = await fuelHarcama(x);
+        await write(IDS.car, [{ range: `'Yakıt'!A${r}:${colL(C.Y.h.length - 1)}${r}`, values: [C.Y.h.map(() => '')] }]);
+        if (hr) { await write(IDS.fin, [{ range: `'Harcamalar'!A${hr._row}:${colL(H.h.length - 1)}${hr._row}`, values: [H.h.map(() => '')] }]); STATE.fin = null; }
+        STATE.car = null; STATE.form = null; STATE.fuelEdit = null; STATE.silOnay = null; toast('Yakıt kaydı silindi' + (hr ? ' · Harcamalar’daki karşılığı da silindi' : '')); rerender();
+      } catch (err) { t.disabled = false; toast('Silinemedi: ' + (err.message || err)); } })();
+    }
     else if (a === 'form-cexp') { STATE.form = 'cexp'; rerender(); }
     else if (a === 'tripper') { STATE.tripPer = t.dataset.v; rerender(); }
     else if (a === 'perm') { window.Android.requestTripPermissions(); }
@@ -1459,6 +1517,7 @@
       else if (f.dataset.form === 'ocakpay') await saveOcakPay(f);
       else if (f.dataset.form === 'oneri') await saveOneri(f);
       else if (f.dataset.form === 'fuel') await saveFuel(f);
+      else if (f.dataset.form === 'odo') await saveOdo(f);
       else if (f.dataset.form === 'cexp') await saveCexp(f);
       else if (f.dataset.form === 'doc') await saveDoc(f);
       else if (f.dataset.form === 'note') await saveNote(f);

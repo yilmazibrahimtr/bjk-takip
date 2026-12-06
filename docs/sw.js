@@ -1,6 +1,6 @@
 // Ağ öncelikli önbellek: çevrimdışıyken son görülen veriler açılır.
-const C = 'tamga-v90';
-const ASSETS = ['./', 'index.html', 'app.js?v=49', 'kisisel.js?v=57', 'style.css?v=32',
+const C = 'tamga-v91';
+const ASSETS = ['./', 'index.html', 'app.js?v=49', 'kisisel.js?v=58', 'style.css?v=32',
   'manifest.webmanifest', 'icon-192.png', 'tamga.js?v=4', 'tamga.css?v=2', 'img/tamga-amblem.png', 'img/tamga-yazi.png', 'img/otag/boru-banner.webp', 'img/otag/borui.webp', 'img/otag/otag.webp', 'img/otag/kunye.webp', 'img/otag/boru-genis.webp', 'img/otag/ajanda.webp', 'img/otag/gundem.webp', 'img/otag/spor.webp', 'img/otag/ocak.webp', 'img/otag/saglik.webp', 'img/otag/seyahat.webp', 'img/otag/arac.webp', 'img/otag/finans.webp', 'img/otag/kasa.webp', 'img/otag/notlar.webp', 'img/0d7efc1766c9d8-96.png', 'img/ikon/spor.png', 'img/ikon/gundem.png', 'img/ikon/finans.png', 'img/ikon/arac.png', 'img/ikon/saglik.png', 'img/ikon/ajanda.png', 'img/ikon/kasa.png', 'img/ikon/ocak.png', 'img/ikon/seyahat.png', 'img/ikon/notlar.png', 'img/ikon/bilge.png', 'img/ikon/futbol.png', 'img/ikon/basket.png', 'img/ikon/sporhaber.png', 'img/ikon/x.png', 'img/ikon/kur.png', 'otag.js?v=12', 'otag.css?v=4',
   'basketbol-adlari.js?v=1', 'spor.js?v=9', 'spor.css?v=12', 'radar-gecmisi.js?v=2', 'radar-arama.js?v=8', 'radar-profili.js?v=5',
   'x-takibi.js?v=1', 'data/x-takibi.json',
