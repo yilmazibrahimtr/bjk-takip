@@ -11,6 +11,8 @@
 .sport-countdown b{font-size:1.4rem;font-variant-numeric:tabular-nums}
 .sport-countdown small{color:var(--mute)}
 .sport-team-name,.sport-team-mark{font-style:normal}
+.sport-team-name{font-weight:500}
+.sport-team-win .sport-team-name,.win .sport-team-name{font-weight:750}
 .sport-team-name{display:inline-flex;align-items:center;gap:6px;min-width:0;vertical-align:middle}
 .sport-team-mark{position:relative;display:inline-grid;flex:none;place-items:center;vertical-align:middle}
 .sport-team-icon{width:23px;height:23px}

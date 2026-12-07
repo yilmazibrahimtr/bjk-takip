@@ -97,7 +97,7 @@
       : (fixture.home === false ? [fixture.opp, 'Beşiktaş'] : ['Beşiktaş', fixture.opp]).map(name => ({ name }));
     const logos = sides.map(team => root.TAMGA.teamLogo?.(team, 'otag30-match-logo', fixture.sport) ||
       `<span class="otag30-match-logo ini">${esc(team.name.trim()[0]?.toLocaleUpperCase('tr-TR') || '?')}</span>`);
-    return `<li class="otag30-match"><button type="button" data-go="${row.route}" aria-label="${esc([...sides.map(team => team.name), row.label, row.detail].join(' · '))}">
+    return `<li class="otag30-match"><button type="button" data-go="${row.route}" aria-label="${esc([...sides.map(team => root.TAMGA.sports?.clubDisplayName(team.name) || team.name), row.label, row.detail].join(' · '))}">
       <span class="otag30-match-sides" aria-hidden="true">${logos.join('<span>–</span>')}</span>
       <strong>${esc(row.title)}</strong><small>${esc(row.detail)}</small></button></li>`;
   }

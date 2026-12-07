@@ -126,7 +126,7 @@
   border-block: 1px solid #525a66;
   text-align: center;
 }
-.mod20-match-board strong { overflow-wrap: anywhere; font-size: clamp(1rem, 4vw, 1.55rem); line-height: 1.1; }
+.mod20-match-board > :is(span, strong) { overflow-wrap: anywhere; font-size: clamp(1rem, 4vw, 1.55rem); line-height: 1.1; }
 .mod20-match-board b { font-size: clamp(1.3rem, 5vw, 2.35rem); line-height: 1; font-variant-numeric: tabular-nums; }
 .mod20-match-list { margin-top: .6rem; }
 .codex-ui #main .mod20-match-list > button {

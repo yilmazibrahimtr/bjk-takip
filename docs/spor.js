@@ -110,6 +110,58 @@
     ['marseille', 'marsilya', 'olympiquemarseille', 'olympiquedemarseille'],
     ['rbsalzburg', 'salzburg', 'redbullsalzburg', 'fcredbullsalzburg'],
   ].flatMap(([key, ...aliases]) => [key, ...aliases].map(alias => [alias, key])));
+  const clubNames = new Map([
+    ["besiktas","Beşiktaş"],
+    ["bayerleverkusen","Bayer Leverkusen"],
+    ["bordobandirma","Pizzabulls Bordo Bandırma"],
+    ["dubaibasketball","Dubai Basketball"],
+    ["yukateldenizli","Yukatel Denizli Basket"],
+    ["bioteknokentkorfez","Bioteknokent Körfez"],
+    ["aliagapetkim","Aliağa Petkimspor"],
+    ["fenerbahce","Fenerbahçe"],
+    ["galatasaray","Galatasaray"],
+    ["asvel","ASVEL Villeurbanne"],
+    ["olimpiamilano","Olimpia Milano"],
+    ["bayernmunih","Bayern Münih"],
+    ["crvenazvezda","Kızılyıldız"],
+    ["panathinaikos","Panathinaikos"],
+    ["olympiacos","Olimpiakos"],
+    ["partizan","Partizan"],
+    ["baskonia","Baskonia"],
+    ["anadoluefes","Anadolu Efes"],
+    ["amedspor","Amedspor"],
+    ["basaksehir","Başakşehir"],
+    ["erzurumsporfk","Erzurumspor FK"],
+    ["unionstgilloise","Union Saint-Gilloise"],
+    ["omonia","Omonia Lefkoşa"],
+    ["bahcesehirkoleji","Bahçeşehir Koleji"],
+    ["esenlererokspor","Esenler Erokspor"],
+    ["marseille","Marsilya"],
+    ["rbsalzburg","RB Salzburg"],
+    ["gaziantep","Gaziantep FK"],
+    ["caykurrizespor","Çaykur Rizespor"],
+    ["goztepe","Göztepe"],
+    ["eyupspor","Eyüpspor"],
+    ["corum","Çorum FK"],
+    ["kasimpasa","Kasımpaşa"],
+    ["genclerbirligi","Gençlerbirliği"],
+    ["barcelona","Barcelona"],
+    ["zalgiriskaunas","Žalgiris Kaunas"],
+    ["hapoelibitelaviv","Hapoel Tel Aviv"],
+    ["maccabirapydtelaviv","Maccabi Tel Aviv"],
+  ]);
+  const bundledClubLogos = new Map([
+    ["barcelona","img/kulup/barcelona.png"],
+    ["bayerleverkusen","img/kulup/bayerleverkusen.png"],
+    ["caykurrizespor","img/kulup/caykurrizespor.png"],
+    ["corum","img/kulup/corum.png"],
+    ["galatasaray","img/kulup/galatasaray.png"],
+    ["gaziantep","img/kulup/gaziantep.png"],
+    ["goztepe","img/kulup/goztepe.png"],
+    ["omonia","img/kulup/omonia.png"],
+    ["samsunspor","img/kulup/samsunspor.png"],
+    ["unionstgilloise","img/kulup/unionstgilloise.png"],
+  ]);
   const clubLogoAlternatives = new Map([
     ['bordobandirma', ['img/425315fe487cf1-96.png']],
     ['dubaibasketball', ['img/85a81708974ce7-96.png']],
@@ -132,6 +184,13 @@
     const compact = words.join('');
     const stripped = words.filter(word => !clubAffixes.test(word)).join('');
     return clubAliases.get(compact) || clubAliases.get(stripped) || stripped || compact;
+  }
+
+  function clubDisplayName(name) {
+    const value = String(name ?? '').trim();
+    const key = clubKey(value);
+    if (key === 'besiktas' && clubWords(value).includes('fuzul')) return 'Beşiktaş Fuzul İstanbul';
+    return clubNames.get(key) || value;
   }
 
   const clubCatalogs = new WeakMap();
@@ -158,7 +217,7 @@
     const known = matches.flatMap(source => source.get(key) || []);
     const supplied = allowedClubLogo(fixtureLogo) ? [fixtureLogo] : [];
     const alternatives = clubLogoAlternatives.get(key) || [];
-    const reliable = [...alternatives, ...known];
+    const reliable = [bundledClubLogos.get(key), ...alternatives, ...known].filter(Boolean);
     const result = [...new Set([...reliable.filter(localClubLogo), ...supplied, ...reliable])];
     if (result.length) return result;
     // Yalnızca tek bir kulübün tam adı eklenmiş sözcüklerle birlikte tanınabiliyorsa armayı kullan.
@@ -201,7 +260,7 @@
 
   function teamName(team, sport) {
     const name = typeof team === 'string' ? team : team?.name;
-    return name ? `<i class="sport-team-name">${teamBadge(team, sport)}<i>${escape(name)}</i></i>` : '';
+    return name ? `<span class="sport-team-name">${teamBadge(team, sport)}<span>${escape(clubDisplayName(name))}</span></span>` : '';
   }
 
   function playerBadge(name, photo, size = '') {
@@ -241,10 +300,16 @@
       if (!parts) return '';
       return x.home ? `${parts[1]}–${parts[2]}` : `${parts[2]}–${parts[1]}`;
     };
+    const firstScore = score(first);
+    const points = firstScore.split('–').map(Number);
+    const leader = !firstScore || points[0] === points[1] ? -1 : points[0] > points[1] ? 0 : 1;
+    const teamSide = (team, index) => leader === index
+      ? `<strong class="sport-team-win">${teamName(team, first.sport)}</strong>`
+      : `<span>${teamName(team, first.sport)}</span>`;
     const next = fixtures.filter(x => x !== first && (x.day === today || x.state === 'upcoming')).slice(0, 3);
     return `<section class="mod20-spor" aria-labelledby="mod20-spor-title"><h2 id="mod20-spor-title">Maç günü</h2>
       <article class="mod20-match"><div class="mod20-match-meta"><span>${labels[first.state]}</span><small>${escape([brans[first.sport], first.org].filter(Boolean).join(' · '))}</small></div>
-      <div class="mod20-match-board"><strong>${teamName(first.sides[0], first.sport)}</strong><b>${score(first) || '–'}</b><strong>${teamName(first.sides[1], first.sport)}</strong></div>
+      <div class="mod20-match-board">${teamSide(first.sides[0], 0)}<b>${firstScore || '–'}</b>${teamSide(first.sides[1], 1)}</div>
       ${first.state === 'upcoming' && first.timed ? countdown(first.time, now) : ''}
       <div class="mod20-match-meta"><small>${escape(dateTime(first))}</small><button type="button" class="btn ghost" data-go="${escape(safeRoute(first))}">${safeRoute(first).includes('-mac-') ? 'Maçı aç' : 'Fikstürü aç'} <span aria-hidden="true">›</span></button></div></article>
       ${next.length ? `<div class="mod20-match-list list">${next.map(x => `<button type="button" class="card" data-go="${escape(safeRoute(x))}"><strong>${teamName(x.sides[0], x.sport)} – ${teamName(x.sides[1], x.sport)}</strong><small>${escape([brans[x.sport], dateTime(x), score(x)].filter(Boolean).join(' · '))}</small><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}</section>`;
@@ -386,7 +451,7 @@
   root.TAMGA = root.TAMGA || {};
   root.document?.addEventListener('error', event => retryTeamImage(event.target), true);
   root.TAMGA.sports = {
-    nextFixture, remaining, countdown, countdownParts, matchDay, safeLink, clubKey, teamLogoCandidates, teamBadge, teamName, playerBadge, watched, updateWatched, records: sport => entries(read(), sport),
+    nextFixture, remaining, countdown, countdownParts, matchDay, safeLink, clubKey, clubDisplayName, teamLogoCandidates, teamBadge, teamName, playerBadge, watched, updateWatched, records: sport => entries(read(), sport),
     news: (profiles = '') => `<h1>Haberler</h1>${newsCards()}${profiles}
       <h2>Kaydedilen haberler</h2>${archive('haberler')}`,
     radar: sport => root.TAMGA.radarSearch

@@ -114,7 +114,9 @@ test('normalizes the verified fixture aliases and prefers the bundled crest over
       assert.ok(!html.includes(oldProviderLogo), name + '/' + sport);
     }
   }
-  assert.equal(sports.teamLogoCandidates('Leverkusen')[0], 'https://a.espncdn.com/i/teamlogos/soccer/500/131.png');
+  assert.equal(sports.teamLogoCandidates('Leverkusen')[0], 'img/kulup/bayerleverkusen.png');
+  assert.equal(sports.clubDisplayName('Besiktas Fuzul Istanbul'), 'Beşiktaş Fuzul İstanbul');
+  assert.equal(sports.clubDisplayName('Istanbul Basaksehir'), 'Başakşehir');
   assert.equal(sports.teamLogoCandidates('Pizzabulls Bordo Bandırma')[0], 'img/425315fe487cf1-96.png');
   assert.equal(sports.teamLogoCandidates('Dubai Basketball', [], 'https://example.com/remote.png')[0], 'img/85a81708974ce7-96.png');
   const both = { 'Manchester United': 'img/united.png', 'Manchester City': 'img/city.png' };
