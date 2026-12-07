@@ -2092,7 +2092,7 @@
     const header = title + (section === 'arsiv' ? '' : await kurCard());
     if (failed) return header + errCard(failed);
     const L = STATE.news;
-    if (!L.length) return `${header}<div class="card"><b>Henüz sayı yok</b><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
+    if (!L.length) return `${header}<section class="card" aria-labelledby="ahval-bos-baslik"><h3 id="ahval-bos-baslik">Henüz sayı yok</h3><p class="small mute">Yeni bir bülten yayımlandığında burada görünür.</p><div class="inline"><button type="button" class="btn ghost" data-p="refresh-news">Yenile</button></div></section>`;
     const i = Math.min(STATE.newsIdx || 0, L.length - 1), n = L[i];
     const lines = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
     return `${header}
