@@ -92,6 +92,31 @@
     if (chapter.childNodes.length) primary.append(chapter);
   }
 
+  let stickyListeners;
+
+  function compactNavigation(doc, bar, marker, rail) {
+    const appHeader = doc.querySelector('.kabuk-ust');
+    stickyListeners?.abort();
+    stickyListeners = new AbortController();
+    const { signal } = stickyListeners;
+    const refresh = () => {
+      if (!bar.isConnected) return;
+      const top = appHeader?.getBoundingClientRect().height || 0;
+      bar.style.setProperty('--oda-top', top + 'px');
+      const compact = marker.getBoundingClientRect().bottom <= top;
+      if (compact !== bar.classList.contains('oda30-compact')) {
+        bar.classList.toggle('oda30-compact', compact);
+        if (compact) {
+          const active = rail.querySelector('[aria-current="page"], [aria-pressed="true"]');
+          if (active) rail.scrollLeft += active.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+        } else alignActive(rail);
+      }
+    };
+    root.addEventListener('scroll', refresh, { passive: true, signal });
+    root.addEventListener('resize', refresh, { passive: true, signal });
+    refresh();
+  }
+
   function after(view, section) {
     const doc = root.document;
     if (!doc) return;
@@ -99,7 +124,10 @@
     const layout = layouts[moduleKey];
     const main = doc.getElementById('main');
     doc.body.classList.remove('oda30-active');
-    if (!main || !layout || (moduleKey === 'seyahat' && !['plan', 'planlar'].includes(section))) return;
+    if (!main || !layout || (moduleKey === 'seyahat' && !['plan', 'planlar'].includes(section))) {
+      stickyListeners?.abort();
+      return;
+    }
     if (main.querySelector(':scope > .oda30')) { doc.body.classList.add('oda30-active'); return; }
     const module = root.TAMGA.hub.modules.find(item => item[1] === moduleKey);
     if (!module || !main.childElementCount) return;
@@ -121,7 +149,14 @@
     if (duplicate) duplicate.remove();
     (lifeHead || heading)?.remove();
 
-    if (rail.childElementCount) reading.append(rail);
+    const marker = create(doc, 'div', 'oda30-scroll-marker');
+    const bar = create(doc, 'div', 'oda30-bar');
+    const compact = create(doc, 'div', 'oda30-mini-name');
+    compact.setAttribute('aria-hidden', 'true');
+    compact.innerHTML = root.TAMGA.hub.art(module[2]) + '<span></span>';
+    compact.lastChild.textContent = module[0];
+    bar.append(compact, rail);
+    reading.append(marker, bar);
     const feature = showcases[moduleKey] && shell.querySelector(`:scope > :is(${showcases[moduleKey]})`);
     const rates = moduleKey === 'gundem' && shell.querySelector(':scope > [data-ahval-kurlar]');
     if (rates || feature) {
@@ -143,6 +178,7 @@
     main.replaceChildren(reading);
     doc.body.classList.toggle('oda30-active', Boolean(rail.childElementCount));
     if (rail.childElementCount) alignActive(rail);
+    compactNavigation(doc, bar, marker, rail);
   }
 
   root.TAMGA ||= {};

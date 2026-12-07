@@ -12,12 +12,12 @@
 
 .oda30-masthead {
   display: grid;
-  grid-template-columns: minmax(0,1fr) clamp(43px, 19vw, 92px);
+  grid-template-columns: minmax(0,1fr) clamp(36px, 13vw, 68px);
   align-items: center;
-  min-height: 103px;
+  min-height: 77px;
   gap: clamp(10px, 2vw, 40px);
   margin: 0 0 2px;
-  padding: clamp(8px, 2vw, 18px) clamp(12px, 3vw, 32px);
+  padding: clamp(6px, 1.5vw, 12px) clamp(12px, 3vw, 32px);
   overflow: hidden;
   color: #f4f5ff;
   background: linear-gradient(120deg, #10152c 8%, var(--oda-strong));
@@ -64,17 +64,32 @@
 .oda30-emblem {
   min-width: 0;
 }
-.oda30-masthead[data-composition="planning"] { min-height: 87px; background: linear-gradient(115deg,#141633,#273775); }
-.oda30-masthead[data-composition="collection"] { min-height: 87px; background: linear-gradient(125deg,#201333,#394468); }
+.oda30-masthead[data-composition="planning"] { min-height: 65px; background: linear-gradient(115deg,#141633,#273775); }
+.oda30-masthead[data-composition="collection"] { min-height: 65px; background: linear-gradient(125deg,#201333,#394468); }
 .oda30-masthead[data-composition="collection"]::before { background: repeating-linear-gradient(145deg, transparent 0 28px, #daddff33 28px 29px); }
 .oda30-masthead[data-composition="studio"] { background: linear-gradient(118deg,#171335,#423970 73%,#2d3a6b); }
-.oda30-masthead[data-composition="feature"] { min-height: 90px; }
+.oda30-masthead[data-composition="feature"] { min-height: 68px; }
 .oda30-masthead[data-composition="feature"] .oda30-emblem { justify-self: end; }
 .oda30[data-module="arac"] .oda30-masthead { background: linear-gradient(115deg,#142339,#304762); }
 .oda30[data-module="gundem"] .oda30-masthead { background: linear-gradient(115deg,#131b33,#344077); }
 .oda30[data-module="saglik"] .oda30-masthead { background: linear-gradient(115deg,#13223a,#344c68); }
 
-.oda30-rail { display: grid; row-gap: 0; margin: 0 0 var(--oda-gap); background: var(--surface, #fff); border-block-end: 1px solid var(--edge, #d9dff0); }
+.oda30-scroll-marker { height: 1px; }
+.oda30-bar { position: sticky; inset-block-start: var(--oda-top, 65px); z-index: 12; margin-block-end: var(--oda-gap); }
+.oda30-mini-name { display: none; }
+.oda30-bar.oda30-compact {
+  display: flex; align-items: center; gap: 6px; height: 48px;
+  background: var(--surface); padding-inline: 6px; border-block-end: 1px solid var(--edge);
+}
+.oda30-compact .oda30-mini-name {
+  display: flex; align-items: center; gap: 5px; flex: none;
+  font: 740 .82rem/1 var(--display, system-ui);
+}
+.oda30-mini-name .merkez-art { width: 28px; flex: none; }
+.oda30-compact .oda30-rail { display: flex; min-width: 0; overflow-x: auto; border: 0; scrollbar-width: none; }
+.oda30-compact .oda30-nav-row { flex: none; max-width: none; overflow: visible; border: 0; }
+.oda30-compact .oda30-nav-row + .oda30-nav-row { border-inline-start: 1px solid var(--edge); }
+.oda30-rail { display: grid; row-gap: 0; margin: 0; background: var(--surface, #fff); border-block-end: 1px solid var(--edge, #d9dff0); }
 .oda30-nav-row { display: flex; gap: 2px; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
 .oda30-nav-row + .oda30-nav-row { border-top: 1px solid var(--edge, #d9dff0); }
 .oda30 .oda30-tab {
@@ -198,13 +213,13 @@
 
 @container (min-width: 700px) {
   .oda30-division:has(.oda30-editor) { grid-template-columns: minmax(0,1.35fr) minmax(285px,1fr); }
-  .oda30-masthead { grid-template-columns: minmax(0,1fr) 96px; min-height: 126px; }
+  .oda30-masthead { grid-template-columns: minmax(0,1fr) 72px; min-height: 94px; }
   .oda30[data-layout="ledger"] .mod20-actions > :is(button,.card) { border-inline-end: 1px solid var(--edge, #d9dff0); }
   .oda30 .mod20-expiries > button { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: center; }
 }
 @media (max-width: 380px) {
   .oda30 .oda30-title { font-size: clamp(22px, 8.3vw, 34px); }
-  .oda30-masthead { min-height: 75px; }
+  .oda30-masthead { min-height: 58px; }
   .oda30 .oda30-tab { min-height: 44px; }
 }
 @media (prefers-reduced-motion: no-preference) {
