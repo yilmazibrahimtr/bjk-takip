@@ -155,9 +155,14 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   const index = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
   const versionedFiles = [...index.matchAll(/(?:src|href)="([a-z0-9.-]+\.(?:js|css|webmanifest)\?v=\d+)"/g)].map(match => match[1]);
   assert.equal(versionedFiles.filter(asset => asset.includes('.css?')).length, 6);
-  assert.ok(versionedFiles.includes('tamga-tokens.css?v=1'));
+  assert.ok(versionedFiles.includes('tamga-tokens.css?v=2'));
   for (const asset of [...versionedFiles, 'img/otag-v30/otag-diorama.webp', 'fonts/bricolage-latin-variable.woff2', 'icon-192.png?v=2']) {
     assert.equal(installed.includes(asset), true, asset);
+  }
+  const standalone = await readFile(new URL('../docs/seyir.html', import.meta.url), 'utf8');
+  for (const [, asset] of standalone.matchAll(/href="([^"?]+\.css\?v=\d+)"/g)) {
+    assert.ok(installed.includes(asset), asset);
+    await readFile(new URL('../docs/' + asset, import.meta.url));
   }
   const icons = installed.filter(asset => asset.startsWith('img/simge/'));
   assert.equal(icons.length, 18);

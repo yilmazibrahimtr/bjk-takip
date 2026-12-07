@@ -741,7 +741,7 @@ body[data-view=bilge]{--mod:#6f8cff}
   --merkez-ink: #f4f1e9;
   --merkez-dim: #acb6c4;
   --merkez-gold: #ebcb91;
-  --merkez-gap: clamp(12px,2vw,20px);
+  --merkez-gap: var(--tamga-panel-bosluk);
   background: var(--merkez-bg);
 }
 .codex-ui[data-view="otag"] main::before { content: none; }
