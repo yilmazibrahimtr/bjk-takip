@@ -23,7 +23,7 @@
   const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); };
 
   // ---------- Google erişimi (Android köprüsü) ----------
-  let TOKEN = null; const waiters = [];
+  let TOKEN = null, sheetsReadToken = null; const waiters = [];
   let silentTokenRequest, finishSilentToken, silentRequestNumber = 0;
   window.bjkOnToken = t => { TOKEN = t; waiters.splice(0).forEach(w => w.res(t)); if (TOKEN) window.dispatchEvent?.(new Event('tamga:google-ready')); };
   window.bjkOnTokenError = m => { waiters.splice(0).forEach(w => w.rej(new Error(m))); };
@@ -499,8 +499,9 @@
       approvalAwaitingSignIn = !attempted;
       approvalUnavailable = attempted && count == null;
     }
-    if (!refresh && TOKEN && !STATE.cal && window.navigator?.onLine !== false) {
-      otagCalendarRead ||= loadCal(false, TOKEN).catch(() => null).finally(() => { otagCalendarRead = null; });
+    const calendarToken = TOKEN || sheetsReadToken;
+    if (!refresh && calendarToken && !STATE.cal && window.navigator?.onLine !== false) {
+      otagCalendarRead ||= loadCal(false, calendarToken).catch(() => null).finally(() => { otagCalendarRead = null; });
       await otagCalendarRead;
     }
     const tasks = lifeTasks().map(task => ({ title: task.title, due: ymd(today0()), route: 'ajanda/gorevler', source: 'VAKANÜVİS', kind: 'gorev' }));
@@ -841,7 +842,7 @@
         if (token && token !== original) {
           attempted = true;
           count = await getApprovalCount(token);
-          if (count != null && silent && !TOKEN) TOKEN = silent;
+          if (count != null && silent) sheetsReadToken = silent;
         }
       }
       if (version !== approvalVersion) return { count: approvalPreview?.pending ?? null, attempted };
@@ -1226,7 +1227,8 @@
       const sel = STATE.spendMonth || 0, rows = spendIn(F, monthStart(sel));
       const id = new URLSearchParams(location.hash.split('?')[1]).get('harcama');
       const selected = F.exp.find(x => x.id && x.id === id);
-      const expenseRow = x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`;
+      const prefs = expenseDisplay();
+      const expenseRow = x => `<div class="fcard noimg fin-hareket-logo">${merchantLogo(magazaOf(x).k, prefs)}<div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), displayCategory(x, prefs), x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`;
       if (selected) setTimeout(() => document.getElementById('mod20-expense')?.focus(), 30);
       if (STATE.expFocus && STATE.form === 'exp') {
         STATE.expFocus = false;
@@ -1238,8 +1240,8 @@
       const rest = all.slice(30);
       const ledger = (await loadOnay().catch(() => null))?.hareket.filter(x => x['Durum'] === 'Onaylandı' && ymd(x.d).startsWith(month)) || [];
       return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) + spendCharts(F, false) + magazaGrafik(F) +
-        `<section class="mod20-expense-list"><h3>Hesap hareketleri <small>${monthLabel(date)}</small></h3>${all.length ? `<div class="list">${all.slice(0, 30).map(expenseRow).join('')}</div>${rest.length ? `<details class="card"><summary>Diğer ${rest.length} harcama</summary><div class="list">${rest.map(expenseRow).join('')}</div></details>` : ''}` : '<div class="empty">Bu ay kayıtlı harcama yok.</div>'}</section>` +
-        (ledger.length ? `<details class="card"><summary>Onaylı hesap işlemleri · ${ledger.length}</summary><div class="list">${ledger.slice(0, 30).map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'] || x['Tür'])}</b><small>${esc([trDate(ymd(x.d)), x['Tür']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(tradeAmount(x['Tutar']), x['Para birimi'])}</b></div></div>`).join('')}</div></details>` : '') +
+        `<section class="mod20-expense-list"><h3>Hesap hareketleri <small>${monthLabel(date)}</small></h3>${merchantEditor([...all, ...ledger.map(x => ({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }))].map(magazaOf), 'movements')}${all.length ? `<div class="list">${all.slice(0, 30).map(expenseRow).join('')}</div>${rest.length ? `<details class="card"><summary>Diğer ${rest.length} harcama</summary><div class="list">${rest.map(expenseRow).join('')}</div></details>` : ''}` : '<div class="empty">Bu ay kayıtlı harcama yok.</div>'}</section>` +
+        (ledger.length ? `<details class="card"><summary>Onaylı hesap işlemleri · ${ledger.length}</summary><div class="list">${ledger.slice(0, 30).map(x => `<div class="fcard noimg fin-hareket-logo">${merchantLogo(magazaOf({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }).k, prefs)}<div class="fb"><b>${esc(x['Açıklama'] || x['Tür'])}</b><small>${esc([trDate(ymd(x.d)), x['Tür']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(tradeAmount(x['Tutar']), x['Para birimi'])}</b></div></div>`).join('')}</div></details>` : '') +
         '<button type="button" class="btn ghost" data-go="finans/hesaplar">Hesaplar ve hareketleri aç</button>' + budgetBlock(F, rows, false) + source;
     }
     // hesaplar
@@ -1272,26 +1274,114 @@
     [/uniqlo|유니클로/i, 'uniqlo', 'Uniqlo'], [/mcdonald|맥도날드/i, 'mcdonalds', "McDonald's"], [/burger ?king|버거킹/i, 'burgerking', 'Burger King'], [/\bkfc\b/i, 'kfc', 'KFC'],
     [/partner food/i, 'partnerfood', 'Partner Food'], [/salam/i, 'salam', 'Salam Express'], [/foreign food/i, 'foreignfood', 'Foreign Food Mart'], [/cleantopia|크린토피아/i, 'cleantopia', 'Cleantopia'],
   ];
+  const expenseIcons = ['◈', '🛒', '🍽', '🚘', '🏠', '✚', '✈', '🎓', '🎁', '☕', '⚡'];
+  const expenseDisplayKey = 'tamga:harcamalar:gorsel:v1';
+  function expenseDisplay() {
+    try { return JSON.parse(localStorage.getItem(expenseDisplayKey)) || {}; } catch { return {}; }
+  }
+  function saveExpenseDisplay(data) {
+    try { localStorage.setItem(expenseDisplayKey, JSON.stringify(data)); }
+    catch { throw Error('Cihazda yer kalmadı. Kullanılmayan bir logoyu kaldırıp yeniden dene.'); }
+  }
+  function displayCategory(row, prefs = expenseDisplay()) {
+    return (row.id && prefs.classifications?.[row.id]) || String(row['Kategori'] || 'Diğer');
+  }
+  function categoryIcon(name, prefs) {
+    const preset = /market/i.test(name) ? '🛒' : /yemek|restoran/i.test(name) ? '🍽' : /araç|ulaşım|yakıt/i.test(name) ? '🚘'
+      : /ev|kira/i.test(name) ? '🏠' : /sağlık/i.test(name) ? '✚' : /seyahat/i.test(name) ? '✈' : '◈';
+    return `<span class="sp-kategori-isaret" aria-hidden="true">${esc(prefs.icons?.[name] || preset)}</span>`;
+  }
+  function merchantLogo(key, prefs = expenseDisplay()) {
+    const logo = prefs.logos?.[key];
+    if (typeof logo === 'string' && /^data:image\/webp;base64,[\w+/=]+$/.test(logo)) {
+      return `<span class="mg-logo"><img src="${esc(logo)}" alt="" width="34" height="34"></span>`;
+    }
+    return `<span class="mg-logo">${window.TAMGA?.logo?.(key, 34) || ''}</span>`;
+  }
+  function merchantEditor(entries, location) {
+    const items = new Map(entries.map(row => [row.k, row.ad]));
+    if (!items.size) return '';
+    return `<details class="card fin-merchant-edit"><summary>İşletme logoları</summary><form data-form="merchant-logo">
+      <label for="fin-merchant-${location}">İşletme</label><select id="fin-merchant-${location}" name="merchant" required>${[...items].sort(([, a],[, b]) => a.localeCompare(b, 'tr')).map(([k, ad]) => `<option value="${esc(k)}">${esc(ad)}</option>`).join('')}</select>
+      <label>Görsel <input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <div class="inline"><button class="btn" type="submit" name="save">Logoyu kaydet</button><button class="btn ghost" type="submit" name="remove">Logoyu kaldır</button></div>
+      <small>Logolar bu cihazda saklanır.</small></form></details>`;
+  }
+  async function saveMerchantLogo(form, remove) {
+    const key = form.elements.merchant.value;
+    const prefs = expenseDisplay();
+    const logos = { ...prefs.logos };
+    if (remove) delete logos[key];
+    else {
+      const file = form.elements.logo.files[0];
+      if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) throw Error('8 MB altında PNG, JPEG veya WebP görseli seç.');
+      const picture = await createImageBitmap(file).catch(() => { throw Error('Logo açılamadı.'); });
+      try {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 160;
+        const scale = 160 / Math.max(picture.width, picture.height);
+        const width = picture.width * scale, height = picture.height * scale;
+        canvas.getContext('2d').drawImage(picture, (160 - width) / 2, (160 - height) / 2, width, height);
+        const image = canvas.toDataURL('image/webp', 0.82);
+        if (!image.startsWith('data:image/webp;')) throw Error('Bu cihaz WebP logosu oluşturamadı.');
+        logos[key] = image;
+      } finally { picture.close(); }
+    }
+    saveExpenseDisplay({ ...prefs, logos });
+    toast(remove ? 'Logo kaldırıldı' : 'Logo kaydedildi');
+  }
+  function expenseCategories(F, rows, prefs = expenseDisplay()) {
+    return [...new Set([...F.cats, ...rows.map(row => displayCategory(row, prefs)), ...Object.keys(prefs.icons || {})])]
+      .filter(name => name && name !== 'Para transferi').sort((a,b) => a.localeCompare(b, 'tr'));
+  }
+  function expenseClassEditor(F, rows, prefs) {
+    const choices = expenseCategories(F, rows, prefs);
+    const editable = rows.filter(row => row.id);
+    return `<details class="card fin-merchant-edit"><summary>Harcama sınıflarını düzenle</summary>
+      <form data-form="expense-icon"><label>Sınıf adı <input name="category" maxlength="60" required list="fin-category-list"></label>
+        <datalist id="fin-category-list">${choices.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>
+        <label>Simge <select name="icon">${expenseIcons.map(icon => `<option>${esc(icon)}</option>`).join('')}</select></label>
+        <button type="submit" class="btn">Sınıfı kaydet</button></form>
+      ${editable.length && choices.length ? `<form data-form="expense-classification">
+        <label>Harcama <select name="expense" required>${editable.map(row => `<option value="${esc(row.id)}">${esc(trDate(ymd(row.d)) + ' · ' + (row['Açıklama / işyeri'] || row['Kategori'] || 'Harcama').slice(0,75))}</option>`).join('')}</select></label>
+        <label>Yeni sınıf <select name="category"><option value="">Kayıttaki sınıf</option>${choices.map(name => `<option>${esc(name)}</option>`).join('')}</select></label>
+        <button type="submit" class="btn">Sınıfı uygula</button></form>` : ''}
+      <small>Grafik için yapılan bu düzenlemeler bu cihazda saklanır.</small></details>`;
+  }
+  function saveExpenseClassification(form) {
+    const prefs = expenseDisplay(), category = form.elements.category.value.trim();
+    if (form.dataset.form === 'expense-icon') {
+      const icon = form.elements.icon.value;
+      if (!category || category === 'Para transferi' || !expenseIcons.includes(icon)) throw Error('Bir sınıf adı ve simge seç.');
+      saveExpenseDisplay({ ...prefs, icons: { ...prefs.icons, [category]: icon } });
+    } else {
+      const expense = form.elements.expense.value;
+      if (!STATE.fin?.exp.some(row => row.id === expense)) throw Error('Harcama bulunamadı.');
+      const classifications = { ...prefs.classifications };
+      if (category) classifications[expense] = category;
+      else delete classifications[expense];
+      saveExpenseDisplay({ ...prefs, classifications });
+    }
+    toast('Sınıf kaydedildi');
+  }
   function magazaOf(x) {
     const t = (x['Açıklama / işyeri'] || '').trim();
     for (const [re, k, ad] of MAGAZA) if (re.test(t)) return { k, ad };
     let ad = t.replace(/\s*\(.*\)\s*$/, '').replace(/\s+(ödemesi|toplamı?)\b.*$/i, '').trim() || x['Kategori'] || 'Diğer';
     const p = /\(([^)]+)\)/.exec(t); if (/[\uac00-\ud7a3]/.test(ad) && p) ad = p[1];
-    return { k: 'ad:' + ad, ad };
+    return { k: 'ad:' + ad.toLocaleLowerCase('tr').normalize('NFC'), ad };
   }
   function magazaGrafik(F) {
     const don = STATE.magDon || 'ay', now = new Date();
     const bas = don === 'ay' ? new Date(now.getFullYear(), now.getMonth(), 1) : don === '3ay' ? new Date(now.getFullYear(), now.getMonth() - 2, 1) : new Date(now.getFullYear(), 0, 1);
     const rows = F.exp.filter(x => x.d >= bas && x['Kategori'] !== 'Para transferi' && !/toplam/i.test(x['Açıklama / işyeri'] || ''));
-    const M = {};
-    rows.forEach(x => { const m = magazaOf(x), v = krwOf(x, F) || 0; const o = M[m.k] || (M[m.k] = { ...m, v: 0, n: 0, cat: {} }); o.v += v; o.n++; o.cat[x['Kategori'] || 'Diğer'] = (o.cat[x['Kategori'] || 'Diğer'] || 0) + v; });
+    const M = Object.create(null), prefs = expenseDisplay();
+    rows.forEach(x => { const m = magazaOf(x), v = krwOf(x, F) || 0; const o = M[m.k] || (M[m.k] = { ...m, v: 0, n: 0, cat: Object.create(null) }); o.v += v; o.n++; const category = displayCategory(x, prefs); o.cat[category] = (o.cat[category] || 0) + v; });
     const L = Object.values(M).sort((a, b) => b.v - a.v), top = L.slice(0, 10), kalan = L.slice(10), max = top[0] ? top[0].v : 1, tum = L.reduce((t, o) => t + o.v, 0);
-    const ct = {}; rows.forEach(x => { const c = x['Kategori'] || 'Diğer'; ct[c] = (ct[c] || 0) + (krwOf(x, F) || 0); }); const cats = Object.keys(ct).sort((a, b) => ct[b] - ct[a]), renk = c => { const r = PAL[cats.indexOf(c) % PAL.length]; return r === '#111111' ? '#e8e2d4' : r; };
-    const logo = (window.TAMGA && window.TAMGA.logo) || (() => '');
-    const satir = o => `<div class="mg-s"><span class="mg-logo">${logo(o.k, 34)}</span><div class="mg-m"><div class="mg-ust"><b>${esc(o.ad)}</b><span>${money(o.v, 'KRW')}</span></div>
+    const ct = Object.create(null); rows.forEach(x => { const c = displayCategory(x, prefs); ct[c] = (ct[c] || 0) + (krwOf(x, F) || 0); }); const cats = Object.keys(ct).sort((a, b) => ct[b] - ct[a]), renk = c => { const r = PAL[cats.indexOf(c) % PAL.length]; return r === '#111111' ? '#e8e2d4' : r; };
+    const satir = o => `<div class="mg-s">${merchantLogo(o.k, prefs)}<div class="mg-m"><div class="mg-ust"><b>${esc(o.ad)}</b><span>${money(o.v, 'KRW')}</span></div>
       <div class="mg-bar" style="width:${Math.max(4, o.v / max * 100)}%">${Object.entries(o.cat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<i style="flex:${v};background:${renk(c)}" title="${esc(c)} ${fmt(v)}"></i>`).join('')}</div>
-      <small>${o.n} işlem · %${fmt(o.v / (tum || 1) * 100, 1)}${Object.keys(o.cat).length > 1 ? ' · ' + Object.entries(o.cat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c} ${fmt(v)}`).join(', ') : ' · ' + Object.keys(o.cat)[0]}</small></div></div>`;
-    return `<h2>Alışveriş yerleri</h2><div class="chips" style="margin:4px 0 8px">${[['ay', 'Bu ay'], ['3ay', 'Son 3 ay'], ['yil', 'Bu yıl']].map(([k, ad]) => `<button class="chip${don === k ? ' on' : ''}" data-p="magd" data-v="${k}">${ad}</button>`).join('')}</div>
+      <small>${o.n} işlem · %${fmt(o.v / (tum || 1) * 100, 1)}${Object.keys(o.cat).length > 1 ? ' · ' + Object.entries(o.cat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${esc(c)} ${fmt(v)}`).join(', ') : ' · ' + esc(Object.keys(o.cat)[0])}</small></div></div>`;
+    return `<h2>Alışveriş yerleri</h2>${merchantEditor(L, 'stores')}<div class="chips" style="margin:4px 0 8px">${[['ay', 'Bu ay'], ['3ay', 'Son 3 ay'], ['yil', 'Bu yıl']].map(([k, ad]) => `<button class="chip${don === k ? ' on' : ''}" data-p="magd" data-v="${k}">${ad}</button>`).join('')}</div>
       ${top.length ? `<div class="card mg">${top.map(satir).join('')}${kalan.length ? `<p class="small mute" style="margin:8px 0 0">Diğer ${kalan.length} yer: ${money(kalan.reduce((t, o) => t + o.v, 0), 'KRW')}</p>` : ''}
       <div class="mg-lej">${cats.map(c => `<span><i style="background:${renk(c)}"></i>${esc(c)}</span>`).join('')}</div></div>
       <p class="small mute">Çubuk renkleri o yerdeki harcamanın kategorilere dağılımı (fiş detayı girildikçe netleşir). Toplam olarak girilmiş satırlar dışarıda tutuldu.</p>` : '<div class="empty">Bu dönemde harcama yok.</div>'}`;
@@ -1299,18 +1389,19 @@
   const PAL = ['#111111', '#d7141e', '#2f6db5', '#e0a100', '#178a4c', '#8a4fbf', '#e2627d', '#5a8f9e', '#a86b2d', '#7a7a74'];
   function spendCharts(F, showMonths = true) {
     const sel = STATE.spendMonth || 0;
-    const inM = spendIn(F, monthStart(sel));
+    const inM = spendIn(F, monthStart(sel)), prefs = expenseDisplay();
     const part = (cur, label) => {
       const rows = inM.filter(x => x['Para birimi'] === cur);
-      const by = {}; rows.forEach(x => { const k = x['Kategori'] || 'Diğer'; by[k] = (by[k] || 0) + (+x['Tutar (kart para birimi)'] || 0); });
+      const by = Object.create(null); rows.forEach(x => { const k = displayCategory(x, prefs); by[k] = (by[k] || 0) + (+x['Tutar (kart para birimi)'] || 0); });
       const list = Object.entries(by).sort((a, b) => b[1] - a[1]); const tot = list.reduce((t, [, v]) => t + v, 0);
       if (!tot) return `<div class="spend"><h3>${label}</h3><p class="note">Bu ay kayıtlı harcama yok.</p></div>`;
       let acc = 0; const stops = list.map(([, v], i) => { const a = acc / tot * 360; acc += v; return `${PAL[i % PAL.length]} ${a}deg ${acc / tot * 360}deg`; }).join(',');
-      return `<div class="spend"><h3>${label}</h3><div class="sp-top"><div class="donut" style="background:conic-gradient(${stops})"><span><b>${money(tot, cur)}</b><small>toplam</small></span></div>
-      <div class="sp-list">${list.map(([k, v], i) => `<div class="sp-row"><i style="background:${PAL[i % PAL.length]}"></i><span>${esc(k)}</span><b>${Math.round(v / tot * 100)}%</b></div>`).join('')}</div></div>
-      <div class="sp-bars">${list.map(([k, v], i) => `<div class="sp-bar"><span>${esc(k)}</span><div><i style="width:${v / list[0][1] * 100}%;background:${PAL[i % PAL.length]}"></i></div><b>${money(v, cur)}</b></div>`).join('')}</div></div>`;
+      const totalText = unitMoney(tot, cur);
+      return `<div class="spend"><h3>${label}</h3><div class="sp-top"><div class="donut" style="background:conic-gradient(${stops});--toplam-yazi:${Math.min(15, 135 / totalText.length)}px"><span><b>${esc(totalText)}</b><small>toplam</small></span></div>
+      <div class="sp-list">${list.map(([k, v], i) => `<div class="sp-row"><i style="background:${PAL[i % PAL.length]}"></i><span>${categoryIcon(k, prefs)}${esc(k)}</span><b>${Math.round(v / tot * 100)}%</b></div>`).join('')}</div></div>
+      <div class="sp-bars">${list.map(([k, v], i) => `<div class="sp-bar"><span>${categoryIcon(k, prefs)}${esc(k)}</span><div><i style="width:${v / list[0][1] * 100}%;background:${PAL[i % PAL.length]}"></i></div><b>${money(v, cur)}</b></div>`).join('')}</div></div>`;
     };
-    return `<h2>Harcama dağılımı</h2>${showMonths ? monthChips(sel) : ''}
+    return `<h2>Harcama dağılımı</h2>${showMonths ? monthChips(sel) : ''}${expenseClassEditor(F, inM, prefs)}
     ${part('KRW', 'Kore (₩)')}${part('TRY', 'Türkiye (₺)')}
     <p class="note">Harcamalar kartın para biriminde, ülkelere göre ayrı gösterilir. Tek seferlik büyük kalemler (ör. hastane) oranları etkiler.</p>`;
   }
@@ -1522,12 +1613,31 @@
       <p class="note">Resmî değerler KGM kataloğundaki ölçümlerdir (8 ileri otomatik, 1.5 T-GDI). Kısa ve trafikte geçen yolculuklar, kış ve klima tüketimi artırır; ortalama hızınız 19 km/s olduğu için en anlamlı kıyas şehir içi değeridir.</p></div>`;
   }
   const IMGC = {};
-  async function driveImg(id) {
-    if (IMGC[id]) return IMGC[id];
+  function vehicleImage(value) {
+    const raw = String(value || '').trim();
+    const source = /^=(?:IMAGE|HYPERLINK)\(\s*"([^"]+)"/i.exec(raw)?.[1] || raw;
+    if (/^[a-zA-Z0-9_-]{10,}$/.test(source)) return { id: source };
+    try {
+      const url = new URL(source);
+      if (url.protocol !== 'https:' || url.username || url.password) return null;
+      if (url.hostname === 'drive.google.com' || url.hostname === 'docs.google.com') {
+        const id = url.searchParams.get('id') || /\/d\/([a-zA-Z0-9_-]+)/.exec(url.pathname)?.[1];
+        const resourceKey = url.searchParams.get('resourcekey');
+        if (/^[a-zA-Z0-9_-]{10,}$/.test(id || '')) return { id, resourceKey };
+      }
+      return { url: url.href };
+    } catch { return null; }
+  }
+
+  async function driveImg(id, resourceKey) {
+    const cacheKey = id + (resourceKey || '');
+    if (IMGC[cacheKey]) return IMGC[cacheKey];
     const t = await getToken();
-    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, { headers: { Authorization: 'Bearer ' + t } });
+    const headers = { Authorization: 'Bearer ' + t };
+    if (resourceKey && /^[\w-]+$/.test(resourceKey)) headers['X-Goog-Drive-Resource-Keys'] = id + '/' + resourceKey;
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, { headers });
     if (!r.ok) throw new Error('görsel ' + r.status);
-    return (IMGC[id] = URL.createObjectURL(await r.blob()));
+    return (IMGC[cacheKey] = URL.createObjectURL(await r.blob()));
   }
   const tradeUnits = [['₺', 'TRY'], ['₩', 'KRW'], ['$', 'USD']];
   function tradeAmount(value) {
@@ -1594,7 +1704,9 @@
       return `<li><b class="${delta > 0 ? 'pos' : delta < 0 ? 'neg' : ''}">${delta > 0 ? '+' : ''}${unitMoney(delta, pair.unit)}</b><small>${label}${percent}</small></li>`;
     });
     const realized = changes('sell'), hypothetical = changes('today');
-    return `<div class="gtrade">${block('buy', 'Alış', bought)}${block('sell', 'Satış', sold)}${block('today', 'Bugünkü değer')}
+    const now = new Date();
+    const todayDate = { month: now.getMonth() + 1, year: now.getFullYear() };
+    return `<div class="gtrade">${block('buy', 'Alış', bought)}${block('sell', 'Satış', sold)}${block('today', 'Bugünkü değer', todayDate)}
       ${realized.length || hypothetical.length ? `<section class="gtrade-diff"><h4>Kazanç / kayıp</h4>
       ${realized.length ? `<small>Gerçekleşen satış</small><ul>${realized.join('')}</ul>` : ''}
       ${hypothetical.length ? `<small>Bugünkü kurla satılsaydı</small><ul>${hypothetical.join('')}</ul>` : ''}</section>` : ''}</div>`;
@@ -1609,9 +1721,19 @@
   function historyBlock(C, rates) {
     const currentPhoto = carPhotos()[0]?.src;
     const items = [...C.old, { 'Dönem': 'Güncel araç', 'Marka': C.info['Marka / model'] || 'Araç', 'Model yılı': C.info['Model yılı'], 'Motor': C.info['Motor'], 'Renk': C.info['Renk'], _now: true }];
-    setTimeout(() => document.querySelectorAll('img[data-drive]').forEach(im => driveImg(im.dataset.drive).then(u => { im.src = u; im.classList.add('on'); }).catch(() => { })), 40);
+    setTimeout(() => document.querySelectorAll('img[data-drive]').forEach(im => driveImg(im.dataset.drive, im.dataset.driveKey).then(url => {
+      im.src = url;
+      im.classList.add('on');
+    }).catch(() => {
+      im.removeAttribute('data-drive');
+      im.closest('.gimg')?.replaceChildren(Object.assign(document.createElement('span'), { className: 'gnow', textContent: 'Fotoğraf açılamadı' }));
+    })), 40);
     return `<h2>Araç geçmişi</h2>${tradeSummary(C)}<p class="small mute">Bugünkü değer, satışta kayıtlı USD tutarının son USD/TRY ve USD/KRW kurlarıyla karşılığıdır.</p><div class="garage mod20-car-gallery">${items.map(x => { const name = [x['Marka'], x['Model']].filter(Boolean).join(' ');
-      const cover = x._now ? `<img src="${currentPhoto || 'img/otag/garaj-arac.webp'}" alt="${esc(name)}" loading="lazy">` : (x['Görsel'] || x['Fotoğraf']) ? `<img data-drive="${esc(x['Görsel'] || x['Fotoğraf'])}" alt="${esc(name)}" loading="lazy">` : '<span class="gnow">Fotoğraf yok</span>';
+      const photo = ['Görsel', 'Fotoğraf', 'Fotoğraf bağlantısı', 'Fotoğraf URL'].map(key => vehicleImage(x[key])).find(Boolean);
+      const cover = x._now ? `<img src="${currentPhoto || 'img/otag/garaj-arac.webp'}" alt="${esc(name)}" loading="lazy">`
+        : photo?.id ? `<img data-drive="${esc(photo.id)}" data-drive-key="${esc(photo.resourceKey)}" alt="${esc(name)}" loading="lazy">`
+        : photo?.url ? `<img src="${esc(photo.url)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer">`
+        : '<span class="gnow">Fotoğraf yok</span>';
       const trade = tradeRow(C, x), bought = tradeDate(trade?.['Alış (ay/yıl)']), sold = tradeDate(trade?.['Satış (ay/yıl)']);
       const kept = ownership(bought, sold, x['Dönem']);
       const key = s => String(s || '').trim().toLocaleLowerCase('tr');
@@ -2067,7 +2189,9 @@
     if (STATE.busy) return; STATE.busy = true;
     const btn = f.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Kaydediliyor…'; }
     try {
-      if (f.dataset.form === 'finance-settings') {
+      if (f.dataset.form === 'merchant-logo') await saveMerchantLogo(f, e.submitter?.name === 'remove');
+      else if (['expense-icon', 'expense-classification'].includes(f.dataset.form)) saveExpenseClassification(f);
+      else if (f.dataset.form === 'finance-settings') {
         await saveFinanceSettings(f);
         if (btn) { btn.disabled = false; btn.textContent = 'Kaydet'; }
         return;

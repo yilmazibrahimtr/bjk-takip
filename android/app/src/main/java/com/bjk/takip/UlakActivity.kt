@@ -426,10 +426,11 @@ class UlakActivity : Activity() {
 
     private fun contactCard(contact: UlakContact, favorite: Boolean) {
         val box = panel(body, if (favorite) "" else contact.name, if (favorite) "" else contact.number)
+        val favoriteWidth = 156
         if (favorite) {
             val initials = contact.name.split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }
             val avatar = android.widget.FrameLayout(this).apply {
-                background = shape(canvas, border, 32)
+                background = shape(canvas, border, favoriteWidth / 2)
                 outlineProvider = ViewOutlineProvider.BACKGROUND
                 clipToOutline = true
                 isFocusable = true
@@ -442,7 +443,7 @@ class UlakActivity : Activity() {
             val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.INVISIBLE }
             avatar.addView(label(initials.uppercase(), 20, true, gold).apply { gravity = Gravity.CENTER }, android.widget.FrameLayout.LayoutParams(-1, -1))
             avatar.addView(image, android.widget.FrameLayout.LayoutParams(-1, -1))
-            box.addView(avatar, LinearLayout.LayoutParams(dp(64), dp(64)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            box.addView(avatar, LinearLayout.LayoutParams(dp(favoriteWidth), dp(favoriteWidth)).apply { gravity = Gravity.CENTER_HORIZONTAL })
             box.space(label(contact.name, 16, true).apply { gravity = Gravity.CENTER })
             scope.launch {
                 val photo = withContext(Dispatchers.IO) { store.photo(contact) }
@@ -452,9 +453,10 @@ class UlakActivity : Activity() {
                 } else photo?.recycle()
             }
         }
-        box.row(iconAction("Ara", R.drawable.ulak_phone) {
+        val dial: () -> Unit = {
             if (!device.dial(contact)) announce("Telefon uygulaması açılamadı.")
-        }, iconAction("WhatsApp", R.drawable.ulak_whatsapp) {
+        }
+        val whatsapp: () -> Unit = {
             scope.launch {
                 when (device.openWhatsApp(contact, store.region() ?: device.defaultRegion())) {
                     UlakWhatsAppResult.CALL -> Unit
@@ -462,10 +464,36 @@ class UlakActivity : Activity() {
                     UlakWhatsAppResult.UNAVAILABLE -> announce("WhatsApp açılamadı. Numarayı ülke koduyla kontrol et.")
                 }
             }
-        })
-        box.space(action(if (favorite) "Favoriden çıkar" else "Favoriye ekle") {
-            store.setFavorite(contact, !favorite); render()
-        })
+        }
+        val favoriteAction = { store.setFavorite(contact, !favorite); render() }
+        if (favorite) {
+            val controls = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                listOf(
+                    compactAction("Ara", R.drawable.ulak_phone, dial),
+                    compactAction("WhatsApp", R.drawable.ulak_whatsapp, whatsapp),
+                    compactAction("Favoriden çıkar", android.R.drawable.ic_menu_close_clear_cancel, favoriteAction),
+                ).forEachIndexed { index, button ->
+                    addView(button, LinearLayout.LayoutParams(dp(48), dp(48)).apply { if (index > 0) marginStart = dp(6) })
+                }
+            }
+            box.addView(controls, LinearLayout.LayoutParams(dp(favoriteWidth), dp(48)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(6)
+            })
+        } else {
+            box.row(iconAction("Ara", R.drawable.ulak_phone, dial), iconAction("WhatsApp", R.drawable.ulak_whatsapp, whatsapp))
+            box.space(action("Favoriye ekle", run = favoriteAction))
+        }
+    }
+
+    private fun compactAction(title: String, icon: Int, run: () -> Unit) = android.widget.ImageButton(this).apply {
+        contentDescription = title
+        setImageResource(icon)
+        imageTintList = android.content.res.ColorStateList.valueOf(textColor)
+        background = shape(surface, border, 10)
+        scaleType = ImageView.ScaleType.CENTER
+        setOnClickListener { run() }
     }
 
     private fun iconAction(label: String, icon: Int, onClick: () -> Unit) = action(label, run = onClick).apply {

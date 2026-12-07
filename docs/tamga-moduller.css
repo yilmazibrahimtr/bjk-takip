@@ -1747,3 +1747,18 @@ form.divan30-kisi-ara [role="status"]:empty { display: none; }
 :root[data-theme="dark"] .tamam-30 .seyir30 .seyir-map-embedded .seyir-map-svg { background: #171619; border-color: var(--gece-altin-cizgi); }
 :root[data-theme="dark"] .tamam-30 .seyir30 .seyir-map-embedded :is(.seyir-map-controls label,.seyir-map-credit,.seyir-map-legend span) { color: var(--subtle); }
 :root[data-theme="dark"] .tamam-30 .seyir30 .seyir30-dosya-kapak { background: var(--gece-bordo); color: var(--gece-bordo-yazi); }
+
+.otag30 .otag30-in-progress { border-color:var(--success); background:color-mix(in srgb,var(--success) 14%,var(--surface)); }
+.otag30 .otag30-in-progress :is(small,p) { color:var(--success); }
+
+.fin-merchant-edit { margin-block:8px; }
+.fin-merchant-edit form { display:grid; gap:6px; margin:8px 0; }
+.fin-merchant-edit form > label { display:grid; gap:4px; min-width:0; }
+.fin-merchant-edit form > small { color:var(--subtle); }
+.fin-hareket-logo { display:flex; align-items:center; gap:8px; }
+.fin-hareket-logo .mg-logo { flex:0 0 34px; }
+.fin-hareket-logo .mg-logo:empty { display:none; }
+.fin-hareket-logo .fb > b,.mg-ust > b { color:var(--active); }
+.fin-hareket-logo .fv > b,.mg-ust > span { color:var(--success); }
+.mg-logo > img { width:34px;height:34px;object-fit:contain;border-radius:5px; }
+.sp-kategori-isaret { display:inline-block; min-width:1.15em; text-align:center; margin-right:4px; }

@@ -53,7 +53,7 @@
     const today = ymd.format(now);
     const games = matches.flatMap(match => {
       const when = new Date(match.date);
-      if (!Number.isFinite(+when) || (match.state && match.state !== 'upcoming')) return [];
+      if (!Number.isFinite(+when) || (match.state && !['upcoming', 'live'].includes(match.state))) return [];
       return [{ title: root.TAMGA.sports?.clubDisplayName(match.opp) || match.opp, due: fullDate.test(match.date) ? match.date : ymd.format(when),
         time: match.timed ? new Intl.DateTimeFormat('tr-TR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }).format(when) : '',
         route: match.sport === 'b' ? 'b-fikstur' : 'f-fikstur', source: match.sport === 'b' ? 'BASKETBOL' : 'FUTBOL', kind: 'mac', match }];
@@ -81,12 +81,14 @@
     const time = seoulTime.format(now);
     const rows = calendarRows(items, matches, privatePreview, now).filter(row => {
       if (row.due !== today) return false;
+      if (row.match?.state === 'live') { row.inProgress = true; return true; }
       if (row.match?.timed) return Date.parse(row.match.date) >= +now;
+      if (row.time && row.end && row.time <= time && time < row.end) row.inProgress = true;
       const deadline = row.end || row.time;
       return !deadline || deadline >= time;
     });
     const visible = rows.filter(row => !['mac', 'tatil'].includes(row.kind))
-      .sort((a, b) => Number(b.health) - Number(a.health));
+      .sort((a, b) => Number(b.inProgress === true) - Number(a.inProgress === true) || Number(b.health) - Number(a.health));
     if (Number.isInteger(pending) && pending > 0) visible.push({
       kind: 'onay', route: 'finans/onay', title: `${pending} kayıt onay bekliyor`, label: 'DEFTERDAR',
       detail: 'Onay kuyruğu', mark: '₩', attention: true, action: 'İncele',
@@ -102,9 +104,9 @@
       : (fixture.home === false ? [fixture.opp, 'Beşiktaş'] : ['Beşiktaş', fixture.opp]).map(name => ({ name }));
     const logos = sides.map(team => root.TAMGA.teamLogo?.(team, 'otag30-match-logo', fixture.sport) ||
       `<span class="otag30-match-logo ini">${esc(team.name.trim()[0]?.toLocaleUpperCase('tr-TR') || '?')}</span>`);
-    return `<li class="otag30-match"><button type="button" data-go="${row.route}" aria-label="${esc([...sides.map(team => root.TAMGA.sports?.clubDisplayName(team.name) || team.name), row.label, row.detail].join(' · '))}">
+    return `<li class="otag30-match${row.inProgress ? ' otag30-in-progress' : ''}"><button type="button" data-go="${row.route}" aria-label="${esc([...sides.map(team => root.TAMGA.sports?.clubDisplayName(team.name) || team.name), row.label, row.detail].join(' · '))}">
       <span class="otag30-match-sides" aria-hidden="true">${logos.join('<span>–</span>')}</span>
-      <strong>${esc(row.title)}</strong><small>${esc(row.detail)}</small></button></li>`;
+      <strong>${esc(row.title)}</strong><small>${row.inProgress ? 'Canlı · ' : ''}${esc(row.detail)}</small></button></li>`;
   }
 
   function renderSummary(rows, approvalUnknown) {
@@ -112,12 +114,12 @@
       <button type="button" data-go="ekle">Yeni kayıt <span aria-hidden="true">↗</span></button></div>`;
     const [primary, ...other] = rows.filter(row => row.kind !== 'mac');
     const matches = rows.filter(row => row.kind === 'mac');
-    const meta = row => esc([row.label, row.detail].filter(Boolean).join(' · '));
-    const lead = primary ? `<article class="otag30-lead${primary.attention ? ' otag30-urgent' : ''}">
+    const meta = row => esc([row.inProgress && 'Devam ediyor', row.label, row.detail].filter(Boolean).join(' · '));
+    const lead = primary ? `<article class="otag30-lead${primary.inProgress ? ' otag30-in-progress' : primary.attention ? ' otag30-urgent' : ''}">
         <p><span aria-hidden="true"></span>${meta(primary)}</p><h3>${esc(primary.title)}</h3>
         <button type="button" data-go="${primary.route}">${esc(primary.action)} <span aria-hidden="true">↗</span></button>
       </article>` : '';
-    const list = other.map(row => `<li><button type="button" data-go="${row.route}">
+    const list = other.map(row => `<li${row.inProgress ? ' class="otag30-in-progress"' : ''}><button type="button" data-go="${row.route}">
         <span><small>${meta(row)}</small><strong>${esc(row.title)}</strong></span>
         <span class="otag30-work-cta">${esc(row.action)} <span aria-hidden="true">↗</span></span></button></li>`);
     list.push(...matches.map(matchRow));

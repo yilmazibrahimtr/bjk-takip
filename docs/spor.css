@@ -132,3 +132,13 @@ body[data-view="sporxtakibi"] main>h1::after{
 .radar-history-star:focus-visible,.radar-history-name:focus-visible,.radar-history-archive:focus-visible{outline:2px solid #c6a46b;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.radar-site{transition:none}}
 @media(max-width:400px){.radar-identity:has(img){grid-template-columns:minmax(0,1fr)}}
+
+.spor-fikstur-kartlar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:10px; }
+.spor-fikstur-kart { --mac-vurgu:var(--active); min-width:0; padding:12px; border:1px solid var(--edge); border-block-start:3px solid var(--mac-vurgu); border-radius:12px; background:linear-gradient(170deg,color-mix(in srgb,var(--mac-vurgu) 11%,var(--surface)),var(--surface) 60%); }
+.spor-fikstur-kart[data-brans=b] { --mac-vurgu:var(--success); }
+.spor-fikstur-ust { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:.76rem; color:var(--subtle); }
+.spor-fikstur-ust > :first-child { color:var(--mac-vurgu); font-weight:750; }
+.spor-fikstur-takimlar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; width:100%; margin-top:10px; padding:4px; border:0; border-radius:8px; background:transparent; color:var(--fg); cursor:pointer; }
+.spor-fikstur-takimlar .sport-team-name { display:grid; justify-items:center; text-align:center; overflow-wrap:anywhere; }
+.spor-fikstur-takimlar .sport-team-icon { width:clamp(28px,7vw,42px); height:clamp(28px,7vw,42px); }
+.spor-fikstur-kart > p { margin:5px 0 0; text-align:center; color:var(--subtle); font-size:.76rem; }

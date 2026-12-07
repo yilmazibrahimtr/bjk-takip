@@ -31,6 +31,7 @@ test('shows today’s meetings and both fixtures until their Seoul time has pass
   const basketball = { ...match, sport: 'b', opp: 'Diğer rakip' };
   const finished = { ...match, date: '2026-12-06T23:55:00Z' };
   const rows = otagSummary([appointment, appointment, past, tomorrow], 2, [basketball, match, finished], true, now);
+  assert.equal(rows[0].inProgress, true);
   assert.deepEqual(rows.map(row => [row.route, row.title]), [
     ['ajanda/takvim', 'Takvim hatırlatması'], ['finans/onay', '2 kayıt onay bekliyor'],
     ['b-fikstur', 'Diğer rakip'], ['f-fikstur', 'Rakip'],

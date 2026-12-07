@@ -75,16 +75,21 @@ function setup(storage = new Map(), matchFeed) {
   return { sports: window.TAMGA.sports, submit, remove, storage, listeners };
 }
 
-test('puts the official recent live score first and keeps scheduled fixtures without a score', async () => {
+test('lists the earliest five upcoming fixtures across both sports', async () => {
+  const make = (date, sport, opp, state = 'upcoming') => ({ sport, date, timed: date.includes('T'), opp, home: true, state });
   const { sports } = setup(new Map(), async () => [
-    { sport: 'b', date: '2026-12-04', timed: false, opp: 'Örnek Basketbol', home: false, state: 'upcoming', route: 'b-fikstur' },
-    { sport: 'f', date: '2026-12-04T17:30:00+03:00', timed: true, opp: 'Örnek Futbol', home: true, state: 'live', score: '1 - 0', route: 'f-mac-42' },
+    make('2026-12-09','f','Sonraki altıncı'),
+    make('2026-12-05','b','Satır üç'),
+    make('2026-12-04T17:30:00+03:00','f','Canlı maç','live'),
+    make('2026-12-04T16:00:00Z','f','Satır bir'),
+    make('2026-12-04','b','Satır iki'),
+    make('2026-12-08','b','Satır beş'),
+    make('2026-12-07','f','Satır dört'),
   ]);
   const html = await sports.matchDay(Date.parse('2026-12-04T15:00:00Z'));
-  assert.match(html, /Canlı[\s\S]*Beşiktaş[\s\S]*1–0[\s\S]*Örnek Futbol/);
-  assert.match(html, /data-go="f-mac-42"/);
-  assert.match(html, /Örnek Basketbol[\s\S]*Saat açıklanmadı/);
-  assert.doesNotMatch(html, /data-next-kickoff/);
+  assert.equal((html.match(/class="spor-fikstur-kart"/g) || []).length, 5);
+  assert.match(html, /Satır bir[\s\S]*Saat açıklanmadı[\s\S]*Satır üç[\s\S]*Satır dört[\s\S]*Satır beş/);
+  assert.doesNotMatch(html, /Canlı maç|Sonraki altıncı/);
 });
 
 test('shows both club marks and starts a countdown only for an upcoming timed kickoff', async () => {
@@ -93,7 +98,7 @@ test('shows both club marks and starts a countdown only for an upcoming timed ki
     opp: 'Örnek Takım', teams: [{ name: 'Beşiktaş', logo: 'img/crest.png' }, { name: 'Örnek Takım' }] };
   const { sports } = setup(new Map(), async () => [fixture]);
   const html = await sports.matchDay(now);
-  assert.match(html, /mod20-match-board[\s\S]*src="img\/0d7efc1766c9d8-96\.png#kulup-armasi"[\s\S]*data-initials="ÖT"/);
+  assert.match(html, /spor-fikstur-takimlar[\s\S]*src="img\/0d7efc1766c9d8-96\.png#kulup-armasi"[\s\S]*data-initials="ÖT"/);
   assert.match(html, /role="timer"[^>]*data-next-kickoff="\d+"[\s\S]*<b>01<\/b><small>dk<\/small>[\s\S]*<b>30<\/b><small>sn<\/small>/);
   assert.doesNotMatch(await sports.matchDay(now + 120000), /data-next-kickoff/);
   assert.doesNotMatch(sports.teamName({ name: 'Örnek', logo: 'https://user:pass@example.com/crest.png' }, 'b'), /<img/);

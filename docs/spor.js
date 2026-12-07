@@ -292,42 +292,28 @@
   async function matchDay(now = Date.now()) {
     const source = await Promise.resolve().then(() => root.TAMGA.matchFeed?.()).catch(() => []);
     const today = calendarDay.format(now);
-    const rank = match => {
-      if (match.state === 'live') return 0;
-      if (match.day === today) return match.state === 'upcoming' ? 1 : 2;
-      return match.state === 'upcoming' ? 3 : 4;
-    };
-    const fixtures = (Array.isArray(source) ? source : []).filter(match => match && Object.hasOwn(brans, match.sport) && match.opp && ['live', 'upcoming', 'final'].includes(match.state)).map(match => {
+    const fixtures = (Array.isArray(source) ? source : []).flatMap(match => {
+      if (!match || match.state !== 'upcoming' || !match.opp || !Object.hasOwn(brans, match.sport)) return [];
       const time = Date.parse(match.date);
+      if (!Number.isFinite(time) || (match.timed && time < now)) return [];
+      const day = match.timed ? calendarDay.format(time) : String(match.date).slice(0, 10);
+      if (day < today) return [];
       const sides = match.teams?.length === 2 ? match.teams : (match.home ? ['Beşiktaş', match.opp] : [match.opp, 'Beşiktaş']);
-      return { ...match, sides, time, day: Number.isFinite(time) ? (match.timed ? calendarDay.format(time) : String(match.date).slice(0, 10)) : '' };
-    }).filter(match => /^\d{4}-\d{2}-\d{2}$/.test(match.day) && (match.state !== 'upcoming' || match.day >= today) && (match.state !== 'live' || Math.abs(now - match.time) < 8 * 3600000)).sort((a, b) => rank(a) - rank(b) || (a.state === 'final' ? b.time - a.time : a.time - b.time));
-    const first = fixtures[0];
-    if (!first) return '';
-    const safeRoute = x => /^[fb]-mac-[\w.-]+$/.test(x.route || '') ? x.route : `${x.sport}-fikstur`;
-    const labels = { live: 'Canlı', upcoming: first.day === today ? 'Bugün' : 'Sıradaki maç', final: first.day === today ? 'Maç sonucu' : 'Son maç' };
-    const dateTime = x => {
-      if (!x.timed) return `${new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(x.day))} · Saat açıklanmadı`;
-      return new Intl.DateTimeFormat('tr-TR', { ...zone, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(x.time) + ' TSİ';
-    };
-    const score = x => {
-      const parts = /^(\d{1,3})\s*[-–:]\s*(\d{1,3})$/.exec(x.score || '');
-      if (!parts) return '';
-      return x.home ? `${parts[1]}–${parts[2]}` : `${parts[2]}–${parts[1]}`;
-    };
-    const firstScore = score(first);
-    const points = firstScore.split('–').map(Number);
-    const leader = !firstScore || points[0] === points[1] ? -1 : points[0] > points[1] ? 0 : 1;
-    const teamSide = (team, index) => leader === index
-      ? `<strong class="sport-team-win">${teamName(team, first.sport)}</strong>`
-      : `<span>${teamName(team, first.sport)}</span>`;
-    const next = fixtures.filter(x => x !== first && (x.day === today || x.state === 'upcoming')).slice(0, 3);
-    return `<section class="mod20-spor" aria-labelledby="mod20-spor-title"><h2 id="mod20-spor-title">Maç günü</h2>
-      <article class="mod20-match"><div class="mod20-match-meta"><span>${labels[first.state]}</span><small>${escape([brans[first.sport], first.org].filter(Boolean).join(' · '))}</small></div>
-      <div class="mod20-match-board">${teamSide(first.sides[0], 0)}<b>${firstScore || '–'}</b>${teamSide(first.sides[1], 1)}</div>
-      ${first.state === 'upcoming' && first.timed ? countdown(first.time, now) : ''}
-      <div class="mod20-match-meta"><small>${escape(dateTime(first))}</small><button type="button" class="btn ghost" data-go="${escape(safeRoute(first))}">${safeRoute(first).includes('-mac-') ? 'Maçı aç' : 'Fikstürü aç'} <span aria-hidden="true">›</span></button></div></article>
-      ${next.length ? `<div class="mod20-match-list list">${next.map(x => `<button type="button" class="card" data-go="${escape(safeRoute(x))}"><strong>${teamName(x.sides[0], x.sport)} – ${teamName(x.sides[1], x.sport)}</strong><small>${escape([brans[x.sport], dateTime(x), score(x)].filter(Boolean).join(' · '))}</small><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}</section>`;
+      return [{ ...match, time, day, sides }];
+    }).sort((a, b) => a.day.localeCompare(b.day) || Number(b.timed === true) - Number(a.timed === true) || a.time - b.time).slice(0, 5);
+
+    const monthDay = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const hour = new Intl.DateTimeFormat('tr-TR', { ...zone, hour: '2-digit', minute: '2-digit' });
+    return `<section class="mod20-spor" aria-labelledby="mod20-spor-title"><h2 id="mod20-spor-title">Sıradaki maçlar</h2>
+      ${fixtures.length ? `<div class="spor-fikstur-kartlar">${fixtures.map((match, index) => {
+        const route = /^[fb]-mac-[\w.-]+$/.test(match.route || '') ? match.route : `${match.sport}-fikstur`;
+        return `<article class="spor-fikstur-kart" data-brans="${match.sport}">
+          <div class="spor-fikstur-ust"><span>${brans[match.sport]}${match.org ? ' · ' + escape(match.org) : ''}</span><span>${escape(monthDay.format(new Date(match.day + 'T12:00:00Z')))}</span></div>
+          <button type="button" data-go="${escape(route)}" class="spor-fikstur-takimlar">
+            ${teamName(match.sides[0], match.sport)}<span aria-hidden="true">–</span>${teamName(match.sides[1], match.sport)}
+          </button><p>${match.timed ? escape(hour.format(match.time)) + ' TSİ' : 'Saat açıklanmadı'}</p>
+          ${index === 0 && match.timed ? countdown(match.time, now) : ''}</article>`;
+      }).join('')}</div>` : '<p class="card">Planlanmış maç bulunamadı.</p>'}</section>`;
   }
 
   function safeLink(value) {
