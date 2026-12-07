@@ -172,8 +172,8 @@ test('GARAJ shows ownership duration and calculates each currency difference sep
   assert.match(first, /Sahiplik süresi · 2 yıl 8 ay/);
   assert.match(first, /<strong>Alış<\/strong><small>Şubat 2011<\/small>[\s\S]*?₺\s?100\.000/);
   assert.match(first, /<strong>Satış<\/strong><small>Ekim 2013<\/small>[\s\S]*?₺\s?120\.000/);
-  assert.match(first, /\+₺\s?20\.000[\s\S]*?Kazanç · %20,0/);
-  assert.match(first, /-₩\s?4\.000\.000[\s\S]*?Kayıp · %22,2/);
+  assert.match(first, /\+₺\s?20\.000[\s\S]*?Kazanç · <strong>%20,0<\/strong>/);
+  assert.match(first, /-₩\s?4\.000\.000[\s\S]*?Kayıp · <strong>%22,2<\/strong>/);
   assert.match(first, /Bugünkü değer[\s\S]*?₺\s?430\.000[\s\S]*?₩\s?14\.000\.000[\s\S]*?\$\s?10\.000/);
   assert.match(first, /Bugünkü kurla satılsaydı[\s\S]*?₺\s?330\.000/);
   assert.match(second, /Sahiplik süresi · 3 yıl[\s\S]*₺\s?213\.000[\s\S]*₩\s?34\.900\.000/);

@@ -421,12 +421,19 @@ class UlakActivity : Activity() {
             if (allowed(Manifest.permission.READ_CONTACTS)) launchForResult(device.contactPicker(), RC_PICK)
             else request(Manifest.permission.READ_CONTACTS, RC_CONTACTS)
         })
-        store.favorites().forEach { contactCard(it, favorite = true) }
+        store.favorites().chunked(2).forEach { contacts ->
+            val cells = List(2) { stack() }
+            body.row(*cells.toTypedArray())
+            contacts.forEachIndexed { index, contact -> contactCard(contact, favorite = true, parent = cells[index]) }
+        }
     }
 
-    private fun contactCard(contact: UlakContact, favorite: Boolean) {
-        val box = panel(body, if (favorite) "" else contact.name, if (favorite) "" else contact.number)
-        val favoriteWidth = 156
+    private fun contactCard(contact: UlakContact, favorite: Boolean, parent: LinearLayout = body) {
+        val box = panel(parent, if (favorite) "" else contact.name, if (favorite) "" else contact.number)
+        if (favorite) box.setPadding(dp(4), dp(10), dp(4), dp(10))
+        val actionGap = 4
+        val actionWidth = ((resources.configuration.screenWidthDp - 66) / 6).coerceIn(32, 48)
+        val favoriteWidth = 3 * actionWidth + 2 * actionGap
         if (favorite) {
             val initials = contact.name.split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }
             val avatar = android.widget.FrameLayout(this).apply {
@@ -474,7 +481,7 @@ class UlakActivity : Activity() {
                     compactAction("WhatsApp", R.drawable.ulak_whatsapp, whatsapp),
                     compactAction("Favoriden çıkar", android.R.drawable.ic_menu_close_clear_cancel, favoriteAction),
                 ).forEachIndexed { index, button ->
-                    addView(button, LinearLayout.LayoutParams(dp(48), dp(48)).apply { if (index > 0) marginStart = dp(6) })
+                    addView(button, LinearLayout.LayoutParams(dp(actionWidth), dp(48)).apply { if (index > 0) marginStart = dp(actionGap) })
                 }
             }
             box.addView(controls, LinearLayout.LayoutParams(dp(favoriteWidth), dp(48)).apply {

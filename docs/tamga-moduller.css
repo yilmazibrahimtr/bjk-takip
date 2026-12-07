@@ -275,28 +275,29 @@
   letter-spacing: -.085em;
 }
 .otag30-cover h1 span { color: #ffc3d5; }
+.otag30-cover-media {
+  grid-area: art;
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  width: min(100%, clamp(162px,22.5vw,247.5px));
+  margin-block-start: 16px;
+  pointer-events: none;
+}
 .otag30-cover-mark {
   --cover-mark-size: clamp(44px,6vw,63px);
   position: absolute;
-  top: 8px;
-  right: calc(29% - var(--cover-mark-size) / 2);
+  left: 50.4%;
+  top: calc(14% - var(--cover-mark-size));
+  translate: -50% 0;
   z-index: 2;
   width: var(--cover-mark-size);
   height: auto;
-  pointer-events: none;
 }
 .otag30-art {
-  grid-area: art;
   display: block;
   width: 100%;
   height: auto;
-  max-height: clamp(108px,15vw,165px);
-  object-fit: contain;
-  align-self: center;
-  justify-self: center;
-  pointer-events: none;
-  position: relative;
-  z-index: 1;
 }
 .otag30-time { grid-area: clock; display: flex; gap: clamp(15px,3vw,29px); align-self: end; z-index: 2; }
 .otag30-time > span { display: grid; gap: 4px; min-width: 0; }
@@ -321,10 +322,6 @@
 .otag30-ulak .merkez-art { width: 34px; }
 .otag30-ulak:hover { border-color: var(--active); }
 .otag30-ulak:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
-
-@media (min-width: 541px) {
-  .otag30-cover:has(.otag30-cover-mark) .otag30-art { margin-block-start: 11px; }
-}
 
 .otag30-workspace, .otag30-workspace-side { display: grid; gap: 28px; align-items: start; min-width: 0; }
 .otag30-today,.otag30-week,.otag30-pins { min-width: 0; }
@@ -449,8 +446,8 @@
 
 @media (max-width: 540px) {
   .otag30-cover { min-height: 144px; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-  .otag30-cover-mark { --cover-mark-size: 49px; top: 2px; right: calc(26% - var(--cover-mark-size) / 2); }
-  .otag30-art { grid-area: auto; position: absolute; right: 1%; bottom: 2%; width: 54%; max-width: 200px; object-position: center bottom; }
+  .otag30-cover-media { grid-area: auto; position: absolute; right: 5%; bottom: 2%; width: min(51%, 162px); margin: 0; }
+  .otag30-cover-mark { --cover-mark-size: 44px; }
   .otag30-time { align-self: end; gap: 12px; }
   .otag30-time > span + span { padding-inline-start: 12px; }
   .otag30-time b { font-size: clamp(17px,5vw,22px); }
@@ -458,8 +455,8 @@
 }
 @media (max-width: 365px) {
   .otag30-cover { min-height: 133px; }
-  .otag30-cover-mark { --cover-mark-size: 43px; right: calc(24% - var(--cover-mark-size) / 2); }
-  .otag30-art { right: 0; width: 50%; max-height: 98px; }
+  .otag30-cover-media { right: 3%; width: min(49%, 147px); }
+  .otag30-cover-mark { --cover-mark-size: 41px; }
   .otag30-lead { grid-template-columns: minmax(0,1fr); }
   .otag30-lead button { justify-self: start; }
 }
@@ -1755,10 +1752,23 @@ form.divan30-kisi-ara [role="status"]:empty { display: none; }
 .fin-merchant-edit form { display:grid; gap:6px; margin:8px 0; }
 .fin-merchant-edit form > label { display:grid; gap:4px; min-width:0; }
 .fin-merchant-edit form > small { color:var(--subtle); }
+.fin-auto-payments .sel2 label { display: grid; gap: 4px; min-width: 0; }
+.fin-auto-payments input:not([type="checkbox"]), .fin-auto-payments select { width: 100%; min-width: 0; }
+.fin-auto-payments > .list { margin-block-start: 12px; }
+.fin-auto-payment-name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.fin-auto-payment-name .mg-logo { flex: 0 0 34px; }
+.fin-auto-payment > .inline { grid-column: 1 / -1; }
 .fin-hareket-logo { display:flex; align-items:center; gap:8px; }
 .fin-hareket-logo .mg-logo { flex:0 0 34px; }
 .fin-hareket-logo .mg-logo:empty { display:none; }
 .fin-hareket-logo .fb > b,.mg-ust > b { color:var(--active); }
 .fin-hareket-logo .fv > b,.mg-ust > span { color:var(--success); }
 .mg-logo > img { width:34px;height:34px;object-fit:contain;border-radius:5px; }
-.sp-kategori-isaret { display:inline-block; min-width:1.15em; text-align:center; margin-right:4px; }
+.sp-kategori-isaret {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin-inline-end: 5px;
+  vertical-align: middle;
+  color: var(--active, currentColor);
+}

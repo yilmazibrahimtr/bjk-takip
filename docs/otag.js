@@ -227,8 +227,10 @@
     return `<section class="otag30" aria-labelledby="otag-baslik">
       <header class="otag30-cover">
         <div class="otag30-cover-text"><time datetime="${ymd.format()}">${date.format()}</time><h1 id="otag-baslik">OTAĞ<span aria-hidden="true">.</span></h1></div>
-        <img class="otag30-cover-mark" src="icon-192.png?v=2" alt="" width="192" height="192" decoding="async">
-        <img class="otag30-art" src="img/otag-v30/otag-diorama.webp" alt="" width="1152" height="768" decoding="async" fetchpriority="high">
+        <div class="otag30-cover-media">
+          <img class="otag30-cover-mark" src="icon-192.png?v=2" alt="" width="192" height="192" decoding="async">
+          <img class="otag30-art" src="img/otag-v30/otag-diorama.webp" alt="" width="1152" height="768" decoding="async" fetchpriority="high">
+        </div>
         <div class="otag30-time" role="group" aria-label="Yerel saatler">
           <span><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></span>
           <span><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span>

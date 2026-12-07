@@ -1213,7 +1213,8 @@
         (info || '<div class="empty">Vergi iadesi tablosu açılamadı.</div>') + refresh;
     }
     let F;
-    try { F = await loadFin(); } catch (e) { return heading + errCard(e); }
+    try { F = await loadFin(); }
+    catch (e) { return heading + (section === 'harcamalar' ? autoPaymentPanel() : '') + errCard(e); }
     if (section === 'analiz') return spendCharts(F);
     if (section === 'odemeler' || section === 'buay') {
       const queue = await loadOnay().catch(() => null);
@@ -1239,7 +1240,7 @@
       const all = F.exp.filter(x => ymd(x.d).startsWith(month));
       const rest = all.slice(30);
       const ledger = (await loadOnay().catch(() => null))?.hareket.filter(x => x['Durum'] === 'Onaylandı' && ymd(x.d).startsWith(month)) || [];
-      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) + spendCharts(F, false) + magazaGrafik(F) +
+      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) + autoPaymentPanel(F) + spendCharts(F, false) + magazaGrafik(F) +
         `<section class="mod20-expense-list"><h3>Hesap hareketleri <small>${monthLabel(date)}</small></h3>${merchantEditor([...all, ...ledger.map(x => ({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }))].map(magazaOf), 'movements')}${all.length ? `<div class="list">${all.slice(0, 30).map(expenseRow).join('')}</div>${rest.length ? `<details class="card"><summary>Diğer ${rest.length} harcama</summary><div class="list">${rest.map(expenseRow).join('')}</div></details>` : ''}` : '<div class="empty">Bu ay kayıtlı harcama yok.</div>'}</section>` +
         (ledger.length ? `<details class="card"><summary>Onaylı hesap işlemleri · ${ledger.length}</summary><div class="list">${ledger.slice(0, 30).map(x => `<div class="fcard noimg fin-hareket-logo">${merchantLogo(magazaOf({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }).k, prefs)}<div class="fb"><b>${esc(x['Açıklama'] || x['Tür'])}</b><small>${esc([trDate(ymd(x.d)), x['Tür']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(tradeAmount(x['Tutar']), x['Para birimi'])}</b></div></div>`).join('')}</div></details>` : '') +
         '<button type="button" class="btn ghost" data-go="finans/hesaplar">Hesaplar ve hareketleri aç</button>' + budgetBlock(F, rows, false) + source;
@@ -1274,7 +1275,48 @@
     [/uniqlo|유니클로/i, 'uniqlo', 'Uniqlo'], [/mcdonald|맥도날드/i, 'mcdonalds', "McDonald's"], [/burger ?king|버거킹/i, 'burgerking', 'Burger King'], [/\bkfc\b/i, 'kfc', 'KFC'],
     [/partner food/i, 'partnerfood', 'Partner Food'], [/salam/i, 'salam', 'Salam Express'], [/foreign food/i, 'foreignfood', 'Foreign Food Mart'], [/cleantopia|크린토피아/i, 'cleantopia', 'Cleantopia'],
   ];
-  const expenseIcons = ['◈', '🛒', '🍽', '🚘', '🏠', '✚', '✈', '🎓', '🎁', '☕', '⚡'];
+  const expenseIcons = {
+    market: ['Market', 'M3 10h18l-2 9H5zM7 10l4-6m6 6-4-6m-4 9v3m6-3v3'],
+    food: ['Yeme içme', 'M5 3v7a3 3 0 0 0 6 0V3M8 3v18m11 0V3c-3 1-4 5-4 9h4'],
+    car: ['Araç ve yakıt', 'M3 16v-5l3-5h12l3 5v5zM3 16v3m18-3v3M3 11h18M7 14h1m8 0h1'],
+    transport: ['Toplu taşıma', 'M6 3h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-2 8h16M8 14h.1m7.9 0h.1M8 17l-3 4m11-4 3 4'],
+    home: ['Ev ve kira', 'M2 11 12 3l10 8M5 9v12h14V9m-9 12v-7h4v7'],
+    health: ['Sağlık', 'M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6zM7 12h3l2-3 2 5 1-2h2'],
+    travel: ['Seyahat', 'M3 13l7-3 1-6q1-3 2 0l1 6 7 3v2l-7-1-1 4 2 2v1h-6v-1l2-2-1-4-7 1z'],
+    education: ['Eğitim', 'M2 9l10-5 10 5-10 5zM5 11v5q7 6 14 0v-5m3-2v7'],
+    gift: ['Hediye', 'M3 9h18v4H3zm2 4v8h14v-8M12 9v12M12 9C4 9 5 2 9 4q2 1 3 5c8 0 7-7 3-5q-2 1-3 5'],
+    coffee: ['Kahve', 'M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zm12 1h2a3 3 0 0 1 0 6h-2M7 3v3m5-3v3M2 22h19'],
+    utilities: ['Fatura ve enerji', 'M13 2 4 14h7l-1 8 10-12h-7z'],
+    clothes: ['Giyim', 'M8 4 3 7l2 5 3-1v9h8v-9l3 1 2-5-5-3q-4 5-8 0z'],
+    tech: ['Teknoloji', 'M3 4h18v12H3zm6 17h6m-3-5v5'],
+    care: ['Kişisel bakım', 'M9 5h6m-3 0V2h5m-8 6h6a3 3 0 0 1 3 3v10H6V11a3 3 0 0 1 3-3zm-3 6h12'],
+    sport: ['Spor', 'M8 11h8v2H8zM4 7h4v10H4zm-2 3h2v4H2zm14-3h4v10h-4zm4 3h2v4h-2z'],
+    leisure: ['Eğlence ve kültür', 'M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zm11 1v2m0 2v2m0 2v2'],
+    subscription: ['Abonelik', 'M4 9h14l-3-3m3 3-3 3m5 3H6l3 3m-3-3 3-3'],
+    finance: ['Finans ve sigorta', 'M4 8h15v12H4a2 2 0 0 1-2-2V8a3 3 0 0 1 3-3h12v3m2 5h-5v3h5'],
+    other: ['Diğer', 'M3 3h6v6H3zm12 0h6v6h-6zM3 15h6v6H3zm12 3h6m-3-3v6'],
+  };
+  const legacyExpenseIcons = { '◈': 'other', '🛒': 'market', '🍽': 'food', '🚘': 'car', '🏠': 'home', '✚': 'health', '✈': 'travel', '🎓': 'education', '🎁': 'gift', '☕': 'coffee', '⚡': 'utilities' };
+  const expenseIconRules = [
+    [/saglik|eczane|ilac|doktor|hastane|disci/, 'health'],
+    [/kahve|\bkafe\b|cafe/, 'coffee'],
+    [/market|gida|manav|supermarket|bakkal/, 'market'],
+    [/yemek|restoran|lokanta|restaurant|yeme icme/, 'food'],
+    [/arac|yakit|benzin|otopark|otomobil/, 'car'],
+    [/ulasim|taksi|metro|otobus|toplu tasima/, 'transport'],
+    [/seyahat|ucak|tatil|otel|konaklama/, 'travel'],
+    [/fatura|elektrik|dogalgaz|internet|\bsu\b|enerji/, 'utilities'],
+    [/\bev\b|kira|konut|mobilya|aidat/, 'home'],
+    [/egitim|okul|kurs|universite|kitap/, 'education'],
+    [/hediye|bagis/, 'gift'],
+    [/giyim|ayakkabi|tekstil|kiyafet/, 'clothes'],
+    [/teknoloji|elektronik|bilgisayar/, 'tech'],
+    [/kisisel|bakim|kuafor|kozmetik|temizlik/, 'care'],
+    [/spor|fitness/, 'sport'],
+    [/eglence|kultur|sinema|konser|tiyatro|hobi/, 'leisure'],
+    [/abonelik|dijital|yazilim/, 'subscription'],
+    [/sigorta|vergi|banka|finans|kredi/, 'finance'],
+  ];
   const expenseDisplayKey = 'tamga:harcamalar:gorsel:v1';
   function expenseDisplay() {
     try { return JSON.parse(localStorage.getItem(expenseDisplayKey)) || {}; } catch { return {}; }
@@ -1287,17 +1329,19 @@
     return (row.id && prefs.classifications?.[row.id]) || String(row['Kategori'] || 'Diğer');
   }
   function categoryIcon(name, prefs) {
-    const preset = /market/i.test(name) ? '🛒' : /yemek|restoran/i.test(name) ? '🍽' : /araç|ulaşım|yakıt/i.test(name) ? '🚘'
-      : /ev|kira/i.test(name) ? '🏠' : /sağlık/i.test(name) ? '✚' : /seyahat/i.test(name) ? '✈' : '◈';
-    return `<span class="sp-kategori-isaret" aria-hidden="true">${esc(prefs.icons?.[name] || preset)}</span>`;
+    const selected = prefs.icons?.[name];
+    const normalized = modelKey(name);
+    const preset = expenseIconRules.find(([pattern]) => pattern.test(normalized))?.[1] || 'other';
+    const icon = Object.hasOwn(expenseIcons, selected) ? selected : Object.hasOwn(legacyExpenseIcons, selected) ? legacyExpenseIcons[selected] : preset;
+    return `<svg class="sp-kategori-isaret" data-icon="${icon}" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${expenseIcons[icon][1]}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
   function merchantLogo(key, prefs = expenseDisplay()) {
     const logo = prefs.logos?.[key];
-    if (typeof logo === 'string' && /^data:image\/webp;base64,[\w+/=]+$/.test(logo)) {
-      return `<span class="mg-logo"><img src="${esc(logo)}" alt="" width="34" height="34"></span>`;
-    }
+    if (isLocalWebp(logo)) return localLogo(logo);
     return `<span class="mg-logo">${window.TAMGA?.logo?.(key, 34) || ''}</span>`;
   }
+  const isLocalWebp = value => typeof value === 'string' && /^data:image\/webp;base64,[\w+/]+={0,2}$/.test(value);
+  const localLogo = value => `<span class="mg-logo"><img src="${esc(value)}" alt="" width="34" height="34"></span>`;
   function merchantEditor(entries, location) {
     const items = new Map(entries.map(row => [row.k, row.ad]));
     if (!items.size) return '';
@@ -1307,25 +1351,25 @@
       <div class="inline"><button class="btn" type="submit" name="save">Logoyu kaydet</button><button class="btn ghost" type="submit" name="remove">Logoyu kaldır</button></div>
       <small>Logolar bu cihazda saklanır.</small></form></details>`;
   }
+  async function readLocalLogo(file) {
+    if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) throw Error('8 MB altında PNG, JPEG veya WebP görseli seç.');
+    const picture = await createImageBitmap(file).catch(() => { throw Error('Logo açılamadı.'); });
+    try {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 160;
+      const scale = 160 / Math.max(picture.width, picture.height);
+      const width = picture.width * scale, height = picture.height * scale;
+      canvas.getContext('2d').drawImage(picture, (160 - width) / 2, (160 - height) / 2, width, height);
+      const image = canvas.toDataURL('image/webp', 0.82);
+      if (!isLocalWebp(image)) throw Error('Bu cihaz WebP logosu oluşturamadı.');
+      return image;
+    } finally { picture.close(); }
+  }
   async function saveMerchantLogo(form, remove) {
     const key = form.elements.merchant.value;
     const prefs = expenseDisplay();
     const logos = { ...prefs.logos };
     if (remove) delete logos[key];
-    else {
-      const file = form.elements.logo.files[0];
-      if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) throw Error('8 MB altında PNG, JPEG veya WebP görseli seç.');
-      const picture = await createImageBitmap(file).catch(() => { throw Error('Logo açılamadı.'); });
-      try {
-        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 160;
-        const scale = 160 / Math.max(picture.width, picture.height);
-        const width = picture.width * scale, height = picture.height * scale;
-        canvas.getContext('2d').drawImage(picture, (160 - width) / 2, (160 - height) / 2, width, height);
-        const image = canvas.toDataURL('image/webp', 0.82);
-        if (!image.startsWith('data:image/webp;')) throw Error('Bu cihaz WebP logosu oluşturamadı.');
-        logos[key] = image;
-      } finally { picture.close(); }
-    }
+    else logos[key] = await readLocalLogo(form.elements.logo.files[0]);
     saveExpenseDisplay({ ...prefs, logos });
     toast(remove ? 'Logo kaldırıldı' : 'Logo kaydedildi');
   }
@@ -1339,7 +1383,7 @@
     return `<details class="card fin-merchant-edit"><summary>Harcama sınıflarını düzenle</summary>
       <form data-form="expense-icon"><label>Sınıf adı <input name="category" maxlength="60" required list="fin-category-list"></label>
         <datalist id="fin-category-list">${choices.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>
-        <label>Simge <select name="icon">${expenseIcons.map(icon => `<option>${esc(icon)}</option>`).join('')}</select></label>
+        <label>Simge <select name="icon">${Object.entries(expenseIcons).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
         <button type="submit" class="btn">Sınıfı kaydet</button></form>
       ${editable.length && choices.length ? `<form data-form="expense-classification">
         <label>Harcama <select name="expense" required>${editable.map(row => `<option value="${esc(row.id)}">${esc(trDate(ymd(row.d)) + ' · ' + (row['Açıklama / işyeri'] || row['Kategori'] || 'Harcama').slice(0,75))}</option>`).join('')}</select></label>
@@ -1351,7 +1395,7 @@
     const prefs = expenseDisplay(), category = form.elements.category.value.trim();
     if (form.dataset.form === 'expense-icon') {
       const icon = form.elements.icon.value;
-      if (!category || category === 'Para transferi' || !expenseIcons.includes(icon)) throw Error('Bir sınıf adı ve simge seç.');
+      if (!category || category === 'Para transferi' || !Object.hasOwn(expenseIcons, icon)) throw Error('Bir sınıf adı ve simge seç.');
       saveExpenseDisplay({ ...prefs, icons: { ...prefs.icons, [category]: icon } });
     } else {
       const expense = form.elements.expense.value;
@@ -1406,6 +1450,64 @@
     <p class="note">Harcamalar kartın para biriminde, ülkelere göre ayrı gösterilir. Tek seferlik büyük kalemler (ör. hastane) oranları etkiler.</p>`;
   }
   const activeCards = F => F.cards.filter(c => c['Durum'] !== 'Kapalı');
+  const autoPaymentKey = 'tamga:defterdar:otomatik-odemeler:v1';
+  const autoPaymentCurrencies = { TRY: '₺ Türk lirası', KRW: '₩ Kore wonu', USD: '$ ABD doları', EUR: '€ Euro' };
+  function autoPayments() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(autoPaymentKey));
+      return Array.isArray(saved) ? saved : [];
+    } catch { return []; }
+  }
+  function autoPaymentPanel(F) {
+    const payments = autoPayments().sort((a, b) => b.date.localeCompare(a.date));
+    const edited = payments.find(payment => payment.id === STATE.autoPaymentEdit);
+    const aliases = F ? activeCards(F).map(card => card['Kart / hesap']).filter(name => typeof name === 'string' && name.replace(/\D/g, '').length <= 4) : [];
+    return `<details class="card fin-merchant-edit fin-auto-payments"${STATE.autoPaymentOpen ? ' open' : ''}>
+      <summary>Otomatik ödemeler${payments.length ? ` · ${payments.length} kayıt` : ''}</summary>
+      <form data-form="auto-payment">
+        <label>Uygulama veya hizmet <input name="service" maxlength="80" required value="${esc(edited?.service)}" placeholder="Ör. müzik aboneliği"></label>
+        <label>Ödeme tarihi <input name="date" type="date" required max="${ymd(new Date())}" value="${esc(edited?.date || ymd(new Date()))}"></label>
+        <div class="sel2">
+          <label>Tutar <input name="amount" inputmode="decimal" required maxlength="18" value="${edited ? esc(String(edited.amount).replace('.', ',')) : ''}"></label>
+          <label>Para birimi <select name="currency">${Object.entries(autoPaymentCurrencies).map(([key, label]) => `<option value="${key}"${key === (edited?.currency || 'KRW') ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        </div>
+        <label>Kart adı <input name="card" autocomplete="off" required maxlength="60" list="fin-auto-card-names" value="${esc(edited?.card)}" placeholder="Ör. günlük alışveriş kartı"></label>
+        <datalist id="fin-auto-card-names">${[...new Set(aliases)].map(alias => `<option value="${esc(alias)}"></option>`).join('')}</datalist>
+        <label>Logo (isteğe bağlı) <input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        ${isLocalWebp(edited?.logo) ? `<div class="inline">${localLogo(edited.logo)}<label><input type="checkbox" name="clearLogo"> Mevcut logoyu kaldır</label></div>` : ''}
+        <div class="inline"><button type="submit" class="btn">${edited ? 'Değişikliği kaydet' : 'Ödemeyi ekle'}</button>
+        ${edited ? '<button type="button" class="btn ghost" data-p="auto-payment-edit">Vazgeç</button>' : ''}</div>
+      </form>
+      <small>Gerçekleşen ödemeler bu cihazda saklanır. Harcama toplamları mevcut hesap hareketlerinden hesaplanır.</small>
+      <div class="list">${payments.map(payment => `<article class="fcard noimg fin-auto-payment">
+        <div class="fin-auto-payment-name">
+          ${isLocalWebp(payment.logo) ? localLogo(payment.logo) : ''}
+          <div class="fb"><b>${esc(payment.service)}</b><small>${esc(trDate(payment.date))} · ${esc(payment.card)}</small></div>
+        </div>
+        <div class="fv"><b>${unitMoney(payment.amount, payment.currency)}</b></div>
+        <div class="inline"><button type="button" class="chip" data-p="auto-payment-edit" data-v="${esc(payment.id)}">Düzenle</button>
+        <button type="button" class="chip" data-p="auto-payment-delete" data-v="${esc(payment.id)}">Sil</button></div>
+      </article>`).join('')}</div></details>`;
+  }
+  async function saveAutoPayment(form) {
+    const payments = autoPayments(), service = form.elements.service.value.trim(), card = form.elements.card.value.trim();
+    const dateInput = form.elements.date, date = dateInput.value;
+    const amount = num(form.elements.amount.value), currency = form.elements.currency.value;
+    if (!service || service.length > 80 || !card || card.length > 60) throw Error('Uygulama ve kart adını gir.');
+    if (card.replace(/\D/g, '').length > 4 || /\d(?:[\s.-]*\d){11}/.test(service)) throw Error('Kart numarası yerine kartın takma adını yaz.');
+    if (!date || !dateInput.validity.valid) throw Error('Geçerli bir ödeme tarihi gir.');
+    if (!Number.isFinite(amount) || amount <= 0 || !Object.hasOwn(autoPaymentCurrencies, currency)
+        || (currency === 'KRW' && !Number.isInteger(amount))) throw Error('Seçtiğin para birimine uygun bir tutar gir.');
+    const id = STATE.autoPaymentEdit || crypto.randomUUID();
+    const file = form.elements.logo.files[0];
+    const previous = payments.find(item => item.id === id);
+    const logo = file ? await readLocalLogo(file) : form.elements.clearLogo?.checked ? '' : previous?.logo || '';
+    const payment = { id, service, date, amount, currency, card, logo };
+    localStorage.setItem(autoPaymentKey, JSON.stringify([...payments.filter(item => item.id !== id), payment]));
+    STATE.autoPaymentEdit = null;
+    STATE.autoPaymentOpen = true;
+    toast('Otomatik ödeme kaydedildi');
+  }
   function expForm(F) {
     return `<form class="card pform" data-form="exp" tabindex="-1">
       <div class="sel2">${field('Tarih', `<input type="date" name="date" required value="${ymd(new Date())}">`)}${field('Tutar', '<input name="amount" inputmode="decimal" required placeholder="ör. 45200">')}</div>
@@ -1514,7 +1616,7 @@
     if (section === 'gecmis') {
       const piyasa = await loadPiyasa().catch(() => null);
       const rates = piyasa ? { TRY: piyVal(piyasa, 'USD/TRY'), KRW: piyVal(piyasa, 'USD/KRW') } : {};
-      return heading + historyBlock(C, rates) + refresh;
+      return heading + historyBlock(C, rates) + garagePhotoEditor() + refresh;
     }
     if (section === 'bakim-drive') {
       const records = C.exp.filter(e => e.next || /bakım|sigorta|muayene|servis/i.test(e['Tür']));
@@ -1551,6 +1653,55 @@
       const photos = JSON.parse(window.Android.getCarPhotos());
       return Array.isArray(photos) ? photos.filter(x => x && /^\d+\.jpg$/.test(x.id) && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.src)).reverse() : [];
     } catch (e) { return []; }
+  }
+  const garagePhotoKey = 'tamga:garaj:ozel-fotograflar:v1';
+  const garagePhotoLimit = 3_000_000;
+  const modelKey = name => String(name).toLocaleLowerCase('tr').normalize('NFD')
+    .replace(/\p{M}/gu, '').replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, ' ').trim();
+  function garagePhotos() {
+    try { return JSON.parse(localStorage.getItem(garagePhotoKey)) || []; } catch { return []; }
+  }
+  function garagePhoto(name, photos = garagePhotos()) {
+    const model = ' ' + modelKey(name) + ' ';
+    return photos.find(photo => photo.models.some(alias => model.includes(' ' + alias + ' ')))?.src;
+  }
+  function garagePhotoEditor() {
+    const count = garagePhotos().length;
+    return `<details class="card fin-merchant-edit"><summary>Özel araç fotoğrafları${count ? ` · ${count} fotoğraf` : ''}</summary>
+      <form data-form="garage-photos">
+        <label>GARAJ fotoğraf paketi <input type="file" name="photos" accept=".json,application/json" required></label>
+        <button type="submit" class="btn">Fotoğrafları aktar</button>
+        ${count ? '<button type="submit" name="remove" formnovalidate class="btn ghost">Paketi bu cihazdan kaldır</button>' : ''}
+      </form>
+      <small>Fotoğraflar bu cihazda saklanır. Yeni bir paket önceki paketin yerini alır.</small></details>`;
+  }
+  async function saveGaragePhotos(form, remove) {
+    if (remove) {
+      if (confirm('Aktarılan araç fotoğrafları bu cihazdan kaldırılsın mı?')) localStorage.removeItem(garagePhotoKey);
+      return;
+    }
+    const file = form.elements.photos.files[0];
+    if (!file || file.size > garagePhotoLimit) throw Error('En fazla 3 MB boyutunda bir GARAJ paketi seç.');
+    let bundle;
+    try { bundle = JSON.parse(await file.text()); } catch { throw Error('GARAJ paketi okunamadı.'); }
+    if (bundle?.format !== 'tamga-garaj-v1' || !Array.isArray(bundle.photos)
+        || !bundle.photos.length || bundle.photos.length > 20) throw Error('GARAJ paketi geçersiz.');
+    const photos = bundle.photos.map(photo => {
+      if (!Array.isArray(photo?.models) || !photo.models.length || photo.models.length > 8
+          || photo.models.some(name => typeof name !== 'string' || name.length > 80 || !modelKey(name))
+          || !isLocalWebp(photo.src)) {
+        throw Error('Pakette geçersiz model veya fotoğraf var.');
+      }
+      return { models: photo.models.map(modelKey), src: photo.src };
+    });
+    await Promise.all(photos.map(({ src }) => {
+      const image = new Image();
+      image.src = src;
+      return image.decode().catch(() => { throw Error('Pakette açılmayan bir araç fotoğrafı var.'); });
+    }));
+    try { localStorage.setItem(garagePhotoKey, JSON.stringify(photos)); }
+    catch { throw Error('Bu cihazda fotoğraflar için yeterli alan yok.'); }
+    toast(`${photos.length} araç fotoğrafı aktarıldı`);
   }
   window.bjkCarPhotosChanged = () => { if (/^#arac(?:\/|$)/.test(location.hash)) { toast('Fotoğraf eklendi'); rerender(); } };
   const cityOf = (t, w) => (w === 'from' ? t.fromCity : t.toCity) || String((w === 'from' ? t.from : t.to) || '').split(',').pop().trim();
@@ -1700,7 +1851,7 @@
     const changes = side => pairs.filter(pair => pair.buy != null && pair[side] != null && (side !== 'today' || pair.unit !== 'USD')).map(pair => {
       const delta = pair[side] - pair.buy;
       const label = delta > 0 ? 'Kazanç' : delta < 0 ? 'Kayıp' : 'Değişim yok';
-      const percent = pair.buy > 0 ? ` · %${fmt(Math.abs(delta) / pair.buy * 100, 1)}` : '';
+      const percent = pair.buy > 0 ? ` · <strong>%${fmt(Math.abs(delta) / pair.buy * 100, 1)}</strong>` : '';
       return `<li><b class="${delta > 0 ? 'pos' : delta < 0 ? 'neg' : ''}">${delta > 0 ? '+' : ''}${unitMoney(delta, pair.unit)}</b><small>${label}${percent}</small></li>`;
     });
     const realized = changes('sell'), hypothetical = changes('today');
@@ -1720,6 +1871,7 @@
   }
   function historyBlock(C, rates) {
     const currentPhoto = carPhotos()[0]?.src;
+    const privatePhotos = garagePhotos();
     const items = [...C.old, { 'Dönem': 'Güncel araç', 'Marka': C.info['Marka / model'] || 'Araç', 'Model yılı': C.info['Model yılı'], 'Motor': C.info['Motor'], 'Renk': C.info['Renk'], _now: true }];
     setTimeout(() => document.querySelectorAll('img[data-drive]').forEach(im => driveImg(im.dataset.drive, im.dataset.driveKey).then(url => {
       im.src = url;
@@ -1730,7 +1882,9 @@
     })), 40);
     return `<h2>Araç geçmişi</h2>${tradeSummary(C)}<p class="small mute">Bugünkü değer, satışta kayıtlı USD tutarının son USD/TRY ve USD/KRW kurlarıyla karşılığıdır.</p><div class="garage mod20-car-gallery">${items.map(x => { const name = [x['Marka'], x['Model']].filter(Boolean).join(' ');
       const photo = ['Görsel', 'Fotoğraf', 'Fotoğraf bağlantısı', 'Fotoğraf URL'].map(key => vehicleImage(x[key])).find(Boolean);
-      const cover = x._now ? `<img src="${currentPhoto || 'img/otag/garaj-arac.webp'}" alt="${esc(name)}" loading="lazy">`
+      const privateCover = garagePhoto(name, privatePhotos);
+      const cover = privateCover ? `<img src="${privateCover}" alt="${esc(name)}" loading="lazy">`
+        : x._now ? `<img src="${currentPhoto || 'img/otag/garaj-arac.webp'}" alt="${esc(name)}" loading="lazy">`
         : photo?.id ? `<img data-drive="${esc(photo.id)}" data-drive-key="${esc(photo.resourceKey)}" alt="${esc(name)}" loading="lazy">`
         : photo?.url ? `<img src="${esc(photo.url)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer">`
         : '<span class="gnow">Fotoğraf yok</span>';
@@ -1749,6 +1903,7 @@
   }
   function carHero(I, ks, fuel) {
     const P = carPhotos();
+    const privateCover = garagePhoto(I['Marka / model'] || '');
     const shortDate = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
     const consumption = ks.life > 0 ? ks.life : ks.since;
     const anchor = ks.kmAcik;
@@ -1762,8 +1917,8 @@
     const meta = [I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · ');
     const info = `<header class="c3info"><div><span class="c3eyebrow">Garajım</span><b>${esc(I['Marka / model'] || 'Araç')}</b>${meta ? `<small>${esc(meta)}</small>` : ''}</div>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</header>`;
     const tools = inApp() && window.Android.pickCarPhotos ? `<div class="c3tools"><button class="btn sm" data-p="carphoto-add">+ Fotoğraf</button>${P.length ? '<button class="btn sm ghost" data-p="carphoto-del">Bu fotoğrafı sil</button>' : ''}</div>` : '';
-    const all = [...P, { src: 'img/otag/garaj-arac.webp', id: '' }];
-    return `<div class="car3d photo mod20-car-hero">${info}<div class="cgal-frame"><div class="cgal" id="cgal" tabindex="0" aria-label="Araç fotoğraf galerisi">${all.map((x, i) => `<img src="${x.src}" ${x.id ? `data-id="${esc(x.id)}"` : ''} alt="${x.id ? 'Yüklenen araç fotoğrafı ' + (i + 1) : 'Temsili araç görseli'}" decoding="async"${i ? ' loading="lazy"' : ''}>`).join('')}</div>
+    const all = [...(privateCover ? [{ src: privateCover, private: true }] : []), ...P, { src: 'img/otag/garaj-arac.webp', id: '' }];
+    return `<div class="car3d photo mod20-car-hero">${info}<div class="cgal-frame"><div class="cgal" id="cgal" tabindex="0" aria-label="Araç fotoğraf galerisi">${all.map((x, i) => `<img src="${x.src}" ${x.id ? `data-id="${esc(x.id)}"` : ''} alt="${x.private ? 'Özel araç fotoğrafı' : x.id ? 'Yüklenen araç fotoğrafı ' + (i + 1) : 'Temsili araç görseli'}" decoding="async"${i ? ' loading="lazy"' : ''}>`).join('')}</div>
       ${all.length > 1 ? `<div class="cdots" aria-hidden="true">${all.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>${strip}</div>${tools}`;
   }
   document.addEventListener('scroll', e => {
@@ -2078,6 +2233,22 @@
     if (a === 'refresh-cal') { STATE.cal = null; rerender(); }
     else if (a === 'refresh-fin') { STATE.vergi = null; STATE.fin = null; STATE.vat = null; balanceSettings = null; expireApprovalQueue(); rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
+    else if (a === 'auto-payment-edit') {
+      STATE.autoPaymentEdit = t.dataset.v || null;
+      STATE.autoPaymentOpen = true;
+      rerender();
+      if (STATE.autoPaymentEdit) setTimeout(() => document.querySelector('[data-form="auto-payment"] [name="service"]')?.focus(), 100);
+    }
+    else if (a === 'auto-payment-delete') {
+      if (STATE.busy || !confirm('Bu otomatik ödeme kaydı silinsin mi?')) return;
+      try {
+        localStorage.setItem(autoPaymentKey, JSON.stringify(autoPayments().filter(item => item.id !== t.dataset.v)));
+        if (STATE.autoPaymentEdit === t.dataset.v) STATE.autoPaymentEdit = null;
+        STATE.autoPaymentOpen = true;
+        toast('Otomatik ödeme silindi');
+        rerender();
+      } catch { toast('Kayıt bu cihazdan silinemedi'); }
+    }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
     else if (a === 'note-new') { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); }
     else if (a === 'note-open') { STATE.noteEdit = t.dataset.id; STATE.noteEditing = false; STATE.noteDel = false; rerender(); window.scrollTo(0, 0); }
@@ -2105,7 +2276,7 @@
       const g = document.getElementById('cgal'); if (!g) return;
       const imgs = g.querySelectorAll('img'); const img = imgs[Math.round(g.scrollLeft / g.clientWidth)] || imgs[0];
       if (!img) return;
-      if (!img.dataset.id) { toast('Uygulamanın kendi araç görseli silinemez; kendi fotoğrafına kaydır'); return; }
+      if (!img.dataset.id) { toast('Paket fotoğraflarını Araç geçmişi bölümünden yönetebilirsin.'); return; }
       if (STATE.delArm !== img.dataset.id) { STATE.delArm = img.dataset.id; t.textContent = 'Silmek için tekrar dokunun'; setTimeout(() => { STATE.delArm = null; t.textContent = 'Bu fotoğrafı sil'; }, 4000); return; }
       STATE.delArm = null; window.Android.deleteCarPhoto(img.dataset.id); toast('Fotoğraf silindi'); rerender();
     }
@@ -2190,6 +2361,8 @@
     const btn = f.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Kaydediliyor…'; }
     try {
       if (f.dataset.form === 'merchant-logo') await saveMerchantLogo(f, e.submitter?.name === 'remove');
+      else if (f.dataset.form === 'auto-payment') await saveAutoPayment(f);
+      else if (f.dataset.form === 'garage-photos') await saveGaragePhotos(f, e.submitter?.name === 'remove');
       else if (['expense-icon', 'expense-classification'].includes(f.dataset.form)) saveExpenseClassification(f);
       else if (f.dataset.form === 'finance-settings') {
         await saveFinanceSettings(f);
