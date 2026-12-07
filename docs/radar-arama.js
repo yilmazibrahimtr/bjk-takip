@@ -106,8 +106,10 @@
     return matches.length === 1 ? matches[0] : '';
   };
   const hasItem = (claims, property, id) => values(claims, property).some(x => x?.id === id);
-  const displayName = (sport, kind, name) => sport === 'b' && kind === 'player'
-    ? root.TAMGA.basketballNames.playerName(name) : name;
+  function displayName(sport, kind, name) {
+    if (kind === 'team') return root.TAMGA.sports?.clubDisplayName?.(name) || name;
+    return sport === 'b' && kind === 'player' ? root.TAMGA.basketballNames.playerName(name) : name;
+}
 
   function profileUrl(source, href, kind, sport = 'f') {
     try {
@@ -564,7 +566,7 @@
       state.pickedDuringSearch = true;
       present(panel, state, item, state.matches);
       resolveHistory(state, item);
-      saveNotice(panel, `${item.name} seçildi.`);
+      saveNotice(panel, `${displayName(state.sport, item.kind, item.name)} seçildi.`);
       panel.querySelector('.radar-site')?.focus();
     });
   }

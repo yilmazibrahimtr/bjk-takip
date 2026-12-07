@@ -140,21 +140,21 @@ test('uses initials after the matching crest URLs fail', () => {
   assert.equal(removed, true);
 });
 
-test('finds at least one eligible crest for every current fixture opponent in the shipped datasets', async () => {
+test('packages an offline crest for every fixture opponent in the current-season datasets', async () => {
   const { sports } = setup();
   const read = async name => JSON.parse(await readFile(new URL('../docs/data/' + name + '.json', import.meta.url), 'utf8'));
   const [widget, football, basketball, footballSeason, basketballSeason] = await Promise.all(
     ['widget', 'api-futbol', 'api-basketbol', 'futbol-2026-27', 'basketbol-2026-27'].map(read));
-  const fixtures = api => api.teamFixtures.filter(match => ['NS', 'TBD'].includes(match.status))
-    .map(match => match.home.id === api.team ? match.away : match.home);
+  const fixtures = api => api.teamFixtures.map(match => match.home.id === api.team ? match.away : match.home);
   for (const [api, season, catalog, extra] of [
     [football, footballSeason, widget.logos, []],
     [basketball, basketballSeason, widget.logosB, basketballSeason.fixtures.map(row => ({ name: row.opp }))],
   ]) {
     for (const team of [...fixtures(api), ...extra]) {
       const candidates = sports.teamLogoCandidates(team.name, [season.logos, api.logos, catalog], team.logo);
-      assert.ok(candidates.length, team.name);
-      if (candidates[0].startsWith('img/')) await access(new URL('../docs/' + candidates[0], import.meta.url));
+      const bundled = candidates.find(path => path.startsWith('img/'));
+      assert.ok(bundled, team.name);
+      await access(new URL('../docs/' + bundled, import.meta.url));
     }
   }
 });

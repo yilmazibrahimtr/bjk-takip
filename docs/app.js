@@ -284,6 +284,9 @@ function bars(rows) { // rows: {k, a, b, fa, fb, low}
 function noData(sport) {
   return `<div class="card"><b>${sport === 'f' ? 'Futbol' : 'Basketbol'} verisi bulunamadı</b><p class="small mute">Drive’daki Excel dosyası henüz işlenmemiş olabilir. Birkaç dakika sonra yeniden deneyin.</p><button class="btn ghost" data-refresh="1">Yenile</button></div>`;
 }
+function matchTeam(name, away, wins) {
+  return `<div class="nm${away ? ' r' : ''}${wins ? ' sport-team-win' : ''}">${tlogo(name, 'hlogo')}<span>${esc(clubDisplayName(name))}</span></div>`;
+}
 function logo(src) { return src ? `<img class="logo" src="${esc(src)}" alt="" decoding="async" data-image-error="remove">` : ''; }// ---------- FUTBOL: maçlar ----------
 function orgShort(o) { o = o || ''; return /süper lig/i.test(o) ? 'SL' : /şampiyonlar/i.test(o) ? 'UCL' : /konferans/i.test(o) ? 'UECL' : /avrupa ligi/i.test(o) ? 'UEL' : /kupa/i.test(o) ? 'TK' : /süper kupa/i.test(o) ? 'SK' : o; }
 const ORG_LONG = { SL: 'Süper Lig', UEL: 'Avrupa Ligi', UECL: 'Konferans Ligi', UCL: 'Şampiyonlar Ligi', TK: 'Türkiye Kupası', SK: 'Süper Kupa' };
@@ -350,7 +353,7 @@ function viewMacF() {
   const grp = state.filter.pg || 'Genel';
   let html = `${backBtn('f-maclar', 'Maçlar')}
   <div class="hero"><div class="meta"><span>${esc(m['Tur'] || m['Organizasyon'])}</span><span>${esc(dLong(m.date))}</span></div>
-    <div class="teams"><div class="nm">${tlogo(L[0], 'hlogo')}<span>${esc(L[0])}</span></div><div class="big">${esc(L[2])}–${esc(L[3])}</div><div class="nm r">${tlogo(L[1], 'hlogo')}<span>${esc(L[1])}</span></div></div>
+    <div class="teams">${matchTeam(L[0], false, Number(L[2]) > Number(L[3]))}<div class="big">${esc(L[2])}–${esc(L[3])}</div>${matchTeam(L[1], true, Number(L[3]) > Number(L[2]))}</div>
     <div class="goals"><div>${L[4]}</div><div class="o">${L[5]}</div></div>
     <div class="meta" style="margin-top:10px"><span>${esc(m['Stadyum'] || '')}</span>${m['Seyirci'] ? `<span>${n0(m['Seyirci'])} seyirci</span>` : ''}${m['İlk yarı'] ? `<span>İY ${esc(m['İlk yarı'])}</span>` : ''}</div></div>
   <div class="kpis" style="margin-top:10px">
@@ -476,7 +479,7 @@ function viewMacB() {
   const ld = (arr, team) => arr.map(x => `<div>${esc(x.k)}: ${playerLabel(x.n, team)} <b>${esc(x.v)}</b></div>`).join('');
   let html = `${backBtn('b-maclar', 'Maçlar')}
   <div class="hero"><div class="meta"><span>${esc(m.org)}${m.roundLabel ? ' · ' + esc(m.roundLabel) : ''}</span>${m.date ? `<span>${esc(dLong(m.date))}</span>` : ''}</div>
-  <div class="teams"><div class="nm">${tlogo(m.home, 'hlogo')}<span>${esc(m.home)}</span></div><div class="big">${m.hs}–${m.as}</div><div class="nm r">${tlogo(m.away, 'hlogo')}<span>${esc(m.away)}</span></div></div>
+  <div class="teams">${matchTeam(m.home, false, Number(m.hs) > Number(m.as))}<div class="big">${m.hs}–${m.as}</div>${matchTeam(m.away, true, Number(m.as) > Number(m.hs))}</div>
   <div class="goals"><div>${ld(m.leadersHome, m.home)}</div><div class="o">${ld(m.leadersAway, m.away)}</div></div>
   <div class="meta" style="margin-top:10px"><span>${esc(m.venue)}</span></div></div>`;
   if (m.team) {
@@ -719,7 +722,7 @@ async function viewRakip() {
   const key = 'rk' + slug, cur = Math.min(+(state.filter[key] || 0), Math.max(0, pos.length - 1));
   const club = isLatest() ? clubBlock(await ensureLig(state.s), name) : '';
   return `${backBtn(state.s + '-puan', 'Puan durumu')}
-  <div class="hero"><div class="nm" style="font-size:32px;display:flex;align-items:center;gap:12px">${tlogo(name, 'hlogo big')}${esc(name)}</div>
+  <div class="hero"><div class="nm" style="font-size:32px;display:flex;align-items:center;gap:12px">${tlogo(name, 'hlogo big')}${esc(clubDisplayName(name))}</div>
   <div class="meta" style="margin-top:6px">${pos.map(x => `<span>${teamName(x.t.name)}: ${x.r.pos}.${x.r.pts != null ? ' · ' + x.r.pts + ' P' : ' · ' + x.r.w + 'G ' + x.r.l + 'M'}</span>`).join('')}</div>
   ${form.length ? `<div style="margin-top:10px">${formPills(form)}</div>` : ''}</div>
   ${isBJK(name) ? '' : `<div class="inline" style="margin:10px 0"><button class="btn" data-go="${state.s}-karsilastir-${slug}">${teamName('Beşiktaş')} ile kıyasla</button></div>`}
@@ -850,7 +853,7 @@ async function outsideCompare() {
   const A = mine[ai], Bp = theirs[bi];
   const opt = (L, v) => L.map((p, i) => `<option value="${i}" ${i === v ? 'selected' : ''}>${esc(p.name)}${p.pos ? ' · ' + esc(p.pos) : ''}</option>`).join('');
   let html = chips('olg' + state.s, comps, lg) + `<div class="sel2"><div class="field"><label for="oA">${teamName('Beşiktaş')}</label><select id="oA">${opt(mine, ai)}</select></div>
-    <div class="field"><label for="oT">${tlogo(ot)} Rakip takım</label><select id="oT">${teams.filter(t => t !== bjkT).map(t => `<option ${t === ot ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div></div>
+    <div class="field"><label for="oT">${tlogo(ot)} Rakip takım</label><select id="oT">${teams.filter(t => t !== bjkT).map(t => `<option value="${esc(t)}" ${t === ot ? 'selected' : ''}>${esc(clubDisplayName(t))}</option>`).join('')}</select></div></div>
     <div class="field"><label for="oB">Rakip oyuncu</label><select id="oB">${opt(theirs, bi)}</select></div>`;
   if (!A || !Bp) return html + '<div class="empty">Oyuncu seçin.</div>';
   const R = (k, fn, f, low) => ({ k, a: fn(A), b: fn(Bp), fa: f, fb: f, low });
