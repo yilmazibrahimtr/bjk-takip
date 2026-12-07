@@ -17,7 +17,7 @@ const dParts = iso => {
 const dLong = iso => { const p = dParts(iso); return `${p.d} ${p.m} ${p.y}`; };
 const money = v => v == null || isNaN(v) ? (v ? esc(v) : '–') : (v >= 1e6 ? n1(v / 1e6, v % 1e6 ? 1 : 0) + ' M €' : n0(v / 1e3) + ' B €');
 const ago = t => { if (!t) return ''; const m = Math.round((Date.now() - t) / 6e4); return m < 60 ? m + ' dk önce' : m < 1440 ? Math.round(m / 60) + ' sa önce' : Math.round(m / 1440) + ' gün önce'; };
-const isBJK = s => /be[sş]ikta[sş]/i.test(s || '');
+const isBJK = s => window.TAMGA.sports.clubKey(s) === 'besiktas';
 const min2 = s => { const m = /^(\d+):(\d+)/.exec(String(s || '')); return m ? +m[1] + m[2] / 60 : 0; };
 const ratio = (a, b) => b ? a / b : null;
 
@@ -63,40 +63,26 @@ async function ensureData(k, force) {
   if (force || !DATA[k] || DATA[k].season !== e.season || DATA[k].updated !== e.updated) DATA[k] = await getJSON('data/' + e.file + '?v=' + encodeURIComponent(e.updated || ''));
   return DATA[k];
 }
-let LOGOS = {};
-let LOGOS_B = {};
-const normalizedLogoMaps = new WeakMap();
-function normalizedLogos(raw) {
-  if (!normalizedLogoMaps.has(raw)) {
-    normalizedLogoMaps.set(raw, Object.fromEntries(Object.entries(raw).map(([name, src]) => [normName(name), src])));
-  }
-  return normalizedLogoMaps.get(raw);
-}
+let LOGOS = [], LOGOS_B = [];
 let logosJob;
 function ensureLogos() {
-  return logosJob ||= getJSON('data/widget.json?t=' + Math.floor(Date.now() / 6e5)).then(w => {
-    LOGOS = w.logos || {};
-    LOGOS_B = w.logosB || {};
-  }, () => { logosJob = null; });
+  const url = 'data/widget.json';
+  return logosJob ||= Promise.allSettled([
+    getLocalJSON(url), getJSON(url + '?t=' + Math.floor(Date.now() / 6e5)),
+  ]).then(results => {
+    const catalog = results.flatMap(result =>
+      result.status === 'fulfilled' && result.value ? [result.value] : []);
+    if (!catalog.length) { logosJob = null; return; }
+    LOGOS = catalog.map(value => value.logos);
+    LOGOS_B = catalog.map(value => value.logosB);
+  });
+}
+function teamLogos(name, sport = state.s, fixtureLogo) {
+  return window.TAMGA.sports.teamLogoCandidates(name, [DATA[sport]?.logos, API[sport]?.logos,
+    ...(sport === 'b' ? LOGOS_B : LOGOS)], fixtureLogo);
 }
 function logoOf(name, sport = state.s) {
-  const key = normName(name);
-  if (!key) return null;
-  const sources = [DATA[sport]?.logos, API[sport]?.logos, sport === 'b' ? LOGOS_B : LOGOS].filter(Boolean).map(normalizedLogos);
-  const exact = sources.find(source => Object.hasOwn(source, key));
-  if (exact) return exact[key];
-  if (isBJK(name)) return sources.find(source => source.besiktas)?.besiktas || null;
-  // Sponsor adları değişebilir. Birden çok kulübe uyan kısmi eşleşmede baş harf kullan.
-  for (const token of toks(name)) {
-    if (token.length < 4) continue;
-    const byToken = sources.find(source => Object.hasOwn(source, token));
-    if (byToken) return byToken[token];
-    const matches = new Set(sources.flatMap(source => Object.entries(source)
-      .filter(([alias]) => alias.startsWith(token) || (alias.length >= 5 && token.startsWith(alias)))
-      .map(([, src]) => src)));
-    if (matches.size === 1) return matches.values().next().value;
-  }
-  return null;
+  return teamLogos(name, sport)[0] || null;
 }
 function tlogo(name, cls = 'logo', sport = state.s, fixtureLogo = '') {
   return window.TAMGA.sports.teamBadge({ name, logo: fixtureLogo }, sport, cls);
@@ -1175,7 +1161,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 // Android uygulaması geri tuşu için
 // OTAĞ özet kartı için sıradaki futbol ve basketbol maçı (görünümü değiştirmeden)
 window.TAMGA = window.TAMGA || {};
-window.TAMGA.teamLogoUri = logoOf;
+window.TAMGA.teamLogos = teamLogos;
 window.TAMGA.teamLogo = (team, cls, sport) => tlogo(team.name, cls, sport, team.logo);
 window.TAMGA.nextMatches = async function () {
   const out = [];

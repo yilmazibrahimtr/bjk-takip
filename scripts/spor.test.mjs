@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import '../docs/basketbol-adlari.js';
@@ -72,7 +72,7 @@ function setup(storage = new Map(), matchFeed) {
     return status.textContent;
   };
   const remove = (scope, sportRemove) => listeners.click({ target: { closest: () => ({ dataset: { scope, sportRemove } }) } });
-  return { sports: window.TAMGA.sports, submit, remove, storage };
+  return { sports: window.TAMGA.sports, submit, remove, storage, listeners };
 }
 
 test('puts the official recent live score first and keeps scheduled fixtures without a score', async () => {
@@ -93,10 +93,68 @@ test('shows both club marks and starts a countdown only for an upcoming timed ki
     opp: 'Örnek Takım', teams: [{ name: 'Beşiktaş', logo: 'img/crest.png' }, { name: 'Örnek Takım' }] };
   const { sports } = setup(new Map(), async () => [fixture]);
   const html = await sports.matchDay(now);
-  assert.match(html, /mod20-match-board[\s\S]*src="img\/crest\.png"[\s\S]*data-initials="ÖT"/);
+  assert.match(html, /mod20-match-board[\s\S]*src="img\/0d7efc1766c9d8-96\.png#kulup-armasi"[\s\S]*data-initials="ÖT"/);
   assert.match(html, /role="timer"[^>]*data-next-kickoff="\d+"[\s\S]*<b>01<\/b><small>dk<\/small>[\s\S]*<b>30<\/b><small>sn<\/small>/);
   assert.doesNotMatch(await sports.matchDay(now + 120000), /data-next-kickoff/);
   assert.doesNotMatch(sports.teamName({ name: 'Örnek', logo: 'https://user:pass@example.com/crest.png' }, 'b'), /<img/);
+});
+
+test('normalizes the verified fixture aliases and prefers the bundled crest over provider variants', () => {
+  const { sports } = setup();
+  const chosen = 'img/0d7efc1766c9d8-96.png';
+  const oldProviderLogo = 'https://example.com/alternate-besiktas.png';
+  for (const name of [
+    'Beşiktaş', 'Besiktas', 'BEŞİKTAŞ JK', 'Beşiktaş J.K.', 'J.K. Beşiktaş',
+    'B.J.K.', 'Beşiktaş Jimnastik Kulübü', 'Besiktas Fuzul Istanbul', 'Beşiktaş Fuzul İstanbul',
+  ]) {
+    assert.equal(sports.clubKey(name), 'besiktas', name);
+    for (const sport of ['f', 'b']) {
+      const html = sports.teamBadge({ name, logo: oldProviderLogo }, sport);
+      assert.ok(html.includes(chosen), name + '/' + sport);
+      assert.ok(!html.includes(oldProviderLogo), name + '/' + sport);
+    }
+  }
+  assert.equal(sports.teamLogoCandidates('Leverkusen')[0], 'https://a.espncdn.com/i/teamlogos/soccer/500/131.png');
+  assert.equal(sports.teamLogoCandidates('Pizzabulls Bordo Bandırma')[0], 'img/425315fe487cf1-96.png');
+  assert.equal(sports.teamLogoCandidates('Dubai Basketball', [], 'https://example.com/remote.png')[0], 'img/85a81708974ce7-96.png');
+  const both = { 'Manchester United': 'img/united.png', 'Manchester City': 'img/city.png' };
+  assert.equal(sports.teamLogoCandidates('Manchester', [both]).length, 0);
+  assert.equal(sports.teamLogoCandidates('Manchester United City', [both]).length, 1);
+  assert.equal(sports.teamLogoCandidates('Manchester City Manchester United', [both]).length, 0);
+  assert.equal(sports.clubKey('Banvit Bandırma'), 'banvitbandirma');
+});
+
+test('uses initials after the matching crest URLs fail', () => {
+  const { listeners } = setup();
+  let removed = false;
+  const image = { tagName: 'IMG', dataset: { teamLogo: '["img/yerel.png","https://example.com/ok.png"]' },
+    remove: () => { removed = true; } };
+  listeners.error({ target: image });
+  assert.equal(image.src, 'img/yerel.png#kulup-armasi');
+  assert.equal(removed, false);
+  listeners.error({ target: image });
+  assert.equal(image.src, 'https://example.com/ok.png#kulup-armasi');
+  listeners.error({ target: image });
+  assert.equal(removed, true);
+});
+
+test('finds at least one eligible crest for every current fixture opponent in the shipped datasets', async () => {
+  const { sports } = setup();
+  const read = async name => JSON.parse(await readFile(new URL('../docs/data/' + name + '.json', import.meta.url), 'utf8'));
+  const [widget, football, basketball, footballSeason, basketballSeason] = await Promise.all(
+    ['widget', 'api-futbol', 'api-basketbol', 'futbol-2026-27', 'basketbol-2026-27'].map(read));
+  const fixtures = api => api.teamFixtures.filter(match => ['NS', 'TBD'].includes(match.status))
+    .map(match => match.home.id === api.team ? match.away : match.home);
+  for (const [api, season, catalog, extra] of [
+    [football, footballSeason, widget.logos, []],
+    [basketball, basketballSeason, widget.logosB, basketballSeason.fixtures.map(row => ({ name: row.opp }))],
+  ]) {
+    for (const team of [...fixtures(api), ...extra]) {
+      const candidates = sports.teamLogoCandidates(team.name, [season.logos, api.logos, catalog], team.logo);
+      assert.ok(candidates.length, team.name);
+      if (candidates[0].startsWith('img/')) await access(new URL('../docs/' + candidates[0], import.meta.url));
+    }
+  }
 });
 
 const match = (id, date, status = 'NS') => ({ id, date, status, home: { name: 'Beşiktaş' }, away: { name: 'Rakip' } });

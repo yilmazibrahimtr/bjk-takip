@@ -75,17 +75,128 @@
     return `<div class="sport-countdown" role="timer" aria-label="Maçın başlamasına kalan süre" aria-live="off" data-next-kickoff="${time}">${countdownParts(remaining(time, now))}</div>`;
   }
 
+  const clubAffixes = /^(?:ac|bc|bk|cf|fc|fk|jk|ofk|sc|sk|kulubu|gmbh)$/;
+  const clubAliases = new Map([
+    ['besiktas', 'bjk', 'besiktasjk', 'jkbesiktas', 'besiktasfuzulistanbul', 'besiktasfuzul',
+      'besiktasistanbul', 'besiktasjimnastikkulubu', 'besiktasbasketbol', 'besiktasfibabankistanbul',
+      'besiktasfibabanka', 'besiktasgain', 'besiktascolaturka', 'besiktasboa', 'besiktasemlakjet',
+      'besiktasicrypex', 'besiktasvodafone', 'besiktasmilangaz', 'besiktassompojapan', 'besiktasintegralforex'],
+    ['bayerleverkusen', 'leverkusen', 'bayer04leverkusen', 'bayer04leverkusenfussball'],
+    ['bordobandirma', 'bandirma', 'bandirmabordo', 'pizzabullsbordobandirma', 'parmosbordo', 'parmosotelbandirmabordobasketbol'],
+    ['dubaibasketball', 'dubai', 'dubaibasketbol', 'dubaibc', 'bcdubai', 'dubaibasketballclub'],
+    ['yukateldenizli', 'yukateldenizlibasket', 'denizlibasket', 'merkezefendibelediyesi', 'yukatelmerkezefendi'],
+    ['bioteknokentkorfez', 'bioteknokorfezbasket', 'bioteknokentkorfezbasket', 'bioteknokentkorfezbasketbol'],
+    ['aliagapetkim', 'aliagapetkimspor', 'petkimspor'],
+    ['fenerbahce', 'fenerbahcetarfin', 'fenerbahcetarfinistanbul', 'fenerbahcebeko', 'fenerbahcebekoistanbul'],
+    ['galatasaray', 'galatasaraymcttechnic', 'galatasaraymcttechique', 'galatasaraymcttechnique', 'galatasaraynef'],
+    ['asvel', 'ldlcasvel', 'ldlcasvelvilleurbanne', 'asvelvilleurbanne'],
+    ['bursaspor', 'bursasporbasketbol', 'bursasporbasketball'],
+    ['olimpiamilano', 'armaniolimpiamilan', 'ea7emporioarmanimilan', 'ea7emporioarmanimilano'],
+    ['bayernmunih', 'fcbayernmunich', 'bayernmunich'],
+    ['crvenazvezda', 'crvenazvezdameridianbetbelgrade', 'crvenazvezdameridianbet'],
+    ['panathinaikos', 'panathinaikosaktorathens', 'panathinaikosaktor'],
+    ['olympiacos', 'olympiacospiraeus', 'olympiacospireaus', 'olympiakos'],
+    ['partizan', 'partizanmozzartbetbelgrade', 'partizanmozzartbet'],
+    ['baskonia', 'kosnerbaskoniavitoriagasteiz', 'baskoniavitoriagasteiz'],
+    ['anadoluefes', 'anadoluefesistanbul'],
+    ['amedspor', 'amedsfk', 'amedsk', 'amedsporfaaliyetler'],
+    ['basaksehir', 'basaksehirfk', 'istanbulbasaksehir', 'ramsbasaksehir'],
+    ['erzurumsporfk', 'erzurumbb', 'bberzurumspor', 'erzurumspor'],
+    ['unionstgilloise', 'unionsaintgilloise', 'royaleunionsaintgilloise'],
+    ['omonia', 'omonianicosia', 'omonialefkosa'],
+    ['bahcesehirkoleji', 'bahcesehircollegeistanbul', 'bahcesehirkolejiistanbul'],
+    ['esenlererokspor', 'safiporterokspor', 'safiportesenlererokspor'],
+    ['lausannesports', 'lausannesport', 'fclausannesport'],
+    ['marseille', 'marsilya', 'olympiquemarseille', 'olympiquedemarseille'],
+    ['rbsalzburg', 'salzburg', 'redbullsalzburg', 'fcredbullsalzburg'],
+  ].flatMap(([key, ...aliases]) => [key, ...aliases].map(alias => [alias, key])));
+  const clubLogoAlternatives = new Map([
+    ['bordobandirma', ['img/425315fe487cf1-96.png']],
+    ['dubaibasketball', ['img/85a81708974ce7-96.png']],
+    ['bayerleverkusen', ['https://a.espncdn.com/i/teamlogos/soccer/500/131.png',
+      'https://img.uefa.com/imgml/TP/teams/logos/140x140/50109.png']],
+    ['hradeckralove', ['https://fchk.esports.cz/foto/2026_TOP-FOTKY-SEZONA-2026-27/Logo-FCHK.png']],
+    ['dynamomalzenice', ['https://api.sportnet.online/data/ppo/issf_club_12850/1fa6a97b-aec9-4b11-b7f6-34c9c42970d9.jpeg']],
+  ]);
+  const localClubLogo = value => /^(?:\.\/)?img\/[\w/-]+\.(?:avif|jpe?g|png|svg|webp)$/i.test(value);
+  const allowedClubLogo = value => typeof value === 'string' && (
+    localClubLogo(value) || (value.startsWith('https://') && safeLink(value)));
+
+  function clubWords(name) {
+    return String(name ?? '').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '')
+      .replace(/ı/g, 'i').match(/[a-z0-9]+/g) || [];
+  }
+
+  function clubKey(name) {
+    const words = clubWords(name);
+    const compact = words.join('');
+    const stripped = words.filter(word => !clubAffixes.test(word)).join('');
+    return clubAliases.get(compact) || clubAliases.get(stripped) || stripped || compact;
+  }
+
+  const clubCatalogs = new WeakMap();
+  function catalogByClub(source) {
+    if (!clubCatalogs.has(source)) {
+      const catalogs = new Map();
+      for (const [name, src] of Object.entries(source)) {
+        if (!allowedClubLogo(src)) continue;
+        const key = clubKey(name);
+        if (!catalogs.has(key)) catalogs.set(key, []);
+        const urls = catalogs.get(key);
+        if (!urls.includes(src)) urls.push(src);
+      }
+      clubCatalogs.set(source, catalogs);
+    }
+    return clubCatalogs.get(source);
+  }
+
+  function teamLogoCandidates(name, catalogs = [], fixtureLogo) {
+    const key = clubKey(name);
+    if (key === 'besiktas') return ['img/0d7efc1766c9d8-96.png'];
+    if (!key) return [];
+    const matches = catalogs.filter(source => source && typeof source === 'object').map(catalogByClub);
+    const known = matches.flatMap(source => source.get(key) || []);
+    const supplied = allowedClubLogo(fixtureLogo) ? [fixtureLogo] : [];
+    const alternatives = clubLogoAlternatives.get(key) || [];
+    const reliable = [...alternatives, ...known];
+    const result = [...new Set([...reliable.filter(localClubLogo), ...supplied, ...reliable])];
+    if (result.length) return result;
+    // Yalnızca tek bir kulübün tam adı eklenmiş sözcüklerle birlikte tanınabiliyorsa armayı kullan.
+    const words = clubWords(name);
+    const segments = new Set();
+    for (let start = 0; start < words.length; start++) {
+      for (let end = start + 1; end <= words.length; end++) {
+        const segment = clubKey(words.slice(start, end).join(' '));
+        if (segment.length >= 5 && segment !== key) segments.add(segment);
+      }
+    }
+    const extended = [...segments].map(segment => matches.flatMap(source => source.get(segment) || [])).filter(urls => urls.length);
+    if (extended.length !== 1) return [];
+    const comparable = [...new Set(extended[0])];
+    return [...comparable.filter(localClubLogo), ...comparable.filter(src => !localClubLogo(src))];
+  }
+
+  // Arma hata olaylarını bu bileşen yönetir. Genel dosya yedeği yalnızca diğer yerel resimlere uygulanır.
+  const teamImageUrl = src => src.split('#')[0] + '#kulup-armasi';
   function teamBadge(team, sport, cls = 'sport-team-icon') {
     const name = typeof team === 'string' ? team : team?.name;
     if (!name) return '';
-    const candidate = String((typeof team === 'object' && team.logo) || root.TAMGA.teamLogoUri?.(name, sport) || '');
-    const src = /^(?:\.\/)?img\/[\w/-]+\.[a-z0-9]+$/i.test(candidate)
-      ? candidate : candidate.startsWith('https://') ? safeLink(candidate) : '';
+    const supplied = typeof team === 'object' && team.logo;
+    const urls = root.TAMGA.teamLogos?.(name, sport, supplied) ?? teamLogoCandidates(name, [], supplied);
+    const [src, ...fallback] = urls;
     const initials = name.match(/[\p{L}\p{N}]+/gu)?.slice(0, 2)
       .map(word => Array.from(word)[0]).join('').toLocaleUpperCase('tr-TR') || '?';
     const classes = escape(cls);
-    const image = src ? `<img src="${escape(src)}" alt="" decoding="async" data-image-error="remove">` : '';
+    const image = src ? `<img src="${escape(teamImageUrl(src))}" alt="" decoding="async" data-team-logo="${escape(JSON.stringify(fallback))}">` : '';
     return `<i class="${classes} sport-team-mark${src ? '' : ' ini'}" aria-hidden="true" data-initials="${escape(initials)}">${image}</i>`;
+  }
+
+  function retryTeamImage(image) {
+    if (image?.tagName !== 'IMG' || image.dataset.teamLogo == null) return;
+    const [src, ...rest] = JSON.parse(image.dataset.teamLogo).filter(allowedClubLogo);
+    if (!src) { image.remove(); return; }
+    image.dataset.teamLogo = JSON.stringify(rest);
+    image.src = teamImageUrl(src);
   }
 
   function teamName(team, sport) {
@@ -273,8 +384,9 @@
   }
 
   root.TAMGA = root.TAMGA || {};
+  root.document?.addEventListener('error', event => retryTeamImage(event.target), true);
   root.TAMGA.sports = {
-    nextFixture, remaining, countdown, countdownParts, matchDay, safeLink, teamBadge, teamName, playerBadge, watched, updateWatched, records: sport => entries(read(), sport),
+    nextFixture, remaining, countdown, countdownParts, matchDay, safeLink, clubKey, teamLogoCandidates, teamBadge, teamName, playerBadge, watched, updateWatched, records: sport => entries(read(), sport),
     news: (profiles = '') => `<h1>Haberler</h1>${newsCards()}${profiles}
       <h2>Kaydedilen haberler</h2>${archive('haberler')}`,
     radar: sport => root.TAMGA.radarSearch
