@@ -28,7 +28,6 @@
 :root[data-theme="dark"] .tamam-30 :is(.kabuk-ust,.kabuk-sayfa #main) { background-color: var(--canvas); }
 :root[data-theme="dark"] .tamam-30 .kabuk-damga::before,
 :root[data-theme="dark"] .tamam-30 .kabuk-damga::after { background: var(--on-active); }
-:root[data-theme="dark"] .tamam-30 .kabuk-acilis-imza { color: var(--fg); }
 :root[data-theme="dark"] .tamam-30 .kabuk-kenar button:hover { background: var(--surface-soft); }
 :root[data-theme="dark"] .tamam-30 .kabuk-kenar button:focus-visible { outline-color: var(--active); }
 :root[data-theme="dark"] .tamam-30 .kabuk-kenar button[aria-current="page"],

@@ -30,7 +30,6 @@
 .codex-ui :is(#main button,#main input,#main select,#main textarea,.content-tools .chip,.sport-tools .chip,.seg button) {
   font-family: var(--merkez-font),system-ui,sans-serif;
 }
-.codex-ui .tamga-sheen { display: none; }
 
 :root[data-theme="dark"] .codex-ui {
   --gumus: #a6b0bd;

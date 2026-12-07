@@ -363,10 +363,6 @@
 }
 .kabuk-menu-alt button:hover { background: var(--surface, #171d38); }
 
-.kabuk-acilis.tamga-splash { background: var(--kabuk-koyu); transition-duration: .2s; }
-.kabuk-acilis-imza { display: flex; gap: .25em; align-items: center; color: #f2f4ff; font: 830 clamp(2.5rem, 11vw, 6.2rem)/.9 var(--display, Manrope, system-ui); letter-spacing: .045em; }
-.kabuk-acilis-imza .kabuk-damga { width: .92em; height: .92em; }
-.kabuk-acilis .tamga-skip { border-color: var(--kabuk-koyu-cizgi); color: var(--kabuk-koyu-yazi); min-height: 44px; min-width: 58px; }
 
 @media(max-width: 380px) {
   .kabuk-ust-ic { gap: 6px; padding-inline: 14px; }
@@ -475,6 +471,5 @@
 }
 @media(prefers-reduced-motion: no-preference) {
   .tamam-30 #merkez-menu.kabuk-menu[open] { animation: kabuk-giris .18s ease both; }
-  .kabuk-acilis-imza { animation: kabuk-giris .25s ease-out both; }
 }
 @keyframes kabuk-giris { from { transform: translateY(7px); opacity: .55; } }

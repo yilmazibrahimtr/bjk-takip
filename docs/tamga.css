@@ -3,7 +3,8 @@
 .tamga-brand-mark{width:32px;height:32px;display:inline-block;vertical-align:middle}
 
 /* Açılış (jenerik): amblem parçaları dağınık gelip birleşir, ışık geçer, yazı belirir. */
-.tamga-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#16191d 0%,#090a0c 55%,#040405 100%);opacity:1;transition:opacity .6s ease,visibility .6s ease;overflow:hidden}
+.tamga-splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#281820 0%,#101113 64%,#080809 100%);opacity:1;transition:opacity .65s ease,visibility .65s ease;overflow:hidden}
+.tamga-splash[hidden]{display:none}
 .tamga-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
 .tamga-splash-inner{display:flex;flex-direction:column;align-items:center;width:min(86vw,420px)}
 .tamga-emblem{position:relative;width:min(78vw,360px);aspect-ratio:1;filter:drop-shadow(0 18px 28px #000a)}
@@ -22,7 +23,7 @@
 .is-assembling .tamga-yazi{animation:tamga-rise .9s 2.35s cubic-bezier(.2,.7,.2,1) forwards}
 .is-static .tamga-yazi{opacity:1}
 
-.tamga-skip{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:24px;background:transparent;border:1px solid #5f666e;color:#cbd0d5;border-radius:20px;padding:8px 16px;font:inherit;font-size:13px;cursor:pointer}
+.tamga-skip{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:24px;min-height:44px;min-width:58px;background:transparent;border:1px solid #8c704d;color:#fff6e9;border-radius:20px;padding:8px 16px;font:inherit;font-size:13px;cursor:pointer}
 .tamga-skip:focus-visible{outline:2px solid #d8c69a;outline-offset:3px}
 
 @keyframes tamga-shard{0%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.55)}25%{opacity:1}100%{opacity:1;transform:none}}
