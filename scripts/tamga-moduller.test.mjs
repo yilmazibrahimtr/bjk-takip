@@ -64,11 +64,14 @@ test('OTAĞ reads current receipt and movement approvals silently on a fresh ses
   const disconnected = setup();
   const unavailable = await disconnected.api.otagOzet();
   assert.equal(unavailable.pending, null);
-  assert.equal(unavailable.approvalUnavailable, true);
+  assert.equal(unavailable.approvalUnavailable, false);
+  assert.equal(unavailable.approvalAwaitingSignIn, true);
   assert.deepEqual(disconnected.login, { interactive: 0, silent: 1 });
   assert.deepEqual(disconnected.reads, []);
   const denied = setup({ silentToken: 'expired', denied: true });
-  assert.equal((await denied.api.otagOzet()).pending, null);
+  const failed = await denied.api.otagOzet();
+  assert.equal(failed.pending, null);
+  assert.equal(failed.approvalUnavailable, true);
   assert.deepEqual(denied.login, { interactive: 0, silent: 1 });
 });
 

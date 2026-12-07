@@ -18,6 +18,7 @@
 
   function showCount(value) {
     unread = value;
+    for (const shortcut of doc?.querySelectorAll('[data-ulak-shortcut]') || []) shortcut.hidden = !value;
     for (const node of doc?.querySelectorAll('[data-ulak-unread]') || []) {
       node.textContent = value ? String(value) : '';
       node.hidden = !value;
@@ -71,7 +72,7 @@
   }
 
   function shortcut() {
-    return `<button type="button" class="otag30-ulak" data-go="ulak">
+    return `<button type="button" class="otag30-ulak" data-ulak-shortcut data-go="ulak"${unread ? '' : ' hidden'}>
       ${tamga.hub.art('ulak')}<strong>ULAK</strong>${badge()}
     </button>`;
   }

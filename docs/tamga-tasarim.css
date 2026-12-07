@@ -187,7 +187,7 @@
 .otag30-time > span + span { border-inline-start: 1px solid #de8aa4; padding-inline-start: clamp(15px,3vw,29px); }
 .otag30-time small { color: #ffedf2; font: 650 .76rem/1.25 var(--body); }
 .otag30-time b { color: var(--cover-ink); font: 700 clamp(20px,3.5vw,33px)/1 var(--display); font-variant-numeric: tabular-nums; }
-.otag30-ulak {
+.otag30-ulak:not([hidden]) {
   display: inline-flex;
   align-items: center;
   justify-self: start;

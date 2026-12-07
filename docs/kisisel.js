@@ -21,7 +21,7 @@
   // ---------- Google erişimi (Android köprüsü) ----------
   let TOKEN = null; const waiters = [];
   let silentTokenRequest, finishSilentToken, silentRequestNumber = 0;
-  window.bjkOnToken = t => { TOKEN = t; waiters.splice(0).forEach(w => w.res(t)); };
+  window.bjkOnToken = t => { TOKEN = t; waiters.splice(0).forEach(w => w.res(t)); if (TOKEN) window.dispatchEvent?.(new Event('tamga:google-ready')); };
   window.bjkOnTokenError = m => { waiters.splice(0).forEach(w => w.rej(new Error(m))); };
   const inApp = () => !!(window.Android && window.Android.requestToken);
   function getToken(force) {
@@ -369,6 +369,7 @@
   async function otagOzet(refresh) {
     let failed = false;
     let pending = approvalPreview?.pending ?? null;
+    let approvalAwaitingSignIn = false, approvalUnavailable = false;
     if (refresh) {
       if (navigator.onLine === false) throw Error('Çevrimdışı');
       await getToken();
@@ -376,13 +377,15 @@
       if (results.some(result => result.status === 'fulfilled')) STATE.otagUpdated = Date.now();
       else throw results[3].reason;
       pending = approvalPreview?.pending ?? null;
+      approvalUnavailable = results[3].status === 'rejected';
       failed = results.some(result => result.status === 'rejected');
     } else if (inApp() && window.navigator?.onLine !== false && (!approvalPreview || Date.now() - approvalPreview.checkedAt > 60e3)) {
-      const latest = await checkApprovalQueue();
-      pending = latest ?? approvalPreview?.pending ?? null;
-      failed = latest == null;
+      const { count, attempted } = await checkApprovalQueue();
+      pending = count ?? approvalPreview?.pending ?? null;
+      approvalAwaitingSignIn = !attempted;
+      approvalUnavailable = attempted && count == null;
     }
-    return { items: await feed(7, true), pending, updated: STATE.otagUpdated, failed, approvalUnavailable: inApp() && pending == null };
+    return { items: await feed(7, true), pending, updated: STATE.otagUpdated, failed, approvalAwaitingSignIn, approvalUnavailable };
   }
   function lifeTasks() { try { const v = JSON.parse(localStorage.getItem('tamga:life:v1') || '{}'); return (v.gorevler || []).filter(x => !x.done && !x.starter); } catch (e) { return []; } }
 
@@ -709,14 +712,20 @@
     if (approvalRead) return approvalRead;
     const version = approvalVersion;
     const check = async () => {
-      let count = TOKEN ? await getApprovalCount(TOKEN) : null;
+      const original = TOKEN;
+      let attempted = Boolean(original);
+      let count = original ? await getApprovalCount(original) : null;
       if (count == null) {
-        const token = await silentToken();
-        if (token) count = await getApprovalCount(token);
+        const silent = await silentToken();
+        const token = silent || TOKEN;
+        if (token && token !== original) {
+          attempted = true;
+          count = await getApprovalCount(token);
+        }
       }
-      if (version !== approvalVersion) return approvalPreview?.pending ?? null;
+      if (version !== approvalVersion) return { count: approvalPreview?.pending ?? null, attempted };
       if (count != null) rememberApprovalCount(count, version);
-      return count;
+      return { count, attempted };
     };
     const request = check().finally(() => { if (approvalRead === request) approvalRead = null; });
     approvalRead = request;

@@ -156,7 +156,7 @@
     const rows = week.rows.filter(row => row.due === selected);
     panel.querySelector('[data-otag-week-list]').innerHTML = rows.length ? rows.slice(0, 4).map(row => `
       <button type="button" class="otag30-appointment" data-go="${row.route}"><span class="otag30-appointment-time">${esc(row.time || '—')}</span><span><strong>${esc(row.title)}</strong><small>${esc(row.label)}</small></span><span aria-hidden="true">↗</span></button>`).join('') +
-      (rows.length > 4 ? '<button type="button" class="btn ghost" data-go="akis">Tümünü gör</button>' : '') : '<p class="otag30-week-empty">Bu gün için kayıt yok.</p>';
+      (rows.length > 4 ? '<button type="button" class="btn ghost" data-go="akis">Tümünü gör</button>' : '') : '<p class="otag30-week-empty">Bugün için kayıt yok.</p>';
   }
 
   async function paint(node, refresh = false) {
@@ -165,6 +165,7 @@
     const message = box.querySelector('[data-otag-status]');
     const paintId = {};
     paints.set(node, paintId);
+    delete node.dataset.otagAwaitingGoogle;
     if (refreshButton) refreshButton.disabled = true;
     message.textContent = refresh ? 'Google kayıtları güncelleniyor…' : '';
     const draw = (data, checking = false) => {
@@ -180,7 +181,9 @@
       weeks.set(week, state);
       renderWeek(state, days.includes(selected) ? selected : days[0]);
       if (refreshButton) refreshButton.disabled = false;
+      if (data.approvalAwaitingSignIn) node.dataset.otagAwaitingGoogle = '';
       if (checking && refreshButton) message.textContent = 'Onay kuyruğu kontrol ediliyor…';
+      else if (data.approvalAwaitingSignIn) message.textContent = '';
       else if (data.approvalUnavailable) message.textContent = 'Onay kuyruğu okunamadı. Güncelle ile yeniden dene.';
       else if (data.failed) message.textContent = 'Google kayıtları yenilenemedi. Son açılan kayıtlar gösteriliyor.';
       else if (data.updated) message.textContent = 'Son Google güncellemesi · ' + new Intl.DateTimeFormat('tr-TR', { timeStyle: 'short' }).format(data.updated);
@@ -250,6 +253,10 @@
   root.TAMGA.spor = async () => `<h1>SPOR</h1>${await root.TAMGA.sports.matchDay?.() || ''}
     <div class="merkez-karo-grid" aria-label="Spor dalları">${sports.map(mod => `<button type="button" class="merkez-karo" data-go="${mod[1]}">
       ${root.TAMGA.hub.icon(mod)}<span><strong>${mod[0]}</strong><small>${mod[4]}</small></span></button>`).join('')}</div>`;
+  root.addEventListener?.('tamga:google-ready', () => {
+    const pending = root.document?.querySelector('[data-otag-awaiting-google]');
+    if (pending) paint(pending);
+  });
   root.document?.addEventListener('click', event => {
     const button = event.target.closest('[data-otag-refresh]');
     if (button) paint(button.closest('.otag30-today').querySelector('[data-otag-today]'), true);
