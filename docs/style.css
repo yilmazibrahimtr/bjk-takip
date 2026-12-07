@@ -327,12 +327,18 @@ body[data-view=kasa] main>h1::after{-webkit-mask-image:url("data:image/svg+xml,%
 body[data-view=ayarlar] main>h1::after{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22/%3E%3Cpath%20d%3D%22M12%202.8v2.4M12%2018.8v2.4M2.8%2012h2.4M18.8%2012h2.4M5.5%205.5l1.7%201.7M16.8%2016.8l1.7%201.7M5.5%2018.5l1.7-1.7M16.8%207.2l1.7-1.7%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223%22/%3E%3Cpath%20d%3D%22M12%202.8v2.4M12%2018.8v2.4M2.8%2012h2.4M18.8%2012h2.4M5.5%205.5l1.7%201.7M16.8%2016.8l1.7%201.7M5.5%2018.5l1.7-1.7M16.8%207.2l1.7-1.7%22/%3E%3C/svg%3E")}/* araç karesi: kilometre ve tüketim şeridi */
 .c3{height:280px}
 .cgal{height:330px}
-.c3stats{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1.25fr 1.25fr;gap:1px;padding:0;
-  background:linear-gradient(180deg,transparent,rgba(11,17,32,.82) 35%);padding-top:26px}
-.c3stats div{padding:6px 12px 12px;color:#fff;border-left:1px solid rgba(255,255,255,.14)}
-.c3stats div:first-child{border-left:0}
-.c3stats b{display:block;font:700 26px/1 'Montserrat',sans-serif;letter-spacing:.3px;background:linear-gradient(180deg,#fff,var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.c3stats span{display:block;font-size:11.5px;line-height:1.25;color:#D5DCEA;margin-top:3px}
+.c3stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:center;padding:6px 0;background:#151b24}
+summary.c3stats{cursor:pointer}
+summary.c3stats::-webkit-details-marker{display:none}
+summary.c3stats:focus-visible{outline-offset:-3px}
+.c3stat{min-width:0;padding:8px 10px;color:#fff;border-left:1px solid rgba(255,255,255,.14)}
+.c3stat:first-child{border-left:0}
+.c3stat b{display:block;font:700 clamp(1rem,4.2vw,1.625rem)/1.15 'Montserrat',sans-serif;letter-spacing:.02em;color:#f8f4e9}
+.c3stat b small{font:600 .7rem/1.15 'Montserrat',sans-serif}
+.c3stat>span{display:block;font-size:.72rem;line-height:1.3;color:#d5dcea;margin-top:4px}
+.c3chevron{display:inline-block;width:.35rem;height:.35rem;margin:0 0 .16rem .2rem;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
+.c3distance[open] .c3chevron{transform:rotate(225deg)}
+.c3calc{margin:0;padding:9px 10px 11px;border-top:1px solid rgba(255,255,255,.14);background:#151b24;color:#d5dcea;font-size:.8rem;line-height:1.45}
 .car3d .cdots{bottom:auto;top:12px;right:14px;left:auto;justify-content:flex-end}
 .split{display:flex;gap:16px;flex-wrap:wrap;margin:10px 2px 0;font-size:14px;color:var(--mute)}.split b{color:var(--ink);margin-left:4px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.dot.c{background:var(--acc)}.dot.x{background:#3D7BFD}
@@ -340,7 +346,7 @@ body[data-view=ayarlar] main>h1::after{-webkit-mask-image:url("data:image/svg+xm
 .ttag.c{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}.ttag.x{background:rgba(61,123,253,.16);color:#3D7BFD}
 .offcmp .chips{padding-bottom:6px}
 .ocmp{padding:8px 0;border-top:1px solid var(--line)}.ocmp:first-of-type{border-top:0}
-.oc-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:14px}
+.oc-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;align-items:baseline;font-size:14px}
 .oc-h b{font:700 18px 'Montserrat',sans-serif;white-space:nowrap}.oc-h b small{font:500 12px 'Archivo',sans-serif;color:var(--mute)}
 .oc-t{height:8px;border-radius:4px;background:var(--soft);margin-top:6px;overflow:hidden}
 .oc-t i{display:block;height:100%;border-radius:4px;background:color-mix(in srgb,var(--mute) 55%,var(--soft))}

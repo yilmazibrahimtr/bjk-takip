@@ -31,7 +31,7 @@
 :root[data-theme="dark"] .tamam-30 .kabuk-acilis-imza { color: var(--fg); }
 :root[data-theme="dark"] .tamam-30 .kabuk-kenar button:hover { background: var(--surface-soft); }
 :root[data-theme="dark"] .tamam-30 .kabuk-kenar button:focus-visible { outline-color: var(--active); }
-:root[data-theme="dark"] .tamam-30 :is(.kabuk-kenar button,.kabuk-menu-satir)[aria-current="page"],
+:root[data-theme="dark"] .tamam-30 .kabuk-kenar button[aria-current="page"],
 :root[data-theme="dark"] .tamam-30 #merkez-nav.kabuk-dok button[aria-current="page"] {
   background: var(--gece-bordo-koyu);
   color: var(--fg);
@@ -41,7 +41,6 @@
 :root[data-theme="dark"] .tamam-30 #merkez-nav.kabuk-dok button[data-go="ekle"] { color: var(--fg); }
 :root[data-theme="dark"] .tamam-30 #merkez-nav.kabuk-dok button[data-go="ekle"] span { color: var(--on-active); }
 :root[data-theme="dark"] .tamam-30 #merkez-menu .kabuk-menu-ust { border-block-end: 1px solid var(--gece-altin-cizgi); }
-:root[data-theme="dark"] .tamam-30 .kabuk-menu-kume h3 { color: var(--active); }
 
 :root[data-theme="dark"] .tamam-30 .otag30-cover { --cover-field: var(--gece-bordo); }
 :root[data-theme="dark"] .tamam-30 .otag30-cover h1 span { color: var(--active); }

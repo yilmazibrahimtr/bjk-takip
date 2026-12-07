@@ -267,6 +267,9 @@
 .otag30-work-list strong,.otag30-appointment strong { margin-top: 3px; font-weight: 700; }
 .otag30-work-list .otag30-work-cta { color: var(--active); font: 700 .75rem/1.25 var(--body); max-width: 90px; text-align: end; }
 .otag30-work-list button:hover,.otag30-appointment:hover { background: var(--surface-soft); }
+.otag30-work-list .otag30-match button { min-height: 44px; padding-block: 6px; }
+.otag30-work-list .otag30-match strong { margin: 0; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otag30-work-list .otag30-match small { white-space: nowrap; }
 .otag30-week-ruler {
   display: grid;
   grid-template-columns: repeat(7,minmax(0,1fr));
@@ -295,12 +298,12 @@
 .otag30-appointment { grid-template-columns: minmax(29px,auto) minmax(0,1fr) auto; gap: 10px; }
 .otag30-appointment-time { font-variant-numeric: tabular-nums; }
 .otag30-week-empty { margin-top: 12px; }
-.otag30-pin-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; padding: 1px; background: var(--edge); }
-.otag30-pin-list .merkez-satir { min-height: 72px; padding: 8px; background: var(--surface); gap: 7px; border: 0; }
+.otag30-pin-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.otag30-pin-list .merkez-satir { display: grid; justify-items: center; align-content: center; min-height: 105px; padding: 6px; text-align: center; background: var(--surface); gap: 1px; border: 1px solid var(--edge); }
 .otag30-pin-list .merkez-satir:hover { background: var(--surface-soft); }
-.otag30-pin-list .merkez-ico { width: 29px; }
+.otag30-pin-list .merkez-ico { width: 62px; }
 .otag30-pin-list .merkez-satir strong { font-size: .82rem; }
-.otag30-pin-list .merkez-satir small { font-size: .68rem; }
+.otag30-pin-list .merkez-satir small { margin-top: 1px; font-size: .68rem; }
 .otag30-pin-list .merkez-ok { display: none; }
 .otag30-pin-list .merkez-bos { grid-column: 1 / -1; margin: 0; padding: 12px; background: var(--surface); }
 

@@ -223,12 +223,10 @@
   font: 700 1.08rem/1 system-ui,sans-serif;
 }
 .merkez-gun-isaret.dikkat { color: #ffc593; background: #9e613735; }
-.merkez-ico { display: block; flex: none; width: 42px; padding: 1px; border-radius: 10px; background: color-mix(in srgb,var(--yer-renk) 30%,var(--merkez-line)); }
-.merkez-art { position: relative; display: block; width: 100%; aspect-ratio: 1; flex: none; overflow: hidden; border-radius: 9px; background: #171d28; }
-.merkez-art img { position: absolute; inset: var(--art-y) auto auto var(--art-x); width: 300%; height: 200%; max-width: none; pointer-events: none; }
-.merkez-art--tek { background: transparent; }
+.merkez-ico { display: block; flex: none; width: 42px; }
+.merkez-art { display: block; width: 100%; aspect-ratio: 1; flex: none; }
+.merkez-art img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .merkez-kapak-art .merkez-art--tek { aspect-ratio: 448 / 392; }
-.merkez-art--tek img { inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .merkez-ok { flex: none; color: var(--merkez-gold); font-size: 1.23rem; margin-inline-start: auto; padding-inline-start: 4px; }
 .merkez-bos,.merkez-status { margin: 7px 0 4px; color: var(--merkez-dim); font-size: .86rem; line-height: 1.4; }
 .merkez-status:empty { display: none; }
@@ -251,9 +249,8 @@
 .merkez-karo strong { font: 800 .91rem/1.25 var(--merkez-display,Montserrat),system-ui,sans-serif; }
 .merkez-karo small { font-size: .77rem; }
 .merkez-karo > span:last-child { padding: 0 4px 6px; }
-.merkez-karo .merkez-ico { display: grid; place-items: center; width: 100%; border-radius: 11px; background: #171d28; }
+.merkez-karo .merkez-ico { display: grid; place-items: center; width: 100%; }
 .merkez-karo .merkez-art { width: min(100%,148px); }
-.merkez-otag-moduller .merkez-karo .merkez-ico { border-block-end: 2px solid color-mix(in srgb,var(--yer-renk) 60%,#303946); }
 
 .merkez-dizin-giris { display: grid; gap: 8px; margin-bottom: 10px; }
 .merkez-dizin-giris .field { margin: 0; }

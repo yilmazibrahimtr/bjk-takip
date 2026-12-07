@@ -60,8 +60,6 @@
   background: #151b24f0;
 }
 .codex-ui .car3d.photo .c3eyebrow { color: #ead09d; }
-.codex-ui .c3stats { padding-top: 6px; background: #151b24; }
-.codex-ui .c3stats b { color: #f8f4e9; background: none; }
 .codex-ui .cv-b:has(input[value="GAU"]) > span { background: #805e12; }
 
 :root[data-theme="light"],:root[data-theme="light"] .codex-ui {

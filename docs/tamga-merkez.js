@@ -27,13 +27,10 @@
   const views = { akis: 'DİVAN', ara: 'Ara', ekle: 'Ekle', ayarlar: 'Ayarlar', moduller: 'Favoriler', baglantilar: 'Bağlantılar', paylasim: 'Paylaşım' };
   const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
   const moduleByRoute = new Map([homeModule, ...modules].map(mod => [mod[1], mod]));
-  const artSheets = {
-    'gunluk': ['ajanda', 'finans', 'arac', 'saglik', 'seyahat', 'gundem'],
-    'bolumler': ['spor', 'ocak', 'kasa', 'notlar', 'kunye', 'bilge'],
-    'spor-otag': [null, 'futbol', 'basket', 'sporhaber', 'x', 'fis'],
-  };
-  const illustrations = new Map(Object.entries(artSheets).flatMap(([sheet, keys]) =>
-    keys.flatMap((key, cell) => key ? [[key, { sheet, column: cell % 3, row: Math.floor(cell / 3) }]] : [])));
+  const artKeys = new Set([
+    'ajanda', 'finans', 'arac', 'saglik', 'seyahat', 'gundem', 'spor', 'ocak', 'kasa',
+    'notlar', 'kunye', 'bilge', 'futbol', 'basket', 'sporhaber', 'x', 'fis',
+  ]);
   const sports = [
     ['f-maclar', 'Futbol'], ['b-maclar', 'Basketbol'], ['f-transfer', 'Futbol transfer radarı'],
     ['b-transfer', 'Basketbol transfer radarı'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi'],
@@ -109,14 +106,22 @@
   function art(key, loading = 'lazy') {
     if (key === 'otag') return `<span class="merkez-art merkez-art--tek" aria-hidden="true" data-art="otag">
       <img src="img/otag-v30/otag-diorama.webp" alt="" width="1152" height="768" loading="${loading}" decoding="async" draggable="false"></span>`;
-    const item = illustrations.get(key);
-    if (!item) return '';
-    return `<span class="merkez-art" aria-hidden="true" data-art="${key}" style="--art-x:${-100 * item.column}%;--art-y:${-100 * item.row}%">
-      <img src="img/otag-v11/${item.sheet}.webp" alt="" width="1152" height="768" loading="${loading}" decoding="async" draggable="false"></span>`;
+    if (!artKeys.has(key)) return '';
+    return `<span class="merkez-art" aria-hidden="true" data-art="${key}">
+      <img src="img/simge/${key}.webp" alt="" width="512" height="512" loading="${loading}" decoding="async" draggable="false"></span>`;
+  }
+
+  function routeArt(route) {
+    const view = route.split(/[/?]/, 1)[0];
+    if (view.startsWith('f-')) return art('futbol');
+    if (view.startsWith('b-')) return art('basket');
+    if (view === 'sporhaber') return art('sporhaber');
+    if (view === 'sporxtakibi') return art('x');
+    return art(moduleByRoute.get(aliases[view] || view)?.[2]);
   }
 
   function icon(mod) {
-    return `<span class="merkez-ico" style="--yer-renk:${mod[3]}">${art(mod[2])}</span>`;
+    return `<span class="merkez-ico">${art(mod[2])}</span>`;
   }
 
   function pinButton(route, title, pinned) {
@@ -129,7 +134,7 @@
     if (!pins.length) return '<p class="merkez-bos">Favorilere ekran veya bağlantı eklemek için yanındaki yıldızı seç.</p>';
     return pins.slice(0, limit).map(({ route, title, mod, href, group }) => href
       ? `<a class="merkez-satir" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span><strong>${esc(title)}</strong><small>${esc(group)}</small></span><span class="merkez-ok" aria-hidden="true">↗</span></a>`
-      : `<button type="button" class="merkez-satir" data-go="${route}">${icon(mod)}<span><strong>${esc(title)}</strong>${route === mod[1] ? '' : `<small>${mod[0]}</small>`}</span><span class="merkez-ok" aria-hidden="true">›</span></button>`).join('');
+      : `<button type="button" class="merkez-satir" data-go="${route}"><span class="merkez-ico">${routeArt(route)}</span><span><strong>${esc(title)}</strong>${route === mod[1] ? '' : `<small>${mod[0]}</small>`}</span><span class="merkez-ok" aria-hidden="true">›</span></button>`).join('');
   }
 
   function directoryRows(query = '') {
@@ -240,8 +245,8 @@
 
   function afterRoute(view, section) {
     const key = viewArt(view);
-    if (view !== 'otag' && illustrations.has(key)) {
-      const heading = root.document.querySelector('#main > h1, #main .seyir-hero h1');
+    if (view !== 'otag' && artKeys.has(key)) {
+      const heading = root.document.querySelector('#main > h1, #main :is(.seyir-hero, .seyir-atlas-head) h1');
       if (heading) {
         heading.classList.add('merkez-resimli-baslik');
         heading.insertAdjacentHTML('afterbegin', art(key, 'eager'));
@@ -279,14 +284,14 @@
   function menuRows(view, sport, query = '') {
     const active = sport ? 'spor' : aliases[view] || view;
     const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
-    const row = (mod, index) => `<li><button type="button" class="kabuk-menu-satir kabuk-bolum-kart" data-go="${mod[1]}" ${active === mod[1] ? 'aria-current="page" ' : ''}data-kabuk-yon="${index % 2 === 0 ? 'sol' : 'sag'}" style="--kart-renk:${mod[3]}">
-      <span class="kabuk-kart-cip" aria-hidden="true"></span>${icon(mod)}<span class="kabuk-kart-metin"><strong>${mod[0]}</strong><small>${mod[4]}</small></span><span class="kabuk-yon" aria-hidden="true">↗</span>
+    const row = mod => `<li><button type="button" class="kabuk-bolum-kart" data-go="${mod[1]}"${active === mod[1] ? ' aria-current="page"' : ''}>
+      ${icon(mod)}<span class="kabuk-kart-metin"><strong>${mod[0]}</strong><small>${mod[4]}</small></span>
     </button></li>`;
-    return [['Başlangıç', ['otag']], ...moduleGroups].map(([title, routes]) => {
-      const entries = routes.map(route => moduleByRoute.get(route))
-        .filter(mod => terms.every(term => normalize(`${mod[0]} ${mod[4]}`).includes(term)));
-      return entries.length ? `<section class="kabuk-menu-kume"><h3>${title}</h3><ul>${entries.map(row).join('')}</ul></section>` : '';
-    }).join('') || '<p class="kabuk-menu-bos" role="status">Bölüm bulunamadı.</p>';
+    const entries = ['otag', ...moduleGroups.flatMap(([, routes]) => routes)]
+      .map(route => moduleByRoute.get(route))
+      .filter(mod => terms.every(term => normalize(`${mod[0]} ${mod[4]}`).includes(term)));
+    return entries.length ? `<ul class="kabuk-menu-izgara">${entries.map(row).join('')}</ul>`
+      : '<p class="kabuk-menu-bos" role="status">Bölüm bulunamadı.</p>';
   }
 
   function filterMenu(query = '') {
@@ -321,7 +326,7 @@
   }
 
   function chooseMenuCard(event) {
-    const button = event.target.closest('button[data-kabuk-yon]');
+    const button = event.target.closest('.kabuk-bolum-kart');
     if (!button) return;
     event.stopPropagation();
     const dialog = event.currentTarget;
@@ -330,7 +335,9 @@
     const openSection = () => { dialog.close(); nav(route); };
     if (!button.animate || root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return openSection();
 
-    const distance = button.dataset.kabukYon === 'sol' ? '-110%' : '110%';
+    const card = button.getBoundingClientRect();
+    const grid = button.closest('.kabuk-menu-izgara').getBoundingClientRect();
+    const distance = card.left + card.width / 2 <= grid.left + grid.width / 2 ? '-110%' : '110%';
     const animation = button.animate([
       { transform: 'translateX(0)', opacity: 1 },
       { transform: `translateX(${distance})`, opacity: 0 },
@@ -371,7 +378,7 @@
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, safeUrl, selectNavigation, settings, shareView, togglePin };
+  root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, routeArt, safeUrl, selectNavigation, settings, shareView, togglePin };
   root.bjkSharedTextReady = takeShare;
   root.document?.getElementById('merkez-menu')?.addEventListener('click', chooseMenuCard);
   root.document?.addEventListener('click', click);

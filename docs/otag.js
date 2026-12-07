@@ -39,6 +39,14 @@
     return 'Kişisel hatırlatma';
   }
 
+  function isHealthItem(item, route) {
+    if (/^saglik(?:\/|$)/.test(route) || route === 'ocak/kontroller') return true;
+    if (item.kind !== 'randevu') return false;
+    const category = String(item.category ?? '').toLocaleLowerCase('tr-TR')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+    return /\b(?:saglik|hastane|doktor|klinik|disci)\b/.test(category);
+  }
+
   function calendarRows(items, matches, privatePreview, now = new Date()) {
     const today = ymd.format(now);
     const games = matches.flatMap(match => {
@@ -60,6 +68,7 @@
         return [{ route, due: item.due, time: item.time || '', kind: item.kind, title: hidden ? privateTitle(base) : item.title,
           label: hidden ? '' : String(item.source || '').split(' · ')[0],
           detail: dueLabel(item.due, item.time, now), mark: item.kind === 'mac' ? '◇' : '◷',
+          health: isHealthItem(item, base),
           attention: item.due < today && !['tatil', 'randevu', 'mac'].includes(item.kind),
           action: base.startsWith('kasa') ? 'Belgeyi aç' : item.kind === 'randevu' ? 'Hazırlığı aç' : item.kind === 'tatil' ? 'Takvime bak' : 'Kaydı aç' }];
       });
@@ -68,27 +77,36 @@
   function summary(items, pending, matches, privatePreview, now = new Date()) {
     const today = ymd.format(now);
     const low = offsetDay(today, -7), high = offsetDay(today, 7);
-    const secondary = row => Number(row.kind === 'mac' || row.kind === 'tatil');
     const rows = calendarRows(items, matches, privatePreview, now)
-      .filter(row => row.due >= low && row.due <= high && (row.due >= today || row.attention))
-      .sort((a, b) => secondary(a) - secondary(b));
-    if (Number.isInteger(pending) && pending > 0) rows.unshift({
-      route: 'finans/onay', title: `${pending} kayıt onay bekliyor`, label: 'DEFTERDAR', detail: 'Onay kuyruğu', mark: '₩', attention: true, action: 'İncele',
+      .filter(row => row.due >= low && row.due <= high && (row.due >= today || row.attention));
+    const visible = rows.filter(row => !['mac', 'tatil'].includes(row.kind))
+      .sort((a, b) => Number(b.health) - Number(a.health)).slice(0, 3);
+    if (Number.isInteger(pending) && pending > 0) visible.push({
+      kind: 'onay', route: 'finans/onay', title: `${pending} kayıt onay bekliyor`, label: 'DEFTERDAR',
+      detail: 'Onay kuyruğu', mark: '₩', attention: true, action: 'İncele',
     });
-    return rows.slice(0, 3);
+    if (visible.length < 3) visible.push(...rows.filter(row => row.kind === 'tatil').slice(0, 3 - visible.length));
+    const match = rows.find(row => row.kind === 'mac');
+    if (match) visible.push(match);
+    return visible;
   }
 
   function renderSummary(rows) {
     if (!rows.length) return `<div class="otag30-clear"><strong>Planın açık.</strong><p>Yaklaşan veya bekleyen işlem yok.</p>
       <button type="button" data-go="ekle">Yeni kayıt <span aria-hidden="true">↗</span></button></div>`;
-    const [primary, ...other] = rows;
+    const [primary, ...other] = rows.filter(row => row.kind !== 'mac');
+    const match = rows.find(row => row.kind === 'mac');
     const meta = row => esc([row.label, row.detail].filter(Boolean).join(' · '));
-    return `<article class="otag30-lead${primary.attention ? ' otag30-urgent' : ''}">
+    const lead = primary ? `<article class="otag30-lead${primary.attention ? ' otag30-urgent' : ''}">
         <p><span aria-hidden="true"></span>${meta(primary)}</p><h3>${esc(primary.title)}</h3>
         <button type="button" data-go="${primary.route}">${esc(primary.action)} <span aria-hidden="true">↗</span></button>
-      </article>${other.length ? `<ul class="otag30-work-list">${other.map(row => `<li><button type="button" data-go="${row.route}">
+      </article>` : '';
+    const list = other.map(row => `<li><button type="button" data-go="${row.route}">
         <span><small>${meta(row)}</small><strong>${esc(row.title)}</strong></span>
-        <span class="otag30-work-cta">${esc(row.action)} <span aria-hidden="true">↗</span></span></button></li>`).join('')}</ul>` : ''}`;
+        <span class="otag30-work-cta">${esc(row.action)} <span aria-hidden="true">↗</span></span></button></li>`);
+    if (match) list.push(`<li class="otag30-match"><button type="button" data-go="${match.route}">
+      <strong>${esc(match.title)}</strong><small>${meta(match)} <span aria-hidden="true">↗</span></small></button></li>`);
+    return lead + (list.length ? `<ul class="otag30-work-list">${list.join('')}</ul>` : '');
   }
 
   async function limited(task, fallback) {

@@ -28,10 +28,12 @@ test('limits daily items, skips duplicates and hides private titles without drop
   const health = { title: 'Özel sağlık kaydı', due: '2026-12-08', route: 'saglik/program' };
   const late = { title: 'Eski', due: '2026-11-10', route: 'ajanda/takvim' };
   const match = { sport: 'f', opp: 'Rakip', date: new Date(2026, 11, 7, 22).toISOString() };
-  const rows = otagSummary([appointment, appointment, health, late], 2, [match], true, now);
-  assert.deepEqual(rows.map(row => [row.route, row.title]), [
-    ['finans/onay', '2 kayıt onay bekliyor'], ['ajanda/takvim', 'Takvim hatırlatması'], ['saglik/program', 'Sağlık hatırlatması'],
+  const laterMatch = { sport: 'b', opp: 'Diğer rakip', date: new Date(2026, 11, 8, 22).toISOString() };
+  const rows = otagSummary([appointment, appointment, health, late], 2, [laterMatch, match], true, now);
+  assert.deepEqual(rows.slice(0, -1).map(row => [row.route, row.title]), [
+    ['saglik/program', 'Sağlık hatırlatması'], ['ajanda/takvim', 'Takvim hatırlatması'], ['finans/onay', '2 kayıt onay bekliyor'],
   ]);
+  assert.equal(rows.at(-1).route, 'f-fikstur');
   assert.deepEqual(otagSummary([], null, [match], false, now).map(row => row.route), ['f-fikstur']);
 });
 
@@ -47,20 +49,24 @@ test('lists OTAĞ and all twelve sections with bespoke artwork and the current s
   assert.equal([...html.matchAll(/<li>/g)].length, 13);
   assert.equal([...html.matchAll(/aria-current="page"/g)].length, 1);
   assert.match(html, /data-go="spor" aria-current="page"/);
-  assert.match(html, /data-go="bilge"[\s\S]*?data-art="bilge"[\s\S]*?img\/otag-v11\/bolumler.webp[\s\S]*?BÖRÜ AI/);
-  assert.doesNotMatch(html, /img\/ikon/);
+  assert.match(html, /data-go="bilge"[\s\S]*?data-art="bilge"[\s\S]*?img\/simge\/bilge.webp[\s\S]*?BÖRÜ AI/);
+  assert.doesNotMatch(html, /img\/(?:ikon|otag-v11)\/|kabuk-kart-cip|kabuk-yon/);
+  assert.match(hub.routeArt('sporxtakibi'), /simge\/x.webp/);
+  assert.match(hub.routeArt('f-transfer'), /simge\/futbol.webp/);
+  assert.match(hub.routeArt('finans/harcamalar?harcama=1'), /simge\/finans.webp/);
   assert.match(hub.menuRows('transfer', 'b'), /data-go="spor" aria-current="page"/);
 });
 
-test('lays out labeled section cards in alternating directions after filtering', async () => {
+test('lays out labeled section cards in one grid and preserves filtering', async () => {
   const html = hub.menuRows('seyahat', '');
-  assert.match(html, /data-go="seyahat" aria-current="page" data-kabuk-yon="sol"[^>]*>[\s\S]*?<strong>SEYİR<\/strong><small>Seyahat arşivi<\/small>/);
-  assert.match(html, /data-go="kasa" data-kabuk-yon="sag"/);
+  assert.match(html, /^<ul class="kabuk-menu-izgara">/);
+  assert.match(html, /data-go="seyahat" aria-current="page">[\s\S]*?<strong>SEYİR<\/strong><small>Seyahat arşivi<\/small>/);
   const filtered = hub.menuRows('seyahat', '', 'belgeler');
-  assert.match(filtered, /data-go="kasa" data-kabuk-yon="sol"/);
+  assert.match(filtered, /data-go="kasa"/);
   assert.doesNotMatch(filtered, /data-go="seyahat"/);
   const index = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
   assert.equal([...index.matchAll(/data-merkez-menu aria-label="Bölüm menüsünü aç"\s+aria-controls="merkez-menu"[^>]*><img class="kabuk-menu-amblem" src="icon-192\.png\?v=2"/g)].length, 2);
+  assert.doesNotMatch(index, /kabuk-ust-ara/);
 });
 
 test('serves the transparent OTAĞ artwork separately from both local clocks', async () => {
@@ -142,10 +148,22 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   handlers.install(event);
   await waiting;
   assert.equal(installed.length, new Set(installed).size);
-  for (const asset of ['app.js?v=53', 'otag.js?v=17', 'tamga-tasarim.css?v=1', 'tamga-kabuk.css?v=2', 'tamga-oda.css?v=1', 'tamga-oda.js?v=1',
-    'tamga-merkez.js?v=6', 'tamga-tema.js?v=3', 'tamga-akis.js?v=2', 'tamga-akis.css?v=1', 'tamga-divan.js?v=2', 'tamga-divan.css?v=3',
-    'seyir-yeni.css?v=1', 'tamga-gece.css?v=1', 'img/otag-v30/otag-diorama.webp', 'fonts/bricolage-latin-variable.woff2', 'manifest.webmanifest?v=3', 'icon-192.png?v=2']) {
+  for (const asset of ['app.js?v=53', 'otag.js?v=18', 'style.css?v=33', 'kisisel.js?v=65', 'tamga-tasarim.css?v=2', 'tamga-kabuk.css?v=3', 'tamga-oda.css?v=2', 'tamga-oda.js?v=2',
+    'tamga-merkez.js?v=7', 'tamga-tema.js?v=3', 'tamga-tema.css?v=3', 'tamga-codex.css?v=4', 'tamga-akis.js?v=2', 'tamga-akis.css?v=1', 'tamga-divan.js?v=3', 'tamga-divan.css?v=4',
+    'seyir-yeni.css?v=2', 'tamga-gece.css?v=2', 'img/otag-v30/otag-diorama.webp', 'fonts/bricolage-latin-variable.woff2', 'manifest.webmanifest?v=3', 'icon-192.png?v=2']) {
     assert.equal(installed.includes(asset), true, asset);
+  }
+  const icons = installed.filter(asset => asset.startsWith('img/simge/'));
+  assert.equal(icons.length, 17);
+  assert.equal(installed.some(asset => asset.startsWith('img/otag-v11/')), false);
+  for (const asset of icons) {
+    const image = await readFile(new URL('../docs/' + asset, import.meta.url));
+    assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8L', asset);
+    assert.equal(image[20], 0x2f, asset);
+    const dimensionsAndAlpha = image.readUInt32LE(21);
+    assert.ok(dimensionsAndAlpha & (1 << 28), asset);
+    assert.equal((dimensionsAndAlpha & 0x3fff) + 1, 512, asset);
+    assert.equal(((dimensionsAndAlpha >>> 14) & 0x3fff) + 1, 512, asset);
   }
   handlers.activate(event);
   await waiting;

@@ -51,14 +51,15 @@
     }
   }
 
-  function createHeader(doc, module, layout, section, sourceTitle, previousHeading, trail) {
+  function createHeader(doc, module, layout, section, sourceTitle, previousHeading, trail, rail) {
     const masthead = create(doc, 'header', 'oda30-masthead');
     masthead.dataset.composition = layout;
     const copy = create(doc, 'div', 'oda30-head-copy');
     const title = create(doc, 'h1', 'oda30-title');
     title.textContent = module[0];
     title.id = 'oda30-title';
-    const sub = [sourceTitle, section].find(value => value && !equivalent(value, module[0]));
+    const displayed = [module[0], ...[...rail.querySelectorAll('.oda30-tab')].map(tab => plain(tab.textContent))];
+    const sub = [sourceTitle, section].find(value => value && !displayed.some(label => equivalent(value, label)));
     if (trail && trail.matches('.back')) copy.append(trail);
     copy.append(title);
     if (sub) {
@@ -115,11 +116,11 @@
     const heading2 = heading?.nextElementSibling;
     const duplicate = heading2?.tagName === 'H2' && label && equivalent(plain(heading2.textContent), label) ? heading2 : null;
     const trail = shell.querySelector(':scope > .back:first-child, :scope > h1 + .back');
-    reading.append(createHeader(doc, module, layout, label, oldHeading, heading, trail));
+    const rail = toolbar(doc);
+    reading.append(createHeader(doc, module, layout, label, oldHeading, heading, trail, rail));
     if (duplicate) duplicate.remove();
     (lifeHead || heading)?.remove();
 
-    const rail = toolbar(doc);
     if (rail.childElementCount) reading.append(rail);
     const feature = showcases[moduleKey] && shell.querySelector(`:scope > :is(${showcases[moduleKey]})`);
     if (feature) {

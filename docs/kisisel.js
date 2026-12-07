@@ -320,7 +320,10 @@
     const out = [], t0 = today0(), lim = new Date(+t0 + days * 864e5), inR = d => d && d >= t0 && d <= lim;
     const data = (cached, load) => cachedOnly ? Promise.resolve(cached) : load();
     const jobs = [
-      data(STATE.cal, loadCal).then(C => C?.ev.filter(e => inR(e.d) && e.status !== 'İptal').forEach(e => out.push({ title: e.title, due: ymd(e.d), time: e.start, source: 'VAKANÜVİS · Randevu' + (e.place ? ' · ' + e.place : ''), route: 'ajanda/takvim', kind: 'randevu' }))),
+      data(STATE.cal, loadCal).then(C => C?.ev.filter(e => inR(e.d) && e.status !== 'İptal').forEach(e => out.push({
+        title: e.title, due: ymd(e.d), time: e.start, source: 'VAKANÜVİS · Randevu' + (e.place ? ' · ' + e.place : ''),
+        route: 'ajanda/takvim', kind: 'randevu', category: e.cat,
+      }))),
       data(STATE.fin, loadFin).then(F => F?.dues.filter(x => x.d >= new Date(+t0 - 7 * 864e5) && x.d <= lim).forEach(x => out.push({ title: x['Kart'] + ' ödemesi', due: ymd(x.d), source: 'DEFTERDAR · ' + (x['Tutar'] ? fmt(x['Tutar']) + ' ' + (x['Para birimi'] || '') : 'kart ödemesi'), route: 'finans/odemeler', kind: 'odeme' }))),
       data(STATE.car, loadCar).then(C => C?.exp.filter(x => inR(x.next)).forEach(x => out.push({ title: (x['Tür'] || x['Gider türü'] || 'Araç') + ' · sonraki tarih', due: ymd(x.next), source: 'Garaj', route: 'arac/giderler', kind: 'arac' }))),
       holidays().then(H => [['TR', 'Türkiye'], ['KR', 'Kore']].forEach(([k, n]) => (H[k] || []).forEach(([d, name]) => { const dd = new Date(d + 'T00:00:00'); if (inR(dd)) out.push({ title: name, due: d, source: 'Resmî tatil · ' + n, route: 'ajanda/bugun', kind: 'tatil' }); }))),
@@ -1177,11 +1180,10 @@
   function garageOverview(C, T, now, m0, fuelM) {
     const records = C.exp.filter(e => e.next).sort((a, b) => a.next - b.next);
     const upcoming = records.find(e => e.next >= now) || records.at(-1);
-    const fuel = C.fuel.at(-1);
     const km = T.filter(t => t.start >= +m0).reduce((total, t) => total + (+t.km || 0), 0);
     const costs = C.exp.filter(e => e.d >= m0).reduce((total, e) => total + (+e['Tutar (₩)'] || 0), fuelM);
     return `<section class="mod20-overview" aria-labelledby="garaj-plan"><h2 id="garaj-plan">Araç özeti</h2><div class="mod20-actions mod20-garage-actions">
-      ${fuel ? `<button type="button" class="card" data-go="arac/giderler"><small>Son yakıt</small><strong>${money(fuelParts(fuel).e, 'KRW')}</strong><span>${esc(fuel.d.toLocaleDateString('tr-TR'))}${+fuel['Litre'] ? ` · ${fmt(fuel['Litre'], 1)} L` : ''}</span></button>` : ''}
+      ${C.fuel.length ? '<button type="button" class="card" data-go="arac/giderler"><small>Yakıt kayıtları</small><span>Alımları ve giderleri aç <span aria-hidden="true">›</span></span></button>' : ''}
       ${upcoming ? `<button type="button" class="card" data-go="arac/bakim-drive"><small>${upcoming.next < now ? 'Tarihi geçmiş son kayıt' : 'Sıradaki bakım veya sigorta'}</small><strong>${esc(upcoming.next.toLocaleDateString('tr-TR'))}</strong><span>${esc(upcoming['Açıklama'] || upcoming['Tür'] || 'Bakım')}</span></button>` : `<button type="button" class="card" data-go="arac/bakim"><small>Bakım ve sigorta</small><span>Planı aç <span aria-hidden="true">›</span></span></button>`}
       ${costs || km ? `<button type="button" class="card" data-go="arac/giderler"><small>Bu ay kayıtlı gider</small><strong>${money(costs, 'KRW')}</strong>${costs && km > 0 ? `<span>${money(costs / km, 'KRW')} / kayıtlı km · ${fmt(km, 1)} km</span>` : ''}</button>` : ''}
     </div></section>`;
@@ -1214,7 +1216,7 @@
         <div class="sel2">${field("Ortalama L/100 km · 0 km'den beri (Trip A)", `<input name="lifeA" inputmode="decimal" placeholder="ör. 13,1" value="${ks.life ? String(Math.round(ks.life * 10) / 10).replace('.', ',') : ''}">`)}${field('Ortalama L/100 km · son yakıttan beri (Trip B)', `<input name="sinceB" inputmode="decimal" placeholder="ör. 14,1" value="${ks.since ? String(Math.round(ks.since * 10) / 10).replace('.', ',') : ''}">`)}</div>
         ${field('Son yakıttan beri km (Trip B)', `<input name="sinceKm" inputmode="decimal" placeholder="ör. 237,1" value="${ks.sinceKm ? String(Math.round(ks.sinceKm * 10) / 10).replace('.', ',') : ''}">`)}<div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>` : '';
       const kayitYok = inApp() && !T.length ? `<div class="card"><p class="small">Henüz kayıtlı sürüş yok, bu yüzden kilometre ilerlemiyor. <a href="#arac/surusler">Sürüşler</a> sekmesinde aracın Bluetooth’unu seç ve izinleri ver; bağlanınca kayıt kendiliğinden başlar.</p></div>` : '';
-      return heading + carHero(I, ks) + garageOverview(C, T, today0(), m0, fuelM) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh;
+      return heading + carHero(I, ks, C.fuel.at(-1)) + garageOverview(C, T, today0(), m0, fuelM) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh;
     }
     return `${heading}${summary}
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
@@ -1346,11 +1348,18 @@
       ${x._now ? '<button type="button" class="btn ghost" data-go="arac/guncel">Araç sayfasını aç</button>' : matching.length || matchingFuel.length ? `<details><summary>Bakım, yakıt ve gider</summary><ul>${[...matching.map(e => [e.d, e['Açıklama'] || e['Tür'], e['Tutar (₩)']]), ...matchingFuel.map(e => [e.d, e['İstasyon'] || 'Yakıt', fuelParts(e).e])].sort((a, b) => b[0] - a[0]).map(([date, title, cost]) => `<li>${esc(date.toLocaleDateString('tr-TR'))} · ${esc(title)}${cost ? ` · ${money(cost, 'KRW')}` : ''}</li>`).join('')}</ul></details>` : ''}</div></article>`; }).join('')}</div>
     ${C.rate && C.rate['1 USD = ? ₺'] ? `<p class="note">Alış ve satış değerleri o ayın son iş günündeki TCMB döviz alış kuruyla, “bugünkü kurla” değerleri ${esc(String(C.rate['Tarih'] || '').includes('TCMB') ? 'Google Finance yedek kuruyla' : 'TCMB ' + C.rate['Tarih'] + ' kuruyla')} hesaplanır (1 $ = ${fmt(C.rate['1 USD = ? ₺'], 2)} ₺ · ${fmt(C.rate['1 USD = ? ₩'])} ₩).</p>` : ''}`;
   }
-  function carHero(I, ks) {
+  function carHero(I, ks, fuel) {
     const P = carPhotos();
-    const strip = ks ? `<div class="c3stats"><div><b>${ks.km ? fmt(ks.km) : '–'}</b><span>km${ks.kmAcik ? ` · ${new Date(ks.kmAcik.capaT).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} ${ks.kmAcik.kaynak} ${fmt(ks.kmAcik.capaKm)} + ${ks.kmAcik.n} sürüş ${fmt(ks.kmAcik.sonraKm, 1)} km` : ''}</span></div>
-      <div><b>${ks.life ? fmt(ks.life, 1) : '–'}</b><span>L/100 km · 0 km'den beri</span></div>
-      <div><b>${ks.since ? fmt(ks.since, 1) : '–'}</b><span>L/100 km · son yakıttan beri${ks.sinceKm ? ' (' + fmt(ks.sinceKm, 0) + ' km)' : ''}</span></div></div>` : '';
+    const shortDate = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+    const consumption = ks.life > 0 ? ks.life : ks.since;
+    const anchor = ks.kmAcik;
+    const stats = `<span class="c3stat"><b>${ks.km ? fmt(ks.km) + ' km' : '–'}</b><span>Kilometre${anchor ? ' <i class="c3chevron" aria-hidden="true"></i>' : ''}</span></span>
+      ${consumption > 0 ? `<span class="c3stat"><b>${fmt(consumption, 1)} <small>L/100 km</small></b><span>Ort. tüketim</span></span>` : ''}
+      <span class="c3stat"><b>${fuel ? money(fuelParts(fuel).e, 'KRW') : '–'}</b><span>Son yakıt${fuel ? ' · ' + esc(shortDate(fuel.d)) : ''}</span></span>`;
+    const origin = anchor ? [anchor.capaT && shortDate(new Date(anchor.capaT)), anchor.kaynak, fmt(anchor.capaKm)].filter(Boolean).join(' ') : '';
+    const strip = anchor ? `<details class="c3distance"><summary class="c3stats">${stats}</summary>
+      <p class="c3calc"><strong>Kilometre hesabı</strong> · ${esc(origin)} + ${anchor.n} sürüş (${fmt(anchor.sonraKm, 1)} km)</p></details>`
+      : `<div class="c3stats">${stats}</div>`;
     const info = `<div class="c3info"><span class="c3eyebrow">Garajım</span><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>`;
     const tools = inApp() && window.Android.pickCarPhotos ? `<div class="c3tools"><button class="btn sm" data-p="carphoto-add">+ Fotoğraf</button>${P.length ? '<button class="btn sm ghost" data-p="carphoto-del">Bu fotoğrafı sil</button>' : ''}</div>` : '';
     const all = [...P, { src: 'img/otag/garaj-arac.webp', id: '' }];

@@ -116,7 +116,8 @@
   function searchOutput(rows) {
     if (!rows.length) return '<p class="divan20-note">Sonuç bulunamadı.</p>';
     return `<div class="divan20-results"><h2>${rows.length} sonuç</h2>${rows.map(row =>
-      `<button type="button" data-go="${esc(row.route)}" class="divan20-row"><span class="divan30-sonuc-tur">${row.type === 'section' ? 'Bölüm' : 'Kayıt'}</span>
+      `<button type="button" data-go="${esc(row.route)}" class="divan20-row"><span class="divan30-sonuc-simge" aria-hidden="true">${tamga.hub?.routeArt(row.route) || ''}</span>
+        <span class="divan30-sonuc-tur">${row.type === 'section' ? 'Bölüm' : 'Kayıt'}</span>
         <span class="divan30-sonuc-ad"><strong>${esc(row.title)}</strong>${row.subtitle ? `<small>${esc(row.subtitle)}</small>` : ''}</span>
         ${row.date ? `<small class="divan30-sonuc-tarih">${esc(dateLabel(row.date))}</small>` : '<span></span>'}<span class="divan30-sonuc-ok" aria-hidden="true">↗</span>
       </button>`).join('')}</div>`;
@@ -204,21 +205,22 @@
     + (size >= 1048576 ? ' MB' : ' KB');
   function intakeView() {
     const accept = 'image/*,application/pdf';
+    const art = key => tamga.hub?.art(key) || '';
     return `<section class="divan20 divan30-ekle" aria-labelledby="divan20-intake-title">
       <header class="divan30-baslik"><h1 id="divan20-intake-title">Ekle</h1></header>
       <div aria-live="polite" class="divan20-status" data-divan20-status>${esc(statusMessage)}</div>
       <div data-divan20-review>${reviewArea()}</div>
       <div class="divan20-intake">
         <div class="divan30-dosya-sec">
-          <label class="divan20-pick divan30-kaynak"><span aria-hidden="true">↑</span><strong>Fotoğraf veya dosya seç</strong><small>Seyahat fotoğrafı, fiş veya PDF</small>
+          <label class="divan20-pick divan30-kaynak">${art('fis')}<strong>Fotoğraf veya dosya seç</strong><small>Seyahat fotoğrafı, fiş veya PDF</small>
             <input type="file" aria-label="Fotoğraf veya dosya seç" accept="${accept}" data-divan20-pick></label>
           ${root.Android ? `<label class="divan20-pick divan30-kamera"><strong>Fotoğraf çek</strong><span aria-hidden="true">↗</span>
             <input type="file" aria-label="Fotoğraf çek" accept="${accept}" capture="environment" data-divan20-pick></label>` : ''}
         </div>
         <div class="divan30-kayit-sec">
-          <button type="button" class="divan20-pick" data-divan20-action="text"><strong>Bağlantı veya adres</strong><small>AHVAL ya da GARAJ</small><span aria-hidden="true">↗</span></button>
-          <button type="button" class="divan20-pick" data-divan20-action="expense"><strong>Harcama yaz</strong><small>DEFTERDAR</small><span aria-hidden="true">↗</span></button>
-          <button type="button" class="divan20-pick" data-go="seyahat/ziyaretler?yeni=1"><strong>Ziyaret aç</strong><small>SEYİR</small><span aria-hidden="true">↗</span></button>
+          <button type="button" class="divan20-pick" data-divan20-action="text">${art('gundem')}<span><strong>Bağlantı veya adres</strong><small>AHVAL ya da GARAJ</small></span></button>
+          <button type="button" class="divan20-pick" data-divan20-action="expense">${art('finans')}<span><strong>Harcama yaz</strong><small>DEFTERDAR</small></span></button>
+          <button type="button" class="divan20-pick" data-go="seyahat/ziyaretler?yeni=1">${art('seyahat')}<span><strong>Ziyaret aç</strong><small>SEYİR</small></span></button>
         </div>
       </div>
     </section>`;
