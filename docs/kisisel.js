@@ -276,16 +276,28 @@
     try { const r = await fetch('data/tatiller.json', { cache: 'no-cache' }); HOL = await r.json(); } catch (e) { HOL = { TR: [], KR: [] }; }
     return HOL;
   }
-  async function feed(days = 30) {
+  async function feed(days = 30, cachedOnly = false) {
     const out = [], t0 = today0(), lim = new Date(+t0 + days * 864e5), inR = d => d && d >= t0 && d <= lim;
+    const data = (cached, load) => cachedOnly ? Promise.resolve(cached) : load();
     const jobs = [
-      loadCal().then(C => C.ev.filter(e => inR(e.d) && e.status !== 'İptal').forEach(e => out.push({ title: e.title, due: ymd(e.d), time: e.start, source: 'VAKANÜVİS · Randevu' + (e.place ? ' · ' + e.place : ''), route: 'ajanda/takvim', kind: 'randevu' }))),
-      loadFin().then(F => F.dues.filter(x => x.d >= new Date(+t0 - 7 * 864e5) && x.d <= lim).forEach(x => out.push({ title: x['Kart'] + ' ödemesi', due: ymd(x.d), source: 'DEFTERDAR · ' + (x['Tutar'] ? fmt(x['Tutar']) + ' ' + (x['Para birimi'] || '') : 'kart ödemesi'), route: 'finans/odemeler', kind: 'odeme' }))),
-      loadCar().then(C => C.exp.filter(x => inR(x.next)).forEach(x => out.push({ title: (x['Tür'] || x['Gider türü'] || 'Araç') + ' · sonraki tarih', due: ymd(x.next), source: 'Garaj', route: 'arac/giderler', kind: 'arac' }))),
+      data(STATE.cal, loadCal).then(C => C?.ev.filter(e => inR(e.d) && e.status !== 'İptal').forEach(e => out.push({ title: e.title, due: ymd(e.d), time: e.start, source: 'VAKANÜVİS · Randevu' + (e.place ? ' · ' + e.place : ''), route: 'ajanda/takvim', kind: 'randevu' }))),
+      data(STATE.fin, loadFin).then(F => F?.dues.filter(x => x.d >= new Date(+t0 - 7 * 864e5) && x.d <= lim).forEach(x => out.push({ title: x['Kart'] + ' ödemesi', due: ymd(x.d), source: 'DEFTERDAR · ' + (x['Tutar'] ? fmt(x['Tutar']) + ' ' + (x['Para birimi'] || '') : 'kart ödemesi'), route: 'finans/odemeler', kind: 'odeme' }))),
+      data(STATE.car, loadCar).then(C => C?.exp.filter(x => inR(x.next)).forEach(x => out.push({ title: (x['Tür'] || x['Gider türü'] || 'Araç') + ' · sonraki tarih', due: ymd(x.next), source: 'Garaj', route: 'arac/giderler', kind: 'arac' }))),
       holidays().then(H => [['TR', 'Türkiye'], ['KR', 'Kore']].forEach(([k, n]) => (H[k] || []).forEach(([d, name]) => { const dd = new Date(d + 'T00:00:00'); if (inR(dd)) out.push({ title: name, due: d, source: 'Resmî tatil · ' + n, route: 'ajanda/bugun', kind: 'tatil' }); }))),
     ];
     await Promise.all(jobs.map(j => j.catch(() => { })));
     return out;
+  }
+
+  async function otagOzet(refresh) {
+    if (refresh) {
+      if (navigator.onLine === false) throw Error('Çevrimdışı');
+      await getToken();
+      await loadCal(true);
+      await Promise.all([loadFin(true), loadCar(true), loadOnay(true)]);
+      STATE.otagUpdated = Date.now();
+    }
+    return { items: await feed(7, true), pending: STATE.onay?.bekleyen.length ?? null, updated: STATE.otagUpdated };
   }
   function lifeTasks() { try { const v = JSON.parse(localStorage.getItem('tamga:life:v1') || '{}'); return (v.gorevler || []).filter(x => !x.done && !x.starter); } catch (e) { return []; } }
 
@@ -913,6 +925,10 @@
     if (section === 'harcamalar') {
       const sel = STATE.spendMonth || 0, rows = spendIn(F, monthStart(sel));
       const recent = F.exp.slice(0, 15);
+      if (STATE.expFocus && STATE.form === 'exp') {
+        STATE.expFocus = false;
+        requestAnimationFrame(() => document.querySelector('form[data-form=exp]')?.focus());
+      }
       return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` +
         spendCharts(F) + magazaGrafik(F) + budgetBlock(F, rows, false) +
         `<h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama kaydı yok.</div>'}` + source;
@@ -992,7 +1008,7 @@
   }
   const activeCards = F => F.cards.filter(c => c['Durum'] !== 'Kapalı');
   function expForm(F) {
-    return `<form class="card pform" data-form="exp">
+    return `<form class="card pform" data-form="exp" tabindex="-1">
       <div class="sel2">${field('Tarih', `<input type="date" name="date" required value="${ymd(new Date())}">`)}${field('Tutar', '<input name="amount" inputmode="decimal" required placeholder="ör. 45200">')}</div>
       ${field('Kart / hesap', `<select name="card">${activeCards(F).map(c => `<option>${esc(c['Kart / hesap'])}</option>`).join('')}</select>`)}
       ${field('Kategori', `<select name="cat">${F.cats.map(c => `<option>${esc(c)}</option>`).join('')}</select>`)}
@@ -1812,5 +1828,14 @@
     const yakit = lf ? ['Son yakıt ' + lf.d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }), p.L ? fmt(p.L, 1) + ' L' : '', fmt(p.e) + ' ₩', p.eL ? fmt(p.eL) + ' ₩/L' : ''].filter(Boolean).join(' · ') : '';
     return { ad: I['Marka / model'] || '', capaKm: ok ? ok.km : 0, capaT: ok ? ok.t : 0, yakit };
   }
-  window.BJKP = { widgetArac, eylem: e => { if (e === 'form-exp') { STATE.form = 'exp'; rerender(); setTimeout(() => document.querySelector('form[data-form=exp]')?.scrollIntoView({ block: 'start' }), 300); } }, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  function eylem(action) {
+    if (action === 'fis-camera') return fisAl('camera', '');
+    if (action !== 'form-exp') return;
+    STATE.form = 'exp';
+    STATE.expFocus = true;
+    if (location.hash === '#finans/harcamalar') rerender();
+    else location.hash = 'finans/harcamalar';
+  }
+
+  window.BJKP = { widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
 })();

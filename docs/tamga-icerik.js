@@ -13,6 +13,7 @@
   const dates = () => root.TAMGA.seyirDates;
   const formatDate = value => dates().format(value);
   let edits;
+  let newsDraft;
 
   function definition(module, id) {
     return Object.hasOwn(modules, module) && Object.hasOwn(modules[module].sections, id) ? modules[module].sections[id] : null;
@@ -22,11 +23,16 @@
     return Object.hasOwn(modules, module) ? Object.keys(modules[module].sections)[0] : null;
   }
 
-  function navigation(module, current) {
-    if (!Object.hasOwn(modules, module)) return '';
+  function sectionLinks(module) {
+    if (!Object.hasOwn(modules, module)) return [];
     const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'onay', 'acikkaynak', 'baglantilar', 'kariyer', 'kronoloji', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
-    return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id)).map(([id, [title]]) =>
-      `<button type="button" class="chip" data-go="${route(module, id)}" ${current === id ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
+    return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id))
+      .map(([id, [title]]) => [route(module, id), title]);
+  }
+
+  function navigation(module, current) {
+    return sectionLinks(module).map(([target, title]) =>
+      `<button type="button" class="chip" data-go="${target}" ${target === route(module, current) ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
 
   function context(value) {
@@ -320,10 +326,11 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const spec = ctx.entry[2];
     const items = records.filter(row => row.scope === ctx.key).sort((a, b) => b.updated - a.updated);
     const edit = edits?.key === ctx.key ? items.find(item => item.id === edits.id) : null;
+    const draft = ctx.key === 'gundem/arsiv' ? newsDraft : null;
     return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${recordList(spec, ctx.key, items)}
-      <form class="card content-form" data-content-action="save" data-key="${ctx.key}" data-id="${esc(edit?.id)}" data-revision="${edit?.revision ?? 0}">
+      <form class="card content-form" tabindex="-1" data-content-action="save" data-key="${ctx.key}" data-id="${esc(edit?.id)}" data-revision="${edit?.revision ?? 0}">
         <h3>${edit ? 'Kaydı düzenle' : 'Yeni kayıt'}</h3><div class="content-fields">
-        ${spec.fields.map(f => input(f, edit?.values[f.key] ?? (f.key === 'kisi' ? kisiSec() : undefined))).join('')}
+        ${spec.fields.map(f => input(f, (edit?.values || draft)?.[f.key] ?? (f.key === 'kisi' ? kisiSec() : undefined))).join('')}
         ${spec.files ? `<div class="field content-wide"><label for="content-file">${spec.capture ? 'Fotoğraf veya dosya seç' : 'Dosya seç'}</label><input id="content-file" name="attachment" type="file" accept="image/*,application/pdf,application/octet-stream,.txt,.docx,.xlsx,.pptx"><small>En çok 10 MB.</small></div>
           ${spec.capture ? '<div class="field content-wide"><label class="btn ghost">📷 Fotoğraf çek<input name="attachmentCamera" type="file" accept="image/*,application/pdf" capture="environment" hidden></label></div>' : ''}
           ${edit?.attachment ? `<label class="content-wide"><input name="removeAttachment" type="checkbox"> Eski eki kaldır · ${esc(edit.attachment.name)}</label>` : ''}` : ''}</div>
@@ -513,6 +520,18 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       timeline: ['ajanda/kronoloji', 'bilge/kariyer', 'ocak/anilar', 'ocak/tarihler', 'arac/bakim'].includes(entry.scope),
       date: entry.values.date, time: entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? ilacSaat(entry.values) : entry.values.time,
       due: closed ? '' : entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? bugunYmd() : entry.values.due, body: values.join(' · '), excerpt: entry.values.note };
+  }
+
+  async function homeReminders() {
+    const records = await archive.list(archive.unlocked());
+    return records.map(itemFromRecord).filter(item => item?.due);
+  }
+
+  function prefillNews(url) {
+    const safe = safeLink(url);
+    if (!safe) return;
+    edits = null;
+    newsDraft = { url: safe, date: today() };
   }
 
   async function relatedItems(records) {
@@ -803,6 +822,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     if (form.dataset.id && (!previous || previous.revision !== Number(form.dataset.revision))) throw Error('Kayıt değişmiş. Yenileyip yeniden dene.');
     await archive.save({ scope: ctx.key, values }, previous, { encrypted: !spec.public,
       file, removeAttachment: fields.get('removeAttachment') === 'on' });
+    if (ctx.key === 'gundem/arsiv' && !previous) newsDraft = null;
     edits = null;
     root.bjkRender();
   }
@@ -990,5 +1010,5 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
 
   root.document?.addEventListener('submit', submit);
   root.document?.addEventListener('click', click);
-  root.TAMGA.content = { definition, defaultSection, navigation, render, totals, chronology, upcoming, search, makeDraft };
+  root.TAMGA.content = { definition, defaultSection, sectionLinks, navigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews };
 })(globalThis);

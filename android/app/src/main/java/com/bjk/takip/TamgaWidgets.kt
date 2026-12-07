@@ -22,6 +22,12 @@ import java.util.TimeZone
 object TamgaWidgetData {
     private const val P = "tamga_widget"
     fun get(c: Context): JSONObject = try { JSONObject(c.getSharedPreferences(P, Context.MODE_PRIVATE).getString("snap", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+    fun isPrivate(c: Context): Boolean = c.getSharedPreferences(P, Context.MODE_PRIVATE).getBoolean("private_preview", false)
+    fun setPrivacy(c: Context, hidden: Boolean) {
+        if (isPrivate(c) == hidden) return
+        c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putBoolean("private_preview", hidden).apply()
+        updateAll(c)
+    }
     fun put(c: Context, json: String) {
         val cur = get(c); val inc = try { JSONObject(json) } catch (_: Exception) { return }
         inc.keys().forEach { cur.put(it, inc.get(it)) }
@@ -52,6 +58,7 @@ object TamgaWidgetData {
 class BugunWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
         val o = TamgaWidgetData.get(c)
+        val hidden = TamgaWidgetData.isPrivate(c)
         val tarih = SimpleDateFormat("d MMMM EEEE", Locale("tr")).apply { timeZone = TimeZone.getTimeZone("Asia/Seoul") }.format(Date()).uppercase(Locale("tr"))
         for (id in ids) {
             val v = RemoteViews(c.packageName, R.layout.widget_bugun)
@@ -59,10 +66,14 @@ class BugunWidget : AppWidgetProvider() {
             val a = o.optJSONObject("ajanda")
             if (a != null) {
                 v.setTextViewText(R.id.b_ajanda_s, ("SIRADAKİ · " + a.optString("ne")).uppercase(Locale("tr")))
-                v.setTextViewText(R.id.b_ajanda, a.optString("baslik"))
+                v.setTextViewText(R.id.b_ajanda, if (hidden) "Yaklaşan kayıt var" else a.optString("baslik"))
             } else v.setTextViewText(R.id.b_ajanda, if (o.has("upd")) "Yaklaşan kayıt yok" else "Uygulamayı bir kez aç")
             val il = o.optJSONArray("ilac")
             when {
+                hidden && il != null && il.length() > 0 -> {
+                    v.setTextViewText(R.id.b_ilac, "${il.length()} ilaç hatırlatması")
+                    v.setViewVisibility(R.id.b_ilac_k, View.VISIBLE)
+                }
                 il != null && il.length() > 0 -> {
                     val sb = StringBuilder(); for (i in 0 until minOf(il.length(), 4)) { val x = il.getJSONObject(i); if (i > 0) sb.append('\n'); sb.append(x.optString("saat", "—")).append("  ").append(x.optString("ad")) }
                     v.setTextViewText(R.id.b_ilac, sb.toString()); v.setViewVisibility(R.id.b_ilac_k, View.VISIBLE)
@@ -82,6 +93,7 @@ class BugunWidget : AppWidgetProvider() {
 class GarajSaglikWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
         val o = TamgaWidgetData.get(c)
+        val hidden = TamgaWidgetData.isPrivate(c)
         val ar = o.optJSONObject("arac"); val sg = o.optJSONObject("saglik")
         var km = ""
         if (ar != null && ar.optDouble("capaKm", 0.0) > 0) {
@@ -93,8 +105,12 @@ class GarajSaglikWidget : AppWidgetProvider() {
             val v = RemoteViews(c.packageName, R.layout.widget_garaj)
             v.setTextViewText(R.id.g_ad, ("GARAJ" + (ar?.optString("ad")?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")).uppercase(Locale("tr")))
             v.setTextViewText(R.id.g_km, km.ifEmpty { "—" })
-            v.setTextViewText(R.id.g_yakit, ar?.optString("yakit")?.takeIf { it.isNotEmpty() } ?: "Son yakıt kaydı yok")
-            if (sg != null) {
+            v.setTextViewText(R.id.g_yakit, if (hidden) "Yakıt ayrıntıları gizli" else ar?.optString("yakit")?.takeIf { it.isNotEmpty() } ?: "Son yakıt kaydı yok")
+            if (hidden) {
+                v.setTextViewText(R.id.g_adim, "—")
+                v.setTextViewText(R.id.g_uyku, "—")
+                v.setTextViewText(R.id.g_uyku_s, "Sağlık ayrıntıları gizli")
+            } else if (sg != null) {
                 v.setTextViewText(R.id.g_adim, if (sg.has("adim")) TamgaWidgetData.sayi(sg.optDouble("adim")) else "—")
                 v.setTextViewText(R.id.g_uyku, sg.optString("uyku", "—").ifEmpty { "—" })
                 v.setTextViewText(R.id.g_uyku_s, sg.optString("uykuNot", "son uyku").ifEmpty { "son uyku" })

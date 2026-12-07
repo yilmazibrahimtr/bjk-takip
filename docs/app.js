@@ -111,7 +111,7 @@ function ligComps() { return state.s === 'b' ? [['EuroLeague', 'EuroLeague'], ['
 const ligKey = lg => state.s === 'b' ? (/euro/i.test(lg) ? 'el' : 'bsl') : (isEuro(lg) ? 'uel' : 'sl');
 // ---------- yönlendirme ----------
 const PERSONAL = new Set(['otag', 'spor', 'sporhaber', 'sporxtakibi', 'gundem', 'finans', 'arac', 'saglik', 'ajanda', 'kasa',
-  'ocak', 'seyahat', 'notlar', 'kunye', 'bilge', 'gorevler', 'belgeler', 'kore', 'ayarlar']);
+  'ocak', 'seyahat', 'notlar', 'kunye', 'bilge', 'gorevler', 'belgeler', 'kore', 'ayarlar', 'moduller', 'baglantilar', 'paylasim']);
 let state = { s: 'f', view: 'maclar', section: null, arg: null, filter: {} };
 try { const s = localStorage.getItem('bjk:sport'); if (s === 'b' || s === 'f') state.s = s; } catch (e) { }
 function go(hash) { if (location.hash === '#' + hash) route(); else location.hash = hash; }
@@ -150,34 +150,19 @@ const MODULE_LINKS = [
   ['kore', 'notlar/kore', 'NOTLAR'],
 ];
 function sectionNav(view, personal) {
-  if (view === 'otag') return '';
+  if (['otag', 'moduller', 'baglantilar', 'paylasim'].includes(view)) return '';
   const link = ([route, label]) => `<button type="button" data-go="${route}" aria-pressed="${view === route}">${label}</button>`;
-  const home = `<button type="button" class="geri-otag" data-go="otag" aria-label="OTAĞ’a dön"><span aria-hidden="true">‹</span><img src="img/otag/otag.webp" alt="" decoding="async"></button>`;
   if (personal) {
     if (view === 'sporhaber' || view === 'sporxtakibi') {
-      return home + [['spor', 'SPOR'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
+      return [['spor', 'SPOR'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
     }
     const parent = MODULE_LINKS.find(([route]) => route === view);
-    return home + (parent ? link(parent.slice(1)) : '');
+    return parent ? link(parent.slice(1)) : '';
   }
-  return home + link(['spor', 'SPOR']) + [['f', 'Futbol'], ['b', 'Basketbol']].map(([key, label]) =>
+  return link(['spor', 'SPOR']) + [['f', 'Futbol'], ['b', 'Basketbol']].map(([key, label]) =>
     `<button type="button" data-sport="${key}" aria-pressed="${state.s === key}">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[key]}</svg><span>${label}</span>
     </button>`).join('');
-}
-// Komuta merkezi: künyenin altına durum şeridi, panellere sıra numarası (giriş animasyonu için)
-const HUD_MOD = ['ajanda', 'gundem', 'spor', 'ocak', 'saglik', 'seyahat', 'arac', 'finans', 'kasa', 'notlar', 'kunye', 'bilge'];
-const HUD_ALIAS = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
-function hud(el) {
-  if (!document.body.classList.contains('komuta')) return;
-  [...el.children].forEach((c, i) => c.style.setProperty('--n', Math.min(i, 12)));
-  const h = el.querySelector(':scope > h1') || el.querySelector('.life-head');
-  if (!h || (h.nextElementSibling && h.nextElementSibling.classList.contains('hud-bar'))) return;
-  const no = HUD_MOD.indexOf(HUD_ALIAS[state.view] || state.view) + 1;
-  const sec = document.querySelector('#content-tools [aria-current="page"]');
-  const A = window.TAMGA && window.TAMGA.localArchive, acik = A && A.unlocked && A.unlocked();
-  const saat = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }).format(new Date());
-  h.insertAdjacentHTML('afterend', `<div class="hud-bar" aria-hidden="true"><span>Modül <b>${String(no || 0).padStart(2, '0')}</b></span>${sec ? `<span>Kesim <b>${esc(sec.textContent.trim())}</b></span>` : ''}<span class="hud-ok"><i></i>Çevrimiçi</span><span class="${acik ? '' : 'hud-kilitli'}">Arşiv <b>${acik ? 'açık' : 'kilitli'}</b></span><span>Seul <b>${saat}</b></span></div>`);
 }
 function centerTab(strip, from) {
   const on = strip && strip.querySelector('[aria-current="page"]');
@@ -204,7 +189,7 @@ function shell() {
   centerTab(subnav, prevLeft); centerTab(tools, 0);
   document.querySelector('nav.nav').style.display = personal ? 'none' : '';
   document.body.classList.toggle('personal', personal);
-  document.body.classList.toggle('komuta', personal && !['otag', 'ayarlar'].includes(state.view));
+  window.TAMGA.hub.selectNavigation(state.view);
 }
 let renderId = 0;
 let lastSig = '', lastView = '', lastIdx = -1;
@@ -229,7 +214,6 @@ async function render() {
     if (id === renderId) el.innerHTML = errBox(e);
   }
   if (id === renderId) {
-    hud(el);
     const sig = [state.view, state.section || '', state.arg || '', state.s].join('/');
     if (sig !== lastSig) {
       const tabs = [...document.querySelectorAll('#content-tools [data-go], #nav [data-tab]')];
@@ -240,6 +224,8 @@ async function render() {
       lastSig = sig; lastView = state.view; lastIdx = idx;
     }
     window.scrollTo(0, 0); after(); startMatchCountdown();
+    if (state.view === 'otag') window.TAMGA.otagAfter();
+    window.TAMGA.hub.afterRoute(state.view, state.section);
     if (seyir) window.TAMGA?.seyir?.after?.();
     const radar = ['transfer', 'radaroyuncu'].includes(state.view) ? el.querySelector?.('[data-radar-lookup]') : null;
     if (radar) window.TAMGA.radarSearch?.after(radar);
@@ -1037,7 +1023,7 @@ function viewAyarlar() {
   const I = IDX.v;
   const sel = k => { const list = (I && I.seasons[SP[k]]) || []; const cur = (DATA[k] && DATA[k].season) || (list[0] && list[0].season); return `<div class="field"><label for="season-${k}">${k === 'f' ? 'Futbol' : 'Basketbol'} sezonu</label><select id="season-${k}">${list.map(x => `<option value="${esc(x.season)}" ${x.season === cur ? 'selected' : ''}>${esc(x.season)} · ${x.matches} maç</option>`).join('')}</select><span class="note">${list.map(x => `${esc(x.season)}: Excel güncellemesi ${esc(x.updated ? dLong(x.updated.slice(0, 10)) : '–')}`).join(' · ')}</span></div>`; };
   const apiLine = k => { const a = I && I.api && I.api[SP[k]]; return a ? `${k === 'f' ? 'Futbol' : 'Basketbol'} (${esc(a.source || '')}): ${a.error ? 'hata — ' + esc(a.error) : 'son kontrol ' + esc(ago(Date.parse(a.checked)))}` : ''; };
-  return `<h1>Ayarlar</h1>
+  return `<h1>Ayarlar</h1>${window.TAMGA.hub.settings()}
   <div class="card"><h2 style="margin-top:0">Sezon</h2>${sel('f')}${sel('b')}</div>
   <div class="card"><h2 style="margin-top:0">Veriler</h2>
   <p class="small">Excel dosyalarınız Google Drive’dan her 30 dakikada bir otomatik okunur. Drive’da kaydettiğiniz değişiklik en geç yarım saat içinde burada görünür.</p>
@@ -1078,6 +1064,9 @@ const VIEWS = {
   kore: () => window.TAMGA?.life?.('kore') || '<div class="empty">Yükleniyor…</div>',
   saglik: () => window.TAMGA?.life?.('saglik') || '<div class="empty">Yükleniyor…</div>',
   otag: () => window.TAMGA && window.TAMGA.otag ? window.TAMGA.otag() : '<div class="empty">OTAĞ yükleniyor…</div>',
+  moduller: () => window.TAMGA.hub.directory(),
+  baglantilar: () => window.TAMGA.hub.links(),
+  paylasim: () => window.TAMGA.hub.shareView(),
   spor: () => window.TAMGA.spor(),
   sporhaber: async () => window.TAMGA.sports.news(await window.TAMGA.xFollow.render('haberler')),
   sporxtakibi: async () => '<h1>X Takibi</h1>' + await window.TAMGA.xFollow.render('spor'),
@@ -1097,6 +1086,7 @@ const VIEWS = {
   notlar: () => window.BJKP ? window.BJKP.notlar() : '<div class="empty">Yükleniyor…</div>'
 };
 window.bjkRender = () => render();
+window.bjkNavigate = go;
 
 // ---------- olaylar ----------
 document.addEventListener('click', e => {

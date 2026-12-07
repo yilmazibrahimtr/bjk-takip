@@ -39,6 +39,21 @@
             </intent-filter>
         </activity>
 
+        <activity-alias
+            android:name=".Paylasim"
+            android:targetActivity=".MainActivity"
+            android:enabled="${tamgaShareEnabled}"
+            android:exported="true"
+            android:label="TAMGA’ya ekle">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity-alias>
+
         <receiver
             android:name=".BjkWidget"
             android:exported="false"

@@ -13,6 +13,8 @@ import androidx.exifinterface.media.ExifInterface
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.util.UUID
 
 /**
  * DEFTERDAR fiş alıcı: WebView'in dosya seçici geri çağrısına bağlı kalmadan kamera/dosya seçer.
@@ -64,33 +66,68 @@ object FisAlici {
             data?.clipData?.let { c -> for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) }
             data?.data?.let { if (!uris.contains(it)) uris.add(it) }
         }
-        val out = File(a.cacheDir, "fis-hazir").apply { mkdirs() }
-        val pending = try { JSONArray(p.getString("pending", "[]")) } catch (_: Exception) { JSONArray() }
-        var n = 0
-        for ((i, u) in uris.withIndex()) {
-            try {
-                val mime = if (u.scheme == "file") "image/jpeg" else (a.contentResolver.getType(u) ?: "image/jpeg")
-                val stamp = System.currentTimeMillis().toString() + "-" + i
-                if (mime == "application/pdf") {
-                    val f = File(out, "ekstre-$stamp.pdf")
-                    open(a, u).use { inp -> f.outputStream().use { inp.copyTo(it) } }
-                    if (f.length() > 20L * 1024 * 1024) { f.delete(); continue }
-                    pending.put(JSONObject().put("path", f.absolutePath).put("name", adOf(a, u) ?: f.name).put("mime", mime).put("tag", tag)); n++
-                } else {
-                    val f = File(out, "fis-$stamp.jpg")
-                    if (!jpeg(a, u, f)) continue
-                    pending.put(JSONObject().put("path", f.absolutePath).put("name", (adOf(a, u) ?: "fis").substringBeforeLast('.') + ".jpg").put("mime", "image/jpeg").put("tag", tag)); n++
-                }
-            } catch (_: Exception) { }
-        }
+        val count = stage(a, uris, tag)
         if (requestCode == RC_CAM) p.getString("cam", null)?.let { File(it).delete() }
-        p.edit().putString("pending", pending.toString()).remove("cam").apply()
-        return n
+        p.edit().remove("cam").apply()
+        return count
+    }
+
+    fun shared(c: Context, uri: Uri, declaredType: String): Boolean =
+        stage(c, listOf(uri), "", declaredType) > 0
+
+    @Synchronized
+    private fun stage(c: Context, uris: List<Uri>, tag: String, declaredType: String? = null): Int {
+        val p = prefs(c)
+        val out = File(c.cacheDir, "fis-hazir").apply { mkdirs() }
+        val pending = try { JSONArray(p.getString("pending", "[]")) } catch (_: Exception) { JSONArray() }
+        var count = 0
+        for (uri in uris) {
+            var output: File? = null
+            try {
+                val mime = if (uri.scheme == "file") "image/jpeg"
+                    else c.contentResolver.getType(uri)?.takeUnless { it == "application/octet-stream" } ?: declaredType ?: "image/jpeg"
+                val id = UUID.randomUUID()
+                val originalName = adOf(c, uri)?.take(180)
+                if (mime == "application/pdf") {
+                    val file = File(out, "ekstre-$id.pdf")
+                    output = file
+                    copyPdf(c, uri, file)
+                    pending.put(JSONObject().put("path", file.absolutePath).put("name", originalName ?: file.name).put("mime", mime).put("tag", tag))
+                } else {
+                    val file = File(out, "fis-$id.jpg")
+                    output = file
+                    if (!jpeg(c, uri, file)) throw IOException("Görsel okunamadı")
+                    pending.put(JSONObject().put("path", file.absolutePath).put("name", (originalName ?: "fis").substringBeforeLast('.') + ".jpg").put("mime", "image/jpeg").put("tag", tag))
+                }
+                count++
+            } catch (_: Exception) { output?.delete() }
+        }
+        if (count > 0) p.edit().putString("pending", pending.toString()).apply()
+        return count
+    }
+
+    private fun copyPdf(c: Context, uri: Uri, file: File) {
+        val limit = 20L * 1024 * 1024
+        open(c, uri).use { input ->
+            file.outputStream().use { sink ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var total = 0L
+                while (true) {
+                    val size = input.read(buffer)
+                    if (size < 0) break
+                    total += size
+                    if (total > limit) throw IOException("PDF 20 MB sınırını aşıyor")
+                    sink.write(buffer, 0, size)
+                }
+                if (total == 0L) throw IOException("PDF boş")
+            }
+        }
     }
 
     fun count(c: Context): Int = try { JSONArray(prefs(c).getString("pending", "[]")).length() } catch (_: Exception) { 0 }
 
     /** Bekleyen dosyaları base64 olarak verir ve kuyruğu boşaltır. */
+    @Synchronized
     fun take(c: Context): String {
         val p = prefs(c)
         val pending = try { JSONArray(p.getString("pending", "[]")) } catch (_: Exception) { JSONArray() }

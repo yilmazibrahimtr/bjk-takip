@@ -3,6 +3,7 @@ package com.bjk.takip
 import android.annotation.SuppressLint
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
@@ -21,6 +22,7 @@ import android.webkit.WebChromeClient
 import android.webkit.ValueCallback
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
+import androidx.core.content.IntentCompat
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -32,6 +34,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -44,6 +49,7 @@ class MainActivity : Activity() {
     private var webFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var seyirFiles: SeyirFiles
     private var personalFiles: PersonalFiles? = null
+    private val sharedText = AtomicReference("")
     private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
 
     /** Web sayfasının çağırdığı köprü: window.Android */
@@ -59,6 +65,10 @@ class MainActivity : Activity() {
         // DEFTERDAR fiş alıcı (kamera / dosya); WebView dosya seçicisinden bağımsız
         @JavascriptInterface
         fun setWidgetData(json: String) { try { TamgaWidgetData.put(this@MainActivity, json) } catch (_: Exception) { } }
+        @JavascriptInterface
+        fun setWidgetPrivacy(hidden: Boolean) { runOnUiThread { TamgaWidgetData.setPrivacy(this@MainActivity, hidden) } }
+        @JavascriptInterface
+        fun takeSharedText(): String = sharedText.getAndSet("")
         @JavascriptInterface
         fun pickReceipt(mode: String, tag: String) { runOnUiThread { try { FisAlici.start(this@MainActivity, mode, tag) } catch (e: Exception) { aiJs("bjkFisHata", if (mode == "camera") "Kamera açılamadı" else "Dosya seçici açılamadı") } } }
         @JavascriptInterface
@@ -462,9 +472,10 @@ class MainActivity : Activity() {
                 return true
             }
         }
-        if (intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
-        if (savedInstanceState == null) widgetEylem(intent)
-        val start = intent?.getStringExtra("hash")
+        val share = intent?.action == Intent.ACTION_SEND
+        if (!share && intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
+        if (savedInstanceState == null && !share) widgetEylem(intent)
+        val start = if (share) null else intent?.getStringExtra("hash")
         val preview = packageName == "com.tamga.otag.seyirpreview"
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else if (preview) web.loadUrl(Config.SITE.substringBeforeLast('/') + "/seyir.html")
@@ -472,15 +483,53 @@ class MainActivity : Activity() {
         if (!preview) {
             WidgetWorker.schedule(this)
             WidgetWorker.runNow(this)
+            if (share && savedInstanceState == null) intent?.let(::paylasim)
         }
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        if (intent?.action == Intent.ACTION_SEND) {
+            if (packageName == "com.tamga.otag") paylasim(intent)
+            return
+        }
         if (intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
         widgetEylem(intent)
         val h = intent?.getStringExtra("hash") ?: return
         web.evaluateJavascript("location.hash=" + JSONObject.quote(h), null)
+    }
+
+    private fun paylasim(incoming: Intent) {
+        val type = incoming.type.orEmpty()
+        if (type == "text/plain") {
+            val text = runCatching { incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim() }.getOrNull().orEmpty()
+            if (text.isNotEmpty()) {
+                sharedText.set(text.take(2048))
+                aiJs("bjkSharedTextReady")
+            }
+            return
+        }
+        if (type != "application/pdf" && !type.startsWith("image/")) return
+        val uri = runCatching {
+            IntentCompat.getParcelableExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)
+                ?: incoming.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
+        }.getOrNull()
+        if (uri == null || uri.scheme != "content" || uri.authority == "$packageName.files") {
+            aiJs("bjkFisHata", "Paylaşılan dosya okunamadı")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("DEFTERDAR’a fiş veya ekstre ekle")
+            .setMessage("Dosya Fiş Gelen kutusuna yüklenecek. İşlendikten sonra onay kuyruğunda inceleyebilirsin.")
+            .setNegativeButton("Vazgeç", null)
+            .setPositiveButton("Yükle") { _, _ ->
+                aiJs("bjkFisHazirlaniyor")
+                aiScope.launch {
+                    val ok = withContext(Dispatchers.IO) { FisAlici.shared(this@MainActivity, uri, type) }
+                    if (ok) aiJs("bjkFisHazir")
+                    else aiJs("bjkFisHata", "Dosya açılamadı veya PDF 20 MB sınırını aşıyor")
+                }
+            }.show()
     }
 
     /** Hızlı eylem widget'ı: fiş kamerası doğrudan açılır; diğer eylemler sayfa yüklenince JS'e iletilir. */
@@ -501,6 +550,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        aiScope.cancel()
         if (::seyirFiles.isInitialized) seyirFiles.close()
         personalFiles?.close()
         super.onDestroy()
@@ -508,6 +558,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+        web.evaluateJavascript("Boolean(window.TAMGA?.hub?.closeActions())") { closed ->
+            if (closed != "true") {
+                if (web.canGoBack()) web.goBack() else super.onBackPressed()
+            }
+        }
     }
 }

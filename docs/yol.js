@@ -10,12 +10,15 @@
 
   function links(q) {
     const e = encodeURIComponent(q);
+    const naver = 'https://map.naver.com/p/search/' + e;
+    const kakao = 'https://map.kakao.com/link/search/' + e;
     return {
-      naver: `intent://search?query=${e}&appname=com.tamga.otag#Intent;scheme=nmap;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent('https://map.naver.com/p/search/' + e)};end`,
-      kakao: `intent://search?q=${e}#Intent;scheme=kakaomap;package=net.daum.android.map;S.browser_fallback_url=${encodeURIComponent('https://map.kakao.com/link/search/' + e)};end`,
+      naver: root.Android ? `intent://search?query=${e}&appname=com.tamga.otag#Intent;scheme=nmap;package=com.nhn.android.nmap;S.browser_fallback_url=${encodeURIComponent(naver)};end` : naver,
+      kakao: root.Android ? `intent://search?q=${e}#Intent;scheme=kakaomap;package=net.daum.android.map;S.browser_fallback_url=${encodeURIComponent(kakao)};end` : kakao,
       google: `https://www.google.com/maps/dir/?api=1&destination=${e}&travelmode=driving`,
     };
   }
+  function prepare(value) { last = String(value).trim().replace(/\s+/g, ' ').slice(0, 160); }
   function buttons(q) {
     const L = links(q);
     return `<div class="yol-app">
@@ -41,7 +44,7 @@
   const rerender = () => { const sec = root.document.querySelector('[data-yol-root]'); if (sec) sec.innerHTML = render(); };
   root.document?.addEventListener('submit', e => {
     const f = e.target.closest && e.target.closest('[data-yol-form]'); if (!f) return;
-    e.preventDefault(); last = f.q.value.trim(); if (last) rerender();
+    e.preventDefault(); prepare(f.q.value); if (last) rerender();
   });
   root.document?.addEventListener('click', e => {
     const s = e.target.closest && e.target.closest('[data-yol-save]');
@@ -53,5 +56,5 @@
     if (d) { const list = load(); list.splice(+d.dataset.yolDel, 1); store(list); rerender(); }
   });
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.yol = { render: () => `<div data-yol-root>${render()}</div>`, links };
+  root.TAMGA.yol = { render: () => `<div data-yol-root>${render()}</div>`, links, prepare };
 })(typeof window !== 'undefined' ? window : globalThis);
