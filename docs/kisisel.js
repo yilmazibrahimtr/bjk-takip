@@ -262,7 +262,18 @@
     return `<div class="chips mod20-months" role="group" aria-label="Harcama ayı">${choices.map(i => `<button type="button" class="chip" data-p="spendm" data-v="${i}" aria-pressed="${i === sel}">${monthLabel(monthStart(i))}</button>`).join('')}</div>`;
   }
   function monthPicker(sel) {
-    return `${monthChips(sel)}<label class="mod20-period">Başka ay <input data-mod20-month type="month" value="${ymd(monthStart(sel)).slice(0, 7)}" max="${ymd(monthStart(0)).slice(0, 7)}"></label>`;
+    const selected = monthStart(sel), current = monthStart(0);
+    const year = selected.getFullYear(), month = selected.getMonth();
+    const lastYear = current.getFullYear(), lastMonth = current.getMonth();
+    const years = Array.from({ length: lastYear - 1899 }, (_, i) => lastYear - i);
+    return `${monthChips(sel)}<details class="mod20-period">
+      <summary><span>Başka ay</span><strong>${monthLabel(selected)}</strong></summary>
+      <form data-mod20-month>
+        <label>Yıl <select name="year">${years.map(y => `<option value="${y}"${y === year ? ' selected' : ''}>${y}</option>`).join('')}</select></label>
+        <label>Ay <select name="month">${AY.map((label, i) => `<option value="${i}"${i === month ? ' selected' : ''}${year === lastYear && i > lastMonth ? ' disabled' : ''}>${label}</option>`).join('')}</select></label>
+        <button type="submit">Uygula</button>
+      </form>
+    </details>`;
   }
   function incomeKrw(F) { const g = F.goals['Aylık net gelir']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
   function goalKrw(F) { const g = F.goals['Aylık birikim hedefi']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
@@ -2054,11 +2065,22 @@
     rerender();
   });
   document.addEventListener('change', e => {
-    if (!e.target.matches('[data-mod20-month]') || !/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) return;
-    const [year, month] = e.target.value.split('-').map(Number);
+    if (!e.target.matches('[data-mod20-month] [name=year]')) return;
+    const month = e.target.form.elements.month;
     const current = monthStart(0);
-    const offset = (current.getFullYear() - year) * 12 + current.getMonth() - month + 1;
-    if (year >= 1900 && offset >= 0) { STATE.spendMonth = offset; rerender(); }
+    const max = +e.target.value === current.getFullYear() ? current.getMonth() : 11;
+    for (const option of month.options) option.disabled = +option.value > max;
+    if (+month.value > max) month.value = String(max);
+  });
+  document.addEventListener('submit', e => {
+    const form = e.target.closest('form[data-mod20-month]');
+    if (!form) return;
+    e.preventDefault();
+    const year = +form.elements.year.value, month = +form.elements.month.value, current = monthStart(0);
+    const offset = (current.getFullYear() - year) * 12 + current.getMonth() - month;
+    if (!form.elements.month.value || !(year >= 1900 && Number.isInteger(year) && Number.isInteger(month) && month >= 0 && month <= 11 && offset >= 0)) return;
+    STATE.spendMonth = offset;
+    Promise.resolve(rerender()).then(() => document.querySelector('.mod20-period summary')?.focus({ preventScroll: true }));
   });
   document.addEventListener('submit', e => { if (e.target.closest('form[data-cv]')) e.preventDefault(); }, true);
   async function viewGundem(section) {

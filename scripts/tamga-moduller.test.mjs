@@ -134,3 +134,18 @@ test('sending a confirmed receipt creates a metadata-and-file multipart Drive re
   const body = await request.body.text();
   assert.match(body, /Content-Type: application\/json; charset=UTF-8[\s\S]*ornek.pdf[\s\S]*"parents"[\s\S]*Content-Type: application\/pdf[\s\S]*fixture PDF/);
 });
+
+test('DEFTERDAR uses Turkish month names in the selector and offered month chips', async () => {
+  const { api } = setup();
+  const date = new Date();
+  const month = date.toLocaleString('tr-TR', { month: 'long' });
+  const selected = `${month} ${date.getFullYear()}`;
+  for (const section of ['harcamalar', 'odemeler']) {
+    const html = await api.finans(section);
+    assert.ok(html.includes(`aria-pressed="true">${selected}</button>`));
+    assert.ok(html.includes(`<summary><span>Başka ay</span><strong>${selected}</strong></summary>`));
+    assert.ok(html.includes(`<option value="${date.getMonth()}" selected>${month}</option>`));
+    assert.ok(html.includes('<option value="1900">1900</option>'));
+    if (date.getMonth() < 11) assert.ok(html.includes('<option value="11" disabled>Aralık</option>'));
+  }
+});

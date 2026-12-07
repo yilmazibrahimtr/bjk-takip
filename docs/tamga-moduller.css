@@ -36,10 +36,45 @@
 .codex-ui #main .mod20-trend .sp-bar:hover { background: var(--merkez-high); border-color: var(--merkez-line); }
 .mod20-trend .mod20-bar { block-size: .55rem; border-radius: 1rem; background: var(--merkez-high); }
 .mod20-trend .mod20-bar i { background: var(--merkez-gold); }
-.mod20-months { flex-wrap: nowrap; gap: .35rem; padding-block: .2rem .4rem; scrollbar-width: thin; }
-.mod20-months .chip { flex: none; min-height: 2.5rem; padding-inline: .65rem; font-size: .78rem; }
-.mod20-period { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .35rem .65rem; font-size: .78rem; }
-.mod20-period input { min-height: 2.25rem; max-width: 100%; }
+.mod20-months { flex-wrap: nowrap; gap: .35rem; padding-block: .2rem .35rem; scrollbar-width: thin; }
+.mod20-months .chip { flex: none; min-height: 2rem; padding: .15rem .55rem; font-size: .75rem; line-height: 1.2; }
+.mod20-period { inline-size: fit-content; max-inline-size: 100%; margin-block: .35rem .65rem; font-size: .8rem; }
+.mod20-period summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2rem;
+  padding: .25rem .6rem;
+  border: 1px solid var(--merkez-line);
+  border-radius: .5rem;
+  background: var(--merkez-panel);
+  color: var(--merkez-ink);
+  cursor: pointer;
+  list-style: none;
+}
+.mod20-period summary::-webkit-details-marker { display: none; }
+.mod20-period summary::after {
+  content: '';
+  inline-size: .38rem;
+  block-size: .38rem;
+  border-block-end: 1px solid currentColor;
+  border-inline-end: 1px solid currentColor;
+  transform: rotate(45deg);
+  margin-inline-start: .15rem;
+}
+.mod20-period[open] summary::after { transform: rotate(225deg); }
+.mod20-period form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; margin-top: .5rem; }
+.mod20-period label { display: grid; gap: .2rem; }
+.mod20-period :is(select,button) {
+  padding: .25rem .45rem;
+  min-height: 2.125rem;
+  border: 1px solid var(--merkez-line);
+  border-radius: .45rem;
+  background: var(--merkez-panel);
+  color: var(--merkez-ink);
+  font: inherit;
+}
+.mod20-period button { border-color: var(--active); font-weight: 700; cursor: pointer; }
 .mod20-selected,.content-record[data-content-record-id] { scroll-margin-top: 8rem; }
 .codex-ui #main .mod20-selected { border-color: var(--merkez-gold); }
 
