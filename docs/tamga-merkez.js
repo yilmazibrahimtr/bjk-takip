@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v4.8';
+  const VERSION = 'TAMGA update by CODEX v4.9';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
@@ -31,7 +31,7 @@
     ocak: 'Aile ve yaşam', kasa: 'Belgeler ve süreler', notlar: 'Notlar ve rehber',
     kunye: 'Kariyer çizelgesi', bilge: 'Yapay zekâ asistanı',
   };
-  const views = { akis: 'DİVAN', ara: 'Ara', ekle: 'Ekle', ayarlar: 'Ayarlar', moduller: 'Favoriler', baglantilar: 'Bağlantılar', paylasim: 'Paylaşım' };
+  const views = { akis: 'Divan', ara: 'Ara', ekle: 'Ekle', ayarlar: 'Ayarlar', moduller: 'Favoriler', baglantilar: 'Bağlantılar', paylasim: 'Paylaşım' };
   const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
   const moduleByRoute = new Map([homeModule, ...modules].map(mod => [mod[1], mod]));
   const artKeys = new Set([

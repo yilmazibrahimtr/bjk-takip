@@ -1,417 +1,252 @@
 (function (root) {
   'use strict';
 
-  const tamga = root.TAMGA ||= {};
-  const doc = root.document;
-  const maxFileBytes = 20 * 1024 * 1024;
-  const maxArchiveBytes = 10 * 1024 * 1024;
-  const chunkSize = 256 * 1024;
-  const typeNames = new Map([
-    ['image/jpeg', 'JPEG fotoğraf'], ['image/png', 'PNG görsel'], ['image/webp', 'WebP görsel'],
-    ['image/gif', 'GIF görsel'], ['application/pdf', 'PDF belge'],
-  ]);
-  const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' };
-  const extraCommands = [
-    ['Akış', 'Bugün ve bu hafta', 'akis'], ['Yaşam Akışı', 'Yıla göre kişisel arşiv', 'akis?gorunum=yasam'],
-    ['Ekle', 'Fotoğraf, fiş, belge veya bağlantı ekle', 'ekle'], ['Ayarlar', 'Tema ve gizlilik', 'ayarlar'],
-  ];
-  const nav = route => root.bjkNavigate?.(route);
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const normalize = value => String(value || '').toLocaleLowerCase('tr').normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
-  let current = null, photoUrl = '', queryTicket = 0, fileTicket = 0;
-  let searchTimer, sendBusy = false, statusMessage = '';
+  const archiveSources = {
+    'ajanda/kronoloji': 'Kişisel', 'ocak/anilar': 'Aile', 'ocak/tarihler': 'Aile',
+    'kunye/ogrenim': 'Kariyer', 'kunye/rutbe': 'Kariyer', 'kunye/meslek': 'Kariyer',
+    'kunye/yerler': 'Kariyer', 'kunye/gorevler': 'Kariyer', 'kunye/egitimler': 'Kariyer',
+    'bilge/kariyer': 'Kariyer', 'arac/bakim': 'Garaj',
+  };
+  const modes = [['yaklasan', 'Yaklaşanlar'], ['yasam', 'Yaşam Akışı'], ['ozet', 'Yıl özeti']];
+  const active = new WeakMap();
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const validDate = /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/;
+  const dateFormat = {
+    7: new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    10: new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
+  };
+  const shortDay = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'UTC' });
 
-  function mediaType(header) {
-    const begins = (...bytes) => bytes.every((value, i) => header[i] === value);
-    const textAt = (offset, literal) => [...literal].every((char, i) => header[offset + i] === char.charCodeAt(0));
-    if (begins(0xff, 0xd8, 0xff)) return 'image/jpeg';
-    if (begins(137, 80, 78, 71, 13, 10, 26, 10)) return 'image/png';
-    if (textAt(0, 'RIFF') && textAt(8, 'WEBP')) return 'image/webp';
-    if (textAt(0, 'GIF87a') || textAt(0, 'GIF89a')) return 'image/gif';
-    if (textAt(0, '%PDF-')) return 'application/pdf';
-    return '';
+  function formatDate(value) {
+    if (!validDate.test(value ?? '')) return '';
+    if (value.length === 4) return value;
+    const instant = new Date((value.length === 7 ? value + '-01' : value) + 'T12:00:00Z');
+    return Number.isFinite(+instant) ? dateFormat[value.length].format(instant) : '';
   }
 
-  const fileName = name => String(name || 'Paylaşılan dosya').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 180);
-  async function validateFile(file) {
-    if (!file?.size || file.size > maxFileBytes) throw Error('Bir dosya en fazla 20 MB olabilir.');
-    const type = mediaType(new Uint8Array(await file.slice(0, 12).arrayBuffer()));
-    if (!type) throw Error('JPEG, PNG, WebP, GIF veya PDF dosyası seç.');
-    const name = fileName(file.name).replace(/\.[^.]+$/, '') || 'Dosya';
-    return new File([file], name + '.' + extensions[type], { type, lastModified: file.lastModified });
+  function timelineRows(entries, visits, vehicles = []) {
+    const local = entries.flatMap(({ id, scope, values }) => {
+      if (!Object.hasOwn(archiveSources, scope) || !values?.title || !validDate.test(values.date ?? '')) return [];
+      const route = scope === 'ajanda/kronoloji' ? scope + '?duzenle=1' : scope;
+      return [{ key: 'arsiv:' + id, recordId: id, title: values.title, date: values.date, route,
+        kind: archiveSources[scope], subtitle: values.place || values.kind || '' }];
+    });
+    const trips = visits.flatMap(trip => {
+      if (!trip.id || !validDate.test(trip.start ?? '')) return [];
+      const title = [trip.city, trip.country].filter(Boolean).join(', ');
+      return title ? [{ key: 'seyir:' + trip.id, title, date: trip.start,
+        route: 'seyahat/ziyaretler?ziyaret=' + encodeURIComponent(trip.id), kind: 'Seyahat', subtitle: trip.event || trip.purpose || '' }] : [];
+    });
+    const cars = vehicles.flatMap(row => row.title && validDate.test(row.date ?? '') ? [{ ...row, key: 'arac:' + row.key, kind: 'Garaj' }] : []);
+    return [...local, ...trips, ...cars].sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'tr'));
   }
 
-  function safeRoute(route) {
-    const value = String(route || '');
-    return /^[a-z][a-z0-9/-]*(?:\?[a-z]+=[a-zA-Z0-9_%.-]+)?$/.test(value) ? value : '';
-  }
-  const recordLink = (route, key, id) => id && route && !route.includes('?') ? route + '?' + key + '=' + encodeURIComponent(id) : route;
-
-  function ranked(rows, query, scope = 'all') {
-    const needle = normalize(query).trim();
-    const words = needle.split(/\s+/).filter(Boolean);
-    if (!words.length) return [];
-    const found = [];
-    for (const item of rows) {
-      if (!item?.title || !safeRoute(item.route) || (scope !== 'all' && item.type !== scope)) continue;
-      const title = normalize(item.title), context = normalize([item.subtitle, item.date].join(' '));
-      if (!words.every(word => title.includes(word) || context.includes(word))) continue;
-      const relevance = words.reduce((sum, word) => sum + (title.includes(word) ? 5 : 1), 0)
-        + (title === needle ? 24 : title.startsWith(needle) ? 14 : 0);
-      found.push({ item, relevance });
-    }
-    return found.sort((a, b) => b.relevance - a.relevance ||
-      String(b.item.date || '').localeCompare(String(a.item.date || '')) ||
-      a.item.title.localeCompare(b.item.title, 'tr'))
-      .slice(0, 45).map(result => result.item);
-  }
-
-  async function callList(fn) {
-    try { return (await fn?.()) || []; } catch { return []; }
-  }
-  async function entries(query, scope) {
-    const sections = (tamga.hub?.filtered(query) || []).map(row => ({
-      type: 'section', title: row.title, subtitle: row.mod[0], route: row.route,
-    }));
-    const commands = extraCommands.map(([title, subtitle, route]) => ({ type: 'section', title, subtitle, route }));
-    if (scope === 'section') return [...commands, ...sections];
-
-    const [trips, local] = await Promise.all([
-      callList(tamga.seyir20?.searchEntries), callList(tamga.content?.recordEntries),
+  async function archives() {
+    const archive = root.TAMGA.localArchive;
+    const unlocked = archive?.unlocked();
+    const [records, trips, vehicles] = await Promise.allSettled([
+      archive?.list(Boolean(unlocked)), root.TAMGA.seyirStore?.listTrips(), root.BJKP?.timelineMilestones?.(),
     ]);
-    const cached = root.BJKP?.contentSnapshot?.() || [];
-    return [
-      ...commands, ...sections,
-      ...trips.map(row => ({ ...row, type: 'record' })),
-      ...local.map(row => ({ ...row, type: 'record', route: recordLink(row.route, 'kayit', row.id || row.recordId) })),
-      ...cached.map(row => ({ type: 'record', title: row.title, subtitle: row.source, date: row.date,
-        route: row.route === 'finans/harcamalar' ? recordLink(row.route, 'harcama', row.id) : row.route })),
-    ];
+    const data = result => result.status === 'fulfilled' && Array.isArray(result.value) ? result.value : [];
+    return timelineRows(unlocked && !archive.unlocked() ? [] : data(records), data(trips), data(vehicles));
   }
 
-  function searchView() {
-    return `<section class="divan20 divan30-arama" aria-labelledby="divan20-search-title">
-      <div class="divan30-arama-ustu">
-        <header class="divan30-baslik"><h1 id="divan20-search-title">Ara</h1><kbd title="Mac’te Command ve K">Ctrl K</kbd></header>
-        <form data-divan20-search>
-          <div class="divan20-field"><label for="divan20-query">Kayıt veya bölüm ara</label>
-            <div class="divan30-arama-komutu"><input id="divan20-query" name="query" type="search" maxlength="180" enterkeyhint="search" autocomplete="off" placeholder="Örn. Ankara 2024 veya bakım"><button class="divan30-gonder" type="submit" aria-label="Aramayı çalıştır">↵</button></div>
-          </div>
-          <div class="divan20-field divan30-kapsam"><label for="divan20-scope">Kapsam</label><select id="divan20-scope" name="scope"><option value="all">Tümü</option>
-            <option value="record">Kayıtlar</option><option value="section">Kurultay</option></select></div>
-        </form>
-      </div>
-      ${tamga.ulak?.peopleSearch() || ''}
-      <div class="divan30-bulunanlar"><div data-divan20-results aria-live="polite"></div>
-        <section class="divan30-hizli" aria-labelledby="divan30-hizli-baslik"><h2 id="divan30-hizli-baslik">Hızlı erişim</h2>
-          ${extraCommands.map(([title, subtitle, route]) => `<button type="button" data-go="${esc(route)}">
-            <span><strong>${esc(title)}</strong><small>${esc(subtitle)}</small></span><span aria-hidden="true">↗</span></button>`).join('')}
-        </section>
-      </div>
-    </section>`;
+  const actionButton = (route, text, classes = 'akis30-button') => `<button type="button" class="${classes}" data-go="${esc(route)}">${esc(text)}</button>`;
+  function view(fallback) {
+    const mode = new URLSearchParams(root.location.hash.split('?')[1]).get('gorunum') || fallback;
+    const selected = modes.some(([id]) => id === mode) ? mode : 'yaklasan';
+    return `<section class="akis30" data-akis="${selected}" aria-labelledby="akis30-baslik">
+      <header class="akis30-baslik"><h1 id="akis30-baslik">Divan</h1>
+        <nav class="akis30-sekmeler" aria-label="Divan görünümü">${modes.map(([id, label]) =>
+          `<button type="button" data-go="akis?gorunum=${id}" aria-pressed="${id === selected}">${esc(label)}</button>`).join('')}</nav>
+      </header><div data-akis-icerik aria-busy="true"><p class="akis30-bos">Kayıtlar hazırlanıyor…</p></div></section>`;
   }
 
-  const dateLabel = date => tamga.seyirDates?.format?.(date) || date || '';
-  function searchOutput(rows) {
-    if (!rows.length) return '<p class="divan20-note">Sonuç bulunamadı.</p>';
-    return `<div class="divan20-results"><h2>${rows.length} sonuç</h2>${rows.map(row =>
-      `<button type="button" data-go="${esc(row.route)}" class="divan20-row"><span class="divan30-sonuc-simge" aria-hidden="true">${tamga.hub?.routeArt(row.route) || ''}</span>
-        <span class="divan30-sonuc-tur">${row.type === 'section' ? 'Bölüm' : 'Kayıt'}</span>
-        <span class="divan30-sonuc-ad"><strong>${esc(row.title)}</strong>${row.subtitle ? `<small>${esc(row.subtitle)}</small>` : ''}</span>
-        ${row.date ? `<small class="divan30-sonuc-tarih">${esc(dateLabel(row.date))}</small>` : '<span></span>'}<span class="divan30-sonuc-ok" aria-hidden="true">↗</span>
-      </button>`).join('')}</div>`;
+  function item(row) {
+    return `<button type="button" class="akis30-satir" data-go="${esc(row.route)}">
+      <span class="akis30-zaman">${esc(row.time || '—')}</span><span class="akis30-satir-yazi"><strong>${esc(row.title)}</strong>
+      ${row.label ? `<small>${esc(row.label)}</small>` : ''}</span><span class="akis30-ok" aria-hidden="true">↗</span></button>`;
   }
 
-  function search(form) {
-    const output = form.closest('.divan20').querySelector('[data-divan20-results]');
-    const query = form.elements.query.value.trim();
-    const ticket = ++queryTicket;
-    clearTimeout(searchTimer);
-    if (!query) { output.textContent = ''; return; }
-    const display = async () => {
-      const scope = form.elements.scope.value;
-      const archiveOpen = Boolean(tamga.localArchive?.unlocked());
-      const rows = await entries(query, scope);
-      if (ticket !== queryTicket || !output.isConnected) return;
-      // Başka bir bölüm yüklenirken arşiv kilitlendiyse eski özel sonuçları ekrana taşımayız.
-      if (archiveOpen && !tamga.localArchive?.unlocked()) return search(form);
-      output.innerHTML = searchOutput(ranked(rows, query, scope));
-    };
-    searchTimer = setTimeout(display, 130);
-  }
-
-  function replacePending(value) {
-    fileTicket += 1;
-    if (photoUrl) URL.revokeObjectURL(photoUrl);
-    photoUrl = '';
-    if (current?.native?.id && current.native.id !== value?.native?.id) root.Android?.discardSharedFile?.(current.native.id);
-    current = value;
-  }
-  function receiveSharedText(text) {
-    if (!(typeof text === 'string' && text.trim())) return;
-    replacePending({ text: text.trim().slice(0, 2048), imported: true });
-    statusMessage = '';
-    nav('ekle');
-  }
-  function receiveNativeFile() {
-    let meta;
-    try { meta = JSON.parse(root.Android?.sharedFileInfo?.() || 'null'); } catch { return; }
-    if (meta?.error) { statusMessage = String(meta.error); nav('ekle'); return; }
-    if (!meta?.id || !typeNames.has(meta.mime) || !Number.isSafeInteger(meta.size) || meta.size <= 0 || meta.size > maxFileBytes) return;
-    if (current?.native?.id === meta.id) return;
-    replacePending({ native: meta, imported: true });
-    statusMessage = '';
-    nav('ekle');
-  }
-  root.bjkShareFileReady = receiveNativeFile;
-
-  function reviewArea() {
-    if (current?.text != null) {
-      return '<form class="divan20-panel" data-divan20-text><div class="divan20-field"><label for="divan20-text">Metin veya HTTPS bağlantısı</label>'
-        + '<textarea name="text" id="divan20-text" rows="4" maxlength="2048" required>' + esc(current.text) + '</textarea></div>'
-        + '<div class="divan20-tools"><button class="btn" type="submit" value="haber">AHVAL’de taslak aç</button>'
-        + '<button class="btn ghost" type="submit" value="adres">GARAJ’da adresi aç</button>'
-        + '<button class="btn ghost" type="button" data-divan20-action="clear">Vazgeç</button></div></form>';
+  async function upcomingView() {
+    const agenda = root.TAMGA.otagAgenda;
+    const [data, extra] = await Promise.all([agenda.load(), root.BJKP?.feed?.(45, true).catch(() => [])]);
+    const today = agenda.today();
+    const privatePreview = root.TAMGA.hub.preferences().privatePreview;
+    const groups = new Map();
+    for (const row of agenda.rows([...data.items, ...(extra || [])], data.matches, privatePreview)) {
+      if (row.due < today && !row.attention) continue;
+      const group = row.due < today ? 'Gecikenler' : row.due === today ? 'Bugün' : row.due;
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(row);
     }
-    if (current?.native && !current.file) {
-      const { name, mime, size } = current.native;
-      return '<section class="divan20-panel"><h2>Paylaşılan dosya</h2><p class="divan20-file-name">' + esc(fileName(name)) +
-        '</p><p class="divan20-note">' + esc(typeNames.get(mime)) + ' · ' + sizeLabel(size) + '</p>'
-        + '<div class="divan20-tools"><button class="btn" type="button" data-divan20-action="preview">Önizle</button>'
-        + '<button class="btn ghost" type="button" data-divan20-action="clear">Vazgeç</button></div></section>';
+    const open = (root.BJKP?.lifeTasks?.() || []).slice(0, 8);
+    return `<div class="akis30-gorunum">
+      <aside class="akis30-kisayollar" aria-label="Takvim ve hatırlatmalar">
+        ${actionButton('ajanda/takvim', 'Takvimi aç', 'akis30-button akis30-primary')}${actionButton('ajanda/uyarilar?duzenle=1', 'Hatırlatmaları düzenle')}${actionButton('ajanda/bugun?duzenle=1', 'Günlük hatırlatmalar')}
+      </aside>
+      <div class="akis30-donemler">
+        ${data.pending > 0 ? `<section class="akis30-donem akis30-bekleyen"><h2>Onay kuyruğu</h2><div>${item({ title: `${data.pending} kayıt onay bekliyor`, label: 'DEFTERDAR · İncele', route: 'finans/onay' })}</div></section>` : ''}
+        ${[...groups].map(([key, rows]) => `<section class="akis30-donem"><h2>${esc(validDate.test(key) ? shortDay.format(new Date(key + 'T12:00:00Z')) : key)}</h2><div>${rows.map(item).join('')}</div></section>`).join('')}
+        ${open.length ? `<section class="akis30-donem"><h2>Açık görevler</h2><div>${open.map(task => item({ title: privatePreview ? 'Takvim görevi' : task.title, route: 'ajanda/gorevler' })).join('')}</div></section>` : ''}
+        ${!groups.size && !open.length && !(data.pending > 0) ? '<p class="akis30-bos">Gösterilecek yaklaşan kayıt yok.</p>' : ''}
+      </div></div>`;
+  }
+
+  function filters(state) {
+    const options = values => values.map(value => `<option>${esc(value)}</option>`).join('');
+    return `<div class="akis30-filtreler"><div><label>Yıl <select data-akis-yil>${options(state.years)}</select></label>
+      ${state.mode === 'yasam' ? `<label>Alan <select data-akis-alan><option>Tümü</option>${options([...new Set(state.rows.map(row => row.kind))])}</select></label>` : ''}
+      </div>${actionButton('ajanda/kronoloji?duzenle=1', 'Olay ekle veya düzenle')}</div>`;
+  }
+
+  function listView(state) {
+    return `${filters(state)}<div class="akis30-karsilikli">
+      <div class="akis30-donemler" data-akis-liste></div><aside class="akis30-detay" data-akis-detay tabindex="-1" hidden></aside></div>`;
+  }
+
+  function details(state, row, focus) {
+    const panel = state.content.querySelector('[data-akis-detay]');
+    for (const item of state.content.querySelectorAll('[data-akis-record]')) {
+      item.setAttribute('aria-pressed', String(row?.key === item.dataset.akisRecord));
     }
-    if (!current?.file) return '';
-    const file = current.file;
-    const image = file.type.startsWith('image/');
-    const canSaveReceipt = Boolean(root.Android?.requestToken && root.BJKP?.uploadReceiptFile);
-    const canSaveDocument = Boolean(tamga.localArchive?.unlocked() && file.size <= maxArchiveBytes);
-    const canSaveTrip = Boolean(image && tamga.seyir20?.addPhotos);
-    return '<form class="divan20-panel divan30-inceleme" data-divan20-file><h2>Dosyayı incele ve ekle</h2><figure class="divan30-dosya">'
-      + (image && photoUrl ? '<img class="divan20-preview" src="' + esc(photoUrl) + '" alt="Seçilen fotoğrafın önizlemesi">' : '')
-      + '<figcaption><p class="divan20-file-name">' + esc(file.name) + '</p><p class="divan20-note">' + esc(typeNames.get(file.type)) + ' · ' + sizeLabel(file.size) + '</p></figcaption></figure>'
-      + '<div class="divan30-hedef"><div class="divan20-field"><label for="divan20-target">Nereye eklensin?</label><select id="divan20-target" name="target" required>'
-      + '<option value="">Bölüm seç</option>' + (canSaveTrip ? '<option value="travel">SEYİR · Ziyaret fotoğrafı</option>' : '')
-      + (canSaveReceipt ? '<option value="receipt">DEFTERDAR · Fiş Gelen</option>' : '')
-      + (canSaveDocument ? '<option value="document">KASA · Şifreli belge</option>' : '') + '</select></div>'
-      + '<div data-divan20-target></div>'
-      + (!canSaveReceipt && !root.Android ? '<p class="divan20-note">DEFTERDAR’a fiş göndermek için Android uygulamasını aç.</p>' : '')
-      + (!canSaveDocument && file.size <= maxArchiveBytes ? '<p class="divan20-note"><button type="button" class="divan20-link" data-go="kasa/belgeler">KASA için arşivin kilidini aç</button></p>' : '')
-      + '<div class="divan20-tools"><button class="btn" type="submit" disabled>Ekle</button>'
-      + '<button class="btn ghost" type="button" data-divan20-action="clear">Vazgeç</button></div></div></form>';
+    panel.hidden = !row;
+    panel.toggleAttribute('data-active', Boolean(row));
+    panel.innerHTML = row ? `<button type="button" class="akis30-button akis30-geri" data-akis-geri>‹ Listeye dön</button>
+      <div class="akis30-detay-baslik"><p>${esc(row.kind)} · ${esc(formatDate(row.date))}</p><h2>${esc(row.title)}</h2></div>
+      <div class="akis30-detay-govde">${row.subtitle ? `<p>${esc(row.subtitle)}</p>` : ''}
+      ${row.recordId ? `<button type="button" class="akis30-button akis30-primary" data-akis-open="${esc(row.key)}">Kaydı aç</button>` : actionButton(row.route, 'Kaydı aç', 'akis30-button akis30-primary')}</div>` : '';
+    if (row && focus && !root.matchMedia?.('(min-width: 740px)').matches) panel.focus();
   }
 
-  const sizeLabel = size => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }).format(size >= 1048576 ? size / 1048576 : size / 1024)
-    + (size >= 1048576 ? ' MB' : ' KB');
-  function intakeView() {
-    const accept = 'image/*,application/pdf';
-    const art = key => tamga.hub?.art(key) || '';
-    return `<section class="divan20 divan30-ekle" aria-labelledby="divan20-intake-title">
-      <header class="divan30-baslik"><h1 id="divan20-intake-title">Ekle</h1></header>
-      <div aria-live="polite" class="divan20-status" data-divan20-status>${esc(statusMessage)}</div>
-      <div data-divan20-review>${reviewArea()}</div>
-      <div class="divan20-intake">
-        <div class="divan30-dosya-sec">
-          <label class="divan20-pick divan30-kaynak">${art('fis')}<strong>Fotoğraf veya dosya seç</strong><small>Seyahat fotoğrafı, fiş veya PDF</small>
-            <input type="file" aria-label="Fotoğraf veya dosya seç" accept="${accept}" data-divan20-pick></label>
-          ${root.Android ? `<label class="divan20-pick divan30-kamera"><strong>Fotoğraf çek</strong><span aria-hidden="true">↗</span>
-            <input type="file" aria-label="Fotoğraf çek" accept="${accept}" capture="environment" data-divan20-pick></label>` : ''}
-        </div>
-        <div class="divan30-kayit-sec">
-          <button type="button" class="divan20-pick" data-divan20-action="text">${art('gundem')}<span><strong>Bağlantı veya adres</strong><small>AHVAL ya da GARAJ</small></span></button>
-          <button type="button" class="divan20-pick" data-divan20-action="expense">${art('finans')}<span><strong>Harcama yaz</strong><small>DEFTERDAR</small></span></button>
-          <button type="button" class="divan20-pick" data-go="seyahat/ziyaretler?yeni=1">${art('seyahat')}<span><strong>Ziyaret aç</strong><small>SEYİR</small></span></button>
-        </div>
-      </div>
-    </section>`;
+  function rowsFor(state) {
+    const year = state.content.querySelector('[data-akis-yil]').value;
+    const kind = state.content.querySelector('[data-akis-alan]')?.value || 'Tümü';
+    return state.rows.filter(row => row.date.startsWith(year) && (kind === 'Tümü' || kind === row.kind));
   }
 
-  function setStatus(message) {
-    statusMessage = message;
-    const location = doc?.querySelector('[data-divan20-status]');
-    if (location) location.textContent = message;
-  }
-  function renderReview() {
-    const panel = doc?.querySelector('[data-divan20-review]');
-    if (panel) panel.innerHTML = reviewArea();
-  }
-  function setPreview(file, native) {
-    replacePending({ file, native });
-    photoUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
-    setStatus('');
-    renderReview();
-    doc?.querySelector('#divan20-target')?.focus();
+  function renderList(state) {
+    const rows = rowsFor(state);
+    const months = new Map();
+    for (const row of rows) {
+      const period = row.date.slice(0, 7);
+      if (!months.has(period)) months.set(period, []);
+      months.get(period).push(row);
+    }
+    state.content.querySelector('[data-akis-liste]').innerHTML = months.size ? [...months].map(([key, events]) => `
+      <section class="akis30-donem"><h2>${key.length === 4 ? `${esc(key)} · Ay belirtilmemiş` : esc(formatDate(key))}</h2><div>${events.map(row =>
+        `<button type="button" class="akis30-satir" data-akis-record="${esc(row.key)}" aria-pressed="false"><span class="akis30-zaman">${row.date.length === 10 ? esc(row.date.slice(-2)) : '—'}</span>
+          <span class="akis30-satir-yazi"><strong>${esc(row.title)}</strong><small>${esc(row.kind)}</small></span><span class="akis30-ok" aria-hidden="true">→</span></button>`).join('')}</div></section>`).join('') : '<p class="akis30-bos">Bu seçim için kayıt yok.</p>';
+    details(state, root.matchMedia?.('(min-width: 740px)').matches ? rows[0] : null, false);
   }
 
-  async function previewNative() {
-    const meta = current?.native;
-    if (!meta) return;
-    const ticket = ++fileTicket;
-    const parts = [];
-    setStatus('Dosya hazırlanıyor…');
+  function summaryHTML(year, events, preview = false) {
+    const level = preview ? 'h3' : 'h1';
+    return `<${level}>${esc(year)} · TAMGA Yıl Özeti</${level}><p>${events.length} seçili kayıt</p><ol>${events.map(row =>
+      `<li><strong>${esc(row.title)}</strong><span>${esc([formatDate(row.date), row.kind].filter(Boolean).join(' · '))}</span></li>`).join('')}</ol>`;
+  }
+
+  function renderPreview(state) {
+    const year = state.content.querySelector('[data-akis-yil]').value;
+    const checked = new Set([...state.content.querySelectorAll('[data-akis-sec]:checked')].map(node => node.value));
+    state.report = { year, events: rowsFor(state).filter(row => checked.has(row.key)) };
+    state.content.querySelector('[data-akis-preview]').innerHTML = checked.size ? summaryHTML(year, state.report.events, true) : '<p class="akis30-bos">Önizlemek için kayıtları seç.</p>';
+    state.content.querySelector('[data-akis-indir]').disabled = !state.report.events.length;
+  }
+
+  function renderChoices(state) {
+    state.content.querySelector('[data-akis-secimler]').innerHTML = rowsFor(state).map(row => `<li><label>
+      <input type="checkbox" value="${esc(row.key)}" data-akis-sec><span>${esc(row.title)}<small>${esc(formatDate(row.date))} · ${esc(row.kind)}</small></span></label></li>`).join('');
+    renderPreview(state);
+  }
+
+  async function download(state, button) {
+    const { year, events } = state.report;
+    if (!events.length || button.disabled) return;
+    button.disabled = true;
+    const status = state.content.querySelector('[data-akis-durum]');
+    status.textContent = '';
+    const body = summaryHTML(year, events);
+    const filename = `TAMGA-Yil-Ozeti-${year}.html`;
+    const blob = new Blob([`<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(year)} · TAMGA</title>
+      <style>body{max-width:42rem;padding:1.5rem;margin:auto;font:16px/1.5 system-ui,sans-serif;color:#151c32;background:#f4f6fb}main{border-top:5px solid #234dd9;padding-top:1rem}h1{margin-bottom:.25rem;line-height:1.1;letter-spacing:-.045em}ol{padding-left:1.25rem}li{padding:.45rem 0;border-bottom:1px solid #c8d0e4;break-inside:avoid}span{display:block;font-size:.88em} @media print{body{background:white;color:black}}</style><main>${body}</main></html>`], { type: 'text/html;charset=utf-8' });
     try {
-      for (let offset = 0; offset < meta.size; offset += chunkSize) {
-        if (ticket !== fileTicket) return;
-        const count = Math.min(chunkSize, meta.size - offset);
-        const encoded = root.Android.readSharedFile(meta.id, offset, count);
-        if (!encoded || encoded.length > Math.ceil(count / 3) * 4) throw Error('Paylaşım dosyası açılamadı.');
-        const decoded = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
-        if (decoded.length !== count) throw Error('Paylaşım dosyası eksik.');
-        parts.push(decoded);
-        await new Promise(resolve => setTimeout(resolve, 0));
+      if (root.Android && root.TAMGA.localDownloads) await root.TAMGA.localDownloads(blob, filename);
+      else {
+        const url = URL.createObjectURL(blob);
+        const link = root.document.createElement('a');
+        link.href = url; link.download = filename; link.click();
+        root.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
-      const file = await validateFile(new File(parts, meta.name, { type: meta.mime }));
-      if (ticket === fileTicket) setPreview(file, meta);
-    } catch (error) {
-      if (ticket === fileTicket) setStatus(error.message || 'Paylaşım dosyası açılamadı.');
-    }
+      status.textContent = 'Yıl özeti hazırlandı.';
+    } catch {
+      status.textContent = 'Dosya kaydedilemedi.';
+    } finally { button.disabled = false; }
   }
 
-  async function prepareTarget(form) {
-    const target = form.elements.target.value;
-    const area = form.querySelector('[data-divan20-target]');
-    const save = form.querySelector('[type="submit"]');
-    save.disabled = true;
-    area.textContent = '';
-    if (!target) return;
-    if (target === 'travel') {
-      area.textContent = 'SEYİR ziyaretleri açılıyor…';
-      const visits = await callList(tamga.seyir20?.searchEntries);
-      if (!form.isConnected || form.elements.target.value !== target) return;
-      area.innerHTML = visits.length ?
-        '<div class="divan20-field"><label for="divan20-visit">Ziyaret</label><select id="divan20-visit" name="visit" required><option value="">Ziyaret seç</option>'
-          + visits.map(item => '<option value="' + esc(item.recordId) + '">' + esc([item.title, dateLabel(item.date)].filter(Boolean).join(' · ')) + '</option>').join('')
-          + '</select></div>' : '<p class="divan20-note">Önce SEYİR’de bir ziyaret oluştur. <button class="divan20-link" type="button" data-go="seyahat/ziyaretler?yeni=1">Ziyaret ekle</button></p>';
-      save.disabled = !visits.length;
+  async function after() {
+    const wrapper = root.document.querySelector('[data-akis]');
+    if (!wrapper) return;
+    const content = wrapper.querySelector('[data-akis-icerik]');
+    const mode = wrapper.dataset.akis;
+    try {
+      if (mode === 'yaklasan') {
+        const html = await upcomingView();
+        if (content.isConnected) content.innerHTML = html;
+        return;
+      }
+      const rows = await archives();
+      if (!content.isConnected) return;
+      const yearNow = root.TAMGA.otagAgenda.today().slice(0, 4);
+      const years = [...new Set(rows.map(row => row.date.slice(0, 4)))].sort((a, b) => b.localeCompare(a));
+      const state = { content, mode, rows, years: years.length ? years : [yearNow] };
+      active.set(wrapper, state);
+      const unlockLink = root.TAMGA.localArchive?.unlocked() ? '' : `<p class="akis30-bos">${actionButton('kasa/belgeler', 'Şifreli arşivi aç')}</p>`;
+      if (mode === 'yasam') {
+        content.innerHTML = listView(state) + unlockLink;
+        renderList(state);
+      } else {
+        content.innerHTML = `${filters(state)}<div class="akis30-karsilikli akis30-ozet">
+          <section class="akis30-secimler"><h2>Yıl özetine eklenecekler</h2><ul data-akis-secimler></ul>${!rows.length ? '<p class="akis30-bos">Henüz özetlenecek kayıt yok.</p>' : ''}</section>
+          <section class="akis30-onizleme"><header><h2>Önizleme</h2><button type="button" class="akis30-button akis30-primary" data-akis-indir disabled>HTML indir</button></header>
+            <div data-akis-preview></div><p data-akis-durum role="status"></p></section></div>${unlockLink}`;
+        renderChoices(state);
+      }
+    } catch {
+      if (content.isConnected) content.textContent = 'Divan kayıtları açılamadı.';
+    } finally { content.removeAttribute('aria-busy'); }
+  }
+
+  root.document?.addEventListener('change', event => {
+    const node = event.target;
+    const state = active.get(node.closest('[data-akis]'));
+    if (!state) return;
+    if (node.matches('[data-akis-sec]')) renderPreview(state);
+    if (node.matches('[data-akis-yil],[data-akis-alan]')) {
+      if (state.mode === 'yasam') renderList(state);
+      else renderChoices(state);
+    }
+  });
+  root.document?.addEventListener('click', event => {
+    const button = event.target.closest('[data-akis-record],[data-akis-open],[data-akis-indir],[data-akis-geri]');
+    const state = button && active.get(button.closest('[data-akis]'));
+    if (!state) return;
+    if (button.hasAttribute('data-akis-indir')) return download(state, button);
+    if (button.hasAttribute('data-akis-geri')) {
+      const selected = state.content.querySelector('[data-akis-record][aria-pressed="true"]');
+      details(state, null, false);
+      selected?.focus();
       return;
     }
-    if (target === 'document') {
-      area.innerHTML = '<div class="divan20-field"><label for="divan20-doc-title">Belge başlığı</label>'
-        + '<input id="divan20-doc-title" name="title" maxlength="160" required value="' + esc(current.file.name.replace(/\.[^.]+$/, '').slice(0, 160)) + '"></div>';
+    const row = state.rows.find(value => value.key === (button.dataset.akisRecord || button.dataset.akisOpen));
+    if (!row) return;
+    if (button.dataset.akisOpen) {
+      const destination = row.route + (row.route.includes('?') ? '&' : '?') + 'kayit=' + encodeURIComponent(row.recordId);
+      return root.bjkNavigate(destination);
     }
-    if (target === 'receipt') area.textContent = 'Dosya Drive’daki Fiş Gelen kutusuna gider. İşlendikten sonra kaydı DEFTERDAR’da sen onaylarsın.';
-    save.disabled = false;
-  }
+    details(state, row, true);
+  });
 
-  async function confirmFile(form) {
-    if (sendBusy || !current?.file) return;
-    const pending = current;
-    const file = pending.file;
-    const target = form.elements.target.value;
-    const button = form.querySelector('[type="submit"]');
-    sendBusy = true;
-    for (const field of form.elements) field.disabled = true;
-    setStatus('Ekleniyor…');
-    try {
-      if (target === 'travel') {
-        const id = form.elements.visit?.value;
-        const count = await tamga.seyir20.addPhotos(id, [file]);
-        if (!count?.added) throw Error('Fotoğraf eklenemedi.');
-        if (current !== pending) return;
-        replacePending(null);
-        renderReview();
-        setStatus('Fotoğraf SEYİR’e eklendi.');
-        return nav(recordLink('seyahat/ziyaretler', 'ziyaret', id));
-      }
-      if (target === 'document') {
-        const title = form.elements.title?.value.trim();
-        if (!title || file.size > maxArchiveBytes) throw Error('KASA için bir başlık ve en fazla 10 MB dosya gerekli.');
-        const record = await tamga.localArchive.save({ scope: 'kasa/belgeler', values: { title, kind: 'Diğer' } }, null, { encrypted: true, file });
-        if (current !== pending) return;
-        replacePending(null);
-        renderReview();
-        setStatus('KASA belgesi eklendi.');
-        return nav(recordLink('kasa/belgeler', 'kayit', record.id));
-      }
-      if (target !== 'receipt') throw Error('Önce bir bölüm seç.');
-      if (await root.BJKP.uploadReceiptFile(file) !== 1) throw Error('Fiş eklenemedi.');
-      if (current !== pending) return;
-      replacePending(null);
-      renderReview();
-      setStatus('Fiş Gelen’e eklendi. İşleme ve onay durumunu DEFTERDAR’da izleyebilirsin.');
-      const status = doc.querySelector('[data-divan20-status]');
-      if (status?.isConnected) {
-        const link = doc.createElement('button');
-        link.type = 'button';
-        link.className = 'divan20-link';
-        link.dataset.go = 'finans/fisler';
-        link.textContent = 'DEFTERDAR’ı aç';
-        status.append(' ', link);
-      }
-    } catch (error) {
-      if (current === pending) setStatus(error.message || 'Dosya eklenemedi.');
-    } finally {
-      sendBusy = false;
-      if (button.isConnected) for (const field of form.elements) field.disabled = false;
-    }
-  }
-
-  function afterRoute(view) {
-    if (view === 'ara') {
-      const searchField = doc.querySelector('#divan20-query');
-      if (searchField && root.matchMedia?.('(pointer: fine)').matches) searchField.focus({ preventScroll: true });
-    }
-    if (!root.location) return;
-    const [route, query = ''] = root.location.hash.slice(1).split('?');
-    const args = new URLSearchParams(query);
-    if (args.has('kayit') && (route.startsWith(view + '/') || (view === 'akis' && route.startsWith('ajanda/')))) {
-      const id = args.get('kayit');
-      if (/^[\w.-]{1,180}$/.test(id)) {
-        Promise.resolve(tamga.content?.openRecord?.(id, route)).catch(() => {});
-      }
-    }
-  }
-
-  doc?.addEventListener('input', event => {
-    if (event.target.id === 'divan20-query') search(event.target.form);
-  });
-  doc?.addEventListener('change', async event => {
-    const field = event.target;
-    if (field.id === 'divan20-scope') search(field.form);
-    if (field.id === 'divan20-target') await prepareTarget(field.form);
-    if (!field.hasAttribute('data-divan20-pick') || !field.files?.length) return;
-    const file = field.files[0];
-    field.value = '';
-    const ticket = ++fileTicket;
-    try {
-      const safe = await validateFile(file);
-      if (ticket === fileTicket) setPreview(safe);
-    } catch (error) { if (ticket === fileTicket) setStatus(error.message); }
-  });
-  doc?.addEventListener('click', event => {
-    const action = event.target.closest('[data-divan20-action]')?.dataset.divan20Action;
-    if (action === 'clear' || action === 'text') {
-      replacePending(action === 'text' ? { text: '' } : null);
-      setStatus('');
-      renderReview();
-      if (action === 'text') doc.querySelector('#divan20-text')?.focus();
-    } else if (action === 'expense') root.BJKP?.eylem?.('form-exp');
-    else if (action === 'preview') previewNative();
-  });
-  doc?.addEventListener('submit', event => {
-    const form = event.target;
-    if (form.hasAttribute('data-divan20-search')) { event.preventDefault(); search(form); }
-    if (form.hasAttribute('data-divan20-file')) { event.preventDefault(); confirmFile(form); }
-    if (!form.hasAttribute('data-divan20-text')) return;
-    event.preventDefault();
-    const value = form.elements.text.value.trim();
-    if (!value) return;
-    const isAddress = event.submitter?.value === 'adres';
-    const url = tamga.hub?.findSharedUrl?.(value);
-    if (!isAddress && !url) return setStatus('Haber için geçerli bir HTTPS bağlantısı gir.');
-    if (isAddress) tamga.yol?.prepare?.(value);
-    else tamga.content?.prefillNews?.(url);
-    replacePending(null);
-    setStatus('');
-    nav(isAddress ? 'arac/yol' : 'gundem/arsiv');
-  });
-  doc?.addEventListener('keydown', event => {
-    if (event.isComposing || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
-    event.preventDefault();
-    if (root.location.hash === '#ara') doc.querySelector('#divan20-query')?.focus();
-    else nav('ara');
-  });
-  doc?.addEventListener('DOMContentLoaded', receiveNativeFile);
-  tamga.divan20 = { searchView, intakeView, afterRoute, receiveSharedText, ranked, mediaType };
+  root.TAMGA ||= {};
+  root.TAMGA.akis = { view, after, timelineRows, summaryHTML };
 })(globalThis);

@@ -202,7 +202,7 @@ function shell() {
   subnav.innerHTML = window.TAMGA?.content?.navigation(state.view, state.section) || '';
   if (state.view === 'ajanda') {
     subnav.querySelectorAll('[data-go="ajanda/bugun"],[data-go="ajanda/uyarilar"],[data-go="ajanda/kronoloji"]').forEach(button => button.remove());
-    subnav.insertAdjacentHTML('afterbegin', '<button type="button" class="chip" data-go="akis">Akış</button>');
+    subnav.insertAdjacentHTML('afterbegin', '<button type="button" class="chip" data-go="akis">Divan</button>');
   }
   subnav.hidden = !subnav.innerHTML;
   centerTab(subnav, prevLeft); centerTab(tools, 0);

@@ -218,7 +218,7 @@
         <section class="otag30-today" aria-labelledby="otag-bugun">
           <div class="otag30-section-top"><h2 id="otag-bugun">Bugünün işleri</h2><div class="otag30-section-actions">
             ${root.Android?.requestToken ? '<button type="button" data-otag-refresh>Güncelle</button>' : ''}
-            <button type="button" data-go="akis">DİVAN <span aria-hidden="true">↗</span></button></div></div>
+            <button type="button" data-go="akis">Divan <span aria-hidden="true">↗</span></button></div></div>
           <div data-otag-today aria-busy="true"><p class="otag30-week-empty">Özet hazırlanıyor…</p></div>
           <p class="otag30-sync" data-otag-status role="status"></p>
         </section>

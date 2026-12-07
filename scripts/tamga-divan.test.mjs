@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-const source = await readFile(new URL('../docs/tamga-divan.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../docs/tamga-ara.js', import.meta.url), 'utf8');
 const setup = (options = {}) => {
   const root = { URLSearchParams, ...options };
   runInNewContext(source, root);

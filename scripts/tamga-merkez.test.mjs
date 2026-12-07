@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import '../docs/tamga-merkez.js';
 import '../docs/otag.js';
-import '../docs/tamga-akis.js';
+import '../docs/tamga-divan.js';
 
 const { hub, otagSummary } = globalThis.TAMGA;
 globalThis.TAMGA.content = {
