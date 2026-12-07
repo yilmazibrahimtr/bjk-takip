@@ -10,7 +10,20 @@
 .sport-countdown span{display:grid;justify-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 2px}
 .sport-countdown b{font-size:1.4rem;font-variant-numeric:tabular-nums}
 .sport-countdown small{color:var(--mute)}
-.sport-portrait{width:28px;height:28px;flex:none;border-radius:50%;object-fit:cover;background:var(--card)}
+.sport-team-name,.sport-team-mark{font-style:normal}
+.sport-team-name{display:inline-flex;align-items:center;gap:6px;min-width:0;vertical-align:middle}
+.sport-team-mark{position:relative;display:inline-grid;flex:none;place-items:center;vertical-align:middle}
+.sport-team-icon{width:23px;height:23px}
+.sport-team-mark::before{content:attr(data-initials);display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--surface-soft,var(--soft));color:var(--fg,var(--ink));font-size:.63rem;font-weight:750;line-height:1}
+.sport-team-mark:has(>img)::before{visibility:hidden}
+.sport-team-mark>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.mod20-match-board .sport-team-name{display:grid;justify-items:center;text-align:center}
+.mod20-match-board .sport-team-icon{width:38px;height:38px}
+.mod20-match-list .sport-team-name{font-size:.9rem}
+.sport-portrait{position:relative;display:inline-grid;place-items:center;vertical-align:middle;flex:none;width:28px;height:28px;overflow:hidden;border:1px solid var(--edge);border-radius:50%;background:var(--surface-soft);color:var(--fg);font-size:.68rem;font-weight:800;line-height:1}
+.sport-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 28%;background:var(--surface)}
+.sport-portrait-roster{width:44px;height:44px}
+.sport-portrait-profile{float:inline-end;width:clamp(60px,19vw,115px);height:clamp(60px,19vw,115px);margin-inline-start:8px;font-size:1.15rem}
 .sport-sources{padding-left:18px;line-height:1.6}
 .sport-archive ul{list-style:none;margin:0 0 14px;padding:0}
 .sport-archive li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
@@ -24,7 +37,7 @@
 .radar-identity{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 .radar-identity:has(img){grid-template-columns:auto minmax(0,1fr)}
 .radar-identity h2{margin-top:0}
-.radar-portrait{width:clamp(44px,12vw,78px);height:clamp(44px,12vw,78px);object-fit:contain;background:var(--bg);border-radius:12px}
+.sport-portrait-radar{width:clamp(44px,12vw,78px);height:clamp(44px,12vw,78px);font-size:1rem}
 .radar-facts{margin-top:8px}
 .radar-facts b{overflow-wrap:anywhere}
 .radar-details{margin:8px 0}

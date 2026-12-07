@@ -10,6 +10,7 @@
   {
     "handle": "Besiktas",
     "name": "Beşiktaş JK",
+    "team": true,
     "category": "Futbol",
     "type": "Kulüp / Lig / Federasyon",
     "section": "spor",
@@ -210,6 +211,7 @@
   {
     "handle": "BJK_Basketbol",
     "name": "Beşiktaş Fuzul",
+    "team": true,
     "category": "Basketbol",
     "type": "Kulüp / Lig / Federasyon",
     "section": "spor",

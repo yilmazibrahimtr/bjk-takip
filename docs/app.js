@@ -63,25 +63,45 @@ async function ensureData(k, force) {
   if (force || !DATA[k] || DATA[k].season !== e.season || DATA[k].updated !== e.updated) DATA[k] = await getJSON('data/' + e.file + '?v=' + encodeURIComponent(e.updated || ''));
   return DATA[k];
 }
-const LOGOS = {};
-const LOGOS_B = {};
-async function ensureLogos() { if (LOGOS.__loaded) return; LOGOS.__loaded = 1; try { const w = await getJSON('data/widget.json?t=' + Math.floor(Date.now() / 6e5)); Object.assign(LOGOS, w.logos || {}); Object.assign(LOGOS_B, w.logosB || {}); } catch (e) { } }
+let LOGOS = {};
+let LOGOS_B = {};
+const normalizedLogoMaps = new WeakMap();
+function normalizedLogos(raw) {
+  if (!normalizedLogoMaps.has(raw)) {
+    normalizedLogoMaps.set(raw, Object.fromEntries(Object.entries(raw).map(([name, src]) => [normName(name), src])));
+  }
+  return normalizedLogoMaps.get(raw);
+}
+let logosJob;
+function ensureLogos() {
+  return logosJob ||= getJSON('data/widget.json?t=' + Math.floor(Date.now() / 6e5)).then(w => {
+    LOGOS = w.logos || {};
+    LOGOS_B = w.logosB || {};
+  }, () => { logosJob = null; });
+}
 function logoOf(name, sport = state.s) {
-  const k = normName(name); const D = DATA[sport]; const G = sport === 'b' ? LOGOS_B : LOGOS;
-  if (D && D.logos && D.logos[k]) return D.logos[k];
-  if (G[k]) return G[k];
-  if (isBJK(name)) return (D && D.logos && D.logos.besiktas) || G.besiktas || null;
-  // yakın eşleşme (ör. "Fenerbahçe Tarfin İstanbul" ~ "Fenerbahçe")
-  // sponsor adlı takımlar ("Pizzabulls Bordo Bandırma") için her sözcüğü sırayla dene
-  for (const t of toks(name)) { if (t.length < 4) continue; for (const src of [D && D.logos, G]) if (src) for (const key in src) if (key !== '__loaded' && (key.startsWith(t) || (key.length >= 5 && t.startsWith(key)))) return src[key]; }
+  const key = normName(name);
+  if (!key) return null;
+  const sources = [DATA[sport]?.logos, API[sport]?.logos, sport === 'b' ? LOGOS_B : LOGOS].filter(Boolean).map(normalizedLogos);
+  const exact = sources.find(source => Object.hasOwn(source, key));
+  if (exact) return exact[key];
+  if (isBJK(name)) return sources.find(source => source.besiktas)?.besiktas || null;
+  // Sponsor adları değişebilir. Birden çok kulübe uyan kısmi eşleşmede baş harf kullan.
+  for (const token of toks(name)) {
+    if (token.length < 4) continue;
+    const byToken = sources.find(source => Object.hasOwn(source, token));
+    if (byToken) return byToken[token];
+    const matches = new Set(sources.flatMap(source => Object.entries(source)
+      .filter(([alias]) => alias.startsWith(token) || (alias.length >= 5 && token.startsWith(alias)))
+      .map(([, src]) => src)));
+    if (matches.size === 1) return matches.values().next().value;
+  }
   return null;
 }
 function tlogo(name, cls = 'logo', sport = state.s, fixtureLogo = '') {
-  const src = logoOf(name, sport) || fixtureLogo;
-  if (src) return `<img class="${cls}" src="${esc(src)}" alt="" decoding="async" data-image-error="hide">`;
-  const ini = String(name || '?').replace(/[^A-Za-zÇĞİÖŞÜçğıöşü0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr');
-  return `<span class="${cls} ini">${esc(ini)}</span>`;
+  return window.TAMGA.sports.teamBadge({ name, logo: fixtureLogo }, sport, cls);
 }
+const teamName = (name, sport = state.s) => window.TAMGA.sports.teamName(name, sport);
 async function ensureApi(k) {
   if (API[k] == null) { try { API[k] = await getJSON('data/api-' + SP[k] + '.json?t=' + Math.floor(Date.now() / 6e5)); } catch (e) { API[k] = null; console.error(e); } }
   return API[k];
@@ -216,6 +236,7 @@ async function render() {
   const V = VIEWS[state.view] || VIEWS.maclar;
   try {
     if (!PERSONAL.has(state.view) && !['transfer', 'radaroyuncu'].includes(state.view)) { el.innerHTML = '<div class="empty"><span class="spin"></span> Yükleniyor…</div>'; await Promise.all([ensureData(state.s), ensureLogos()]); }
+    if (['transfer', 'radaroyuncu', 'spor', 'sporhaber', 'sporxtakibi'].includes(state.view)) await ensureLogos();
     if (id !== renderId) return;
     const section = window.TAMGA.content;
     const register = state.view === 'ajanda' && ['bugun', 'uyarilar', 'kronoloji'].includes(state.section) && section.agendaRegister;
@@ -297,7 +318,7 @@ function viewMaclarF() {
   const sl = all.filter(m => m.org === 'SL');
   const slRow = bjkRow((DATA.f.standings || []).find(t => /süper lig/i.test(t.name)));
   const slPts = slRow && slRow.pts != null ? slRow.pts : sl.reduce((t, m) => t + (+m['Puan'] || 0), 0);
-  return `<h1>Beşiktaş futbol · ${esc(DATA.f.season || '')}</h1>
+  return `<h1>${teamName('Beşiktaş', 'f')} futbol · ${esc(DATA.f.season || '')}</h1>
   ${chips('fOrg', [['all', 'Tümü'], ...orgs.map(o => [o, ORG_LONG[o] || o])], cur)}
   <div class="kpis">
     <div class="kpi"><b>${s.w}-${s.d}-${s.l}</b><span>G-B-M · ${s.n} maç</span></div>
@@ -333,7 +354,7 @@ function viewMacF() {
   const home = m['Saha'] === 'İç saha';
   const goals = D.goals.filter(g => g.match === m['No']).sort((a, b) => a.min - b.min);
   const bg = goals.filter(g => g.bjk), rg = goals.filter(g => !g.bjk);
-  const gl = arr => arr.map(g => `<div>${esc(g.scorer)} <b>${esc(g.min)}'</b> <span style="color:#9a9a94">${esc(g.note)}</span></div>`).join('');
+  const gl = arr => arr.map(g => `<div>${playerLabel(g.scorer, g.bjk ? "Beşiktaş" : m["Rakip"])} <b>${esc(g.min)}'</b> <span style="color:#9a9a94">${esc(g.note)}</span></div>`).join('');
   const L = home ? ['BEŞİKTAŞ', m['Rakip'], m['Atılan'], m['Yenilen'], gl(bg), gl(rg)] : [m['Rakip'], 'BEŞİKTAŞ', m['Yenilen'], m['Atılan'], gl(rg), gl(bg)];
   const grp = state.filter.pg || 'Genel';
   let html = `${backBtn('f-maclar', 'Maçlar')}
@@ -344,10 +365,10 @@ function viewMacF() {
   <div class="kpis" style="margin-top:10px">
     <div class="kpi"><b>${esc(m['Sonuç'])}</b><span>Sonuç</span></div>
     <div class="kpi"><b>${n1(m['Takım ort. puanı'], 2)}</b><span>Takım ort. puanı</span></div>
-    <div class="kpi" style="grid-column:span 2"><b style="font-size:20px;white-space:normal;line-height:1.1">${esc(m['Maçın oyuncusu'] || '–')}</b><span>Maçın oyuncusu · ${n1(m['En yüksek puan'])}</span></div>
+    <div class="kpi" style="grid-column:span 2"><b style="font-size:20px;white-space:normal;line-height:1.1">${m['Maçın oyuncusu'] ? playerLabel(m['Maçın oyuncusu'], 'Beşiktaş') : '–'}</b><span>Maçın oyuncusu · ${n1(m['En yüksek puan'])}</span></div>
   </div>`;
   if (det && det.team.length) {
-    html += `<h2>Takım istatistikleri</h2><div class="vs"><span class="s">Beşiktaş</span><span class="mute small">${esc(det.source)}</span><span class="s o">${esc(m['Rakip'])}</span></div>`;
+    html += `<h2>Takım istatistikleri</h2><div class="vs"><span class="s">${teamName('Beşiktaş', 'f')}</span><span class="mute small">${esc(det.source)}</span><span class="s o">${teamName(m['Rakip'], 'f')}</span></div>`;
     const secs = [...new Set(det.team.map(t => t.sec))];
     for (const sec of secs) {
       html += `<h3>${esc(sec.charAt(0) + sec.slice(1).toLocaleLowerCase('tr'))}</h3>` + bars(det.team.filter(t => t.sec === sec).map(t => ({ k: t.k, a: t.b, b: t.r, low: /faul|kart|ofsayt|kaçırılan|isabetsiz/i.test(t.k), fa: v => fmtStat(t.k, v), fb: v => fmtStat(t.k, v) })));
@@ -358,9 +379,9 @@ function viewMacF() {
     const ps = det.players.filter(p => p.status !== 'Süre almadı');
     html += `<h2>Oyuncular</h2>${chips('pg', Object.keys(P_GROUPS).map(k => [k, k]), grp)}
     <div class="tbl"><table><thead><tr><th>Oyuncu</th>${cols.map(c => `<th>${esc(SHORT[c] || c)}</th>`).join('')}</tr></thead><tbody>
-    ${ps.map(p => `<tr class="click" data-player="${esc(p.name)}"><td>${esc(p.name)}${p.status === 'Yedekten girdi' ? ' <span class="mute">↑</span>' : ''}</td>${cols.map(c => `<td>${fmtStat(c, p.s[c])}</td>`).join('')}</tr>`).join('')}
+    ${ps.map(p => `<tr class="click" data-player="${esc(p.name)}"><td>${playerLabel(p.name, 'Beşiktaş', p.photo)}${p.status === 'Yedekten girdi' ? ' <span class="mute">↑</span>' : ''}</td>${cols.map(c => `<td>${fmtStat(c, p.s[c])}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>
-    <p class="note">↑ yedekten girdi. Süre almayanlar: ${esc(det.players.filter(p => p.status === 'Süre almadı').map(p => p.name).join(', ') || '—')}</p>`;
+    <p class="note">↑ yedekten girdi. Süre almayanlar: ${det.players.filter(p => p.status === 'Süre almadı').map(p => playerLabel(p.name, 'Beşiktaş', p.photo)).join(', ') || '—'}</p>`;
   } else html += '<p class="note">Bu maç için detay sayfası yok.</p>';
   return html;
 }
@@ -389,7 +410,7 @@ function viewKadroF() {
     const ps = D.players.map((p, i) => ({ p, i })).filter(({ p, i }) => !used.has(i) && re.test(p.pos));
     if (!ps.length) continue;
     ps.forEach(({ i }) => used.add(i));
-    html += `<h2>${g}</h2><div class="grid2">${ps.map(({ p, i }) => `<button class="pl" data-go="f-oyuncu-${i}">${p.photo ? `<img class="ph" src="${esc(p.photo)}" alt="">` : `<span class="no">${esc(p.no)}</span>`}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${p.comp.all.m} maç · ${p.comp.all.g} gol · ${p.comp.all.a} asist${p.comp.all.ort ? ' · ' + n1(p.comp.all.ort, 2) : ''}</small></span></button>`).join('')}</div>`;
+    html += `<h2>${g}</h2><div class="grid2">${ps.map(({ p, i }) => `<button class="pl" data-go="f-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${p.comp.all.m} maç · ${p.comp.all.g} gol · ${p.comp.all.a} asist${p.comp.all.ort ? ' · ' + n1(p.comp.all.ort, 2) : ''}</small></span></button>`).join('')}</div>`;
   }
   return html;
 }
@@ -420,9 +441,9 @@ function viewOyuncuF() {
   const ratings = ag.played.map(g => ({ r: g.p.s['Maç puanı (kaynağa göre)'], m: g.m })).filter(x => x.r != null);
   const maxR = 10;
   return `${backBtn('f-kadro', 'Kadro')}
-  <div class="hero phero">${p.photo ? `<img class="bigph" src="${esc(p.photo)}" alt="">` : ''}<div class="meta"><span>#${esc(p.no)} · ${esc(p.pos)}</span></div><div class="nm" style="font-size:34px;margin:6px 0">${esc(p.name)}</div>
+  <div class="hero phero">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'profile')}<div class="meta"><span>#${esc(p.no)} · ${esc(p.pos)}</span></div><div class="nm" style="font-size:34px;margin:6px 0">${esc(p.name)}</div>
   <div class="meta"><span>${p.comp.all.m} maç</span><span>${n0(p.comp.all.dk)} dk</span><span>${p.comp.all.g} gol</span><span>${p.comp.all.a} asist</span>${p.comp.all.ort ? `<span>ort. ${n1(p.comp.all.ort, 2)}</span>` : ''}</div></div>
-  <h2>Künye</h2><div class="facts">${facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+  <h2>Künye</h2><div class="facts">${facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${k === 'Önceki takım' ? teamName(v, 'f') : esc(v)}</b></div>`).join('')}</div>
   ${b.teams ? `<p class="note">Oynadığı takımlar: ${esc(b.teams)}</p>` : ''}
   <!--RANKS-->
   <h2>Kulvarlara göre</h2><div class="tbl"><table><thead><tr><th>Kulvar</th><th>Maç</th><th>Dk</th><th>Gol</th><th>Asist</th><th>Ort.</th></tr></thead><tbody>
@@ -431,7 +452,7 @@ function viewOyuncuF() {
   ${ag.played.length ? `<h2>Detaylı istatistik</h2><div class="tbl"><table><thead><tr><th>İstatistik</th><th>Sezon</th><th>90 dk başına</th></tr></thead><tbody>${adv.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div>
   <p class="note">Detaylı değerler, Excel’deki maç sayfalarından (SofaScore/FotMob) toplanır; ${ag.played.length} maç, ${n0(ag.mins)} dakika.</p>
   <h2>Maç maç</h2><div class="tbl"><table><thead><tr><th>Rakip</th><th>Tarih</th><th>Durum</th><th>Dk</th><th>Puan</th><th>G</th><th>A</th></tr></thead><tbody>
-  ${ag.games.slice().reverse().map(g => `<tr class="click" data-go="f-mac-${g.m.date}"><td>${esc(g.m['Rakip'])} <span class="mute">${esc(g.m.org)}</span></td><td>${esc(dParts(g.m.date).d + ' ' + dParts(g.m.date).m)}</td><td class="l">${esc(g.p.status)}</td><td>${n0(g.p.s['Dakika'])}</td><td>${n1(g.p.s['Maç puanı (kaynağa göre)'])}</td><td>${g.p.s['Gol'] || 0}</td><td>${g.p.s['Asist'] || 0}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  ${ag.games.slice().reverse().map(g => `<tr class="click" data-go="f-mac-${g.m.date}"><td>${teamName(g.m['Rakip'], 'f')} <span class="mute">${esc(g.m.org)}</span></td><td>${esc(dParts(g.m.date).d + ' ' + dParts(g.m.date).m)}</td><td class="l">${esc(g.p.status)}</td><td>${n0(g.p.s['Dakika'])}</td><td>${n1(g.p.s['Maç puanı (kaynağa göre)'])}</td><td>${g.p.s['Gol'] || 0}</td><td>${g.p.s['Asist'] || 0}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
 // ---------- BASKETBOL ----------
@@ -443,7 +464,7 @@ function viewMaclarB() {
   const ms = cur === 'all' ? all : all.filter(m => m.org === cur);
   const w = ms.filter(m => m.res === 'G').length, l = ms.length - w;
   const pf = ms.reduce((t, m) => t + m.pts, 0), pa = ms.reduce((t, m) => t + m.opp, 0);
-  return `<h1>Beşiktaş basketbol · ${esc(DATA.b.season || '')}</h1>
+  return `<h1>${teamName('Beşiktaş', 'b')} basketbol · ${esc(DATA.b.season || '')}</h1>
   ${chips('bOrg', [['all', 'Tümü'], ...orgs.map(o => [o, o])], cur)}
   <div class="kpis"><div class="kpi"><b>${w}-${l}</b><span>G-M · ${ms.length} maç</span></div>
   <div class="kpi"><b>${n1(ms.length ? pf / ms.length : null)}</b><span>Atılan sayı / maç</span></div>
@@ -461,25 +482,25 @@ function viewMacB() {
   const m = DATA.b.matches.find(x => x.no === +state.arg);
   if (!m) return backBtn('b-maclar', 'Maçlar') + '<div class="empty">Maç bulunamadı.</div>';
   const t = m.team || {};
-  const ld = arr => arr.map(x => `<div>${esc(x.k)}: ${esc(x.n)} <b>${esc(x.v)}</b></div>`).join('');
+  const ld = (arr, team) => arr.map(x => `<div>${esc(x.k)}: ${playerLabel(x.n, team)} <b>${esc(x.v)}</b></div>`).join('');
   let html = `${backBtn('b-maclar', 'Maçlar')}
   <div class="hero"><div class="meta"><span>${esc(m.org)}${m.roundLabel ? ' · ' + esc(m.roundLabel) : ''}</span>${m.date ? `<span>${esc(dLong(m.date))}</span>` : ''}</div>
   <div class="teams"><div class="nm">${tlogo(m.home, 'hlogo')}<span>${esc(m.home)}</span></div><div class="big">${m.hs}–${m.as}</div><div class="nm r">${tlogo(m.away, 'hlogo')}<span>${esc(m.away)}</span></div></div>
-  <div class="goals"><div>${ld(m.leadersHome)}</div><div class="o">${ld(m.leadersAway)}</div></div>
+  <div class="goals"><div>${ld(m.leadersHome, m.home)}</div><div class="o">${ld(m.leadersAway, m.away)}</div></div>
   <div class="meta" style="margin-top:10px"><span>${esc(m.venue)}</span></div></div>`;
   if (m.team) {
     const sh = (a, b) => pct(ratio(+t[a], +t[b]));
-    html += `<h2>Beşiktaş takım istatistikleri</h2><div class="facts">${[
+    html += `<h2>${teamName('Beşiktaş', 'b')} takım istatistikleri</h2><div class="facts">${[
       ['İki sayı', `${t['2S isabet']}/${t['2S deneme']} · ${sh('2S isabet', '2S deneme')}`], ['Üç sayı', `${t['3S isabet']}/${t['3S deneme']} · ${sh('3S isabet', '3S deneme')}`],
       ['Serbest atış', `${t['SA isabet']}/${t['SA deneme']} · ${sh('SA isabet', 'SA deneme')}`], ['Ribaund (hüc./sav.)', `${t['Ribaund']} (${t['Hücum rib.']}/${t['Savunma rib.']})`],
       ['Asist', t['Asist']], ['Top çalma', t['Top çalma']], ['Top kaybı', t['Top kaybı']], ['Blok', t['Blok']], ['Verimlilik (PIR)', t['PIR']], ['Sonuç', m.res === 'G' ? 'Galibiyet' : 'Mağlubiyet']
     ].map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
   }
   const rows = DATA.b.players.map((p, i) => ({ p, i, g: bGame(p, m.no) })).filter(x => x.g && min2(x.g['Dakika']) > 0).sort((a, b) => (+b.g['Sayı'] || 0) - (+a.g['Sayı'] || 0));
-  const dnp = DATA.b.players.filter(p => { const g = bGame(p, m.no); return !g || !min2(g['Dakika']); }).map(p => p.name);
+  const dnp = DATA.b.players.filter(p => { const g = bGame(p, m.no); return !g || !min2(g['Dakika']); });
   if (rows.length) html += `<h2>Oyuncular</h2><div class="tbl"><table><thead><tr><th>Oyuncu</th><th>Dk</th><th>Sayı</th><th>2S</th><th>3S</th><th>SA</th><th>Rib</th><th>Ast</th><th>Top ç.</th><th>Top k.</th><th>Blok</th><th>PIR</th></tr></thead><tbody>
-  ${rows.map(({ p, i, g }) => `<tr class="click" data-go="b-oyuncu-${i}"><td>${esc(p.name)}${g['İLK 5'] === 'Y' ? ' <span class="mute">★</span>' : ''}</td><td>${esc(g['Dakika'])}</td><td><b>${esc(g['Sayı'])}</b></td><td>${esc(g['2P İsabet'])}/${esc(g['2P Deneme'])}</td><td>${esc(g['3P İsabet'])}/${esc(g['3P Deneme'])}</td><td>${esc(g['FT İsabet'])}/${esc(g['FT Deneme'])}</td><td>${esc(g['Total'])}</td><td>${esc(g['AST'])}</td><td>${esc(g['STL'])}</td><td>${esc(g['TO'])}</td><td>${esc(g['Blocks F'])}</td><td>${esc(g['PIR'])}</td></tr>`).join('')}</tbody></table></div>
-  <p class="note">★ ilk 5. Oynamayanlar: ${esc(dnp.join(', ') || '—')}</p>`;
+  ${rows.map(({ p, i, g }) => `<tr class="click" data-go="b-oyuncu-${i}"><td>${playerLabel(p.name, 'Beşiktaş', p.photo)}${g['İLK 5'] === 'Y' ? ' <span class="mute">★</span>' : ''}</td><td>${esc(g['Dakika'])}</td><td><b>${esc(g['Sayı'])}</b></td><td>${esc(g['2P İsabet'])}/${esc(g['2P Deneme'])}</td><td>${esc(g['3P İsabet'])}/${esc(g['3P Deneme'])}</td><td>${esc(g['FT İsabet'])}/${esc(g['FT Deneme'])}</td><td>${esc(g['Total'])}</td><td>${esc(g['AST'])}</td><td>${esc(g['STL'])}</td><td>${esc(g['TO'])}</td><td>${esc(g['Blocks F'])}</td><td>${esc(g['PIR'])}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note">★ ilk 5. Oynamayanlar: ${dnp.map(p => playerLabel(p.name, 'Beşiktaş', p.photo)).join(', ') || '—'}</p>`;
   return html;
 }
 function bAgg(p, org) {
@@ -491,7 +512,7 @@ function bAgg(p, org) {
 function viewKadroB() {
   if (!DATA.b) return noData('b');
   const ps = DATA.b.players.map((p, i) => ({ p, i, a: bAgg(p) }));
-  return `<h1>Kadro · basketbol</h1><div class="grid2">${ps.map(({ p, i, a }) => `<button class="pl" data-go="b-oyuncu-${i}">${p.photo ? `<img class="ph" src="${esc(p.photo)}" alt="">` : `<span class="no">${esc(p.no)}</span>`}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${a.n} maç · ${n1(a.avg('Sayı'))} sayı · ${n1(a.avg('Total'))} rib · ${n1(a.avg('AST'))} ast</small></span></button>`).join('')}</div>`;
+  return `<h1>Kadro · basketbol</h1><div class="grid2">${ps.map(({ p, i, a }) => `<button class="pl" data-go="b-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${a.n} maç · ${n1(a.avg('Sayı'))} sayı · ${n1(a.avg('Total'))} rib · ${n1(a.avg('AST'))} ast</small></span></button>`).join('')}</div>`;
 }
 function viewOyuncuB() {
   if (!DATA.b) return noData('b');
@@ -507,7 +528,7 @@ function viewOyuncuB() {
   const pts = a.gs.map(g => ({ v: +g['Sayı'] || 0, g }));
   const mx = Math.max(10, ...pts.map(x => x.v));
   return `${backBtn('b-kadro', 'Kadro')}
-  <div class="hero phero">${p.photo ? `<img class="bigph" src="${esc(p.photo)}" alt="">` : ''}<div class="meta"><span>#${esc(p.no)} · ${esc(p.pos)}</span></div><div class="nm" style="font-size:34px;margin:6px 0">${esc(p.name)}</div>
+  <div class="hero phero">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'profile')}<div class="meta"><span>#${esc(p.no)} · ${esc(p.pos)}</span></div><div class="nm" style="font-size:34px;margin:6px 0">${esc(p.name)}</div>
   <div class="meta"><span>${a.n} maç</span><span>${n1(a.avg('Sayı'))} sayı</span><span>${n1(a.avg('Total'))} ribaund</span><span>${n1(a.avg('AST'))} asist</span><span>${n1(a.avg('PIR'))} PIR</span></div></div>
   <h2>Künye</h2><div class="facts">${[['Mevki', p.pos], ['Ülke', p.country], ['Boy', p.height], ['Doğum', p.born], ['Gerçek şut %', pct(ts)], ['Efektif şut %', pct(efg)]].filter(f => f[1]).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
   <!--RANKS-->
@@ -515,8 +536,8 @@ function viewOyuncuB() {
   ${tabs.slice(1).map(([o, l]) => line(l, bAgg(p, o))).join('')}${line('Toplam', a)}</tbody></table></div>
   ${pts.length ? `<h2>Maç maç sayı</h2><div class="card"><div class="spark">${pts.map(x => `<i class="${x.v >= 15 ? 'hi' : ''}" style="height:${Math.max(2, x.v / mx * 100)}%"></i>`).join('')}</div><div class="legend"><span>İlk maç</span><span>15+ sayı kırmızı</span><span>Son maç</span></div></div>` : ''}
   <h2>Maç maç</h2><div class="tbl"><table><thead><tr><th>Rakip</th><th>Kulvar</th><th>Dk</th><th>Sayı</th><th>Rib</th><th>Ast</th><th>PIR</th></tr></thead><tbody>
-  ${p.games.slice().reverse().map(g => { const m = DATA.b.matches.find(x => x.no === +g['S.N.']) || {}; const dnp = !min2(g['Dakika']); return `<tr class="click" data-go="b-mac-${esc(g['S.N.'])}"><td>${esc(g['RAKİP'] || m.rival || '')}</td><td>${esc(m.org || '')}</td>${dnp ? '<td colspan="5" class="mute">Oynamadı</td>' : `<td>${esc(g['Dakika'])}</td><td>${esc(g['Sayı'])}</td><td>${esc(g['Total'])}</td><td>${esc(g['AST'])}</td><td>${esc(g['PIR'])}</td>`}</tr>`; }).join('')}</tbody></table></div>
-  ${p.career.length ? `<h2>Kariyer</h2><div class="tbl"><table><thead><tr><th>Sezon · takım</th><th>Sayı</th><th>Rib</th><th>Ast</th></tr></thead><tbody>${p.career.map(c => `<tr><td>${esc(c.season)} ${esc(c.team)}</td><td>${n1(c.pts)}</td><td>${n1(c.reb)}</td><td>${n1(c.ast)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  ${p.games.slice().reverse().map(g => { const m = DATA.b.matches.find(x => x.no === +g['S.N.']) || {}; const dnp = !min2(g['Dakika']); return `<tr class="click" data-go="b-mac-${esc(g['S.N.'])}"><td>${teamName(g['RAKİP'] || m.rival, 'b')}</td><td>${esc(m.org || '')}</td>${dnp ? '<td colspan="5" class="mute">Oynamadı</td>' : `<td>${esc(g['Dakika'])}</td><td>${esc(g['Sayı'])}</td><td>${esc(g['Total'])}</td><td>${esc(g['AST'])}</td><td>${esc(g['PIR'])}</td>`}</tr>`; }).join('')}</tbody></table></div>
+  ${p.career.length ? `<h2>Kariyer</h2><div class="tbl"><table><thead><tr><th>Sezon · takım</th><th>Sayı</th><th>Rib</th><th>Ast</th></tr></thead><tbody>${p.career.map(c => `<tr><td>${esc(c.season)} ${teamName(c.team, 'b')}</td><td>${n1(c.pts)}</td><td>${n1(c.reb)}</td><td>${n1(c.ast)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
 // ---------- standings / API / rakip / karşılaştırma ----------
@@ -573,17 +594,20 @@ const fOrgFilter = list => { const cur = state.filter.fOrg || 'all'; return cur 
 const bOrgFilter = list => { const cur = state.filter.bOrg || 'all'; return cur === 'all' ? list : list.filter(f => f.org === cur); };
 const MATCH_DATE = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long' });
 const MATCH_DATE_TIME = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long', timeStyle: 'short' });
-const COUNTDOWN_LABELS = ['gün', 'saat', 'dk', 'sn'];
-const countdownParts = parts => parts.map((part, index) => `<span><b>${String(part).padStart(2, '0')}</b><small>${COUNTDOWN_LABELS[index]}</small></span>`).join('');
-
 function startMatchCountdown() {
   const node = $('[data-next-kickoff]');
   if (!node) return;
   const time = Number(node.dataset.nextKickoff);
+  if (!Number.isFinite(time)) return;
+  const sports = window.TAMGA.sports;
   countdownTimer = setInterval(() => {
     const now = Date.now();
-    if (time <= now) return render();
-    node.innerHTML = countdownParts(window.TAMGA.sports.remaining(time, now));
+    if (!node.isConnected || time <= now) {
+      clearInterval(countdownTimer);
+      if (node.isConnected) render();
+      return;
+    }
+    node.innerHTML = sports.countdownParts(sports.remaining(time, now));
   }, 1000);
 }
 
@@ -603,11 +627,11 @@ async function viewSportMatches() {
   let content = '<p>Fikstürde yaklaşan maç görünmüyor.</p>';
   if (match) {
     const { fixture, timed, time } = match;
-    const side = team => `<span>${tlogo(team.name)}<b>${esc(team.name)}</b></span>`;
+    const side = team => `<span>${tlogo(team.name, 'logo', sport, team.logo)}<b>${esc(team.name)}</b></span>`;
     const when = timed ? `${MATCH_DATE_TIME.format(time)} (TSİ)` : `${MATCH_DATE.format(time)} · Saat açıklanmadı`;
     content = `<div class="sport-match">${side(fixture.home)}<span aria-hidden="true">–</span>${side(fixture.away)}</div>
       <p>${esc([fixture.league?.name, when].filter(Boolean).join(' · '))}</p>
-      ${timed ? `<div class="sport-countdown" role="timer" aria-live="off" data-next-kickoff="${time}">${countdownParts(window.TAMGA.sports.remaining(time, now))}</div>` : ''}
+      ${timed ? window.TAMGA.sports.countdown(time, now) : ''}
       <button type="button" class="btn ghost" data-tab="fikstur">Fikstür</button>`;
   }
   return results.replace('</h1>', `</h1><section class="card sport-next"><h2>${heading}</h2>${content}${footer}</section>`);
@@ -618,7 +642,7 @@ function fxRow(f, teamId) {
   const meHome = f.home.id === teamId, opp = meHome ? f.away : f.home;
   let score = `<span class="mute small">${esc(p.t)}</span>`;
   if (done && f.hs != null) { const a = meHome ? f.hs : f.as, b = meHome ? f.as : f.hs, r = resOf(f, teamId); score = `${a}-${b} <span class="r ${r}">${r}</span>`; }
-  return `<button class="row" data-go="${state.s}-rakip-${normName(opp.name)}"><span class="d"><b>${p.d}</b>${p.m}</span><span class="t"><span class="tn">${tlogo(opp.name)}${esc(opp.name)} <span class="mute small">(${meHome ? 'İç' : 'Dep.'})</span></span><small>${esc(f.league.name)}${f.league.round ? ' · ' + esc(f.league.round) : ''}</small></span><span class="score">${score}</span></button>`;
+  return `<button class="row" data-go="${state.s}-rakip-${normName(opp.name)}"><span class="d"><b>${p.d}</b>${p.m}</span><span class="t"><span class="tn">${teamName(opp)} <span class="mute small">(${meHome ? 'İç' : 'Dep.'})</span></span><small>${esc(f.league.name)}${f.league.round ? ' · ' + esc(f.league.round) : ''}</small></span><span class="score">${score}</span></button>`;
 }
 function apiNote(k) {
   const st = IDX.v && IDX.v.api && IDX.v.api[SP[k]];
@@ -679,7 +703,7 @@ function clubBlock(lig, name) {
   if (!C && !R.length) return '';
   const fk = C ? [['Kulüp', C.full], ['Şehir', C.city], ['Kuruluş', C.founded], [state.s === 'b' ? 'Salon' : 'Stadyum', C.venue], [state.s === 'b' ? 'Başantrenör' : 'Teknik direktör', C.coach], ['Lig', C.league]].filter(x => x[1]) : [];
   let h = '';
-  if (C) h += `<h2>Kulüp künyesi</h2><div class="facts">${fk.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>${C.history || C.honours ? `<div class="card" style="margin-top:10px">${C.history ? `<p class="small" style="margin:0 0 6px"><b>Tarihçe.</b> ${esc(C.history)}</p>` : ''}${C.honours ? `<p class="small" style="margin:0"><b>Öne çıkan başarılar.</b> ${esc(C.honours)}</p>` : ''}</div>` : ''}`;
+  if (C) h += `<h2>Kulüp künyesi</h2><div class="facts">${fk.map(([k, v]) => `<div><span>${esc(k)}</span><b>${k === 'Kulüp' ? teamName({ name: v, logo: logoOf(name) }) : esc(v)}</b></div>`).join('')}</div>${C.history || C.honours ? `<div class="card" style="margin-top:10px">${C.history ? `<p class="small" style="margin:0 0 6px"><b>Tarihçe.</b> ${esc(C.history)}</p>` : ''}${C.honours ? `<p class="small" style="margin:0"><b>Öne çıkan başarılar.</b> ${esc(C.honours)}</p>` : ''}</div>` : ''}`;
   const pl = R.filter(r => !r.staff), st = R.filter(r => r.staff);
   if (pl.length) {
     const ord = state.s === 'b' ? ['Gard', 'G', 'PG', 'SG', 'Forvet', 'F', 'SF', 'PF', 'Pivot', 'C'] : ['GK', 'DF', 'D', 'MF', 'M', 'FW', 'F'];
@@ -687,7 +711,7 @@ function clubBlock(lig, name) {
     pl.sort((a, b) => oi(a) - oi(b) || (a.no || 999) - (b.no || 999));
     const ages = pl.map(r => r.age).filter(Boolean), hs = pl.map(r => r.h).filter(Boolean);
     h += `<h2>Kadro <span class="mute small" style="font-weight:500">${pl.length} oyuncu${ages.length ? ' · yaş ort. ' + n1(ages.reduce((a, b) => a + b, 0) / ages.length) : ''}${hs.length ? ' · boy ort. ' + n0(hs.reduce((a, b) => a + b, 0) / hs.length) + ' cm' : ''}</span></h2>
-    <div class="tbl"><table><thead><tr><th>No</th><th class="l">Oyuncu</th><th class="l">Mevki</th><th class="l">Ülke</th><th>Yaş</th><th>Boy</th></tr></thead><tbody>${pl.map(r => `<tr><td>${r.no ?? ''}</td><td class="l">${esc(r.name)}</td><td class="l">${esc(r.role)}</td><td class="l mute">${esc(r.c || '')}</td><td>${r.age ?? ''}</td><td>${r.h ?? ''}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="tbl"><table><thead><tr><th>No</th><th class="l">Oyuncu</th><th class="l">Mevki</th><th class="l">Ülke</th><th>Yaş</th><th>Boy</th></tr></thead><tbody>${pl.map(r => `<tr><td>${r.no ?? ''}</td><td class="l">${playerLabel(r.name, name, r.photo)}</td><td class="l">${esc(r.role)}</td><td class="l mute">${esc(r.c || '')}</td><td>${r.age ?? ''}</td><td>${r.h ?? ''}</td></tr>`).join('')}</tbody></table></div>`;
   }
   if (st.length) h += `<h2>Teknik heyet</h2><div class="tbl"><table><tbody>${st.map(r => `<tr><td class="l">${esc(r.name)}</td><td class="l mute" style="white-space:normal">${esc(r.role)}</td></tr>`).join('')}</tbody></table></div>`;
   return h + `<p class="note">Kulüp ve kadro bilgileri lig dosyalarınızdan.</p>`;
@@ -707,10 +731,10 @@ async function viewRakip() {
   <div class="hero"><div class="nm" style="font-size:32px;display:flex;align-items:center;gap:12px">${tlogo(name, 'hlogo big')}${esc(name)}</div>
   <div class="meta" style="margin-top:6px">${pos.map(x => `<span>${esc(x.t.name)}: ${x.r.pos}.${x.r.pts != null ? ' · ' + x.r.pts + ' P' : ' · ' + x.r.w + 'G ' + x.r.l + 'M'}</span>`).join('')}</div>
   ${form.length ? `<div style="margin-top:10px">${formPills(form)}</div>` : ''}</div>
-  ${isBJK(name) ? '' : `<div class="inline" style="margin:10px 0"><button class="btn" data-go="${state.s}-karsilastir-${slug}">Beşiktaş ile kıyasla</button></div>`}
-  ${h2h.length ? `<h2>Bu sezon Beşiktaş ile</h2><div class="list">${h2h.map(m => state.s === 'f'
-    ? `<button class="row" data-go="f-mac-${m.date}"><span class="d"><b>${dParts(m.date).d}</b>${dParts(m.date).m}</span><span class="t">Beşiktaş ${m['Saha'] === 'İç saha' ? '(İç saha)' : '(Dep.)'}<small>${esc(m['Tur'] || m['Organizasyon'])}</small></span><span class="score">${esc(m['Atılan'])}-${esc(m['Yenilen'])} <span class="r ${esc(m['Sonuç'])}">${esc(m['Sonuç'])}</span></span></button>`
-    : `<button class="row" data-go="b-mac-${m.no}"><span class="d"><b>${m.date ? dParts(m.date).d : m.no}</b>${m.date ? dParts(m.date).m : ''}</span><span class="t">Beşiktaş ${m.bjkHome ? '(İç saha)' : '(Dep.)'}<small>${esc(m.org)}</small></span><span class="score">${m.pts}-${m.opp} <span class="r ${m.res}">${m.res}</span></span></button>`).join('')}</div>` : ''}
+  ${isBJK(name) ? '' : `<div class="inline" style="margin:10px 0"><button class="btn" data-go="${state.s}-karsilastir-${slug}">${teamName('Beşiktaş')} ile kıyasla</button></div>`}
+  ${h2h.length ? `<h2>Bu sezon ${teamName('Beşiktaş')} ile</h2><div class="list">${h2h.map(m => state.s === 'f'
+    ? `<button class="row" data-go="f-mac-${m.date}"><span class="d"><b>${dParts(m.date).d}</b>${dParts(m.date).m}</span><span class="t">${teamName('Beşiktaş', 'f')} ${m['Saha'] === 'İç saha' ? '(İç saha)' : '(Dep.)'}<small>${esc(m['Tur'] || m['Organizasyon'])}</small></span><span class="score">${esc(m['Atılan'])}-${esc(m['Yenilen'])} <span class="r ${esc(m['Sonuç'])}">${esc(m['Sonuç'])}</span></span></button>`
+    : `<button class="row" data-go="b-mac-${m.no}"><span class="d"><b>${m.date ? dParts(m.date).d : m.no}</b>${m.date ? dParts(m.date).m : ''}</span><span class="t">${teamName('Beşiktaş', 'b')} ${m.bjkHome ? '(İç saha)' : '(Dep.)'}<small>${esc(m.org)}</small></span><span class="score">${m.pts}-${m.opp} <span class="r ${m.res}">${m.res}</span></span></button>`).join('')}</div>` : ''}
   ${club}
   ${pos.length ? `<h2>Puan durumları</h2>${chips(key, pos.map((x, i) => [i, x.t.name]), cur)}${standingsTable(pos[cur].t, { hl: normName(pos[cur].r.team) })}` : ''}
   ${at ? `<h2>Son maçlar</h2><div class="list">${done.slice(-8).reverse().map(f => fxRow(f, at.id)).join('') || '<div class="empty">Maç yok.</div>'}</div>
@@ -763,7 +787,7 @@ async function viewKarsilastir() {
   ${sa && sb ? `<div class="vs"><span>${formPills(sa.form)}</span><span class="mute small">form</span><span style="text-align:right">${formPills(sb.form)}</span></div>` : ''}
   ${bars(list)}
   <p class="note">Kaynak: ${esc(T.name)} tablosu (Excel)${sa && sb ? ', iç saha / deplasman ve form ' + esc(api.source || '') : ''}${xs ? ', maç başı oyun istatistikleri ' + esc(xs.src) : ''}.</p>
-  <div class="inline"><button class="btn ghost" data-go="${state.s}-rakip-${normName(R.team)}">${esc(R.team)} sayfası</button></div>`;
+  <div class="inline"><button class="btn ghost" data-go="${state.s}-rakip-${normName(R.team)}">${teamName(R.team)} sayfası</button></div>`;
   return html;
 }
 
@@ -834,8 +858,8 @@ async function outsideCompare() {
   const ai = Math.min(+(state.filter['oa' + state.s] || 0), Math.max(0, mine.length - 1)), bi = Math.min(+(state.filter['ob' + state.s] || 0), Math.max(0, theirs.length - 1));
   const A = mine[ai], Bp = theirs[bi];
   const opt = (L, v) => L.map((p, i) => `<option value="${i}" ${i === v ? 'selected' : ''}>${esc(p.name)}${p.pos ? ' · ' + esc(p.pos) : ''}</option>`).join('');
-  let html = chips('olg' + state.s, comps, lg) + `<div class="sel2"><div class="field"><label for="oA">Beşiktaş</label><select id="oA">${opt(mine, ai)}</select></div>
-    <div class="field"><label for="oT">Rakip takım</label><select id="oT">${teams.filter(t => t !== bjkT).map(t => `<option ${t === ot ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div></div>
+  let html = chips('olg' + state.s, comps, lg) + `<div class="sel2"><div class="field"><label for="oA">${teamName('Beşiktaş')}</label><select id="oA">${opt(mine, ai)}</select></div>
+    <div class="field"><label for="oT">${tlogo(ot)} Rakip takım</label><select id="oT">${teams.filter(t => t !== bjkT).map(t => `<option ${t === ot ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div></div>
     <div class="field"><label for="oB">Rakip oyuncu</label><select id="oB">${opt(theirs, bi)}</select></div>`;
   if (!A || !Bp) return html + '<div class="empty">Oyuncu seçin.</div>';
   const R = (k, fn, f, low) => ({ k, a: fn(A), b: fn(Bp), fa: f, fb: f, low });
@@ -851,7 +875,7 @@ async function outsideCompare() {
       R('Sarı kart', p => p.yc || 0, null, true), R('Kırmızı kart', p => p.rc || 0, null, true), R('Ofsayt', p => p.off || 0, null, true)];
     if (gk(A) || gk(Bp)) rows.push(R('Kurtarış / maç', p => gp(p) ? (p.sv || 0) / gp(p) : null, f2), R('Yenilen gol / maç', p => gp(p) ? (p.ga || 0) / gp(p) : null, f2, true));
   }
-  return html + `<div class="vs"><span class="s tn">${tlogo('Beşiktaş')}${esc(A.name)}</span><span class="mute small">vs</span><span class="s o tn" style="justify-content:flex-end">${esc(Bp.name)}${tlogo(ot)}</span></div>${bars(rows)}
+  return html + `<div class="vs"><span class="s tn">${tlogo('Beşiktaş')}${playerLabel(A.name, 'Beşiktaş', A.photo)}</span><span class="mute small">vs</span><span class="s o tn" style="justify-content:flex-end">${playerLabel(Bp.name, ot, Bp.photo)}${tlogo(ot)}</span></div>${bars(rows)}
     <p class="note">${bb ? (A.src === 'excel' ? esc(lg) + ' dosyanızdaki maç maç oyuncu verilerinden, maç başı ortalama.' : 'EuroLeague resmî istatistikleri, maç başı ortalama.') : 'ESPN istatistikleri (' + esc(lg) + '). Tüm takımlar için aynı kaynak kullanıldığından kıyas adildir; Excel’deki ayrıntılı veriler (xG, ikili mücadele vb.) yalnızca Beşiktaş için var.'} Veriler birkaç saatte bir yenilenir.</p>`;
 }
 // ---------- ligde sıralama ----------
@@ -925,21 +949,24 @@ function rosterName(name, team) {
   const p = (DATA[state.s]?.players || []).find(x => normName(x.name) === normName(name));
   return p ? p.name : name;
 }
-function playerPortrait(name, team, source) {
+function playerPhotoUri(name, team = '', sport = state.s) {
   const keyOf = value => nameToks(value).sort().join(' ');
   const key = keyOf(name);
   if (!key) return '';
-  const roster = isBJK(team) ? DATA[state.s]?.players || [] : [];
-  const local = roster.filter(player => keyOf(player.name) === key || normName(player.name) === normName(name));
-  let photo = (local.length === 1 && local[0].photo) || source;
-  if (!photo && state.s === 'b') {
-    const league = (API.b?.players || []).filter(player => player.img && keyOf(player.name) === key && sim(player.team, team) > 3);
-    if (league.length === 1) photo = league[0].img;
-  }
-  if (!photo) return '';
-  const uri = /^(?:\.\/)?img\//.test(photo) ? photo : window.TAMGA.sports.safeLink(photo);
-  return uri ? `<img class="sport-portrait" src="${esc(uri)}" alt="" loading="lazy" data-image-error="remove">` : '';
+  const local = (!team || isBJK(team) ? DATA[sport]?.players || [] : [])
+    .filter(player => keyOf(player.name) === key);
+  const inLeague = (API[sport]?.players || []).filter(player => keyOf(player.name) === key &&
+    (!team || normName(player.team) === normName(team) || (isBJK(team) && isBJK(player.team))));
+  const clubs = new Set(inLeague.map(player => normName(player.team)).filter(Boolean));
+  if (!team && clubs.size > 1) return '';
+  if (local.length === 1 && local[0].photo && (team || !clubs.size || inLeague.every(player => isBJK(player.team)))) return local[0].photo;
+  const photos = new Set(inLeague.map(player => player.photo).filter(Boolean));
+  return photos.size === 1 ? photos.values().next().value : '';
 }
+window.TAMGA.playerPhotoUri = playerPhotoUri;
+const playerPortrait = (name, team, source, size) =>
+  window.TAMGA.sports.playerBadge(name, source || playerPhotoUri(name, team), size);
+const playerLabel = (name, team, photo) => `<span class="tn">${playerPortrait(name, team, photo)}${esc(name)}</span>`;
 function leaderView(LD, i, L, lg) {
   const b = LD[i], me = x => /be[sş]ikta[sş]/i.test(x.team);
   let html = rankSelect(RANK_STATS[state.s], 'L' + i, LD);
@@ -947,7 +974,7 @@ function leaderView(LD, i, L, lg) {
   const mine = LD.map(bl => ({ k: leaderTitle(bl.k), xs: bl.list.filter(me) })).filter(x => x.xs.length);
   const byP = {}; mine.forEach(m => m.xs.forEach(x => (byP[x.name] = byP[x.name] || []).push({ k: m.k, r: x.r })));
   const rows = Object.entries(byP).sort((a, b) => b[1].length - a[1].length);
-  if (rows.length) html += `<h2>Beşiktaş'tan ilk 10 listelerine girenler</h2><div class="tbl"><table><thead><tr><th class="l">Oyuncu</th><th class="l">Listeler</th></tr></thead><tbody>${rows.map(([n, a]) => `<tr class="me"><td class="l">${esc(n)}</td><td class="l" style="white-space:normal">${a.sort((x, y) => x.r - y.r).map(z => `${esc(z.k)} <b>${z.r}.</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`;
+  if (rows.length) html += `<h2>Beşiktaş'tan ilk 10 listelerine girenler</h2><div class="tbl"><table><thead><tr><th class="l">Oyuncu</th><th class="l">Listeler</th></tr></thead><tbody>${rows.map(([n, a]) => `<tr class="me"><td class="l">${playerLabel(n, "Beşiktaş")}</td><td class="l" style="white-space:normal">${a.sort((x, y) => x.r - y.r).map(z => `${esc(z.k)} <b>${z.r}.</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`;
   html += `<p class="note">Kaynak: ${esc(lg)} istatistik dosyanız (${esc(L.note || 'SofaScore')}). Bu listeler ilk 10 ile sınırlıdır; reyting ve yüzde listelerinde yeterli süre almış oyuncular sayılır.</p>`;
   return html;
 }
@@ -996,11 +1023,11 @@ async function rankView(teamOverview = false) {
   const best = {};
   STS.forEach(st => { const R = rankList(all, st).L; R.forEach(x => { if (!isMe(x.p) || x.r > 10) return; (best[x.p.name] = best[x.p.name] || []).push({ k: st[1], r: x.r, n: R.length }); }); });
   const bestRows = Object.entries(best).map(([n, a]) => ({ n, a: a.sort((x, y) => x.r - y.r) })).sort((x, y) => x.a[0].r - y.a[0].r || y.a.length - x.a.length);
-  const row = x => `<tr class="${isMe(x.p) ? 'me' : ''}"><td>${x.r}</td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.img)}${esc(rosterName(x.p.name, x.p.team))}</span></td><td class="l mute"><span class="tn">${tlogo(x.p.team)}${esc(x.p.team)}</span></td><td><b>${fmt(x.v)}</b></td></tr>`;
+  const row = x => `<tr class="${isMe(x.p) ? 'me' : ''}"><td>${x.r}</td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.photo)}${esc(rosterName(x.p.name, x.p.team))}</span></td><td class="l mute"><span class="tn">${tlogo(x.p.team)}${esc(x.p.team)}</span></td><td><b>${fmt(x.v)}</b></td></tr>`;
   const top = L.slice(0, 10);
   const extra = mine.filter(x => !top.includes(x));
   let html = head + rankSelect(STS, sk[0], LD);
-  html += `<h2>Beşiktaş oyuncularının sırası</h2>` + (mine.length ? `<div class="tbl"><table><thead><tr><th>Sıra</th><th class="l">Oyuncu</th><th>${esc(sk[1])}</th></tr></thead><tbody>${mine.map(x => `<tr class="me"><td>${x.r}. <span class="mute small">/ ${L.length}</span></td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.img)}${esc(rosterName(x.p.name, x.p.team))}</span></td><td><b>${fmt(x.v)}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Bu istatistikte sıralamaya giren Beşiktaş oyuncusu yok.</div>`);
+  html += `<h2>Beşiktaş oyuncularının sırası</h2>` + (mine.length ? `<div class="tbl"><table><thead><tr><th>Sıra</th><th class="l">Oyuncu</th><th>${esc(sk[1])}</th></tr></thead><tbody>${mine.map(x => `<tr class="me"><td>${x.r}. <span class="mute small">/ ${L.length}</span></td><td class="l"><span class="tn">${playerPortrait(x.p.name, x.p.team, x.p.photo)}${esc(rosterName(x.p.name, x.p.team))}</span></td><td><b>${fmt(x.v)}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Bu istatistikte sıralamaya giren Beşiktaş oyuncusu yok.</div>`);
   html += `<h2>${esc(lg)} ilk 10</h2><div class="tbl"><table><thead><tr><th>#</th><th class="l">Oyuncu</th><th class="l">Takım</th><th>${esc(sk[1])}</th></tr></thead><tbody>${top.map(row).join('')}${extra.length ? `<tr><td colspan="4" class="mute small">…</td></tr>` + extra.map(row).join('') : ''}</tbody></table></div>`;
   if (bestRows.length) html += `<h2>Beşiktaş'tan ilk 10'a girenler</h2><div class="tbl"><table><thead><tr><th>Oyuncu</th><th class="l">İlk 10'da olduğu istatistikler</th></tr></thead><tbody>${bestRows.map(b => `<tr class="me"><td>${esc(b.n)}</td><td class="l" style="white-space:normal">${b.a.map(a => `${esc(a.k)} <b>${a.r}.</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`;
   html += `<p class="note">${bb ? (all[0] && all[0].src === 'excel' ? esc(lg) + ' dosyanızdaki maç maç oyuncu verileri, maç başı ortalama.' : 'EuroLeague resmî istatistikleri, maç başı ortalama.') : 'ESPN istatistikleri (' + esc(lg) + '). xG, xA, reyting, koşu ve sprint gibi detaylı listeler için istatistik menüsündeki “Detaylı ilk 10 listeleri” bölümüne bakın.'} ${sk[3] === 'rate' ? `Ortalama ve yüzde sıralamalarına en az ${minG} maç oynayan oyuncular girer.` : 'Toplam değerler.'} Eşit değerdeki oyuncular aynı sırayı paylaşır. </p>`;
@@ -1144,6 +1171,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 // Android uygulaması geri tuşu için
 // OTAĞ özet kartı için sıradaki futbol ve basketbol maçı (görünümü değiştirmeden)
 window.TAMGA = window.TAMGA || {};
+window.TAMGA.teamLogoUri = logoOf;
 window.TAMGA.teamLogo = (team, cls, sport) => tlogo(team.name, cls, sport, team.logo);
 window.TAMGA.nextMatches = async function () {
   const out = [];
@@ -1169,7 +1197,7 @@ window.TAMGA.nextMatches = async function () {
 window.TAMGA.matchFeed = async function () {
   const live = new Set(['LIVE', 'IN', '1H', 'HT', '2H', 'ET', 'BT', 'P', 'Q1', 'Q2', 'Q3', 'Q4', 'OT']);
   const unavailable = new Set(['CANC', 'ABD', 'PST', 'SUSP', 'INT']);
-  await Promise.allSettled(['f', 'b'].map(sport => ensureData(sport)));
+  await Promise.allSettled([ensureData('f'), ensureData('b'), ensureLogos()]);
   const sources = await Promise.all(['f', 'b'].map(sport => ensureApi(sport)));
   const football = DATA.f?.matches || [], basketball = DATA.b?.matches || [];
   const timeKey = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Europe/Istanbul' });
@@ -1188,7 +1216,7 @@ window.TAMGA.matchFeed = async function () {
         ? football.find(match => match.date === localDay(fixture.date) && normName(match['Rakip']) === normName(opp))
         : basketball.find(match => match.date === localDay(fixture.date) && normName(match.rival) === normName(opp));
       return [{ sport, id: String(fixture.id), date: fixture.date, timed: fixture.date.includes('T') && fixture.status !== 'TBD', opp, home,
-        org: fixture.org || fixture.league?.name || '', state,
+        org: fixture.org || fixture.league?.name || '', state, teams: [fixture.home, fixture.away],
         score: fixture.hs != null && fixture.as != null ? `${home ? fixture.hs : fixture.as}–${home ? fixture.as : fixture.hs}` : '',
         route: final ? `${sport}-mac-${sport === 'f' ? final.date : final.no}` : `${sport}-fikstur` }];
     });

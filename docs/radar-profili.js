@@ -132,9 +132,10 @@
     return [updated, ...existing.filter(item => Number(item.season) !== season)].sort((a, b) => Number(b.season) - Number(a.season));
   }
 
-  function facts(f) {
+  const teamName = (value, sport) => root.TAMGA.sports.teamName?.(value, sport) || escape(value);
+  function facts(f, sport) {
     const content = f.filter(([, value]) => text(value));
-    return content.length ? `<div class="facts radar-facts">${content.map(([label, value]) => `<div><span>${escape(label)}</span><b>${format(value)}</b></div>`).join('')}</div>` : '';
+    return content.length ? `<div class="facts radar-facts">${content.map(([label, value]) => `<div><span>${escape(label)}</span><b>${['Kulüp', 'Önceki takım'].includes(label) ? teamName(value, sport) : format(value)}</b></div>`).join('')}</div>` : '';
   }
 
   function link(label, url) {
@@ -142,19 +143,14 @@
     return safe ? `<a href="${escape(safe)}" target="_blank" rel="noopener noreferrer">${escape(label)}</a>` : '';
   }
 
-  function portrait(photo) {
-    const src = /^img\/[\w.-]+$/.test(photo || '') ? photo : root.TAMGA.sports.safeLink(photo);
-    return src ? `<img class="radar-portrait" src="${escape(src)}" alt="" data-image-error="remove">` : '';
-  }
-
   function groups(spec, input, fixture = false) {
     return statGroups(spec, input, fixture).map(([title, rows]) => `<h4>${escape(title)}</h4>${facts(rows)}`).join('');
   }
 
-  function table(head, rows) {
+  function table(head, rows, sport) {
     if (!rows.length) return '';
     return `<div class="tbl"><table><thead><tr>${head.map(key => `<th>${escape(key)}</th>`).join('')}</tr></thead><tbody>
-      ${rows.map(row => `<tr>${row.map(value => `<td>${text(value) ? format(value) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      ${rows.map(row => `<tr>${row.map((value, index) => `<td>${text(value) ? ['Takım', 'Rakip', 'Geldiği kulüp', 'Gittiği kulüp'].includes(head[index]) ? teamName(value, sport) : format(value) : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
 
   function localStatistics(local, sport, source) {
@@ -170,18 +166,18 @@
       if (stats.filter(row => statKey(row) === key).length !== 1) continue;
       seen.add(key);
       const provider = value.kind === 'sheet' ? 'Lig Excel’i' : source.api?.source || (sport === 'f' ? 'ESPN' : 'EuroLeague');
-      displays.push(`<details class="card radar-details"><summary>${escape([value.row.team, value.competition || 'Sezon', provider].join(' · '))}</summary>
+      displays.push(`<details class="card radar-details"><summary>${teamName(value.row.team, sport)} · ${escape([value.competition || 'Sezon', provider].join(' · '))}</summary>
         <p class="small mute">${escape([value.season, stamp(value.modified)].filter(Boolean).join(' · '))}</p>
         ${groups(sport === 'b' ? basketball : (/^G$|Goalkeeper/i.test(value.row.pos || '') ? espn : [espn[0]]), value.row)}</details>`);
     }
     const leagueRows = values => values.map(x => [x.competition, x.season, x.row.team]);
     return displays.join('') + (leaders.length ? `<details class="card radar-details"><summary>Oyuncu sıralamaları · Lig Excel’i</summary>
-      ${table(['Kulvar', 'Sezon', 'Takım', 'İstatistik', 'Sıra', 'Değer'], leagueRows(leaders).map((row, i) => [...row, leaders[i].label, leaders[i].row.r, leaders[i].row.v]))}</details>` : '') +
+      ${table(['Kulvar', 'Sezon', 'Takım', 'İstatistik', 'Sıra', 'Değer'], leagueRows(leaders).map((row, i) => [...row, leaders[i].label, leaders[i].row.r, leaders[i].row.v]), sport)}</details>` : '') +
       (rosters.length ? `<details class="card radar-details"><summary>Kadro bilgileri · Lig Excel’i</summary>
       ${table(['Kulvar', 'Sezon', 'Takım', 'Mevki', 'Forma', 'Uyruk', 'Yaş', 'Boy (cm)'], leagueRows(rosters).map((row, i) => {
         const { role, no, c, age, h } = rosters[i].row;
         return [...row, role, no, c, age, h];
-      }))}</details>` : '');
+      }), sport)}</details>` : '');
   }
 
   function clubExcel(local, sport) {
@@ -194,23 +190,24 @@
       const detail = sport === 'f'
         ? table(['Kulvar', 'Maç', 'Dakika', 'Gol', 'Asist', 'Puan'], totals)
         : table(['Rakip', 'Kulvar', 'Dakika', 'Sayı', 'Ribaund', 'Asist', 'PIR'],
-          (player.games || []).map(row => [row['RAKİP'], row['TURNUVA'], row.Dakika, row.Sayı, row.Total, row.AST, row.PIR]));
-      const button = current ? `<button type="button" class="btn ghost" data-go="${sport}-oyuncu-${index}">Beşiktaş oyuncu dosyasını aç</button>` : '';
-      return `<details class="card radar-details"><summary>Beşiktaş Excel’i · ${escape(data.season)}</summary>
+          (player.games || []).map(row => [row['RAKİP'], row['TURNUVA'], row.Dakika, row.Sayı, row.Total, row.AST, row.PIR]), sport);
+      const club = teamName('Beşiktaş', sport);
+      const button = current ? `<button type="button" class="btn ghost" data-go="${sport}-oyuncu-${index}">${club} oyuncu dosyasını aç</button>` : '';
+      return `<details class="card radar-details"><summary>${club} Excel’i · ${escape(data.season)}</summary>
         <p class="small mute">${escape(stamp(data.updated))}</p>${detail}${button}</details>`;
     }).join('');
   }
 
   function uploadedSeason(season) {
-    const lists = season.statistics.map(stat => `<details class="card radar-details"><summary>${escape(stat.team.name)} · ${escape(stat.league.name)}</summary>${groups(football, stat) || '<p>Bu kulvar için istatistik yok.</p>'}</details>`).join('');
-    const matches = season.matches.map(match => `<details class="card radar-details"><summary>${escape([stamp(match.date), match.opponent, match.score].filter(Boolean).join(' · '))}</summary>
-      <p class="small mute">${escape([match.league, match.team, match.home ? 'İç saha' : 'Deplasman'].filter(Boolean).join(' · '))}</p>${groups(football, match.statistics, true) || '<p>Sağlayıcı bu maç için oyuncu istatistiği yayımlamamış.</p>'}</details>`).join('');
+    const lists = season.statistics.map(stat => `<details class="card radar-details"><summary>${teamName(stat.team.name, 'f')} · ${escape(stat.league.name)}</summary>${groups(football, stat) || '<p>Bu kulvar için istatistik yok.</p>'}</details>`).join('');
+    const matches = season.matches.map(match => `<details class="card radar-details"><summary>${[escape(stamp(match.date)), teamName(match.opponent, 'f'), escape(match.score)].filter(Boolean).join(' · ')}</summary>
+      <p class="small mute">${[escape(match.league), teamName(match.team, 'f'), match.home ? 'İç saha' : 'Deplasman'].filter(Boolean).join(' · ')}</p>${groups(football, match.statistics, true) || '<p>Sağlayıcı bu maç için oyuncu istatistiği yayımlamamış.</p>'}</details>`).join('');
     return `<section><h2>${escape(season.season)} sezonu · API-Football</h2><p class="note">Sezon verisi ${escape(stamp(season.statsAt || season.retrievedAt))}.</p>
       ${lists || '<p>Bu sezon için sağlanan kulvar istatistiği yok.</p>'}<h3>Maç maç performans</h3>${matches || '<p>Bu sezon için kaydedilmiş maç ayrıntısı yok.</p>'}
       ${Array.isArray(season.warnings) ? season.warnings.map(warning => `<p class="note">${escape(warning)}</p>`).join('') : ''}</section>`;
   }
 
-  function localProfile(record, local, heading) {
+  function localProfile(record, local, heading, sport) {
     const first = record.scouting?.[0]?.profile;
     const roster = local.rows.find(x => x.kind === 'roster')?.row || {};
     const api = local.rows.find(x => x.kind === 'api')?.row || {};
@@ -228,8 +225,10 @@
       ['Ayak', extras.foot || player?.bio?.foot], ['Forma', roster.no ?? player?.no ?? api.no ?? first?.number],
       ['Önceki takım', player?.prevTeam], ['Sözleşme bitişi', stamp(extras.contract) || stamp(player?.contract)],
       ['Piyasa değeri', extras.value || (numeric(player?.value) !== null ? `${format(numeric(player.value))} €` : '')],
-    ]);
-    return `${heading ? `<h1>${escape(actualName)}</h1>` : ''}<section class="card radar-identity">${portrait(first?.photo || player?.photo || api.img)}
+    ], sport);
+    const photo = player?.photo || api.photo;
+    const picture = root.TAMGA.sports.playerBadge?.(actualName, photo, 'radar') || '';
+    return `${heading ? `<h1>${escape(actualName)}</h1>` : ''}<section class="card radar-identity">${picture}
       <div><h2>Künye</h2>${record.status ? `<p class="small mute">Transfer takibi · ${escape(record.status)}</p>` : ''}
       ${bio || '<p>Bu oyuncunun künye bilgilerini aşağıdan ekleyebilirsin.</p>'}</div></section>`;
   }
@@ -250,12 +249,12 @@
     const local = matchLocal(record, sport, source);
     const imported = record.scouting || [];
     const latest = imported[0];
-    const history = latest ? table(['Takım', 'Sezonlar'], latest.teams.map(row => [row.team?.name, Array.isArray(row.seasons) ? row.seasons.join(', ') : ''])) : '';
-    const transfers = latest ? table(['Tarih', 'Geldiği kulüp', 'Gittiği kulüp', 'Tür veya bedel'], latest.transfers.map(row => [stamp(row.date), row.teams?.out?.name, row.teams?.in?.name, row.type])) : '';
+    const history = latest ? table(['Takım', 'Sezonlar'], latest.teams.map(row => [row.team?.name, Array.isArray(row.seasons) ? row.seasons.join(', ') : '']), sport) : '';
+    const transfers = latest ? table(['Tarih', 'Geldiği kulüp', 'Gittiği kulüp', 'Tür veya bedel'], latest.transfers.map(row => [stamp(row.date), row.teams?.out?.name, row.teams?.in?.name, row.type]), sport) : '';
     const archive = localStatistics(local, sport, source) + clubExcel(local, sport);
     const directories = [link('Radar kaynağı', record.url), link('Künye kaynağı', record.profileNotes?.source)].filter(Boolean);
     const lookup = root.TAMGA.radarSearch;
-    const archiveContent = `${localProfile(record, local, !lookup)}${notes(record, sport)}
+    const archiveContent = `${localProfile(record, local, !lookup, sport)}${notes(record, sport)}
       <h2>Sezon istatistikleri</h2>
       ${local.ambiguous ? '<p class="card">Aynı adı taşıyan birden fazla kayıt bulundu. Takımı Radar listesinden düzenle veya oyuncu kimliği içeren veri dosyası ekle.</p>' : ''}
       ${archive || (imported.length ? '' : '<p class="mute">Bu oyuncu için kayıtlı sezon istatistiği yok.</p>')}

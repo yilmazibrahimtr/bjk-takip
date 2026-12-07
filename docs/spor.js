@@ -68,6 +68,42 @@
     return [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
   }
 
+  const countdownLabels = ['gün', 'saat', 'dk', 'sn'];
+  const countdownParts = parts => parts.map((part, index) => `<span><b>${String(part).padStart(2, '0')}</b><small>${countdownLabels[index]}</small></span>`).join('');
+  function countdown(time, now) {
+    if (!Number.isFinite(time) || time <= now) return '';
+    return `<div class="sport-countdown" role="timer" aria-label="Maçın başlamasına kalan süre" aria-live="off" data-next-kickoff="${time}">${countdownParts(remaining(time, now))}</div>`;
+  }
+
+  function teamBadge(team, sport, cls = 'sport-team-icon') {
+    const name = typeof team === 'string' ? team : team?.name;
+    if (!name) return '';
+    const candidate = String((typeof team === 'object' && team.logo) || root.TAMGA.teamLogoUri?.(name, sport) || '');
+    const src = /^(?:\.\/)?img\/[\w/-]+\.[a-z0-9]+$/i.test(candidate)
+      ? candidate : candidate.startsWith('https://') ? safeLink(candidate) : '';
+    const initials = name.match(/[\p{L}\p{N}]+/gu)?.slice(0, 2)
+      .map(word => Array.from(word)[0]).join('').toLocaleUpperCase('tr-TR') || '?';
+    const classes = escape(cls);
+    const image = src ? `<img src="${escape(src)}" alt="" decoding="async" data-image-error="remove">` : '';
+    return `<i class="${classes} sport-team-mark${src ? '' : ' ini'}" aria-hidden="true" data-initials="${escape(initials)}">${image}</i>`;
+  }
+
+  function teamName(team, sport) {
+    const name = typeof team === 'string' ? team : team?.name;
+    return name ? `<i class="sport-team-name">${teamBadge(team, sport)}<i>${escape(name)}</i></i>` : '';
+  }
+
+  function playerBadge(name, photo, size = '') {
+    const words = String(name ?? '').trim().match(/[\p{L}\p{N}]+/gu);
+    if (!words?.length) return '';
+    const initials = [words[0], ...(words.length > 1 ? [words.at(-1)] : [])]
+      .map(word => Array.from(word)[0]).join('').toLocaleUpperCase('tr');
+    const portrait = /^(?:img\/oyuncu\/[a-f0-9]{24}\.webp|img\/[a-f0-9]{14}-160\.png)$/i.test(photo || '')
+      ? `<img src="${escape(photo)}?paket=1" alt="" loading="lazy" decoding="async" data-image-error="remove">` : '';
+    const layout = ['roster', 'profile', 'radar'].includes(size) ? ` sport-portrait-${size}` : '';
+    return `<span class="sport-portrait${layout}" aria-hidden="true"><span>${escape(initials)}</span>${portrait}</span>`;
+  }
+
   async function matchDay(now = Date.now()) {
     const source = await Promise.resolve().then(() => root.TAMGA.matchFeed?.()).catch(() => []);
     const today = calendarDay.format(now);
@@ -78,7 +114,8 @@
     };
     const fixtures = (Array.isArray(source) ? source : []).filter(match => match && Object.hasOwn(brans, match.sport) && match.opp && ['live', 'upcoming', 'final'].includes(match.state)).map(match => {
       const time = Date.parse(match.date);
-      return { ...match, time, day: Number.isFinite(time) ? (match.timed ? calendarDay.format(time) : String(match.date).slice(0, 10)) : '' };
+      const sides = match.teams?.length === 2 ? match.teams : (match.home ? ['Beşiktaş', match.opp] : [match.opp, 'Beşiktaş']);
+      return { ...match, sides, time, day: Number.isFinite(time) ? (match.timed ? calendarDay.format(time) : String(match.date).slice(0, 10)) : '' };
     }).filter(match => /^\d{4}-\d{2}-\d{2}$/.test(match.day) && (match.state !== 'upcoming' || match.day >= today) && (match.state !== 'live' || Math.abs(now - match.time) < 8 * 3600000)).sort((a, b) => rank(a) - rank(b) || (a.state === 'final' ? b.time - a.time : a.time - b.time));
     const first = fixtures[0];
     if (!first) return '';
@@ -88,17 +125,18 @@
       if (!x.timed) return `${new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(x.day))} · Saat açıklanmadı`;
       return new Intl.DateTimeFormat('tr-TR', { ...zone, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(x.time) + ' TSİ';
     };
-    const score = (x, board = false) => {
+    const score = x => {
       const parts = /^(\d{1,3})\s*[-–:]\s*(\d{1,3})$/.exec(x.score || '');
       if (!parts) return '';
-      return board ? (x.home ? `${parts[1]}–${parts[2]}` : `${parts[2]}–${parts[1]}`) : `Beşiktaş ${parts[1]}–${parts[2]}`;
+      return x.home ? `${parts[1]}–${parts[2]}` : `${parts[2]}–${parts[1]}`;
     };
     const next = fixtures.filter(x => x !== first && (x.day === today || x.state === 'upcoming')).slice(0, 3);
     return `<section class="mod20-spor" aria-labelledby="mod20-spor-title"><h2 id="mod20-spor-title">Maç günü</h2>
       <article class="mod20-match"><div class="mod20-match-meta"><span>${labels[first.state]}</span><small>${escape([brans[first.sport], first.org].filter(Boolean).join(' · '))}</small></div>
-      <div class="mod20-match-board"><strong>${first.home ? 'Beşiktaş' : escape(first.opp)}</strong><b>${score(first, true) || '–'}</b><strong>${first.home ? escape(first.opp) : 'Beşiktaş'}</strong></div>
+      <div class="mod20-match-board"><strong>${teamName(first.sides[0], first.sport)}</strong><b>${score(first) || '–'}</b><strong>${teamName(first.sides[1], first.sport)}</strong></div>
+      ${first.state === 'upcoming' && first.timed ? countdown(first.time, now) : ''}
       <div class="mod20-match-meta"><small>${escape(dateTime(first))}</small><button type="button" class="btn ghost" data-go="${escape(safeRoute(first))}">${safeRoute(first).includes('-mac-') ? 'Maçı aç' : 'Fikstürü aç'} <span aria-hidden="true">›</span></button></div></article>
-      ${next.length ? `<div class="mod20-match-list list">${next.map(x => `<button type="button" class="card" data-go="${escape(safeRoute(x))}"><strong>${escape(x.opp)}</strong><small>${escape([brans[x.sport], dateTime(x), score(x)].filter(Boolean).join(' · '))}</small><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}</section>`;
+      ${next.length ? `<div class="mod20-match-list list">${next.map(x => `<button type="button" class="card" data-go="${escape(safeRoute(x))}"><strong>${teamName(x.sides[0], x.sport)} – ${teamName(x.sides[1], x.sport)}</strong><small>${escape([brans[x.sport], dateTime(x), score(x)].filter(Boolean).join(' · '))}</small><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}</section>`;
   }
 
   function safeLink(value) {
@@ -144,7 +182,7 @@
     const state = current?.status ?? statuses[0];
     return `<section class="card sport-archive">
       ${saved.length ? `<ul>${saved.map(record => `<li><div><b>${escape(record.title)}</b>
-        ${record.team || record.status ? `<p class="small mute">${escape([record.team, record.status].filter(Boolean).join(' · '))}</p>` : ''}
+        ${record.team || record.status ? `<p class="small mute">${teamName(record.team, scope)}${record.team && record.status ? ' · ' : ''}${escape(record.status)}</p>` : ''}
         ${record.url ? link('Kaynağı aç', record.url) : ''}</div>
         <div class="sport-record-actions">${radar ? `<button type="button" class="btn" data-go="${scope}-radaroyuncu-${escape(record.id)}" aria-label="${escape(record.title)} profili">Oyuncu profili</button>` : ''}<button type="button" class="btn ghost" data-sport-edit="${escape(record.id)}" data-scope="${scope}">Düzenle</button>
         <button type="button" class="btn ghost" data-sport-remove="${escape(record.id)}" data-scope="${scope}">Sil</button></div></li>`).join('')}</ul>` : `<p class="mute">${radar ? 'Takip listesi boş.' : 'Kaydedilmiş haber bağlantısı yok.'}</p>`}
@@ -159,7 +197,7 @@
   }
 
   function officialLinks(sport) {
-    return `<ul class="sport-sources">${sources[sport].map(([name, url]) => `<li>${link(name, url)}</li>`).join('')}</ul>`;
+    return `<ul class="sport-sources">${sources[sport].map(([name, url]) => `<li>${name.includes('Beşiktaş') ? teamBadge('Beşiktaş', sport) + ' ' : ''}${link(name, url)}</li>`).join('')}</ul>`;
   }
 
   function newsCards() {
@@ -236,7 +274,7 @@
 
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.sports = {
-    nextFixture, remaining, matchDay, safeLink, watched, updateWatched, records: sport => entries(read(), sport),
+    nextFixture, remaining, countdown, countdownParts, matchDay, safeLink, teamBadge, teamName, playerBadge, watched, updateWatched, records: sport => entries(read(), sport),
     news: (profiles = '') => `<h1>Haberler</h1>${newsCards()}${profiles}
       <h2>Kaydedilen haberler</h2>${archive('haberler')}`,
     radar: sport => root.TAMGA.radarSearch

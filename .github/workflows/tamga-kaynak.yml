@@ -1,46 +1,105 @@
 name: TAMGA kaynak verisi (EuroLeague turu)
 
-# Bir EuroLeague turunun bütün maçlarını ve puan durumunu resmî servisten indirip
-# tamga-development dalındaki kaynak/euroleague/ klasörüne kaydeder.
-# Tetikleme: kaynak/istek/euroleague.json dosyasına {"round": 15, "season": "E2026"} yazıp dala göndermek.
+# Tur verisi, kaynak/istek/euroleague.json dosyasındaki istekle de güncellenir.
+# Kaynaktaki portreleri yeniden yayınlama hakkı alındıysa ilgili depo değişkenini 'true' yapın:
+# TAMGA_FUTBOL_GORSEL_YAYIN (API_SPORTS_KEY gerekir), TAMGA_EUROLEAGUE_GORSEL_YAYIN.
+# tamga-development dalındaki docs/data/oyuncu-gorsel-istek.json dosyasına
+# {"photos":true,"revision":1} yazıp dalı gönderin. Yeni istek için revision sayısını artırın.
 on:
   push:
     branches: [tamga-development]
-    paths: ['kaynak/istek/euroleague.json']
+    paths: ['kaynak/istek/euroleague.json', 'docs/data/oyuncu-gorsel-istek.json']
   workflow_dispatch:
     inputs:
       round:
-        description: 'Tur numarası (ör. 15)'
-        required: true
+        description: 'Tur numarası (ör. 15, yalnız fotoğraf için boş bırak)'
+        required: false
+        type: string
       season:
         description: 'Sezon kodu'
         required: false
+        type: string
         default: 'E2026'
+      photos:
+        description: 'Yayın hakkı tanımlı oyuncu fotoğraflarını güncelle'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: tamga-kaynak-tamga-development
+
 jobs:
   fetch:
+    if: github.ref == 'refs/heads/tamga-development'
     runs-on: ubuntu-latest
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           ref: tamga-development
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Turu indir
+      - name: Kaynak isteğini belirle
+        id: request
+        env:
+          REQUEST_ROUND: ${{ inputs.round }}
+          REQUEST_SEASON: ${{ inputs.season }}
+          REQUEST_PHOTOS: ${{ inputs.photos }}
+          BEFORE_COMMIT: ${{ github.event.before }}
         run: |
-          R="${{ inputs.round }}"; S="${{ inputs.season }}"
-          if [ -z "$R" ]; then R=$(node -p "require('./kaynak/istek/euroleague.json').round"); S=$(node -p "require('./kaynak/istek/euroleague.json').season||'E2026'"); fi
-          echo "ROUND=$R" >> $GITHUB_ENV; echo "SEASON=$S" >> $GITHUB_ENV
-          node scripts/euroleague-tur.mjs "$R" "$S"
+          R="$REQUEST_ROUND"; S="${REQUEST_SEASON:-E2026}"; P="${REQUEST_PHOTOS:-false}"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            changed=$(git diff --name-only "$BEFORE_COMMIT" "$GITHUB_SHA" -- kaynak/istek/euroleague.json docs/data/oyuncu-gorsel-istek.json)
+            if grep -qx 'kaynak/istek/euroleague.json' <<< "$changed" && [ -f kaynak/istek/euroleague.json ]; then
+              R=$(node -p "require('./kaynak/istek/euroleague.json').round")
+              S=$(node -p "require('./kaynak/istek/euroleague.json').season||'E2026'")
+            fi
+            if grep -qx 'docs/data/oyuncu-gorsel-istek.json' <<< "$changed" && [ -f docs/data/oyuncu-gorsel-istek.json ]; then
+              P=$(node -p "require('./docs/data/oyuncu-gorsel-istek.json').photos === true")
+            fi
+          fi
+          if [ -n "$R" ] && ! [[ "$R" =~ ^[1-9][0-9]*$ && "$S" =~ ^E[0-9]{4}$ ]]; then
+            echo "Tur numarası veya sezon biçimi geçersiz."
+            exit 1
+          fi
+          if [ -n "$R" ]; then
+            echo "ROUND=$R" >> "$GITHUB_ENV"
+            echo "SEASON=$S" >> "$GITHUB_ENV"
+          fi
+          echo "round=$R" >> "$GITHUB_OUTPUT"
+          if [ "$P" = true ]; then echo 'photos=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Turu indir
+        if: steps.request.outputs.round != ''
+        run: node scripts/euroleague-tur.mjs "$ROUND" "$SEASON"
+      - name: Portre dönüştürücüyü kur
+        if: steps.request.outputs.photos == 'true' && (vars.TAMGA_FUTBOL_GORSEL_YAYIN == 'true' || vars.TAMGA_EUROLEAGUE_GORSEL_YAYIN == 'true')
+        run: npm install --no-save --no-package-lock --no-audit --no-fund --ignore-scripts sharp@0.35.6
+      - name: Yayın izni tanımlı oyuncu fotoğraflarını indir
+        if: steps.request.outputs.photos == 'true' && (vars.TAMGA_FUTBOL_GORSEL_YAYIN == 'true' || vars.TAMGA_EUROLEAGUE_GORSEL_YAYIN == 'true')
+        env:
+          TAMGA_FUTBOL_GORSEL_YAYIN: ${{ vars.TAMGA_FUTBOL_GORSEL_YAYIN }}
+          TAMGA_EUROLEAGUE_GORSEL_YAYIN: ${{ vars.TAMGA_EUROLEAGUE_GORSEL_YAYIN }}
+          API_SPORTS_KEY: ${{ vars.TAMGA_FUTBOL_GORSEL_YAYIN == 'true' && secrets.API_SPORTS_KEY || '' }}
+        run: node scripts/oyuncu-gorsel.mjs guncelle
+      - name: Oyuncu fotoğrafı yayın ayarını göster
+        if: steps.request.outputs.photos == 'true' && vars.TAMGA_FUTBOL_GORSEL_YAYIN != 'true' && vars.TAMGA_EUROLEAGUE_GORSEL_YAYIN != 'true'
+        run: echo "Oyuncu fotoğrafları için yayın izni tanımlı bir kaynak yok."
       - name: Dala kaydet
         run: |
           git config user.name "tamga-bot"
           git config user.email "tamga-bot@users.noreply.github.com"
-          git add kaynak/euroleague
+          git add -- kaynak/euroleague docs/data docs/img/oyuncu
           git diff --cached --quiet && exit 0
-          git commit -m "Kaynak: EuroLeague $SEASON tur $ROUND"
+          if [ -n "${ROUND:-}" ]; then
+            message="Kaynak: EuroLeague $SEASON tur $ROUND"
+          else
+            message="SPOR: oyuncu fotoğraflarını güncelle"
+          fi
+          git commit -m "$message"
           git push origin HEAD:tamga-development

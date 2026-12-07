@@ -202,6 +202,7 @@ function apiLogos(sport, apiData, logos) {
 }
 
 (async () => {
+  const { preservePlayerPhotos } = await import('./oyuncu-gorsel.mjs');
   const meta = readJSON('api-meta.json') || {};
   const index = { updated: new Date().toISOString(), seasons: { futbol: [], basketbol: [] }, errors: [] };
   const current = {};
@@ -241,6 +242,7 @@ function apiLogos(sport, apiData, logos) {
       const file = `${d.sport}-${d.season || 'sezon'}.json`;
       // hash aynıysa eski "updated" korunur
       const prev = readJSON(file);
+      preservePlayerPhotos(prev, d);
       if (prev && prev.hash === d.hash) d.updated = prev.updated;
       writeIfChanged(file, d);
       index.seasons[d.sport].push({ season: d.season, file, updated: d.updated, matches: d.matches.length, players: d.players.length });
@@ -265,6 +267,7 @@ function apiLogos(sport, apiData, logos) {
     else a = sport === 'futbol' ? await FREE.espnFootball(current[sport].season, log, prev) : await FREE.euroleague(current[sport].season, log);
     a.checked = new Date().toISOString();
     if (a.error && prev && prev.teamFixtures && prev.teamFixtures.length) { prev.error = a.error; prev.checked = a.checked; a = prev; }
+    preservePlayerPhotos(prev, a, true);
     apiOut[sport] = a;
     writeIfChanged(`api-${sport}.json`, a);
   }
@@ -333,8 +336,10 @@ function apiLogos(sport, apiData, logos) {
   const widget = { futbol: block('futbol'), basketbol: block('basketbol'), logos, logosB };
   widget.updated = new Date().toISOString();
   writeIfChanged('widget.json', widget);
-  // kullanılmayan eski resimleri sil
-  if (!index.errors.length) for (const f of fs.readdirSync(IMG)) if (!usedImgs.has(f)) fs.unlinkSync(path.join(IMG, f));
+  // Yalnız Excel içe aktarımının ürettiği eski PNG'leri temizle.
+  if (!index.errors.length) for (const f of fs.readdirSync(IMG)) {
+    if (/^[0-9a-f]{14}-\d+\.png$/.test(f) && !usedImgs.has(f)) fs.unlinkSync(path.join(IMG, f));
+  }
   const st = a => a ? { checked: a.checked, error: a.error, source: a.source || 'API-Sports' } : null;
   index.api = { futbol: st(apiOut.futbol), basketbol: st(apiOut.basketbol), keySet: true };
   writeIfChanged('index.json', index);

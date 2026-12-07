@@ -361,13 +361,21 @@
     panel.querySelector('[data-radar-report]').textContent = message;
   }
 
+  function resultName(sport, kind, name) {
+    const label = displayName(sport, kind, name);
+    if (kind === 'team') return root.TAMGA.sports?.teamName?.(label, sport) || escape(label);
+    if (kind !== 'player') return escape(label);
+    const picture = root.TAMGA.sports?.playerBadge?.(label, root.TAMGA.playerPhotoUri?.(label, '', sport)) || '';
+    return `<span class="tn">${picture}${escape(label)}</span>`;
+  }
+
   function present(panel, state, item, matches = []) {
     state.matches = matches;
     const options = matches.length ? `<div class="radar-results-options"><h3>Aradığın kaydı seç</h3><ul>
       ${matches.map((value, index) => `<li><button type="button" class="radar-option" data-radar-choice="${index}">
-        <strong>${escape(value.name)}</strong><span>${escape([value.kind === 'team' ? 'Takım' : 'Oyuncu', value.label].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul></div>` : '';
+        <strong>${resultName(state.sport, value.kind, value.name)}</strong><span>${escape([value.kind === 'team' ? 'Takım' : 'Oyuncu', value.label].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul></div>` : '';
     panel.querySelector('[data-radar-results]').innerHTML = `${options}<div class="radar-result-head">
-      <div><h3 tabindex="-1">${escape(displayName(state.sport, item.kind, item.name))}</h3>${item.kind !== 'all' ? `<div class="small mute">${item.kind === 'team' ? 'Takım' : 'Oyuncu'}</div>` : ''}</div></div>
+      <div><h3 tabindex="-1">${resultName(state.sport, item.kind, item.name)}</h3>${item.kind !== 'all' ? `<div class="small mute">${item.kind === 'team' ? 'Takım' : 'Oyuncu'}</div>` : ''}</div></div>
       ${cards(item, state.sport)}`;
   }
 
@@ -400,7 +408,7 @@
         const archive = archiveIds.has(item.archiveId);
         return `<li>
           <div class="radar-history-info"><button type="button" class="radar-history-name" data-radar-repeat="${key}">
-            <strong>${title}</strong>${kind !== 'all' ? `<span class="small mute">${kind === 'team' ? 'Takım' : 'Oyuncu'}</span>` : ''}
+            <strong>${resultName(sport, kind, item.name || item.query)}</strong>${kind !== 'all' ? `<span class="small mute">${kind === 'team' ? 'Takım' : 'Oyuncu'}</span>` : ''}
           </button>${archive ? `<button type="button" class="radar-history-archive" data-go="${sport}-radaroyuncu-${escape(item.archiveId)}">Kayıtlı bilgiler</button>` : ''}</div>
           <button type="button" class="radar-history-star" data-radar-star="${key}" aria-pressed="${Boolean(item.starred)}"
             aria-label="${title} – ${label}" title="${label}"><span aria-hidden="true">${item.starred ? '★' : '☆'}</span></button>

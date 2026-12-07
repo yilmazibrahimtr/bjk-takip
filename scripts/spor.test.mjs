@@ -7,6 +7,15 @@ import '../docs/basketbol-adlari.js';
 
 const script = await readFile(new URL('../docs/spor.js', import.meta.url), 'utf8');
 
+test('renders local player portraits and initials without accepting a remote image', () => {
+  const { sports } = setup();
+  const name = 'Rıdvan Yılmaz';
+  const local = 'img/oyuncu/0123456789abcdef01234567.webp';
+  assert.match(sports.playerBadge(name, local, 'roster'), /sport-portrait-roster[\s\S]*src="img\/oyuncu\/0123456789abcdef01234567\.webp\?paket=1"/);
+  assert.match(sports.playerBadge(name, 'https://example.com/player.png'), />RY<\/span>/);
+  assert.doesNotMatch(sports.playerBadge(name, 'https://example.com/player.png'), /<img|example\.com/);
+});
+
 test('displays given names first across the existing basketball sheets and EuroLeague feed', async () => {
   const { playerName, leaguePlayerNames } = globalThis.TAMGA.basketballNames;
   const leagues = JSON.parse(await readFile(new URL('../docs/data/lig-basketbol.json', import.meta.url), 'utf8'));
@@ -75,6 +84,19 @@ test('puts the official recent live score first and keeps scheduled fixtures wit
   assert.match(html, /Canlı[\s\S]*Beşiktaş[\s\S]*1–0[\s\S]*Örnek Futbol/);
   assert.match(html, /data-go="f-mac-42"/);
   assert.match(html, /Örnek Basketbol[\s\S]*Saat açıklanmadı/);
+  assert.doesNotMatch(html, /data-next-kickoff/);
+});
+
+test('shows both club marks and starts a countdown only for an upcoming timed kickoff', async () => {
+  const now = Date.parse('2026-12-04T15:00:00Z');
+  const fixture = { sport: 'f', date: '2026-12-04T15:01:30Z', timed: true, home: true, state: 'upcoming',
+    opp: 'Örnek Takım', teams: [{ name: 'Beşiktaş', logo: 'img/crest.png' }, { name: 'Örnek Takım' }] };
+  const { sports } = setup(new Map(), async () => [fixture]);
+  const html = await sports.matchDay(now);
+  assert.match(html, /mod20-match-board[\s\S]*src="img\/crest\.png"[\s\S]*data-initials="ÖT"/);
+  assert.match(html, /role="timer"[^>]*data-next-kickoff="\d+"[\s\S]*<b>01<\/b><small>dk<\/small>[\s\S]*<b>30<\/b><small>sn<\/small>/);
+  assert.doesNotMatch(await sports.matchDay(now + 120000), /data-next-kickoff/);
+  assert.doesNotMatch(sports.teamName({ name: 'Örnek', logo: 'https://user:pass@example.com/crest.png' }, 'b'), /<img/);
 });
 
 const match = (id, date, status = 'NS') => ({ id, date, status, home: { name: 'Beşiktaş' }, away: { name: 'Rakip' } });

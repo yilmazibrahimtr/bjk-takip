@@ -34,9 +34,10 @@
     const image = photo === true
       ? `<img src="img/x-takibi/${handle.toLowerCase()}.webp" alt="" width="40" height="40" loading="lazy" decoding="async" data-image-error="remove">`
       : '';
+    const club = (profile.team === true && root.TAMGA.sports?.teamName?.(name, profile.category === 'Basketbol' ? 'b' : 'f')) || esc(name);
     return `<li><a class="x-profile" href="https://x.com/${handle}" target="_blank" rel="noopener noreferrer">
       <span class="x-profile-avatar" aria-hidden="true">${esc(initials(name))}${image}</span>
-      <span class="x-profile-info"><strong>${esc(name)}</strong><span>@${handle}</span>${detail ? `<small>${esc(detail)}</small>` : ''}</span>
+      <span class="x-profile-info"><strong>${club}</strong><span>@${handle}</span>${detail ? `<small>${esc(detail)}</small>` : ''}</span>
       <span class="x-profile-arrow" aria-hidden="true">↗</span>
     </a></li>`;
   }
