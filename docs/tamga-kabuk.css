@@ -316,7 +316,11 @@
   padding: 4px 6px 4px 0;
   text-align: start;
   color: var(--fg, #111b36);
-  background: linear-gradient(115deg, color-mix(in srgb, var(--kart-renk) 34%, var(--surface)), var(--surface));
+  background-color: var(--surface);
+  background-image: linear-gradient(108deg,
+    color-mix(in srgb, var(--kart-renk) 69%, var(--surface)),
+    color-mix(in srgb, var(--kart-renk) 35%, var(--surface)) 51%,
+    color-mix(in srgb, var(--kart-renk) 15%, var(--surface)));
   border: 1px solid var(--kart-kenar, #a38758);
   border-radius: clamp(12px, 3vw, 18px);
   cursor: pointer;
@@ -324,7 +328,10 @@
 :root[data-theme="dark"] .tamam-30 #merkez-menu .kabuk-bolum-kart {
   --kart-kenar: var(--gece-altin-cizgi);
   --kart-secili: var(--active);
-  background: linear-gradient(115deg, color-mix(in srgb, var(--kart-renk) 27%, var(--surface)), var(--canvas) 92%);
+  background-image: linear-gradient(108deg,
+    color-mix(in srgb, var(--kart-renk) 58%, var(--canvas)),
+    color-mix(in srgb, var(--kart-renk) 32%, var(--canvas)) 48%,
+    var(--canvas));
 }
 .tamam-30 #merkez-menu .kabuk-bolum-kart:is(:hover, [aria-current="page"]) {
   border-color: var(--kart-secili, #8c704d);

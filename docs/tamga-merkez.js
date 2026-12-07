@@ -1,23 +1,23 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v4.1';
+  const VERSION = 'TAMGA update by CODEX v4.2';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
-    ['VAKANÜVİS', 'ajanda', 'ajanda', '#9db8ff', 'Takvim ve görevler'],
+    ['VAKANÜVİS', 'ajanda', 'ajanda', '#8ba2f1', 'Takvim ve görevler'],
     ['DEFTERDAR', 'finans', 'finans', '#e3bc78', 'Bütçe ve harcamalar'],
-    ['GARAJ', 'arac', 'arac', '#e1a587', 'Araç, yakıt ve sürüş'],
+    ['GARAJ', 'arac', 'arac', '#d6a583', 'Araç, yakıt ve sürüş'],
     ['SAĞLIK', 'saglik', 'saglik', '#eda1a7', 'İlaç, aktivite ve tahlil'],
     ['SEYİR', 'seyahat', 'seyahat', '#8ac7e8', 'Seyahat arşivi'],
-    ['AHVAL', 'gundem', 'gundem', '#dfaf83', 'Gündem, kur ve kaynaklar'],
-    ['SPOR', 'spor', 'spor', '#afc3e6', 'Futbol ve basketbol'],
+    ['AHVAL', 'gundem', 'gundem', '#e99669', 'Gündem, kur ve kaynaklar'],
+    ['SPOR', 'spor', 'spor', '#8ea8ba', 'Futbol ve basketbol'],
     ['OCAK', 'ocak', 'ocak', '#dcb3d7', 'Aile ve yaşam'],
     ['KASA', 'kasa', 'kasa', '#83c7b5', 'Belgeler ve süreler'],
-    ['NOTLAR', 'notlar', 'notlar', '#dcc58c', 'Notlar ve rehber'],
-    ['KÜNYE', 'kunye', 'kunye', '#9fb4dd', 'Kariyer ve zaman çizelgesi'],
+    ['NOTLAR', 'notlar', 'notlar', '#b5c878', 'Notlar ve rehber'],
+    ['KÜNYE', 'kunye', 'kunye', '#9db4c8', 'Kariyer ve zaman çizelgesi'],
     ['BÖRÜ AI', 'bilge', 'bilge', '#c8b1eb', 'Asistan ve mesleki araçlar'],
-    ['ULAK', 'ulak', 'ulak', '#cc976d', 'Mesajlar ve aramalar'],
+    ['ULAK', 'ulak', 'ulak', '#c9869f', 'Mesajlar ve aramalar'],
   ];
   const homeModule = ['OTAĞ', 'otag', 'otag', '#a7afff', 'Ana ekran'];
   const moduleGroups = [
