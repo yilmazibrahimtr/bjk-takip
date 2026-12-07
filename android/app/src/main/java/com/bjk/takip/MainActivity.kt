@@ -240,7 +240,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyAppearance(light: Boolean) {
-        val color = if (light) 0xFFFBF9F3.toInt() else 0xFF10141B.toInt()
+        val color = if (light) 0xFFF1F3F9.toInt() else 0xFF101426.toInt()
         window.statusBarColor = color
         window.navigationBarColor = color
         WindowCompat.getInsetsController(window, window.decorView).apply {

@@ -54,9 +54,10 @@ test('lists OTAĞ and all twelve sections with bespoke artwork and the current s
 
 test('serves the transparent OTAĞ artwork separately from both local clocks', async () => {
   const html = globalThis.TAMGA.otag();
-  assert.match(html, /class="merkez-kapak-art"[\s\S]*?img\/otag-v12\/otag-yurt.webp[\s\S]*?class="merkez-saatler"/);
+  assert.match(html, /class="otag30-art"[\s\S]*?img\/otag-v30\/otag-diorama.webp[\s\S]*?class="otag30-time"/);
+  assert.match(html, /id="otag-baslik"[\s\S]*?class="otag30-cover-mark" src="icon-192\.png\?v=2"[\s\S]*?class="otag30-art"/);
   assert.deepEqual([...html.matchAll(/data-clk="([^"]+)"/g)].map(match => match[1]), ['Asia/Seoul', 'Europe/Istanbul']);
-  const image = await readFile(new URL('../docs/img/otag-v12/otag-yurt.webp', import.meta.url));
+  const image = await readFile(new URL('../docs/img/otag-v30/otag-diorama.webp', import.meta.url));
   assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8X');
   assert.ok(image[20] & 0x10, 'the WebP declares an alpha channel');
   assert.match(html, /data-otag-week-days/);
@@ -105,7 +106,7 @@ test('applies theme before rendering and keeps the selection on restart', async 
   const root = launch();
   assert.equal(root.document.documentElement.dataset.theme, 'dark');
   assert.equal(root.TAMGA.theme.set('light'), true);
-  assert.equal(meta, '#fbf9f3');
+  assert.equal(meta, '#f1f3f9');
   assert.equal(root.TAMGA.theme.set('unknown'), false);
   assert.equal(launch().document.documentElement.dataset.theme, 'light');
   assert.deepEqual(native, [false, true, true]);
@@ -130,9 +131,9 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   handlers.install(event);
   await waiting;
   assert.equal(installed.length, new Set(installed).size);
-  for (const asset of ['app.js?v=52', 'otag.js?v=16', 'tamga-codex.css?v=3', 'tamga-merkez.js?v=4', 'tamga-tema.js?v=1',
-    'tamga-tema.css?v=2', 'tamga-hareket.css?v=1', 'tamga-20.css?v=1', 'tamga-moduller.css?v=1', 'tamga-akis.js?v=1', 'tamga-divan.js?v=1',
-    'tamga-divan.css?v=1', 'seyir-dosya.js?v=1', 'img/otag-v11/bolumler.webp', 'img/otag-v12/otag-yurt.webp']) {
+  for (const asset of ['app.js?v=53', 'otag.js?v=17', 'tamga-tasarim.css?v=1', 'tamga-kabuk.css?v=1', 'tamga-oda.css?v=1', 'tamga-oda.js?v=1',
+    'tamga-merkez.js?v=5', 'tamga-tema.js?v=2', 'tamga-akis.js?v=2', 'tamga-akis.css?v=1', 'tamga-divan.js?v=2', 'tamga-divan.css?v=2',
+    'seyir-yeni.css?v=1', 'img/otag-v30/otag-diorama.webp', 'fonts/bricolage-latin-variable.woff2', 'manifest.webmanifest?v=2', 'icon-192.png?v=2']) {
     assert.equal(installed.includes(asset), true, asset);
   }
   handlers.activate(event);

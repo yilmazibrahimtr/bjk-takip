@@ -79,14 +79,16 @@
   }
 
   function renderSummary(rows) {
-    if (!rows.length) return '<p class="merkez-bos">Yaklaşan veya bekleyen işlem yok.</p>';
+    if (!rows.length) return `<div class="otag30-clear"><strong>Planın açık.</strong><p>Yaklaşan veya bekleyen işlem yok.</p>
+      <button type="button" data-go="ekle">Yeni kayıt <span aria-hidden="true">↗</span></button></div>`;
     const [primary, ...other] = rows;
     const meta = row => esc([row.label, row.detail].filter(Boolean).join(' · '));
-    return `<div class="otag-oncelik${primary.attention ? ' otag-onemli' : ''}"><span>${meta(primary)}</span>
-      <h3>${esc(primary.title)}</h3><button type="button" class="otag-islem" data-go="${primary.route}">${esc(primary.action)} <span aria-hidden="true">›</span></button></div>
-      ${other.map(row => `<button type="button" class="merkez-satir merkez-gun-satir" data-go="${row.route}">
-        <span><strong>${esc(row.title)}</strong><small>${meta(row)}</small></span>
-        <span class="merkez-ok"><span class="otag-satir-islem">${esc(row.action)}</span> <span aria-hidden="true">›</span></span></button>`).join('')}`;
+    return `<article class="otag30-lead${primary.attention ? ' otag30-urgent' : ''}">
+        <p><span aria-hidden="true"></span>${meta(primary)}</p><h3>${esc(primary.title)}</h3>
+        <button type="button" data-go="${primary.route}">${esc(primary.action)} <span aria-hidden="true">↗</span></button>
+      </article>${other.length ? `<ul class="otag30-work-list">${other.map(row => `<li><button type="button" data-go="${row.route}">
+        <span><small>${meta(row)}</small><strong>${esc(row.title)}</strong></span>
+        <span class="otag30-work-cta">${esc(row.action)} <span aria-hidden="true">↗</span></span></button></li>`).join('')}</ul>` : ''}`;
   }
 
   async function limited(task, fallback) {
@@ -116,15 +118,15 @@
   function renderWeek(week, selected = week.days[0]) {
     const panel = week.node;
     panel.querySelector('[data-otag-week-days]').innerHTML = week.days.map(key => `<button type="button" data-week-day="${key}" aria-label="${day.format(utcNoon(key))}, ${week.rows.filter(row => row.due === key).length} kayıt" aria-pressed="${selected === key}">
-        <small>${weekday.format(utcNoon(key))}</small><b>${Number(key.slice(-2))}</b>${week.rows.some(row => row.due === key) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('');
+        <small>${weekday.format(utcNoon(key))}</small><b>${Number(key.slice(-2))}</b><span class="otag30-day-dot${week.rows.some(row => row.due === key) ? ' otag30-day-has' : ''}" aria-hidden="true"></span></button>`).join('');
     const rows = week.rows.filter(row => row.due === selected);
     panel.querySelector('[data-otag-week-list]').innerHTML = rows.length ? rows.slice(0, 4).map(row => `
-      <button type="button" class="merkez-satir" data-go="${row.route}"><span><strong>${esc(row.title)}</strong><small>${esc([row.time, row.label].filter(Boolean).join(' · '))}</small></span><span class="merkez-ok" aria-hidden="true">›</span></button>`).join('') +
-      (rows.length > 4 ? '<button type="button" class="btn ghost" data-go="akis">Tümünü gör</button>' : '') : '<p class="merkez-bos">Bu gün için kayıt yok.</p>';
+      <button type="button" class="otag30-appointment" data-go="${row.route}"><span class="otag30-appointment-time">${esc(row.time || '—')}</span><span><strong>${esc(row.title)}</strong><small>${esc(row.label)}</small></span><span aria-hidden="true">↗</span></button>`).join('') +
+      (rows.length > 4 ? '<button type="button" class="btn ghost" data-go="akis">Tümünü gör</button>' : '') : '<p class="otag30-week-empty">Bu gün için kayıt yok.</p>';
   }
 
   async function paint(node, refresh = false) {
-    const box = node.closest('.merkez-gun');
+    const box = node.closest('.otag30-today');
     const refreshButton = box.querySelector('[data-otag-refresh]');
     const message = box.querySelector('[data-otag-status]');
     if (refreshButton) refreshButton.disabled = true;
@@ -135,7 +137,7 @@
     const now = new Date();
     node.innerHTML = renderSummary(summary(data.items, data.pending, data.matches, privatePreview, now));
     node.removeAttribute('aria-busy');
-    const week = node.closest('.merkez-otag').querySelector('[data-otag-week]');
+    const week = node.closest('.otag30').querySelector('[data-otag-week]');
     const days = Array.from({ length: 7 }, (_, offset) => offsetDay(ymd.format(now), offset));
     const state = { node: week, days, rows: calendarRows(data.items, data.matches, privatePreview, now) };
     weeks.set(week, state);
@@ -156,28 +158,33 @@
 
   function home() {
     const hub = root.TAMGA.hub;
-    return `<section class="merkez-otag" aria-labelledby="otag-baslik">
-      <header class="merkez-kapak">
-        <div class="merkez-kapak-baslik"><p class="merkez-tarih">${date.format()}</p><h1 id="otag-baslik">OTAĞ</h1></div>
-        <span class="merkez-kapak-art">${hub.art('otag', 'eager')}</span>
-        <div class="merkez-saatler" role="group" aria-label="Yerel saatler"><span><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></span>
-        <span><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span></div>
+    return `<section class="otag30" aria-labelledby="otag-baslik">
+      <header class="otag30-cover">
+        <div class="otag30-cover-text"><time datetime="${ymd.format()}">${date.format()}</time><h1 id="otag-baslik">OTAĞ<span aria-hidden="true">.</span></h1></div>
+        <img class="otag30-cover-mark" src="icon-192.png?v=2" alt="" width="192" height="192" decoding="async">
+        <img class="otag30-art" src="img/otag-v30/otag-diorama.webp" alt="" width="1152" height="768" decoding="async" fetchpriority="high">
+        <div class="otag30-time" role="group" aria-label="Yerel saatler">
+          <span><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></span>
+          <span><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span>
+        </div>
       </header>
-      <div class="otag-yerlesim">
-        <section class="merkez-panel merkez-gun" aria-labelledby="otag-bugun">
-          <div class="merkez-panel-ust"><h2 id="otag-bugun">Bugün</h2><div class="merkez-ust-eylemler">
+      <div class="otag30-workspace">
+        <section class="otag30-today" aria-labelledby="otag-bugun">
+          <div class="otag30-section-top"><h2 id="otag-bugun">Bugünün işleri</h2><div class="otag30-section-actions">
             ${root.Android?.requestToken ? '<button type="button" data-otag-refresh>Güncelle</button>' : ''}
-            <button type="button" data-go="akis">Akışı aç <span aria-hidden="true">›</span></button></div></div>
-          <div data-otag-today aria-busy="true"><p class="merkez-bos">Özet hazırlanıyor…</p></div>
-          <p class="merkez-status" data-otag-status role="status"></p>
+            <button type="button" data-go="akis">DİVAN <span aria-hidden="true">↗</span></button></div></div>
+          <div data-otag-today aria-busy="true"><p class="otag30-week-empty">Özet hazırlanıyor…</p></div>
+          <p class="otag30-sync" data-otag-status role="status"></p>
         </section>
-        <section class="merkez-panel otag-hafta" aria-labelledby="otag-hafta" data-otag-week>
-          <div class="merkez-panel-ust"><h2 id="otag-hafta">Önümüzdeki 7 gün</h2><button type="button" data-go="ajanda/takvim">Takvim <span aria-hidden="true">›</span></button></div>
-          <div class="otag-hafta-gunler" role="group" aria-label="Haftanın günleri" data-otag-week-days></div><div data-otag-week-list></div>
-        </section>
-        <section class="merkez-panel merkez-favori" aria-labelledby="otag-favori"><div class="merkez-panel-ust"><h2 id="otag-favori">Favoriler</h2>
-          <button type="button" data-go="moduller">Düzenle <span aria-hidden="true">›</span></button></div>${hub.favoriteRows(4)}
-        </section>
+        <div class="otag30-workspace-side">
+          <section class="otag30-week" aria-labelledby="otag-hafta" data-otag-week>
+            <div class="otag30-section-top"><h2 id="otag-hafta">Yedi gün</h2><button type="button" data-go="ajanda/takvim">Takvim <span aria-hidden="true">↗</span></button></div>
+            <div class="otag30-week-ruler" role="group" aria-label="Haftanın günleri" data-otag-week-days></div><div data-otag-week-list></div>
+          </section>
+          <section class="otag30-pins" aria-labelledby="otag-favori"><div class="otag30-section-top"><h2 id="otag-favori">Favoriler</h2>
+            <button type="button" data-go="moduller">Düzenle <span aria-hidden="true">↗</span></button></div><div class="otag30-pin-list">${hub.favoriteRows(4)}</div>
+          </section>
+        </div>
       </div>
     </section>`;
   }
@@ -199,7 +206,7 @@
       ${root.TAMGA.hub.icon(mod)}<span><strong>${mod[0]}</strong><small>${mod[4]}</small></span></button>`).join('')}</div>`;
   root.document?.addEventListener('click', event => {
     const button = event.target.closest('[data-otag-refresh]');
-    if (button) paint(button.closest('.merkez-gun').querySelector('[data-otag-today]'), true);
+    if (button) paint(button.closest('.otag30-today').querySelector('[data-otag-today]'), true);
     const dayButton = event.target.closest('[data-week-day]');
     const week = dayButton && weeks.get(dayButton.closest('[data-otag-week]'));
     if (week) {

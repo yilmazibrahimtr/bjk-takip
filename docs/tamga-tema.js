@@ -2,7 +2,7 @@
   'use strict';
 
   const key = 'tamga:tema:v1';
-  const colors = { light: '#fbf9f3', dark: '#10141b' };
+  const colors = { light: '#f1f3f9', dark: '#101426' };
   const valid = value => Object.hasOwn(colors, value);
   let theme = 'dark';
   try {

@@ -98,25 +98,28 @@
 
   function home(selected, group, related) {
     const heading = selected ? 'h2' : 'h1';
+    const visitCount = trips.filter(trip => !dossier.isPlan(trip)).length;
+    const placeCount = new Set(trips.filter(trip => !dossier.isPlan(trip)).map(trip => trip.country).filter(Boolean)).size;
     return `
       <div class="seyir-atlas-shell${selected ? ' is-dossier' : ''}">
         <div class="seyir-atlas-main">
           <header class="seyir-atlas-head">
-            <${heading}>Seyahat atlası</${heading}>
+            <div><${heading}>Seyahat atlası</${heading}>
+              ${visitCount ? `<p class="seyir30-totals"><b>${visitCount}</b> ziyaret <span aria-hidden="true">/</span> <b>${placeCount}</b> ülke</p>` : ''}</div>
             <div class="seyir-atlas-head-actions">
               <button class="seyir-primary" data-seyir="new">Ziyaret ekle</button>
               <button class="seyir-atlas-button" data-seyir="new" data-phase="plan">Seyahat planla</button>
             </div>
           </header>
-          <div class="seyir-atlas-map-frame">
+          <section class="seyir-atlas-map-frame" aria-label="Seyahat haritası">
             <div class="seyir-atlas-tabs" role="group" aria-label="Harita kapsamı">
               ${[['yurtdisi', 'Dünya'], ['yurtici', 'Türkiye']].map(([scope, label]) =>
                 `<button type="button" data-seyir="atlas-scope" data-scope="${scope}" aria-pressed="${scope === atlasScope}">${label}</button>`).join('')}
             </div>
             <div id="seyir-atlas-map"></div>
-          </div>
+          </section>
           <section id="seyir-atlas-list">${atlasList()}</section>
-          <div class="seyir-actions">
+          <div class="seyir-actions seyir30-atlas-footer">
             ${trips.some(trip => trip.scope === 'yurtdisi') ? '<button data-seyir="countries">Ülkelere göre</button>' : ''}
             ${desktop ? `<details class="seyir-transfer"><summary>Yedekleme ve aktarım</summary>${transferPanel()}</details>` :
               '<button data-go="seyahat/yedek">Yedek ve aktarım</button>'}
@@ -226,13 +229,13 @@
     const hasDetails = trip.event || trip.notes || people.length;
     return `
       <button class="seyir-back" data-seyir="atlas-back">‹ Seyahat atlası</button>
-      <div class="seyir-hero seyir-trip-hero"><span class="seyir-trip-scope">${scopeLabel(trip)} · ${dossier.phaseLabel(trip)}</span><h1>${esc(trip.city)}</h1>
+      <header class="seyir30-dosya-kapak"><div class="seyir-hero seyir-trip-hero"><span class="seyir-trip-scope">${scopeLabel(trip)} · ${dossier.phaseLabel(trip)}</span><h1>${esc(trip.city)}</h1>
         <p>${esc(trip.country)} · ${tripDate(trip)}</p>
         ${chips(trip)}
       </div>
       <div class="seyir-card-cover seyir-dossier-hero-photo" data-seyir-cover="${id}"
-        data-seyir-city="${esc(window.TAMGA.seyirCityCovers?.find(trip))}" aria-hidden="true"></div>
-      <div class="seyir-actions">
+        data-seyir-city="${esc(window.TAMGA.seyirCityCovers?.find(trip))}" aria-hidden="true"></div></header>
+      <div class="seyir-actions seyir30-dosya-nav">
         <button data-seyir="edit" data-id="${id}" data-country="${esc(group?.key)}">Düzenle</button>
         ${!group && related ? `<button data-seyir="country" data-country="${esc(related.key)}">Bu ülkenin ziyaretleri</button>` : ''}
         <details class="seyir-transfer"><summary>Dosya işlemleri</summary><div class="seyir-panel seyir-transfer-panel">
@@ -497,7 +500,7 @@
       else if (active.mode === 'countries' || active.mode === 'country') content = countryList(groups);
       else content = tabHome();
     }
-    return `<section class="seyir"><p id="seyir-status" class="seyir-status" role="status">${esc(message)}</p>${content}</section>`;
+    return `<section class="seyir seyir30"><p id="seyir-status" class="seyir-status" role="status">${esc(message)}</p>${content}</section>`;
   }
 
   async function reload() { trips = await store.listTrips(); albumIds = null; }

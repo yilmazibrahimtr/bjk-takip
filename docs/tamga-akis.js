@@ -51,20 +51,21 @@
     return timelineRows(unlocked && !archive.unlocked() ? [] : data(records), data(trips), data(vehicles));
   }
 
-  const actionButton = (route, text, classes = 'btn ghost') => `<button type="button" class="${classes}" data-go="${esc(route)}">${esc(text)}</button>`;
+  const actionButton = (route, text, classes = 'akis30-button') => `<button type="button" class="${classes}" data-go="${esc(route)}">${esc(text)}</button>`;
   function view(fallback) {
     const mode = new URLSearchParams(root.location.hash.split('?')[1]).get('gorunum') || fallback;
     const selected = modes.some(([id]) => id === mode) ? mode : 'yaklasan';
-    return `<section class="akis20" data-akis="${selected}" aria-labelledby="akis20-baslik">
-      <header class="akis20-ust"><h1 id="akis20-baslik">DİVAN<small>Akış ve yaşam arşivi</small></h1>
-        <div class="akis20-sekmeler" role="group" aria-label="Akış görünümü">${modes.map(([id, label]) =>
-          `<button type="button" data-go="akis?gorunum=${id}" aria-pressed="${id === selected}">${esc(label)}</button>`).join('')}</div>
-      </header><div data-akis-icerik aria-busy="true"><p class="merkez-bos">Kayıtlar hazırlanıyor…</p></div></section>`;
+    return `<section class="akis30" data-akis="${selected}" aria-labelledby="akis30-baslik">
+      <header class="akis30-baslik"><h1 id="akis30-baslik">DİVAN</h1>
+        <nav class="akis30-sekmeler" aria-label="Akış görünümü">${modes.map(([id, label]) =>
+          `<button type="button" data-go="akis?gorunum=${id}" aria-pressed="${id === selected}">${esc(label)}</button>`).join('')}</nav>
+      </header><div data-akis-icerik aria-busy="true"><p class="akis30-bos">Kayıtlar hazırlanıyor…</p></div></section>`;
   }
 
   function item(row) {
-    return `<button type="button" class="merkez-satir" data-go="${esc(row.route)}"><span><strong>${esc(row.title)}</strong>
-      <small>${esc([row.time, row.label].filter(Boolean).join(' · '))}</small></span><span class="merkez-ok" aria-hidden="true">›</span></button>`;
+    return `<button type="button" class="akis30-satir" data-go="${esc(row.route)}">
+      <span class="akis30-zaman">${esc(row.time || '—')}</span><span class="akis30-satir-yazi"><strong>${esc(row.title)}</strong>
+      ${row.label ? `<small>${esc(row.label)}</small>` : ''}</span><span class="akis30-ok" aria-hidden="true">↗</span></button>`;
   }
 
   async function upcomingView() {
@@ -80,24 +81,28 @@
       groups.get(group).push(row);
     }
     const open = (root.BJKP?.lifeTasks?.() || []).slice(0, 8);
-    return `<div class="akis20-akis">
-      <div class="akis20-sekmeler">${actionButton('ajanda/takvim', 'Takvimi aç')}${actionButton('ajanda/uyarilar?duzenle=1', 'Hatırlatmaları düzenle')}${actionButton('ajanda/bugun?duzenle=1', 'Günlük hatırlatmalar')}</div>
-      ${data.pending > 0 ? `<section class="merkez-panel"><h2>Onay kuyruğu</h2>${item({ title: `${data.pending} kayıt onay bekliyor`, label: 'DEFTERDAR · İncele', route: 'finans/onay' })}</section>` : ''}
-      ${[...groups].map(([key, rows]) => `<section class="merkez-panel"><h2>${esc(validDate.test(key) ? shortDay.format(new Date(key + 'T12:00:00Z')) : key)}</h2>${rows.map(item).join('')}</section>`).join('')}
-      ${open.length ? `<section class="merkez-panel"><h2>Açık görevler</h2>${open.map(task => item({ title: privatePreview ? 'Takvim görevi' : task.title, route: 'ajanda/gorevler' })).join('')}</section>` : ''}
-      ${!groups.size && !open.length && !(data.pending > 0) ? '<p class="merkez-bos">Gösterilecek yaklaşan kayıt yok.</p>' : ''}</div>`;
+    return `<div class="akis30-gorunum">
+      <aside class="akis30-kisayollar" aria-label="Takvim ve hatırlatmalar">
+        ${actionButton('ajanda/takvim', 'Takvimi aç', 'akis30-button akis30-primary')}${actionButton('ajanda/uyarilar?duzenle=1', 'Hatırlatmaları düzenle')}${actionButton('ajanda/bugun?duzenle=1', 'Günlük hatırlatmalar')}
+      </aside>
+      <div class="akis30-donemler">
+        ${data.pending > 0 ? `<section class="akis30-donem akis30-bekleyen"><h2>Onay kuyruğu</h2><div>${item({ title: `${data.pending} kayıt onay bekliyor`, label: 'DEFTERDAR · İncele', route: 'finans/onay' })}</div></section>` : ''}
+        ${[...groups].map(([key, rows]) => `<section class="akis30-donem"><h2>${esc(validDate.test(key) ? shortDay.format(new Date(key + 'T12:00:00Z')) : key)}</h2><div>${rows.map(item).join('')}</div></section>`).join('')}
+        ${open.length ? `<section class="akis30-donem"><h2>Açık görevler</h2><div>${open.map(task => item({ title: privatePreview ? 'Takvim görevi' : task.title, route: 'ajanda/gorevler' })).join('')}</div></section>` : ''}
+        ${!groups.size && !open.length && !(data.pending > 0) ? '<p class="akis30-bos">Gösterilecek yaklaşan kayıt yok.</p>' : ''}
+      </div></div>`;
   }
 
   function filters(state) {
     const options = values => values.map(value => `<option>${esc(value)}</option>`).join('');
-    return `<div class="akis20-ust-nav akis20-filtreler"><label>Yıl <select data-akis-yil>${options(state.years)}</select></label>
+    return `<div class="akis30-filtreler"><div><label>Yıl <select data-akis-yil>${options(state.years)}</select></label>
       ${state.mode === 'yasam' ? `<label>Alan <select data-akis-alan><option>Tümü</option>${options([...new Set(state.rows.map(row => row.kind))])}</select></label>` : ''}
-      ${actionButton('ajanda/kronoloji?duzenle=1', 'Olay ekle veya düzenle')}</div>`;
+      </div>${actionButton('ajanda/kronoloji?duzenle=1', 'Olay ekle veya düzenle')}</div>`;
   }
 
   function listView(state) {
-    return `<div class="merkez-panel">${filters(state)}<div class="akis20-icerik">
-      <div class="akis20-aralik" data-akis-liste></div><aside class="merkez-panel akis20-detay" data-akis-detay tabindex="-1" hidden></aside></div></div>`;
+    return `${filters(state)}<div class="akis30-karsilikli">
+      <div class="akis30-donemler" data-akis-liste></div><aside class="akis30-detay" data-akis-detay tabindex="-1" hidden></aside></div>`;
   }
 
   function details(state, row, focus) {
@@ -107,8 +112,10 @@
     }
     panel.hidden = !row;
     panel.toggleAttribute('data-active', Boolean(row));
-    panel.innerHTML = row ? `<button type="button" class="btn ghost akis20-geri" data-akis-geri>‹ Listeye dön</button><h2>${esc(row.title)}</h2><p class="merkez-bos">${esc([formatDate(row.date), row.kind, row.subtitle].filter(Boolean).join(' · '))}</p>
-      ${row.recordId ? `<button type="button" class="btn ghost" data-akis-open="${esc(row.key)}">Kaydı aç</button>` : actionButton(row.route, 'Kaydı aç')}` : '';
+    panel.innerHTML = row ? `<button type="button" class="akis30-button akis30-geri" data-akis-geri>‹ Listeye dön</button>
+      <div class="akis30-detay-baslik"><p>${esc(row.kind)} · ${esc(formatDate(row.date))}</p><h2>${esc(row.title)}</h2></div>
+      <div class="akis30-detay-govde">${row.subtitle ? `<p>${esc(row.subtitle)}</p>` : ''}
+      ${row.recordId ? `<button type="button" class="akis30-button akis30-primary" data-akis-open="${esc(row.key)}">Kaydı aç</button>` : actionButton(row.route, 'Kaydı aç', 'akis30-button akis30-primary')}</div>` : '';
     if (row && focus && !root.matchMedia?.('(min-width: 740px)').matches) panel.focus();
   }
 
@@ -127,8 +134,9 @@
       months.get(period).push(row);
     }
     state.content.querySelector('[data-akis-liste]').innerHTML = months.size ? [...months].map(([key, events]) => `
-      <section><h2>${key.length === 4 ? `${esc(key)} · Ay belirtilmemiş` : esc(formatDate(key))}</h2><div class="akis20-kayitlar">${events.map(row =>
-        `<button type="button" class="akis20-satir" data-akis-record="${esc(row.key)}" aria-pressed="false"><small>${row.date.length === 10 ? esc(row.date.slice(-2)) : '—'}</small><b>${esc(row.title)}</b><small>${esc(row.kind)}</small></button>`).join('')}</div></section>`).join('') : '<p class="merkez-bos">Bu seçim için kayıt yok.</p>';
+      <section class="akis30-donem"><h2>${key.length === 4 ? `${esc(key)} · Ay belirtilmemiş` : esc(formatDate(key))}</h2><div>${events.map(row =>
+        `<button type="button" class="akis30-satir" data-akis-record="${esc(row.key)}" aria-pressed="false"><span class="akis30-zaman">${row.date.length === 10 ? esc(row.date.slice(-2)) : '—'}</span>
+          <span class="akis30-satir-yazi"><strong>${esc(row.title)}</strong><small>${esc(row.kind)}</small></span><span class="akis30-ok" aria-hidden="true">→</span></button>`).join('')}</div></section>`).join('') : '<p class="akis30-bos">Bu seçim için kayıt yok.</p>';
     details(state, root.matchMedia?.('(min-width: 740px)').matches ? rows[0] : null, false);
   }
 
@@ -142,7 +150,7 @@
     const year = state.content.querySelector('[data-akis-yil]').value;
     const checked = new Set([...state.content.querySelectorAll('[data-akis-sec]:checked')].map(node => node.value));
     state.report = { year, events: rowsFor(state).filter(row => checked.has(row.key)) };
-    state.content.querySelector('[data-akis-preview]').innerHTML = checked.size ? summaryHTML(year, state.report.events, true) : '<p class="merkez-bos">Önizlemek için kayıtları seç.</p>';
+    state.content.querySelector('[data-akis-preview]').innerHTML = checked.size ? summaryHTML(year, state.report.events, true) : '<p class="akis30-bos">Önizlemek için kayıtları seç.</p>';
     state.content.querySelector('[data-akis-indir]').disabled = !state.report.events.length;
   }
 
@@ -161,7 +169,7 @@
     const body = summaryHTML(year, events);
     const filename = `TAMGA-Yil-Ozeti-${year}.html`;
     const blob = new Blob([`<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(year)} · TAMGA</title>
-      <style>body{max-width:42rem;padding:1.5rem;margin:auto;font:16px/1.5 system-ui,sans-serif;color:#202621;background:#fffdf6}h1{margin-bottom:.25rem}ol{padding-left:1.25rem}li{padding:.45rem 0;border-bottom:1px solid #d5cbbc;break-inside:avoid}span{display:block;font-size:.88em} @media print{body{background:white;color:black}}</style><main>${body}</main></html>`], { type: 'text/html;charset=utf-8' });
+      <style>body{max-width:42rem;padding:1.5rem;margin:auto;font:16px/1.5 system-ui,sans-serif;color:#151c32;background:#f4f6fb}main{border-top:5px solid #234dd9;padding-top:1rem}h1{margin-bottom:.25rem;line-height:1.1;letter-spacing:-.045em}ol{padding-left:1.25rem}li{padding:.45rem 0;border-bottom:1px solid #c8d0e4;break-inside:avoid}span{display:block;font-size:.88em} @media print{body{background:white;color:black}}</style><main>${body}</main></html>`], { type: 'text/html;charset=utf-8' });
     try {
       if (root.Android && root.TAMGA.localDownloads) await root.TAMGA.localDownloads(blob, filename);
       else {
@@ -193,14 +201,15 @@
       const years = [...new Set(rows.map(row => row.date.slice(0, 4)))].sort((a, b) => b.localeCompare(a));
       const state = { content, mode, rows, years: years.length ? years : [yearNow] };
       active.set(wrapper, state);
-      const unlockLink = root.TAMGA.localArchive?.unlocked() ? '' : `<p class="merkez-bos">${actionButton('kasa/belgeler', 'Şifreli arşivi aç')}</p>`;
+      const unlockLink = root.TAMGA.localArchive?.unlocked() ? '' : `<p class="akis30-bos">${actionButton('kasa/belgeler', 'Şifreli arşivi aç')}</p>`;
       if (mode === 'yasam') {
         content.innerHTML = listView(state) + unlockLink;
         renderList(state);
       } else {
-        content.innerHTML = `<div class="merkez-panel akis20-ozet">${filters(state)}<div class="akis20-icerik"><section><h2>Yıl özetine eklenecekler</h2>
-          <ul class="akis20-liste" data-akis-secimler></ul>${!rows.length ? '<p class="merkez-bos">Henüz özetlenecek kayıt yok.</p>' : ''}</section>
-          <section><h2>Önizleme</h2><div data-akis-preview></div><button type="button" class="akis-ozet-indir" data-akis-indir disabled>HTML indir</button><span data-akis-durum role="status"></span></section></div></div>${unlockLink}`;
+        content.innerHTML = `${filters(state)}<div class="akis30-karsilikli akis30-ozet">
+          <section class="akis30-secimler"><h2>Yıl özetine eklenecekler</h2><ul data-akis-secimler></ul>${!rows.length ? '<p class="akis30-bos">Henüz özetlenecek kayıt yok.</p>' : ''}</section>
+          <section class="akis30-onizleme"><header><h2>Önizleme</h2><button type="button" class="akis30-button akis30-primary" data-akis-indir disabled>HTML indir</button></header>
+            <div data-akis-preview></div><p data-akis-durum role="status"></p></section></div>${unlockLink}`;
         renderChoices(state);
       }
     } catch {

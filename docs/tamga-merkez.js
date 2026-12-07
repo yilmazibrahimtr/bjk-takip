@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v2.0';
+  const VERSION = 'TAMGA update by CODEX v3.0';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
@@ -18,6 +18,15 @@
     ['KÜNYE', 'kunye', 'kunye', '#9fb4dd', 'Kariyer ve zaman çizelgesi'],
     ['BÖRÜ AI', 'bilge', 'bilge', '#c8b1eb', 'Asistan ve mesleki araçlar'],
   ];
+  const homeModule = ['OTAĞ', 'otag', 'otag', '#a7afff', 'Ana ekran'];
+  const moduleGroups = [
+    ['Günlük yaşam', ['ajanda', 'ocak', 'saglik', 'arac']],
+    ['Arşiv ve işler', ['seyahat', 'kasa', 'notlar', 'kunye']],
+    ['Takip ve analiz', ['finans', 'gundem', 'spor', 'bilge']],
+  ];
+  const views = { akis: 'DİVAN', ara: 'Ara', ekle: 'Ekle', ayarlar: 'Ayarlar', moduller: 'Favoriler', baglantilar: 'Bağlantılar', paylasim: 'Paylaşım' };
+  const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
+  const moduleByRoute = new Map([homeModule, ...modules].map(mod => [mod[1], mod]));
   const artSheets = {
     'gunluk': ['ajanda', 'finans', 'arac', 'saglik', 'seyahat', 'gundem'],
     'bolumler': ['spor', 'ocak', 'kasa', 'notlar', 'kunye', 'bilge'],
@@ -99,7 +108,7 @@
 
   function art(key, loading = 'lazy') {
     if (key === 'otag') return `<span class="merkez-art merkez-art--tek" aria-hidden="true" data-art="otag">
-      <img src="img/otag-v12/otag-yurt.webp" alt="" width="448" height="392" loading="${loading}" decoding="async" draggable="false"></span>`;
+      <img src="img/otag-v30/otag-diorama.webp" alt="" width="1152" height="768" loading="${loading}" decoding="async" draggable="false"></span>`;
     const item = illustrations.get(key);
     if (!item) return '';
     return `<span class="merkez-art" aria-hidden="true" data-art="${key}" style="--art-x:${-100 * item.column}%;--art-y:${-100 * item.row}%">
@@ -203,11 +212,23 @@
     if (indicator) indicator.hidden = root.navigator.onLine !== false;
   }
 
-  function selectNavigation(view) {
-    for (const button of root.document.querySelectorAll('#merkez-nav [data-go]')) {
-      if (button.dataset.go === view) button.setAttribute('aria-current', 'page');
+  function selectNavigation(view, sport, subPage) {
+    const active = sport ? 'spor' : aliases[view] || view;
+    const sidebar = root.document.querySelector('[data-kabuk-dizin]');
+    if (sidebar && !sidebar.childElementCount) sidebar.innerHTML = sidebarRows();
+    for (const button of root.document.querySelectorAll('#merkez-nav [data-go], .kabuk-kenar [data-go], .kabuk-araclar [data-go]')) {
+      if (button.dataset.go === active && !button.classList.contains('kabuk-imza')) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
+    const label = moduleByRoute.get(active)?.[0] || views[active] || 'TAMGA';
+    const breadcrumb = root.document.querySelector('[data-kabuk-yol]');
+    const next = root.document.querySelector('[data-kabuk-alt]');
+    if (breadcrumb) breadcrumb.textContent = label;
+    if (next) {
+      next.hidden = !subPage || normalize(subPage) === normalize(label);
+      next.textContent = subPage || '';
+    }
+    root.document.title = `TAMGA | ${label}`;
     connection();
   }
 
@@ -247,19 +268,35 @@
     }, { once: true });
   }
 
-  function menuRows(view, sport) {
-    const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
+  function sidebarRows() {
+    return moduleGroups.map(([title, routes]) => `<section class="kabuk-kume"><h2>${title}</h2><ul>${routes.map(route => {
+      const [name, , , color] = moduleByRoute.get(route);
+      return `<li><button type="button" data-go="${route}"><span style="--kabuk-nokta:${color}" aria-hidden="true"></span>${name}</button></li>`;
+    }).join('')}</ul></section>`).join('');
+  }
+
+  function menuRows(view, sport, query = '') {
     const active = sport ? 'spor' : aliases[view] || view;
-    const entries = [['OTAĞ', 'otag', 'otag', '#e3bc78', 'Ana ekran'], ...modules];
-    return entries.map(mod => `<li><button type="button" class="merkez-menu-satir" data-go="${mod[1]}" ${active === mod[1] ? 'aria-current="page"' : ''}>
-      ${icon(mod)}<span><strong>${mod[0]}</strong><small>${mod[4]}</small></span><span class="merkez-ok" aria-hidden="true">›</span>
-    </button></li>`).join('');
+    const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+    const row = mod => `<li><button type="button" class="kabuk-menu-satir" data-go="${mod[1]}" ${active === mod[1] ? 'aria-current="page"' : ''}>
+      ${icon(mod)}<span><strong>${mod[0]}</strong><small>${mod[4]}</small></span><span class="kabuk-yon" aria-hidden="true">↗</span>
+    </button></li>`;
+    return [['Başlangıç', ['otag']], ...moduleGroups].map(([title, routes]) => {
+      const entries = routes.map(route => moduleByRoute.get(route))
+        .filter(mod => terms.every(term => normalize(`${mod[0]} ${mod[4]}`).includes(term)));
+      return entries.length ? `<section class="kabuk-menu-kume"><h3>${title}</h3><ul>${entries.map(row).join('')}</ul></section>` : '';
+    }).join('') || '<p class="kabuk-menu-bos" role="status">Bölüm bulunamadı.</p>';
+  }
+
+  function filterMenu(query = '') {
+    const { view, sport } = root.document.body.dataset;
+    root.document.querySelector('[data-merkez-menu-list]').innerHTML = menuRows(view, sport, query);
   }
 
   function showMenu(trigger) {
     const dialog = root.document.getElementById('merkez-menu');
-    const { view, sport } = root.document.body.dataset;
-    dialog.querySelector('[data-merkez-menu-list]').innerHTML = menuRows(view, sport);
+    dialog.querySelector('[data-kabuk-filtre]').value = '';
+    filterMenu();
     openDialog(dialog, trigger, 'moduller');
   }
 
@@ -298,7 +335,15 @@
   root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, safeUrl, selectNavigation, settings, shareView, togglePin };
   root.bjkSharedTextReady = takeShare;
   root.document?.addEventListener('click', click);
+  root.document?.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && event.target.closest?.('#merkez-menu[open]')) {
+      event.preventDefault();
+      closeActions();
+    }
+    if (!event.isComposing && !event.defaultPrevented && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') closeActions();
+  });
   root.document?.addEventListener('input', event => {
+    if (event.target.hasAttribute('data-kabuk-filtre')) return filterMenu(event.target.value);
     if (event.target.id !== 'merkez-ara') return;
     root.document.querySelector('[data-merkez-list]').innerHTML = directoryRows(event.target.value.trim());
   });

@@ -178,7 +178,9 @@ function centerTab(strip, from) {
 function shell() {
   const cur = PARENT[state.view] || state.view;
   const personal = PERSONAL.has(state.view);
-  $('#seg').innerHTML = sectionNav(state.view, personal);
+  const modeNav = $('#seg');
+  modeNav.innerHTML = sectionNav(state.view, personal);
+  modeNav.hidden = !modeNav.innerHTML;
   document.body.dataset.view = state.view; document.body.dataset.sport = personal ? '' : state.s;
   const act = $('#seg [aria-pressed=true]'); if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest', inline: 'center' });
   $('#nav').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}" ${cur === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}</button>`).join('');
@@ -195,9 +197,12 @@ function shell() {
   }
   subnav.hidden = !subnav.innerHTML;
   centerTab(subnav, prevLeft); centerTab(tools, 0);
-  document.querySelector('nav.nav').style.display = personal ? 'none' : '';
+  document.querySelector('nav.nav').hidden = personal;
   document.body.classList.toggle('personal', personal);
-  window.TAMGA.hub.selectNavigation(state.view);
+  const sectionTitle = subnav.querySelector('[aria-current="page"]')?.textContent.trim();
+  const sportsTitle = [...TABS, ...SPORT_TOOLS].find(([key]) => key === cur)?.[1];
+  const sportLabel = state.s === 'b' ? 'Basketbol' : 'Futbol';
+  window.TAMGA.hub.selectNavigation(state.view, personal ? '' : state.s, personal ? sectionTitle : [sportLabel, sportsTitle].filter(Boolean).join(' · '));
 }
 let renderId = 0;
 let lastSig = '', lastView = '', lastIdx = -1;
@@ -237,6 +242,7 @@ async function render() {
     if (state.view === 'otag') window.TAMGA.otagAfter();
     if (state.view === 'akis') window.TAMGA.akis?.after();
     window.TAMGA.hub.afterRoute(state.view, state.section);
+    window.TAMGA.oda30?.after(state.view, state.section);
     if (seyir) window.TAMGA?.seyir?.after?.();
     window.TAMGA.divan20?.afterRoute(state.view);
     const radar = ['transfer', 'radaroyuncu'].includes(state.view) ? el.querySelector?.('[data-radar-lookup]') : null;

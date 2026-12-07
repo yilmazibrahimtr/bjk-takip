@@ -92,21 +92,34 @@
   }
 
   function searchView() {
-    return '<section class="divan20" aria-labelledby="divan20-search-title"><header class="divan20-head"><h1 id="divan20-search-title">Ara</h1></header>'
-      + '<div class="divan20-panel"><form data-divan20-search><div class="divan20-field"><label for="divan20-query">Kayıt veya bölüm ara</label>'
-      + '<input id="divan20-query" name="query" type="search" maxlength="180" enterkeyhint="search" autocomplete="off" placeholder="Örn. Ankara 2024 veya bakım"></div>'
-      + '<div class="divan20-tools"><label for="divan20-scope">Kapsam</label><select id="divan20-scope" name="scope"><option value="all">Tümü</option>'
-      + '<option value="record">Kayıtlar</option><option value="section">Bölümler</option></select></div></form></div>'
-      + '<div data-divan20-results aria-live="polite"></div></section>';
+    return `<section class="divan20 divan30-arama" aria-labelledby="divan20-search-title">
+      <div class="divan30-arama-ustu">
+        <header class="divan30-baslik"><h1 id="divan20-search-title">Ara</h1><kbd title="Mac’te Command ve K">Ctrl K</kbd></header>
+        <form data-divan20-search>
+          <div class="divan20-field"><label for="divan20-query">Kayıt veya bölüm ara</label>
+            <div class="divan30-arama-komutu"><input id="divan20-query" name="query" type="search" maxlength="180" enterkeyhint="search" autocomplete="off" placeholder="Örn. Ankara 2024 veya bakım"><button class="divan30-gonder" type="submit" aria-label="Aramayı çalıştır">↵</button></div>
+          </div>
+          <div class="divan20-field divan30-kapsam"><label for="divan20-scope">Kapsam</label><select id="divan20-scope" name="scope"><option value="all">Tümü</option>
+            <option value="record">Kayıtlar</option><option value="section">Bölümler</option></select></div>
+        </form>
+      </div>
+      <div class="divan30-bulunanlar"><div data-divan20-results aria-live="polite"></div>
+        <section class="divan30-hizli" aria-labelledby="divan30-hizli-baslik"><h2 id="divan30-hizli-baslik">Hızlı erişim</h2>
+          ${extraCommands.map(([title, subtitle, route]) => `<button type="button" data-go="${esc(route)}">
+            <span><strong>${esc(title)}</strong><small>${esc(subtitle)}</small></span><span aria-hidden="true">↗</span></button>`).join('')}
+        </section>
+      </div>
+    </section>`;
   }
 
   const dateLabel = date => tamga.seyirDates?.format?.(date) || date || '';
   function searchOutput(rows) {
     if (!rows.length) return '<p class="divan20-note">Sonuç bulunamadı.</p>';
-    return '<div class="divan20-results">' + rows.map(row =>
-      '<button type="button" data-go="' + esc(row.route) + '" class="divan20-row"><span><strong>' + esc(row.title) +
-      '</strong><small>' + esc([row.subtitle, row.date && dateLabel(row.date)].filter(Boolean).join(' · ')) +
-      '</small></span><span aria-hidden="true">›</span></button>').join('') + '</div>';
+    return `<div class="divan20-results"><h2>${rows.length} sonuç</h2>${rows.map(row =>
+      `<button type="button" data-go="${esc(row.route)}" class="divan20-row"><span class="divan30-sonuc-tur">${row.type === 'section' ? 'Bölüm' : 'Kayıt'}</span>
+        <span class="divan30-sonuc-ad"><strong>${esc(row.title)}</strong>${row.subtitle ? `<small>${esc(row.subtitle)}</small>` : ''}</span>
+        ${row.date ? `<small class="divan30-sonuc-tarih">${esc(dateLabel(row.date))}</small>` : '<span></span>'}<span class="divan30-sonuc-ok" aria-hidden="true">↗</span>
+      </button>`).join('')}</div>`;
   }
 
   function search(form) {
@@ -173,10 +186,10 @@
     const canSaveReceipt = Boolean(root.Android?.requestToken && root.BJKP?.uploadReceiptFile);
     const canSaveDocument = Boolean(tamga.localArchive?.unlocked() && file.size <= maxArchiveBytes);
     const canSaveTrip = Boolean(image && tamga.seyir20?.addPhotos);
-    return '<form class="divan20-panel" data-divan20-file><h2>Dosyayı incele ve ekle</h2>'
+    return '<form class="divan20-panel divan30-inceleme" data-divan20-file><h2>Dosyayı incele ve ekle</h2><figure class="divan30-dosya">'
       + (image && photoUrl ? '<img class="divan20-preview" src="' + esc(photoUrl) + '" alt="Seçilen fotoğrafın önizlemesi">' : '')
-      + '<p class="divan20-file-name">' + esc(file.name) + '</p><p class="divan20-note">' + esc(typeNames.get(file.type)) + ' · ' + sizeLabel(file.size) + '</p>'
-      + '<div class="divan20-field"><label for="divan20-target">Nereye eklensin?</label><select id="divan20-target" name="target" required>'
+      + '<figcaption><p class="divan20-file-name">' + esc(file.name) + '</p><p class="divan20-note">' + esc(typeNames.get(file.type)) + ' · ' + sizeLabel(file.size) + '</p></figcaption></figure>'
+      + '<div class="divan30-hedef"><div class="divan20-field"><label for="divan20-target">Nereye eklensin?</label><select id="divan20-target" name="target" required>'
       + '<option value="">Bölüm seç</option>' + (canSaveTrip ? '<option value="travel">SEYİR · Ziyaret fotoğrafı</option>' : '')
       + (canSaveReceipt ? '<option value="receipt">DEFTERDAR · Fiş Gelen</option>' : '')
       + (canSaveDocument ? '<option value="document">KASA · Şifreli belge</option>' : '') + '</select></div>'
@@ -184,23 +197,31 @@
       + (!canSaveReceipt && !root.Android ? '<p class="divan20-note">DEFTERDAR’a fiş göndermek için Android uygulamasını aç.</p>' : '')
       + (!canSaveDocument && file.size <= maxArchiveBytes ? '<p class="divan20-note"><button type="button" class="divan20-link" data-go="kasa/belgeler">KASA için arşivin kilidini aç</button></p>' : '')
       + '<div class="divan20-tools"><button class="btn" type="submit" disabled>Ekle</button>'
-      + '<button class="btn ghost" type="button" data-divan20-action="clear">Vazgeç</button></div></form>';
+      + '<button class="btn ghost" type="button" data-divan20-action="clear">Vazgeç</button></div></div></form>';
   }
 
   const sizeLabel = size => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }).format(size >= 1048576 ? size / 1048576 : size / 1024)
     + (size >= 1048576 ? ' MB' : ' KB');
   function intakeView() {
     const accept = 'image/*,application/pdf';
-    return '<section class="divan20" aria-labelledby="divan20-intake-title"><header class="divan20-head"><h1 id="divan20-intake-title">Ekle</h1></header>'
-      + '<div aria-live="polite" class="divan20-status" data-divan20-status>' + esc(statusMessage) + '</div>'
-      + '<div data-divan20-review>' + reviewArea() + '</div>'
-      + '<div class="divan20-intake"><label class="divan20-pick"><strong>Fotoğraf veya dosya seç</strong><small>Seyahat fotoğrafı, fiş veya PDF</small>'
-      + '<input type="file" aria-label="Fotoğraf veya dosya seç" accept="' + accept + '" data-divan20-pick></label>'
-      + (root.Android ? '<label class="divan20-pick"><strong>Fotoğraf çek</strong><small>Kaydetmeden önce incele</small>'
-        + '<input type="file" aria-label="Fotoğraf çek" accept="' + accept + '" capture="environment" data-divan20-pick></label>' : '')
-      + '<button type="button" class="divan20-pick" data-divan20-action="text"><strong>Bağlantı veya adres</strong><small>AHVAL ya da GARAJ</small></button>'
-      + '<button type="button" class="divan20-pick" data-divan20-action="expense"><strong>Harcama yaz</strong><small>DEFTERDAR</small></button>'
-      + '<button type="button" class="divan20-pick" data-go="seyahat/ziyaretler?yeni=1"><strong>Ziyaret aç</strong><small>SEYİR</small></button></div></section>';
+    return `<section class="divan20 divan30-ekle" aria-labelledby="divan20-intake-title">
+      <header class="divan30-baslik"><h1 id="divan20-intake-title">Ekle</h1></header>
+      <div aria-live="polite" class="divan20-status" data-divan20-status>${esc(statusMessage)}</div>
+      <div data-divan20-review>${reviewArea()}</div>
+      <div class="divan20-intake">
+        <div class="divan30-dosya-sec">
+          <label class="divan20-pick divan30-kaynak"><span aria-hidden="true">↑</span><strong>Fotoğraf veya dosya seç</strong><small>Seyahat fotoğrafı, fiş veya PDF</small>
+            <input type="file" aria-label="Fotoğraf veya dosya seç" accept="${accept}" data-divan20-pick></label>
+          ${root.Android ? `<label class="divan20-pick divan30-kamera"><strong>Fotoğraf çek</strong><span aria-hidden="true">↗</span>
+            <input type="file" aria-label="Fotoğraf çek" accept="${accept}" capture="environment" data-divan20-pick></label>` : ''}
+        </div>
+        <div class="divan30-kayit-sec">
+          <button type="button" class="divan20-pick" data-divan20-action="text"><strong>Bağlantı veya adres</strong><small>AHVAL ya da GARAJ</small><span aria-hidden="true">↗</span></button>
+          <button type="button" class="divan20-pick" data-divan20-action="expense"><strong>Harcama yaz</strong><small>DEFTERDAR</small><span aria-hidden="true">↗</span></button>
+          <button type="button" class="divan20-pick" data-go="seyahat/ziyaretler?yeni=1"><strong>Ziyaret aç</strong><small>SEYİR</small><span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </section>`;
   }
 
   function setStatus(message) {
