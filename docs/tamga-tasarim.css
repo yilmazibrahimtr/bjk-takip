@@ -187,6 +187,24 @@
 .otag30-time > span + span { border-inline-start: 1px solid #de8aa4; padding-inline-start: clamp(15px,3vw,29px); }
 .otag30-time small { color: #ffedf2; font: 650 .76rem/1.25 var(--body); }
 .otag30-time b { color: var(--cover-ink); font: 700 clamp(20px,3.5vw,33px)/1 var(--display); font-variant-numeric: tabular-nums; }
+.otag30-ulak {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: 44px;
+  margin-block: -8px;
+  padding: 3px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font-family: var(--display, system-ui);
+  cursor: pointer;
+}
+.otag30-ulak .merkez-art { width: 34px; }
+.otag30-ulak:hover { border-color: var(--active); }
+.otag30-ulak:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
 
 @media (min-width: 541px) {
   .otag30-cover:has(.otag30-cover-mark) .otag30-art { margin-block-start: 11px; }

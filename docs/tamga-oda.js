@@ -3,7 +3,7 @@
 
   const layouts = {
     ajanda: 'planning', finans: 'ledger', arac: 'feature', saglik: 'ledger', seyahat: 'planning',
-    gundem: 'feature', spor: 'feature', ocak: 'collection', kasa: 'ledger', notlar: 'collection',
+    gundem: 'feature', spor: 'feature', ocak: 'collection', kasa: 'ledger', notlar: 'collection', ulak: 'collection',
     kunye: 'collection', bilge: 'studio',
   };
   const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };

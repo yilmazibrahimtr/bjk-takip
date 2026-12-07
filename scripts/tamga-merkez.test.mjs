@@ -44,13 +44,14 @@ test('prepares shared HTTPS links for review and rejects embedded credentials', 
   assert.equal(hub.safeUrl('https://example.com/x#y'), 'https://example.com/x#y');
 });
 
-test('lists the twelve Kurultay cards with bespoke artwork and the current section', () => {
+test('lists the thirteen Kurultay cards with bespoke artwork and the current section', () => {
   const html = hub.menuRows('sporxtakibi', '');
-  assert.equal([...html.matchAll(/<li>/g)].length, 12);
+  assert.equal([...html.matchAll(/<li>/g)].length, 13);
   assert.doesNotMatch(html, /data-go="otag"/);
   assert.equal([...html.matchAll(/aria-current="page"/g)].length, 1);
   assert.match(html, /data-go="spor"[^>]*aria-current="page"/);
   assert.match(html, /data-go="bilge"[\s\S]*?data-art="bilge"[\s\S]*?img\/simge\/bilge.webp[\s\S]*?BÖRÜ AI/);
+  assert.match(html, /data-go="ulak"[\s\S]*?img\/simge\/ulak.webp[\s\S]*?ULAK/);
   assert.doesNotMatch(html, /img\/(?:ikon|otag-v11)\/|kabuk-kart-cip|kabuk-yon/);
   assert.match(hub.routeArt('sporxtakibi'), /simge\/x.webp/);
   assert.match(hub.routeArt('f-transfer'), /simge\/futbol.webp/);

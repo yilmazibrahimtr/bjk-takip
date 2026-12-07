@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v3.5';
+  const VERSION = 'TAMGA update by CODEX v4.0';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
@@ -17,10 +17,11 @@
     ['NOTLAR', 'notlar', 'notlar', '#dcc58c', 'Notlar ve rehber'],
     ['KÜNYE', 'kunye', 'kunye', '#9fb4dd', 'Kariyer ve zaman çizelgesi'],
     ['BÖRÜ AI', 'bilge', 'bilge', '#c8b1eb', 'Asistan ve mesleki araçlar'],
+    ['ULAK', 'ulak', 'ulak', '#cc976d', 'Mesajlar ve aramalar'],
   ];
   const homeModule = ['OTAĞ', 'otag', 'otag', '#a7afff', 'Ana ekran'];
   const moduleGroups = [
-    ['Günlük yaşam', ['ajanda', 'ocak', 'saglik', 'arac']],
+    ['Günlük yaşam', ['ajanda', 'ocak', 'saglik', 'arac', 'ulak']],
     ['Arşiv ve işler', ['seyahat', 'kasa', 'notlar', 'kunye']],
     ['Takip ve analiz', ['finans', 'gundem', 'spor', 'bilge']],
   ];
@@ -35,7 +36,7 @@
   const moduleByRoute = new Map([homeModule, ...modules].map(mod => [mod[1], mod]));
   const artKeys = new Set([
     'ajanda', 'finans', 'arac', 'saglik', 'seyahat', 'gundem', 'spor', 'ocak', 'kasa',
-    'notlar', 'kunye', 'bilge', 'futbol', 'basket', 'sporhaber', 'x', 'fis',
+    'notlar', 'kunye', 'bilge', 'futbol', 'basket', 'sporhaber', 'x', 'fis', 'ulak',
   ]);
   const sports = [
     ['f-maclar', 'Futbol'], ['b-maclar', 'Basketbol'], ['f-transfer', 'Futbol transfer radarı'],
@@ -291,7 +292,7 @@
     const active = sport ? 'spor' : aliases[view] || view;
     const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
     const row = mod => `<li><button type="button" class="kabuk-bolum-kart" data-go="${mod[1]}" style="--kart-renk:${mod[3]}"${active === mod[1] ? ' aria-current="page"' : ''}>
-      ${icon(mod)}<span class="kabuk-kart-metin"><strong>${mod[0]}</strong><small>${cardDescriptions[mod[1]] || mod[4]}</small></span>
+      ${icon(mod)}<span class="kabuk-kart-metin"><strong>${mod[0]}</strong><small>${cardDescriptions[mod[1]] || mod[4]}</small></span>${mod[1] === 'ulak' ? root.TAMGA.ulak?.badge() || '' : ''}
     </button></li>`;
     const entries = moduleGroups.flatMap(([, routes]) => routes)
       .map(route => moduleByRoute.get(route))
@@ -311,6 +312,7 @@
     if (dialog.open) return;
     dialog.querySelector('[data-kabuk-filtre]').value = '';
     filterMenu();
+    root.TAMGA.ulak?.refresh();
     openDialog(dialog, trigger, 'moduller');
   }
 

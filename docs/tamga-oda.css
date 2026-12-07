@@ -57,6 +57,9 @@
   font-size: clamp(13px, 2.5vw, 18px);
   font-weight: 570;
 }
+.ulak-launch { display: grid; justify-items: start; }
+.ulak-launch p { margin: 0; }
+.ulak-launch [role="status"]:empty { display: none; }
 .oda30 .oda30-head-copy > .back { margin: 0 0 6px; color: #eef0ff; background: #ffffff15; border-color: #ffffff3f; }
 .oda30-emblem {
   min-width: 0;

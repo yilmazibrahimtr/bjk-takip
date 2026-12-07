@@ -14,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "3.5"
+        versionName = "4.0"
         manifestPlaceholders["tamgaShareEnabled"] = !seyirPreview
     }
 
@@ -56,7 +56,7 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("androidx.health.connect:connect-client:1.1.0")

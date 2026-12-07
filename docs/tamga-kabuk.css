@@ -348,6 +348,22 @@
   color: var(--subtle);
   font: 550 clamp(.65rem, 2.55vw, .79rem)/1.2 var(--merkez-font, system-ui);
 }
+.ulak-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 21px;
+  padding-inline: 5px;
+  border: 1px solid #8c704d;
+  border-radius: 999px;
+  background: #ebc97f;
+  color: #241909;
+  font: 800 .72rem/1 var(--merkez-font, system-ui);
+  font-variant-numeric: tabular-nums;
+}
+.ulak-badge[hidden] { display: none; }
+.kabuk-bolum-kart[data-go="ulak"] { position: relative; }
+.kabuk-bolum-kart .ulak-badge { position: absolute; inset: 4px 5px auto auto; }
 .kabuk-menu-bos { color: var(--subtle, #bdc5e1); }
 .kabuk-menu-alt { display: flex; gap: 9px; }
 .kabuk-menu-alt button {

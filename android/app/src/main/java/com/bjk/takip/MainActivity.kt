@@ -48,11 +48,13 @@ class MainActivity : Activity() {
     private var webFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var seyirFiles: SeyirFiles
     private var personalFiles: PersonalFiles? = null
+    private var ulak: UlakWebBridge? = null
     private val sharedText = AtomicReference("")
     private val sharedFile = AtomicReference<SharedCapture?>(null)
     private val shareError = AtomicReference("")
     private var shareGeneration = 0
     private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
+    private val gmailScope = Scope(UlakGmail.SCOPE)
 
     /** Web sayfasının çağırdığı köprü: window.Android */
     // BÖRÜ: cihaz içi Gemini Nano (ML Kit GenAI Prompt API). Veri cihazdan çıkmaz.
@@ -276,15 +278,17 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        ulak?.refresh()
         if (::web.isInitialized) web.evaluateJavascript("window.bjkTripStatusChanged && window.bjkTripStatusChanged()", null)
     }
 
     private fun authorize(silentRequest: String? = null) {
-        val req = AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+        val req = AuthorizationRequest.builder().setRequestedScopes(scopes)
+            .setOptOutIncludingGrantedScopes(true).build()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener { res ->
                 if (silentRequest != null) {
-                    aiJs("bjkOnSilentToken", silentRequest, if (res.hasResolution()) "" else res.accessToken.orEmpty())
+                    aiJs("bjkOnSilentToken", silentRequest, if (res.hasResolution()) "" else sheetsDriveToken(res).orEmpty())
                 } else if (res.hasResolution()) {
                     try {
                         startIntentSenderForResult(res.pendingIntent!!.intentSender, RC_AUTH, null, 0, 0, 0, null)
@@ -297,9 +301,15 @@ class MainActivity : Activity() {
     }
 
     private fun deliver(res: AuthorizationResult) {
-        val t = res.accessToken
+        val t = sheetsDriveToken(res)
         if (t.isNullOrEmpty()) deliverError("Google erişim izni alınamadı")
         else web.evaluateJavascript("window.bjkOnToken && window.bjkOnToken(" + JSONObject.quote(t) + ")", null)
+    }
+
+    private fun sheetsDriveToken(result: AuthorizationResult): String? {
+        val granted = result.grantedScopes.orEmpty()
+        if (gmailScope.scopeUri in granted || !scopes.all { it.scopeUri in granted }) return null
+        return result.accessToken
     }
 
     /** Google hata kodunu ve olası nedenini Türkçe açıklar (kod 10: paket/imza Google Cloud'da tanımlı değil). */
@@ -413,7 +423,10 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         web = WebView(this)
         seyirFiles = SeyirFiles(this).also { it.attach(web) }
-        if (packageName == "com.tamga.otag") personalFiles = PersonalFiles(this).also { it.attach(web) }
+        if (packageName == "com.tamga.otag") {
+            personalFiles = PersonalFiles(this).also { it.attach(web) }
+            ulak = UlakWebBridge(this).also { it.attach(web) }
+        }
         setContentView(web)
         web.setBackgroundColor(0xFF0B0B0B.toInt())
         web.settings.apply {
@@ -584,6 +597,7 @@ class MainActivity : Activity() {
         aiScope.cancel()
         if (::seyirFiles.isInitialized) seyirFiles.close()
         personalFiles?.close()
+        ulak?.close()
         super.onDestroy()
     }
 

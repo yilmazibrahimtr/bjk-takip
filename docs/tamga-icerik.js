@@ -753,6 +753,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const [title, kind, spec] = entry;
     const head = heading(module, title);
     const ctx = { entry, module, id, key: route(module, id) };
+    if (kind === 'ulak') return head + root.TAMGA.ulak.view(id);
     if (kind === 'news') return root.BJKP.gundem('bulten');
     if (kind === 'market') return head + await root.BJKP.piyasa();
     if (kind === 'navigation') return head + root.TAMGA.yol.render();

@@ -131,10 +131,13 @@ function ligComps() { return state.s === 'b' ? [['EuroLeague', 'EuroLeague'], ['
 const ligKey = lg => state.s === 'b' ? (/euro/i.test(lg) ? 'el' : 'bsl') : (isEuro(lg) ? 'uel' : 'sl');
 // ---------- yönlendirme ----------
 const PERSONAL = new Set(['otag', 'spor', 'sporhaber', 'sporxtakibi', 'gundem', 'finans', 'arac', 'saglik', 'ajanda', 'kasa',
-  'ocak', 'seyahat', 'notlar', 'kunye', 'bilge', 'gorevler', 'belgeler', 'kore', 'ayarlar', 'moduller', 'baglantilar', 'paylasim', 'akis', 'ara', 'ekle']);
+  'ocak', 'seyahat', 'notlar', 'kunye', 'bilge', 'gorevler', 'belgeler', 'kore', 'ayarlar', 'moduller', 'baglantilar', 'paylasim', 'akis', 'ara', 'ekle', 'ulak']);
 let state = { s: 'f', view: 'maclar', section: null, arg: null, filter: {} };
 try { const s = localStorage.getItem('bjk:sport'); if (s === 'b' || s === 'f') state.s = s; } catch (e) { }
-function go(hash) { if (location.hash === '#' + hash) route(); else location.hash = hash; }
+function go(hash) {
+  if (window.TAMGA.ulak?.openRoute(hash)) return;
+  if (location.hash === '#' + hash) route(); else location.hash = hash;
+}
 function route() {
   const [h, query] = location.hash.slice(1).split('?');
   const params = new URLSearchParams(query);
@@ -264,6 +267,7 @@ async function render() {
     if (state.view === 'akis') window.TAMGA.akis?.after();
     window.TAMGA.hub.afterRoute(state.view, state.section);
     window.TAMGA.oda30?.after(state.view, state.section);
+    if (state.view === 'otag' || state.view === 'ulak') window.TAMGA.ulak?.refresh();
     if (seyir) window.TAMGA?.seyir?.after?.();
     window.TAMGA.divan20?.afterRoute(state.view);
     const radar = ['transfer', 'radaroyuncu'].includes(state.view) ? el.querySelector?.('[data-radar-lookup]') : null;
@@ -729,7 +733,7 @@ async function viewRakip() {
   const club = isLatest() ? clubBlock(await ensureLig(state.s), name) : '';
   return `${backBtn(state.s + '-puan', 'Puan durumu')}
   <div class="hero"><div class="nm" style="font-size:32px;display:flex;align-items:center;gap:12px">${tlogo(name, 'hlogo big')}${esc(name)}</div>
-  <div class="meta" style="margin-top:6px">${pos.map(x => `<span>${esc(x.t.name)}: ${x.r.pos}.${x.r.pts != null ? ' · ' + x.r.pts + ' P' : ' · ' + x.r.w + 'G ' + x.r.l + 'M'}</span>`).join('')}</div>
+  <div class="meta" style="margin-top:6px">${pos.map(x => `<span>${teamName(x.t.name)}: ${x.r.pos}.${x.r.pts != null ? ' · ' + x.r.pts + ' P' : ' · ' + x.r.w + 'G ' + x.r.l + 'M'}</span>`).join('')}</div>
   ${form.length ? `<div style="margin-top:10px">${formPills(form)}</div>` : ''}</div>
   ${isBJK(name) ? '' : `<div class="inline" style="margin:10px 0"><button class="btn" data-go="${state.s}-karsilastir-${slug}">${teamName('Beşiktaş')} ile kıyasla</button></div>`}
   ${h2h.length ? `<h2>Bu sezon ${teamName('Beşiktaş')} ile</h2><div class="list">${h2h.map(m => state.s === 'f'

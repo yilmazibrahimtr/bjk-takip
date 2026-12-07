@@ -103,6 +103,7 @@
             <option value="record">Kayıtlar</option><option value="section">Kurultay</option></select></div>
         </form>
       </div>
+      ${tamga.ulak?.peopleSearch() || ''}
       <div class="divan30-bulunanlar"><div data-divan20-results aria-live="polite"></div>
         <section class="divan30-hizli" aria-labelledby="divan30-hizli-baslik"><h2 id="divan30-hizli-baslik">Hızlı erişim</h2>
           ${extraCommands.map(([title, subtitle, route]) => `<button type="button" data-go="${esc(route)}">

@@ -196,6 +196,7 @@
           <span><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span>
         </div>
       </header>
+      ${root.TAMGA.ulak?.shortcut() || ''}
       <div class="otag30-workspace">
         <section class="otag30-today" aria-labelledby="otag-bugun">
           <div class="otag30-section-top"><h2 id="otag-bugun">Bugünün işleri</h2><div class="otag30-section-actions">

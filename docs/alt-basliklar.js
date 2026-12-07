@@ -19,6 +19,11 @@
   ];
 
   const modules = {
+    ulak: { title: 'ULAK', sections: {
+      gelen: ['Gelen kutusu', 'ulak'],
+      aramalar: ['Aramalar', 'ulak'],
+      ayarlar: ['Ayarlar', 'ulak'],
+    } },
     gundem: { title: 'AHVAL', sections: {
       bulten: ['Bülten', 'news'],
       piyasa: ['Kurlar', 'market'],

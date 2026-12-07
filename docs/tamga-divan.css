@@ -217,6 +217,22 @@
 .divan30-hizli button > span:first-child { display: grid; gap: 3px; min-width: 0; padding-block: 6px; }
 .divan30-hizli button small { color: var(--subtle); font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
 .divan30-hizli button:hover { background: var(--surface-soft); color: var(--active); }
+.divan30-kisi-ara {
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  color: var(--subtle);
+}
+form.divan30-kisi-ara {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px 10px;
+}
+form.divan30-kisi-ara .btn { min-height: 48px; }
+form.divan30-kisi-ara [role="status"] { grid-column: 1 / -1; margin: 0; }
+form.divan30-kisi-ara [role="status"]:empty { display: none; }
 
 .divan30-ekle .divan30-baslik { min-height: clamp(110px,17vw,205px); padding: clamp(17px,4vw,44px); color: white; background: #141c42; border-inline-start: 5px solid #798cfd; }
 .divan30-ekle .divan20-intake { display: grid; grid-template-columns: minmax(0,1.04fr) minmax(0,1fr); gap: clamp(12px,3vw,29px); }
