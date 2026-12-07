@@ -169,7 +169,8 @@ function centerTab(strip, from) {
   if (!on) return;
   strip.scrollLeft = from || 0;
   const to = Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2);
-  try { strip.scrollTo({ left: to, behavior: 'smooth' }); } catch (e) { strip.scrollLeft = to; }
+  const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  try { strip.scrollTo({ left: to, behavior }); } catch (e) { strip.scrollLeft = to; }
 }
 function shell() {
   const cur = PARENT[state.view] || state.view;

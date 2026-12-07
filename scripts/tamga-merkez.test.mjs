@@ -51,6 +51,15 @@ test('lists OTAĞ and all twelve sections with bespoke artwork and the current s
   assert.match(hub.menuRows('transfer', 'b'), /data-go="spor" aria-current="page"/);
 });
 
+test('serves the transparent OTAĞ artwork separately from both local clocks', async () => {
+  const html = globalThis.TAMGA.otag();
+  assert.match(html, /class="merkez-kapak-art"[\s\S]*?img\/otag-v12\/otag-yurt.webp[\s\S]*?class="merkez-saatler"/);
+  assert.deepEqual([...html.matchAll(/data-clk="([^"]+)"/g)].map(match => match[1]), ['Asia/Seoul', 'Europe/Istanbul']);
+  const image = await readFile(new URL('../docs/img/otag-v12/otag-yurt.webp', import.meta.url));
+  assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8X');
+  assert.ok(image[20] & 0x10, 'the WebP declares an alpha channel');
+});
+
 test('applies theme before rendering and keeps the selection on restart', async () => {
   const script = await readFile(new URL('../docs/tamga-tema.js', import.meta.url), 'utf8');
   const values = new Map();
@@ -91,7 +100,8 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   handlers.install(event);
   await waiting;
   assert.equal(installed.length, new Set(installed).size);
-  for (const asset of ['tamga-codex.css?v=2', 'tamga-merkez.js?v=2', 'tamga-tema.js?v=1', 'tamga-tema.css?v=1', 'img/otag-v11/bolumler.webp']) {
+  for (const asset of ['app.js?v=51', 'otag.js?v=15', 'tamga-codex.css?v=3', 'tamga-merkez.js?v=3', 'tamga-tema.js?v=1',
+    'tamga-tema.css?v=2', 'tamga-hareket.css?v=1', 'img/otag-v11/bolumler.webp', 'img/otag-v12/otag-yurt.webp']) {
     assert.equal(installed.includes(asset), true, asset);
   }
   handlers.activate(event);

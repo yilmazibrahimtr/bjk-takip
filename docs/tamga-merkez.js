@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v1.1';
+  const VERSION = 'TAMGA update by CODEX v1.2';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
@@ -21,10 +21,10 @@
   const artSheets = {
     'gunluk': ['ajanda', 'finans', 'arac', 'saglik', 'seyahat', 'gundem'],
     'bolumler': ['spor', 'ocak', 'kasa', 'notlar', 'kunye', 'bilge'],
-    'spor-otag': ['otag', 'futbol', 'basket', 'sporhaber', 'x', 'fis'],
+    'spor-otag': [null, 'futbol', 'basket', 'sporhaber', 'x', 'fis'],
   };
   const illustrations = new Map(Object.entries(artSheets).flatMap(([sheet, keys]) =>
-    keys.map((key, cell) => [key, { sheet, column: cell % 3, row: Math.floor(cell / 3) }])));
+    keys.flatMap((key, cell) => key ? [[key, { sheet, column: cell % 3, row: Math.floor(cell / 3) }]] : [])));
   const sports = [
     ['f-maclar', 'Futbol'], ['b-maclar', 'Basketbol'], ['f-transfer', 'Futbol transfer radarı'],
     ['b-transfer', 'Basketbol transfer radarı'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi'],
@@ -102,6 +102,8 @@
   }
 
   function art(key, loading = 'lazy') {
+    if (key === 'otag') return `<span class="merkez-art merkez-art--tek" aria-hidden="true" data-art="otag">
+      <img src="img/otag-v12/otag-yurt.webp" alt="" width="448" height="392" loading="${loading}" decoding="async" draggable="false"></span>`;
     const item = illustrations.get(key);
     if (!item) return '';
     return `<span class="merkez-art" aria-hidden="true" data-art="${key}" style="--art-x:${-100 * item.column}%;--art-y:${-100 * item.row}%">

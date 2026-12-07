@@ -123,9 +123,9 @@
       ${hub.icon(mod)}<span><strong>${mod[0]}</strong><small>${mod[4]}</small></span></button>`).join('');
     return `<section class="merkez-otag" aria-labelledby="otag-baslik">
       <header class="merkez-kapak">
-        <div><p class="merkez-tarih">${date.format()}</p><h1 id="otag-baslik">OTAĞ</h1></div>
+        <div class="merkez-kapak-baslik"><p class="merkez-tarih">${date.format()}</p><h1 id="otag-baslik">OTAĞ</h1></div>
         <span class="merkez-kapak-art">${hub.art('otag', 'eager')}</span>
-        <div class="merkez-saatler"><span><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></span>
+        <div class="merkez-saatler" role="group" aria-label="Yerel saatler"><span><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></span>
         <span><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span></div>
       </header>
       <div class="merkez-otag-grid">

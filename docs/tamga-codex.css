@@ -121,40 +121,58 @@
 
 .merkez-otag { display: grid; gap: var(--merkez-gap); color: var(--merkez-ink); }
 .merkez-kapak {
+  --kapak-ink: #f5f1e6;
+  --kapak-dim: #c6d2cb;
+  --kapak-accent: #eacb98;
+  --kapak-line: #6d8278;
+  --kapak-clock: #132521;
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.15fr);
+  grid-template-areas: "title art" "clocks clocks";
   align-items: center;
-  justify-content: space-between;
-  min-height: 130px;
-  gap: 10px;
-  padding: clamp(16px,4vw,30px);
-  border: 1px solid #665842;
-  border-radius: 20px;
-  background: linear-gradient(106deg,#2a241e,#18202a 75%,#171a22);
+  gap: 8px 14px;
+  padding: clamp(15px,3vw,30px);
+  border: 1px solid var(--kapak-line);
+  border-radius: 23px;
+  background: linear-gradient(112deg,#28211d,#1e302a 77%,#223832);
 }
+:root[data-theme="light"] .merkez-kapak {
+  --kapak-ink: #222c25;
+  --kapak-dim: #40574b;
+  --kapak-accent: #715024;
+  --kapak-line: #a1ad96;
+  --kapak-clock: #f9f6ed;
+  background: linear-gradient(112deg,#f7ebd5,#ede9d9 56%,#dee9de);
+}
+.merkez-kapak-baslik { grid-area: title; min-width: 0; }
 .merkez-kapak-art {
-  position: absolute;
-  inset: 0 30% 0 34%;
-  z-index: -1;
+  grid-area: art;
   display: grid;
   place-items: center;
   pointer-events: none;
 }
 .merkez-kapak-art .merkez-art {
-  width: min(100%,152px);
-  border-radius: 0;
-  background: transparent;
-  -webkit-mask-image: radial-gradient(ellipse at center,#000 47%,transparent 76%);
-  mask-image: radial-gradient(ellipse at center,#000 47%,transparent 76%);
+  width: min(100%,148px);
+  overflow: visible;
 }
-.merkez-tarih { color: var(--merkez-gold); font-size: .81rem; margin: 0 0 7px; }
-.merkez-kapak h1 { font: 800 clamp(31px,8vw,53px)/1 var(--merkez-display,Montserrat),system-ui,sans-serif; letter-spacing: .04em; margin: 0; color: var(--merkez-ink); }
-.merkez-saatler { display: flex; align-self: end; gap: clamp(9px,2vw,24px); }
-.merkez-saatler span { display: grid; gap: 4px; text-align: right; }
-.merkez-saatler small { color: var(--merkez-dim); font-size: .76rem; }
-.merkez-saatler b { color: var(--merkez-ink); font: 700 clamp(17px,4vw,25px)/1 var(--merkez-display,Montserrat),system-ui,sans-serif; font-variant-numeric: tabular-nums; }
+.merkez-tarih { color: var(--kapak-accent); font-size: .83rem; font-weight: 650; line-height: 1.35; margin: 0 0 8px; }
+.merkez-kapak h1 { font: 800 clamp(32px,10vw,66px)/1 var(--merkez-display,Montserrat),system-ui,sans-serif; letter-spacing: -.055em; margin: 0; color: var(--kapak-ink); }
+.merkez-saatler {
+  grid-area: clocks;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  padding: 8px 3px;
+  border: 1px solid var(--kapak-line);
+  border-radius: 13px;
+  background: var(--kapak-clock);
+}
+.merkez-saatler span { display: grid; gap: 3px; padding-inline: 12px; text-align: start; }
+.merkez-saatler span + span { border-inline-start: 1px solid var(--kapak-line); }
+.merkez-saatler small { color: var(--kapak-dim); font-size: .77rem; font-weight: 600; }
+.merkez-saatler b { color: var(--kapak-ink); font: 750 clamp(19px,5vw,27px)/1 var(--merkez-display,Montserrat),system-ui,sans-serif; font-variant-numeric: tabular-nums; }
 .merkez-otag-grid { display: grid; gap: var(--merkez-gap); }
 .merkez-panel,.merkez-modul,.merkez-dizin-giris,.merkez-dis-grid .merkez-dis {
   padding: 14px;
@@ -163,6 +181,8 @@
   background: var(--merkez-panel);
   color: var(--merkez-ink);
 }
+.merkez-otag-grid > .merkez-panel { padding: clamp(13px,2vw,19px); border-radius: 18px; }
+.merkez-gun { border-block-start: 2px solid var(--merkez-gold); }
 .merkez-panel-ust { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; margin: -6px 0 5px; }
 .merkez-panel-ust h2,.merkez-uygulama h2,.merkez-ayar h2 {
   display: block;
@@ -206,6 +226,9 @@
 .merkez-ico { display: block; flex: none; width: 42px; padding: 1px; border-radius: 10px; background: color-mix(in srgb,var(--yer-renk) 30%,var(--merkez-line)); }
 .merkez-art { position: relative; display: block; width: 100%; aspect-ratio: 1; flex: none; overflow: hidden; border-radius: 9px; background: #171d28; }
 .merkez-art img { position: absolute; inset: var(--art-y) auto auto var(--art-x); width: 300%; height: 200%; max-width: none; pointer-events: none; }
+.merkez-art--tek { background: transparent; }
+.merkez-kapak-art .merkez-art--tek { aspect-ratio: 448 / 392; }
+.merkez-art--tek img { inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .merkez-ok { flex: none; color: var(--merkez-gold); font-size: 1.23rem; margin-inline-start: auto; padding-inline-start: 4px; }
 .merkez-bos,.merkez-status { margin: 7px 0 4px; color: var(--merkez-dim); font-size: .86rem; line-height: 1.4; }
 .merkez-status:empty { display: none; }
@@ -230,6 +253,7 @@
 .merkez-karo > span:last-child { padding: 0 4px 6px; }
 .merkez-karo .merkez-ico { display: grid; place-items: center; width: 100%; border-radius: 11px; background: #171d28; }
 .merkez-karo .merkez-art { width: min(100%,148px); }
+.merkez-otag-moduller .merkez-karo .merkez-ico { border-block-end: 2px solid color-mix(in srgb,var(--yer-renk) 60%,#303946); }
 
 .merkez-dizin-giris { display: grid; gap: 8px; margin-bottom: 10px; }
 .merkez-dizin-giris .field { margin: 0; }
@@ -316,8 +340,6 @@ body:has(#merkez-menu[open]) { overflow: hidden; }
 #merkez-menu button:focus-visible { outline: 2px solid var(--merkez-gold); outline-offset: -2px; }
 
 @media (max-width: 759px) {
-  .merkez-kapak-art { inset: 0 27% 0 31%; }
-  .merkez-saatler { padding-inline-start: 5px; }
   .merkez-ev-nav {
     position: fixed; inset: auto 0 0;
     padding: 5px max(8px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
@@ -338,6 +360,14 @@ body:has(#merkez-menu[open]) { overflow: hidden; }
 }
 @media (min-width: 760px) {
   .merkez-ev-nav { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 50%; transform: translateX(-50%); }
+  .merkez-kapak {
+    grid-template-columns: minmax(max-content,1fr) minmax(0,1.15fr) minmax(max-content,.85fr);
+    grid-template-areas: "title art clocks";
+    column-gap: clamp(16px,3vw,40px);
+  }
+  .merkez-kapak-art .merkez-art { width: min(100%,205px); }
+  .merkez-saatler { padding-block: 13px; }
+  .merkez-saatler span { padding-inline: 16px; }
   .merkez-otag-grid { grid-template-columns: minmax(0,1.16fr) minmax(0,.84fr); grid-template-areas: "gun favori" "hizli dis"; }
   .merkez-gun { grid-area: gun; }.merkez-hizli { grid-area: hizli; }.merkez-favori { grid-area: favori; }.merkez-dis-kisa { grid-area: dis; }
   .merkez-panel,.merkez-modul,.merkez-dizin-giris { padding: 17px; }
@@ -346,6 +376,15 @@ body:has(#merkez-menu[open]) { overflow: hidden; }
   .merkez-karo-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
   .merkez-karo { padding: 10px; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .merkez-kapak-art { animation: otag-kapak-giris 350ms cubic-bezier(.2,.7,.26,1) both; }
+  .merkez-otag :is(.merkez-karo,.merkez-eylem) { transition: border-color 160ms, background-color 160ms; }
+  .merkez-otag .merkez-ok { transition: transform 160ms ease-out; }
+  @media (hover: hover) and (pointer: fine) {
+    .merkez-otag .merkez-satir:hover .merkez-ok { transform: translateX(3px); }
+  }
+}
+@keyframes otag-kapak-giris { from { transform: translateY(7px); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) {
   .codex-ui #main:where(.sayfa-gir,.gecis-sag,.gecis-sol) { animation: none; }
   #merkez-menu[open] { animation: none; }
