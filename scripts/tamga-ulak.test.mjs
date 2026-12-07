@@ -87,37 +87,29 @@ const nativeRead = file => readFile(new URL('../android/app/src/main/' + file, i
 const kotlinRead = file => nativeRead('java/com/bjk/takip/' + file + '.kt');
 
 test('keeps ULAK opt-in, unexported and out of Android backup and device transfer', async () => {
-  const [manifest, backup, extraction, store, service] = await Promise.all([
+  const [manifest, backup, extraction, store] = await Promise.all([
     nativeRead('AndroidManifest.xml'), nativeRead('res/xml/tamga_backup_rules.xml'),
-    nativeRead('res/xml/tamga_data_extraction_rules.xml'), kotlinRead('UlakStore'), kotlinRead('UlakNotifications'),
+    nativeRead('res/xml/tamga_data_extraction_rules.xml'), kotlinRead('UlakStore'),
   ]);
   assert.match(manifest, /android:name="\.UlakActivity"[^>]*android:exported="false"/);
-  assert.match(manifest, /android:name="\.UlakNotifications"[^>]*android:exported="false"[^>]*android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"/);
   assert.match(manifest, /android:fullBackupContent="@xml\/tamga_backup_rules"/);
   assert.match(manifest, /android:dataExtractionRules="@xml\/tamga_data_extraction_rules"/);
   assert.match(backup, /<exclude domain="root" path="no_backup\/ulak"/);
   assert.equal([...extraction.matchAll(/<exclude domain="root" path="no_backup\/ulak"/g)].length, 2);
   assert.match(store, /File\(app\.noBackupFilesDir, "ulak"\)/);
   assert.match(store, /RETENTION_MS = 30L \* 24 \* 60 \* 60 \* 1_000/);
-  assert.match(service, /store\.captureStarted\(source\)/);
-  assert.doesNotMatch(service, /onListenerConnected\(\)[\s\S]{0,550}activeNotifications/);
 });
 
-test('uses opted-in Samsung and Google notification sources for SMS and removes history permissions', async () => {
-  const [manifest, activity, device, store, service] = await Promise.all([
-    nativeRead('AndroidManifest.xml'), ...['UlakActivity', 'UlakDeviceData', 'UlakStore', 'UlakNotifications'].map(kotlinRead),
+test('removes device notification capture and keeps calls and Gmail', async () => {
+  const [manifest, activity, device, store] = await Promise.all([
+    nativeRead('AndroidManifest.xml'), ...['UlakActivity', 'UlakDeviceData', 'UlakStore'].map(kotlinRead),
   ]);
-  for (const source of [manifest, activity, device, store, service]) {
-    assert.doesNotMatch(source, /READ_SMS|READ_CALL_LOG|Telephony\.Sms|CallLog\.Calls/);
+  for (const source of [manifest, activity, device, store]) {
+    assert.doesNotMatch(source, /NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|UlakNotifications|ACTION_NOTIFICATION_LISTENER_SETTINGS|READ_SMS|RECEIVE_SMS|READ_CALL_LOG/);
   }
-  for (const packageName of ['com.samsung.android.messaging', 'com.google.android.apps.messaging']) {
-    assert.ok(manifest.includes(`<package android:name="${packageName}" />`));
-  }
-  assert.match(store, /"com\.samsung\.android\.messaging", "com\.google\.android\.apps\.messaging" -> SMS/);
-  assert.match(service, /UlakNotificationSource\.of\(status\.packageName\)/);
-  assert.match(service, /maxOf\(start, connected\)/);
-  assert.match(activity, /UlakNotificationSource\.SMS -> Source\.SMS/);
-  assert.match(activity, /Eski SMS’ler gösterilmez/);
+  await assert.rejects(kotlinRead('UlakNotifications'), { code: 'ENOENT' });
+  assert.match(activity, /UlakGmail\.inbox\(token\)/);
+  assert.match(activity, /store\.favorites\(\)/);
   assert.doesNotMatch(activity, /Son aramalar|Arama geçmişine izin ver/);
   assert.match(device, /Manifest\.permission\.CALL_PHONE[^\n]+\n\s+start\(Intent\(Intent\.ACTION_DIAL, uri\)\)/);
   assert.match(device, /vnd\.com\.whatsapp\.voip\.call/);

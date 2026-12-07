@@ -23,9 +23,6 @@
         <package android:name="com.google.android.gm" />
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
-        <package android:name="com.kakao.talk" />
-        <package android:name="com.samsung.android.messaging" />
-        <package android:name="com.google.android.apps.messaging" />
     </queries>
 
     <application
@@ -53,17 +50,6 @@
             android:name=".UlakActivity"
             android:enabled="${tamgaShareEnabled}"
             android:exported="false" />
-
-        <service
-            android:name=".UlakNotifications"
-            android:enabled="${tamgaShareEnabled}"
-            android:exported="false"
-            android:label="TAMGA · ULAK"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
 
         <activity-alias
             android:name=".Paylasim"

@@ -2,6 +2,8 @@ package com.bjk.takip
 
 import android.content.Context
 import android.util.AtomicFile
+import androidx.work.Worker
+import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
@@ -45,20 +47,6 @@ internal class UlakStore(context: Context) {
     private val settings = AtomicFile(File(folder, "settings.json"))
     private val journal = AtomicFile(File(folder, "notifications.json"))
     private val key = folder.absolutePath
-
-    fun captureEnabled(source: UlakNotificationSource): Boolean = captureStarted(source) > 0L
-    fun captureStarted(source: UlakNotificationSource): Long = synchronized(lock) {
-        settings().optJSONObject("capture")?.optLong(source.name) ?: 0L
-    }
-
-    fun setCaptureEnabled(source: UlakNotificationSource, enabled: Boolean): Boolean = updateSettings { prefs ->
-        val capture = prefs.optJSONObject("capture") ?: JSONObject().also { prefs.put("capture", it) }
-        if (enabled) {
-            if (capture.optLong(source.name) == 0L) capture.put(source.name, System.currentTimeMillis())
-        } else {
-            capture.remove(source.name)
-        }
-    }
 
     fun biometricEnabled(): Boolean = synchronized(lock) { settings().optBoolean("biometric", true) }
     fun setBiometricEnabled(enabled: Boolean): Boolean = updateSettings { it.put("biometric", enabled) }
@@ -111,20 +99,6 @@ internal class UlakStore(context: Context) {
         val state = loadJournal()
         val kept = withinLimit(state.messages, System.currentTimeMillis())
         kept == state.messages || saveJournal(state.copy(messages = kept))
-    }
-
-    fun append(incoming: List<UlakNotificationMessage>): Unit = synchronized(lock) {
-        val now = System.currentTimeMillis()
-        val state = prune(loadJournal(), now)
-        val prefs = settings().optJSONObject("capture")
-        val additions = incoming.filter { row ->
-            val start = prefs?.optLong(row.source.name) ?: 0L
-            start > 0L && row.time >= start && row.time > state.deletedAt && row.time <= now &&
-                UlakNotificationSource.of(row.packageName) == row.source
-        }
-        if (additions.isEmpty()) return@synchronized
-        val merged = withinLimit((state.messages + additions).distinctBy { it.id }, now)
-        if (merged != state.messages) saveJournal(state.copy(messages = merged))
     }
 
     private fun prune(state: Journal, now: Long): Journal {
@@ -229,10 +203,10 @@ internal class UlakStore(context: Context) {
         private val generation = MutableStateFlow(0L)
         val changes = generation.asStateFlow()
 
-        fun notificationAvailabilityChanged() = synchronized(lock) {
-            generation.value += 1
-        }
-
         private fun validRegion(region: String): Boolean = region == "KR" || region == "TR"
     }
+}
+
+internal class UlakRetentionWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    override fun doWork(): Result = if (UlakStore(applicationContext).purge()) Result.success() else Result.retry()
 }

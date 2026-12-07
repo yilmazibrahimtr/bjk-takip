@@ -11,11 +11,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
-import android.provider.Settings
 import android.text.InputType
 import android.view.View
 import android.view.WindowManager
@@ -64,13 +62,11 @@ class UlakActivity : Activity() {
     private var unlocked = false
     private var prompting = false
     private var externalResult = false
-    private var openSettings = false
     private var biometric: CancellationSignal? = null
     private var tab = Tab.INBOX
     private var filter = Source.ALL
     private var conversation: String? = null
     private var contactQuery = ""
-    private var replyDraft = ""
     private var contacts = emptyList<UlakContact>()
     private var mail = emptyList<UlakMail>()
     private var deviceJob: Job? = null
@@ -96,18 +92,9 @@ class UlakActivity : Activity() {
         if (store.biometricEnabled()) window.decorView.post { unlock() } else enter()
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (unlocked && openSettings) {
-            openSettings = false
-            refreshDevice()
-            render()
-        }
-    }
-
     override fun onStop() {
         super.onStop()
-        if (!prompting && !externalResult && !openSettings && unlocked && store.biometricEnabled()) finish()
+        if (!prompting && !externalResult && unlocked && store.biometricEnabled()) finish()
     }
 
     override fun onDestroy() {
@@ -120,7 +107,6 @@ class UlakActivity : Activity() {
     override fun onBackPressed() {
         if (unlocked && tab == Tab.INBOX && conversation != null) {
             conversation = null
-            replyDraft = ""
             renderInboxBody()
         } else super.onBackPressed()
     }
@@ -186,7 +172,6 @@ class UlakActivity : Activity() {
             action(current.title, tab == current) {
                 tab = current
                 conversation = null
-                replyDraft = ""
                 status = null
                 if (::scroll.isInitialized) scroll.scrollTo(0, 0)
                 render()
@@ -269,28 +254,29 @@ class UlakActivity : Activity() {
         val id = conversation
         if (id != null) return renderConversation(id)
         body.removeAllViews()
-        body.space(chips(Source.entries.map { candidate -> action(candidate.title, filter == candidate) {
-            filter = candidate; scroll.scrollTo(0, 0); renderInboxBody()
-        } }))
-        status?.let { body.note(it, danger) }
-        if (filter == Source.SMS) {
-            body.note("SMS’ler bildirim erişimi ve SMS kaynağı açıldıktan sonra görünür. Eski SMS’ler gösterilmez.")
-        } else if (filter in listOf(Source.WHATSAPP, Source.KAKAO)) {
-            body.note("Yalnızca bildirim erişimi verildikten sonra gelen mesajlar görünür. Eski mesajlar alınmaz.")
+        val history = store.messages()
+        if (history.isEmpty()) filter = Source.ALL
+        else {
+            val sources = history.map { sourceOf(it.source) }.toSet()
+            val filters = listOf(Source.ALL, Source.GMAIL) + Source.entries.filter { it in sources }
+            if (filter !in filters) filter = Source.ALL
+            body.space(chips(filters.map { candidate -> action(candidate.title, filter == candidate) {
+                filter = candidate
+                scroll.scrollTo(0, 0)
+                renderInboxBody()
+            } }))
+            body.note("Önceki sürümde alınan bildirimler 30 gün dolana kadar burada görünür.")
         }
+        status?.let { body.note(it, danger) }
         if (filter == Source.GMAIL || filter == Source.ALL) {
             if (store.gmailEnabled()) body.space(action("Gmail’i yenile") { requestGmail(false) }, 6)
             if (mailLoading) body.note("Gmail yükleniyor…")
             mailError?.let { body.note(it, danger) }
         }
         val cards = mutableListOf<Card>()
-        store.messages().groupBy { it.conversationId }.forEach { (id, lines) ->
+        history.groupBy { it.conversationId }.forEach { (id, lines) ->
             val msg = lines.first()
-            val source = when (msg.source) {
-                UlakNotificationSource.WHATSAPP -> Source.WHATSAPP
-                UlakNotificationSource.SMS -> Source.SMS
-                UlakNotificationSource.KAKAO -> Source.KAKAO
-            }
+            val source = sourceOf(msg.source)
             val title = msg.conversation
             val detail = if (msg.sender != title) msg.sender + " · " + msg.text else msg.text
             cards += Card(source, title, detail, msg.time, lines.any { it.unread }) {
@@ -308,7 +294,7 @@ class UlakActivity : Activity() {
             }
         } }
         val visible = cards.filter { filter == Source.ALL || filter == it.source }.sortedByDescending { it.time }
-        if (visible.isEmpty()) panel(body, "Gelen kutusu boş", "Ayarlar’dan kullanmak istediğin kaynaklara izin verebilirsin.")
+        if (visible.isEmpty()) panel(body, "Gelen kutusu boş", "Gmail’i ULAK ayarlarından bağlayabilirsin.")
         visible.forEach { card ->
             val line = card.detail.lineSequence().firstOrNull().orEmpty()
             val mark = if (card.unread) "● " else ""
@@ -333,36 +319,20 @@ class UlakActivity : Activity() {
         }
     }
 
+    private fun sourceOf(source: UlakNotificationSource) = when (source) {
+        UlakNotificationSource.WHATSAPP -> Source.WHATSAPP
+        UlakNotificationSource.SMS -> Source.SMS
+        UlakNotificationSource.KAKAO -> Source.KAKAO
+    }
+
     private fun renderConversation(id: String) {
         val lines = store.messages().filter { it.conversationId == id }
         val newest = lines.firstOrNull()
         if (newest == null) { conversation = null; renderInboxBody(); return }
         body.removeAllViews()
-        body.space(action("Gelen kutusu") { conversation = null; replyDraft = ""; renderInboxBody() })
+        body.space(action("Gelen kutusu") { conversation = null; renderInboxBody() })
         body.space(label(newest.conversation, 22, true))
-        val live = lines.firstOrNull(UlakNotifications::canReply)
-        if (live != null) {
-            val reply = EditText(this).apply {
-                hint = "Yanıt yaz"
-                setTextColor(textColor)
-                setHintTextColor(subtle)
-                isSaveEnabled = false
-                setText(replyDraft)
-                addTextChangedListener(object : android.text.TextWatcher {
-                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { replyDraft = s?.toString().orEmpty() }
-                    override fun afterTextChanged(s: android.text.Editable?) = Unit
-                })
-            }
-            body.space(reply)
-            body.space(action("Yanıtla", true) {
-                val text = reply.text.toString().trim()
-                if (text.isEmpty()) return@action
-                if (UlakNotifications.reply(live, text)) { reply.text.clear(); announce("Yanıt gönderildi.") }
-                else { announce("Bildirim kapandı. Sohbeti uygulamada açabilirsin."); renderInboxBody() }
-            })
-        } else body.note("Hızlı yanıt için etkin bir bildirim gerekir.")
-        body.space(action("Uygulamada aç") { if (!UlakNotifications.open(this, newest)) announce("Uygulama açılamadı.") })
+        body.note("Bu sohbet önceki sürümde alınan bildirimleri gösterir.")
         lines.forEach { line ->
             panel(body, line.sender + " · " + date(line.time)).space(label(line.text, 14), 4)
         }
@@ -416,17 +386,6 @@ class UlakActivity : Activity() {
 
     private fun renderSettings() {
         status?.let { body.note(it, danger) }
-        val access = UlakNotifications.hasAccess(this)
-        for (source in UlakNotificationSource.entries) {
-            val enabled = store.captureEnabled(source)
-            val box = panel(body, source.label, if (enabled && access) "Bildirimler açık" else "Bildirimler kapalı")
-            if (source == UlakNotificationSource.SMS) box.note("Samsung Mesajlar ve Google Mesajlar’dan gelen yeni bildirimler.")
-            if (enabled && access) box.space(action("Kapat") { store.setCaptureEnabled(source, false); render() })
-            else box.space(action("İzin ver") {
-                store.setCaptureEnabled(source, true)
-                if (access) render() else showSystem(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            })
-        }
         permissionCard("Kişiler", Manifest.permission.READ_CONTACTS, RC_CONTACTS)
         permissionCard("Doğrudan arama", Manifest.permission.CALL_PHONE, RC_PHONE)
         val gmail = panel(body, "Gmail", mailError ?: if (store.gmailEnabled()) "Gmail bağlı" else "Gmail bağlı değil")
@@ -442,16 +401,13 @@ class UlakActivity : Activity() {
         val country = store.region() ?: device.defaultRegion()
         region.row(action("Türkiye +90", country == "TR") { store.setRegion("TR"); render() },
             action("Kore +82", country == "KR") { store.setRegion("KR"); render() })
-        val data = panel(body, "Bildirim geçmişi", "WhatsApp, SMS ve KakaoTalk bildirimleri en fazla 30 gün tutulur.")
+        if (store.messages().isEmpty()) return
+        val data = panel(body, "Eski bildirimler", "Önceki sürümde alınan bildirimler en fazla 30 gün tutulur.")
         data.space(action("Tümünü sil") {
             AlertDialog.Builder(this).setTitle("Bildirim geçmişi silinsin mi?")
                 .setMessage("ULAK’ta saklanan WhatsApp, SMS ve KakaoTalk bildirimleri silinecek.")
                 .setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> store.clearMessages(); render() }.show()
         })
-        if (Build.VERSION.SDK_INT >= 33) {
-            val restricted = panel(body, "Kısıtlı ayarlar", "Uygulama bilgisi → sağ üstteki ⋮ → Kısıtlı ayarlara izin ver")
-            restricted.space(action("Uygulama bilgisi") { openApplicationInfo() })
-        }
     }
 
     private fun permissionCard(name: String, permission: String, code: Int) {
@@ -466,11 +422,6 @@ class UlakActivity : Activity() {
         try { requestPermissions(arrayOf(permission), code) }
         catch (_: RuntimeException) { externalResult = false; announce("İzin penceresi açılamadı.") }
     }
-    private fun showSystem(action: String, data: Uri? = null) {
-        try { openSettings = true; startActivity(Intent(action, data)) }
-        catch (_: RuntimeException) { openSettings = false; announce("Ayarlar ekranı açılamadı.") }
-    }
-    private fun openApplicationInfo() = showSystem(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))
     private fun launchForResult(intent: Intent, code: Int) {
         try { externalResult = true; startActivityForResult(intent, code) }
         catch (_: RuntimeException) { externalResult = false; prompting = false; announce("İşlem açılamadı."); render() }
