@@ -15,7 +15,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
-import android.provider.CallLog
 import android.provider.Settings
 import android.text.InputType
 import android.view.View
@@ -72,8 +71,6 @@ class UlakActivity : Activity() {
     private var conversation: String? = null
     private var contactQuery = ""
     private var replyDraft = ""
-    private var sms = emptyList<UlakSms>()
-    private var calls = emptyList<UlakCall>()
     private var contacts = emptyList<UlakContact>()
     private var mail = emptyList<UlakMail>()
     private var deviceJob: Job? = null
@@ -275,22 +272,25 @@ class UlakActivity : Activity() {
         body.space(chips(Source.entries.map { candidate -> action(candidate.title, filter == candidate) {
             filter = candidate; scroll.scrollTo(0, 0); renderInboxBody()
         } }))
-        body.space(action("Yenile") {
-            refreshDevice()
-            if (store.gmailEnabled()) requestGmail(false)
-        }, 6)
         status?.let { body.note(it, danger) }
-        if (filter in listOf(Source.WHATSAPP, Source.KAKAO)) {
+        if (filter == Source.SMS) {
+            body.note("SMS’ler bildirim erişimi ve SMS kaynağı açıldıktan sonra görünür. Eski SMS’ler gösterilmez.")
+        } else if (filter in listOf(Source.WHATSAPP, Source.KAKAO)) {
             body.note("Yalnızca bildirim erişimi verildikten sonra gelen mesajlar görünür. Eski mesajlar alınmaz.")
         }
         if (filter == Source.GMAIL || filter == Source.ALL) {
+            if (store.gmailEnabled()) body.space(action("Gmail’i yenile") { requestGmail(false) }, 6)
             if (mailLoading) body.note("Gmail yükleniyor…")
             mailError?.let { body.note(it, danger) }
         }
         val cards = mutableListOf<Card>()
         store.messages().groupBy { it.conversationId }.forEach { (id, lines) ->
             val msg = lines.first()
-            val source = if (msg.source == UlakNotificationSource.KAKAO) Source.KAKAO else Source.WHATSAPP
+            val source = when (msg.source) {
+                UlakNotificationSource.WHATSAPP -> Source.WHATSAPP
+                UlakNotificationSource.SMS -> Source.SMS
+                UlakNotificationSource.KAKAO -> Source.KAKAO
+            }
             val title = msg.conversation
             val detail = if (msg.sender != title) msg.sender + " · " + msg.text else msg.text
             cards += Card(source, title, detail, msg.time, lines.any { it.unread }) {
@@ -300,9 +300,6 @@ class UlakActivity : Activity() {
                 renderInboxBody()
             }
         }
-        sms.forEach { entry -> cards += Card(Source.SMS, entry.sender, entry.text, entry.time, entry.unread) {
-            if (!device.openSms(entry)) announce("Mesaj uygulaması açılamadı.")
-        } }
         mail.forEach { letter -> cards += Card(Source.GMAIL, listOf(letter.sender, letter.subject).filter(String::isNotBlank).joinToString(" · "), letter.snippet, letter.time, letter.unread) {
             when (UlakGmail.open(this, letter)) {
                 UlakGmailOpenResult.MESSAGE -> Unit
@@ -397,20 +394,6 @@ class UlakActivity : Activity() {
             else request(Manifest.permission.READ_CONTACTS, RC_CONTACTS)
         })
         store.favorites().forEach { contactCard(it, favorite = true) }
-        body.space(label("Son aramalar", 20, true), 16)
-        if (!allowed(Manifest.permission.READ_CALL_LOG)) body.space(action("Arama geçmişine izin ver") { request(Manifest.permission.READ_CALL_LOG, RC_CALL_LOG) })
-        calls.forEach { call ->
-            val missed = call.type == CallLog.Calls.MISSED_TYPE
-            val type = when (call.type) {
-                CallLog.Calls.INCOMING_TYPE -> "Gelen"
-                CallLog.Calls.OUTGOING_TYPE -> "Giden"
-                CallLog.Calls.MISSED_TYPE -> "Cevapsız"
-                else -> "Diğer"
-            }
-            val duration = (call.durationSeconds / 60).toString() + " dk " + (call.durationSeconds % 60) + " sn"
-            panel(body, call.name.ifBlank { call.number.ifBlank { "Bilinmeyen numara" } },
-                "$type · $duration · " + date(call.time), if (missed) danger else textColor)
-        }
     }
 
     private fun contactCard(contact: UlakContact, favorite: Boolean) {
@@ -435,24 +418,22 @@ class UlakActivity : Activity() {
         status?.let { body.note(it, danger) }
         val access = UlakNotifications.hasAccess(this)
         for (source in UlakNotificationSource.entries) {
-            val name = if (source == UlakNotificationSource.WHATSAPP) "WhatsApp" else "KakaoTalk"
             val enabled = store.captureEnabled(source)
-            val box = panel(body, name, if (enabled && access) "Bildirimler açık" else "Bildirimler kapalı")
+            val box = panel(body, source.label, if (enabled && access) "Bildirimler açık" else "Bildirimler kapalı")
+            if (source == UlakNotificationSource.SMS) box.note("Samsung Mesajlar ve Google Mesajlar’dan gelen yeni bildirimler.")
             if (enabled && access) box.space(action("Kapat") { store.setCaptureEnabled(source, false); render() })
             else box.space(action("İzin ver") {
                 store.setCaptureEnabled(source, true)
                 if (access) render() else showSystem(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
             })
         }
-        permissionCard("SMS", Manifest.permission.READ_SMS, RC_SMS)
         permissionCard("Kişiler", Manifest.permission.READ_CONTACTS, RC_CONTACTS)
-        permissionCard("Son aramalar", Manifest.permission.READ_CALL_LOG, RC_CALL_LOG)
         permissionCard("Doğrudan arama", Manifest.permission.CALL_PHONE, RC_PHONE)
         val gmail = panel(body, "Gmail", mailError ?: if (store.gmailEnabled()) "Gmail bağlı" else "Gmail bağlı değil")
         gmail.space(action(if (store.gmailEnabled()) "Gmail’i yenile" else "İzin ver") { requestGmail(true) })
         if (store.gmailEnabled()) gmail.space(action("Gmail bağlantısını kapat") {
             mailJob?.cancel(); mail = emptyList(); mailLoading = false; mailError = null
-            store.setGmailEnabled(false); store.setDeviceUnread("gmail", 0); render()
+            store.setGmailEnabled(false); store.setGmailUnread(0); render()
         })
         val secure = store.biometricEnabled()
         val privacy = panel(body, "Biyometrik kilit", if (secure) "Açık" else "Kapalı")
@@ -461,10 +442,10 @@ class UlakActivity : Activity() {
         val country = store.region() ?: device.defaultRegion()
         region.row(action("Türkiye +90", country == "TR") { store.setRegion("TR"); render() },
             action("Kore +82", country == "KR") { store.setRegion("KR"); render() })
-        val data = panel(body, "Bildirim geçmişi", "WhatsApp ve KakaoTalk bildirimleri en fazla 30 gün tutulur.")
+        val data = panel(body, "Bildirim geçmişi", "WhatsApp, SMS ve KakaoTalk bildirimleri en fazla 30 gün tutulur.")
         data.space(action("Tümünü sil") {
             AlertDialog.Builder(this).setTitle("Bildirim geçmişi silinsin mi?")
-                .setMessage("ULAK’ta saklanan WhatsApp ve KakaoTalk bildirimleri silinecek.")
+                .setMessage("ULAK’ta saklanan WhatsApp, SMS ve KakaoTalk bildirimleri silinecek.")
                 .setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> store.clearMessages(); render() }.show()
         })
         if (Build.VERSION.SDK_INT >= 33) {
@@ -499,12 +480,6 @@ class UlakActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         externalResult = false
         if (!unlocked) return
-        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-        if (!granted && Build.VERSION.SDK_INT >= 33 && requestCode in listOf(RC_SMS, RC_CALL_LOG)) {
-            AlertDialog.Builder(this).setTitle("İzin verilmedi")
-                .setMessage("Uygulama bilgisi → sağ üstteki ⋮ → Kısıtlı ayarlara izin ver. Ardından ULAK’ta izin düğmesine tekrar dokun.")
-                .setNegativeButton("Kapat", null).setPositiveButton("Uygulama bilgisi") { _, _ -> openApplicationInfo() }.show()
-        }
         refreshDevice()
         render()
     }
@@ -538,16 +513,16 @@ class UlakActivity : Activity() {
         if (!unlocked) return
         deviceJob?.cancel()
         val query = contactQuery
+        if (query.isBlank()) {
+            contacts = emptyList()
+            if (tab == Tab.CALLS) render()
+            return
+        }
         deviceJob = scope.launch {
-            val data = withContext(Dispatchers.IO) {
-                Triple(loadOrNull(device::sms).orEmpty(), loadOrNull(device::recentCalls).orEmpty(),
-                    if (query.isBlank()) emptyList() else loadOrNull { device.searchContacts(query) }.orEmpty())
+            contacts = withContext(Dispatchers.IO) {
+                loadOrNull { device.searchContacts(query) }.orEmpty()
             }
-            sms = data.first
-            calls = data.second
-            contacts = data.third
-            store.setDeviceUnread("sms", sms.count { it.unread })
-            if (unlocked) render()
+            if (unlocked && tab == Tab.CALLS) render()
         }
     }
 
@@ -578,11 +553,11 @@ class UlakActivity : Activity() {
                 val token = UlakGmail.token(result)
                 if (interactive) store.setGmailEnabled(true)
                 mail = UlakGmail.inbox(token)
-                store.setDeviceUnread("gmail", mail.count { it.unread })
+                store.setGmailUnread(mail.count { it.unread })
                 mailLoading = false
                 if (unlocked) render()
             } catch (error: UlakGmailException) {
-                if (error.invalidToken) { mail = emptyList(); store.setDeviceUnread("gmail", 0) }
+                if (error.invalidToken) { mail = emptyList(); store.setGmailUnread(0) }
                 gmailFailed(error.failure.message)
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { gmailFailed("Gmail gelen kutusu yüklenemedi.") }
@@ -602,9 +577,7 @@ class UlakActivity : Activity() {
         private const val RC_LOCK = 830
         private const val RC_PICK = 831
         private const val RC_GMAIL = 832
-        private const val RC_SMS = 833
         private const val RC_CONTACTS = 834
-        private const val RC_CALL_LOG = 835
         private const val RC_PHONE = 836
     }
 }

@@ -103,6 +103,26 @@ test('keeps ULAK opt-in, unexported and out of Android backup and device transfe
   assert.doesNotMatch(service, /onListenerConnected\(\)[\s\S]{0,550}activeNotifications/);
 });
 
+test('uses opted-in Samsung and Google notification sources for SMS and removes history permissions', async () => {
+  const [manifest, activity, device, store, service] = await Promise.all([
+    nativeRead('AndroidManifest.xml'), ...['UlakActivity', 'UlakDeviceData', 'UlakStore', 'UlakNotifications'].map(kotlinRead),
+  ]);
+  for (const source of [manifest, activity, device, store, service]) {
+    assert.doesNotMatch(source, /READ_SMS|READ_CALL_LOG|Telephony\.Sms|CallLog\.Calls/);
+  }
+  for (const packageName of ['com.samsung.android.messaging', 'com.google.android.apps.messaging']) {
+    assert.ok(manifest.includes(`<package android:name="${packageName}" />`));
+  }
+  assert.match(store, /"com\.samsung\.android\.messaging", "com\.google\.android\.apps\.messaging" -> SMS/);
+  assert.match(service, /UlakNotificationSource\.of\(status\.packageName\)/);
+  assert.match(service, /maxOf\(start, connected\)/);
+  assert.match(activity, /UlakNotificationSource\.SMS -> Source\.SMS/);
+  assert.match(activity, /Eski SMS’ler gösterilmez/);
+  assert.doesNotMatch(activity, /Son aramalar|Arama geçmişine izin ver/);
+  assert.match(device, /Manifest\.permission\.CALL_PHONE[^\n]+\n\s+start\(Intent\(Intent\.ACTION_DIAL, uri\)\)/);
+  assert.match(device, /vnd\.com\.whatsapp\.voip\.call/);
+});
+
 test('separates Gmail authorization from Sheets and limits the native bridge to numeric replies', async () => {
   const [main, gmail, bridge] = await Promise.all(['MainActivity', 'UlakGmail', 'UlakWebBridge'].map(kotlinRead));
   assert.match(main, /setRequestedScopes\(scopes\)\s+\.setOptOutIncludingGrantedScopes\(true\)/);

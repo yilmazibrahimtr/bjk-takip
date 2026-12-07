@@ -9,35 +9,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
-import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Data as ContactData
-import android.provider.Telephony
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
-
-internal data class UlakSms(
-    val id: Long,
-    val address: String,
-    val sender: String,
-    val text: String,
-    val time: Long,
-    val unread: Boolean,
-    val threadId: Long,
-)
-
-internal data class UlakCall(
-    val id: Long,
-    val number: String,
-    val name: String,
-    val type: Int,
-    val durationSeconds: Long,
-    val time: Long,
-)
 
 internal data class UlakContact(
     val id: Long,
@@ -56,34 +35,6 @@ internal class UlakDeviceData(private val context: Context) {
     private val phoneColumns = arrayOf(
         Phone._ID, Phone.CONTACT_ID, Phone.LOOKUP_KEY, Phone.DISPLAY_NAME, Phone.NUMBER, Phone.NORMALIZED_NUMBER,
     )
-
-    fun sms(): List<UlakSms> {
-        requirePermission(Manifest.permission.READ_SMS)
-        val fields = arrayOf(
-            Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE,
-            Telephony.Sms.READ, Telephony.Sms.THREAD_ID,
-        )
-        val names = mutableMapOf<String, String>()
-        return rows(Telephony.Sms.Inbox.CONTENT_URI, fields, dateSort(Telephony.Sms.DATE, Telephony.Sms._ID), 200) { row ->
-            val address = row.string(1)
-            UlakSms(row.getLong(0), address, names.getOrPut(address) { nameByNumber(address) }, row.string(2),
-                row.getLong(3), row.getInt(4) == 0, row.getLong(5))
-        }
-    }
-
-    fun recentCalls(): List<UlakCall> {
-        requirePermission(Manifest.permission.READ_CALL_LOG)
-        val fields = arrayOf(
-            CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE,
-            CallLog.Calls.DURATION, CallLog.Calls.DATE,
-        )
-        val names = mutableMapOf<String, String>()
-        return rows(CallLog.Calls.CONTENT_URI, fields, dateSort(CallLog.Calls.DATE, CallLog.Calls._ID), 100) { row ->
-            val number = row.string(1)
-            val name = row.string(2).ifBlank { names.getOrPut(number) { nameByNumber(number) } }
-            UlakCall(row.getLong(0), number, name, row.getInt(3), row.getLong(4).coerceAtLeast(0), row.getLong(5))
-        }
-    }
 
     fun searchContacts(query: String): List<UlakContact> {
         requirePermission(Manifest.permission.READ_CONTACTS)
@@ -108,18 +59,8 @@ internal class UlakDeviceData(private val context: Context) {
         row.string(3).ifBlank { row.string(4) }, row.string(4), row.getString(5)?.takeIf { it.isNotBlank() },
     )
 
-    fun openSms(entry: UlakSms): Boolean {
-        val preferred = Telephony.Sms.getDefaultSmsPackage(context)
-        val address = entry.address.takeIf { it.isNotBlank() } ?: return launchPackage(preferred)
-        val uri = Uri.fromParts("smsto", address, null)
-        return (preferred != null && start(Intent(Intent.ACTION_SENDTO, uri).setPackage(preferred))) ||
-            start(Intent(Intent.ACTION_SENDTO, uri))
-    }
-
-    fun dial(contact: UlakContact): Boolean = dialNumber(contact.normalized ?: contact.number)
-
-    fun dialNumber(number: String): Boolean {
-        val safeNumber = dialable(number) ?: return false
+    fun dial(contact: UlakContact): Boolean {
+        val safeNumber = dialable(contact.normalized ?: contact.number) ?: return false
         val uri = Uri.fromParts("tel", safeNumber, null)
         return (hasPermission(Manifest.permission.CALL_PHONE) && start(Intent(Intent.ACTION_CALL, uri))) ||
             start(Intent(Intent.ACTION_DIAL, uri))
@@ -184,25 +125,12 @@ internal class UlakDeviceData(private val context: Context) {
             found
         } == true
 
-    private fun nameByNumber(number: String): String {
-        val fallback = number.ifBlank { "Bilinmeyen numara" }
-        if (!hasPermission(Manifest.permission.READ_CONTACTS) || dialable(number) == null) return fallback
-        return try {
-            val uri = ContactsContract.PhoneLookup.CONTENT_FILTER_URI.buildUpon().appendPath(number).build()
-            resolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.string(0).ifBlank { fallback } else fallback } ?: fallback
-        } catch (_: SecurityException) { fallback }
-    }
-
     private fun <T> rows(uri: Uri, fields: Array<String>, sort: String?, limit: Int, read: (Cursor) -> T): List<T> =
         resolver.query(uri, fields, null, null, sort)?.use { cursor ->
             buildList {
                 while (size < limit && cursor.moveToNext()) add(read(cursor))
             }
         }.orEmpty()
-
-    private fun launchPackage(pkg: String?): Boolean =
-        pkg?.let { context.packageManager.getLaunchIntentForPackage(it) }?.let(::start) == true
 
     private fun start(intent: Intent): Boolean = try {
         if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -219,7 +147,6 @@ internal class UlakDeviceData(private val context: Context) {
     }
 
     private fun Cursor.string(column: Int): String = getString(column).orEmpty()
-    private fun dateSort(date: String, id: String): String = "$date DESC, $id DESC"
 
     internal companion object {
         private const val WHATSAPP = "com.whatsapp"

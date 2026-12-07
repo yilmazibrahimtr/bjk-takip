@@ -1,8 +1,6 @@
 package com.bjk.takip
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.util.AtomicFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,11 +12,13 @@ import java.io.IOException
 
 internal enum class UlakNotificationSource(val label: String) {
     WHATSAPP("WhatsApp"),
+    SMS("SMS"),
     KAKAO("KakaoTalk");
 
     companion object {
         fun of(packageName: String): UlakNotificationSource? = when (packageName) {
             "com.whatsapp", "com.whatsapp.w4b" -> WHATSAPP
+            "com.samsung.android.messaging", "com.google.android.apps.messaging" -> SMS
             "com.kakao.talk" -> KAKAO
             else -> null
         }
@@ -83,25 +83,17 @@ internal class UlakStore(context: Context) {
 
     fun unreadCount(): Int = messages().count { it.unread }
 
-    fun setDeviceUnread(source: String, count: Int): Boolean {
-        val limit = when (source) {
-            "sms" -> 200
-            "gmail" -> 50
-            else -> return false
-        }
-        return updateSettings { prefs ->
-            val device = prefs.optJSONObject("deviceUnread") ?: JSONObject().also { prefs.put("deviceUnread", it) }
-            device.put(source, count.coerceIn(0, limit))
-        }
+    fun setGmailUnread(count: Int): Boolean = updateSettings { prefs ->
+        val device = prefs.optJSONObject("deviceUnread") ?: JSONObject().also { prefs.put("deviceUnread", it) }
+        device.remove("sms")
+        device.put("gmail", count.coerceIn(0, 50))
     }
 
     fun badgeCount(): Int = synchronized(lock) {
         val prefs = settings()
         val counters = prefs.optJSONObject("deviceUnread")
-        val smsAllowed = app.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
-        val sms = if (smsAllowed) counters?.optInt("sms", 0)?.coerceIn(0, 200) ?: 0 else 0
         val gmail = if (prefs.optBoolean("gmail")) counters?.optInt("gmail", 0)?.coerceIn(0, 50) ?: 0 else 0
-        unreadCount() + sms + gmail
+        unreadCount() + gmail
     }
 
     fun markConversationRead(conversationId: String): Boolean = synchronized(lock) {
