@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import '../docs/tamga-merkez.js';
 import '../docs/otag.js';
 
@@ -37,4 +39,30 @@ test('prepares shared HTTPS links for review and rejects embedded credentials', 
   assert.equal(hub.findSharedUrl('https://isim:parola@example.com/'), '');
   assert.equal(hub.findSharedUrl('javascript:alert(1) http://example.com'), '');
   assert.equal(hub.safeUrl('https://example.com/x#y'), 'https://example.com/x#y');
+});
+
+test('installs each web asset once and retains caches owned by other apps', async () => {
+  const worker = await readFile(new URL('../docs/sw.js', import.meta.url), 'utf8');
+  const handlers = {};
+  let installed, active;
+  const removed = [];
+  runInNewContext(worker, {
+    self: { addEventListener: (name, handler) => { handlers[name] = handler; },
+      skipWaiting() {}, clients: { claim: async () => {} } },
+    caches: {
+      open: async name => { active = name; return { addAll: async assets => { installed = assets; } }; },
+      keys: async () => [active, 'tamga-v1', 'kafkas-kartali'],
+      delete: async key => { removed.push(key); },
+    },
+  });
+  let waiting;
+  const event = { waitUntil: promise => { waiting = promise; } };
+  handlers.install(event);
+  await waiting;
+  assert.equal(installed.length, new Set(installed).size);
+  assert.equal(installed.includes('tamga-codex.css?v=1'), true);
+  assert.equal(installed.includes('tamga-merkez.js?v=1'), true);
+  handlers.activate(event);
+  await waiting;
+  assert.deepEqual(removed, ['tamga-v1']);
 });
