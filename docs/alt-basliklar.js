@@ -65,6 +65,14 @@
     } },
     saglik: { title: 'SAĞLIK', sections: {
       randevular: ['Randevular ve hazırlık', 'life'],
+      'gebelik-randevu': ['Randevular', 'local', local([name('Randevu adı'), field('date', 'Randevu tarihi', 'date', { required: true }),
+        field('time', 'Saat', 'time'), field('place', 'Hastane / doktor'), pick('status', 'Durum', ['Planlandı', 'Yapıldı', 'İptal']), note()])],
+      'gebelik-tarama': ['Testler ve taramalar', 'local', local([name('Test veya tarama adı'),
+        pick('kind', 'Tarama', ['NIPT', 'İkili tarama', 'Üçlü tarama', 'Ayrıntılı ultrason', 'Diğer']),
+        date('Tarih'), pick('status', 'Durum', ['Bekliyor', 'Yapıldı']), note('Sonuç notu')])],
+      'gebelik-odeme': ['Ödemeler ve geri ödemeler', 'local', local([name('Ödeme açıklaması'), date(),
+        number('amount', 'Tutar', { min: 0, required: true }), pick('currency', 'Para birimi', ['KRW', 'TRY', 'USD']),
+        pick('status', 'Ödeme', ['Bekliyor', 'Ödendi']), pick('refund', 'Geri ödeme', ['Yok', 'Bekleniyor', 'Alındı']), note()])],
       tahliller: ['Tahliller', 'local', local([pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Test adı'), date(), field('value', 'Sonuç'), field('unit', 'Birim'), field('range', 'Rapordaki referans aralığı'), note()])],
       ilaclar: ['İlaçlar', 'local', local([
         pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('İlaç adı'), field('instructions', 'Reçetedeki kullanım notu'),
@@ -74,6 +82,7 @@
       aktivite: ['Aktivite ve uyku', 'healthConnect'],
       program: ['İlaç programı', 'medSchedule'],
       ozet: ['Doktor özeti', 'doctorSummary'],
+      gebelik: ['Gebelik', 'pregnancyHealth'],
       belgeler: ['Sağlık belgeleri', 'local', { fields: [pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Belge başlığı'), date(), field('category', 'Kategori'), note('Açıklama veya aranabilir metin')], files: true }],
     } },
     ajanda: { title: 'VAKANÜVİS', sections: {

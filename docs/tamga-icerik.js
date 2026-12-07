@@ -25,8 +25,8 @@
 
   function sectionLinks(module) {
     if (!Object.hasOwn(modules, module)) return [];
-    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'onay', 'acikkaynak', 'baglantilar', 'kariyer', 'kronoloji', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik'];
-    return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id))
+    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'onay', 'acikkaynak', 'baglantilar', 'kariyer', 'kronoloji', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik-randevu', 'gebelik-tarama', 'gebelik-odeme'];
+    return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id) && !(module === 'ocak' && id === 'gebelik'))
       .map(([id, [title]]) => [route(module, id), title]);
   }
 
@@ -72,9 +72,9 @@
 
   const lockButton = () => '<button type="button" class="btn ghost" data-content-action="lock">Arşivi kilitle</button>';
 
-  function input(info, value = '') {
+  function input(info, value = '', group = 'content') {
     const { key, label, type, required, options, min, max, step } = info;
-    const id = `content-${key}`;
+    const id = `${group}-${key}`;
     const main = `id="${id}" name="${key}"${required ? ' required' : ''}`;
     let html;
     if (type === 'select') html = `<select ${main}>${options.map(option => `<option${option === value ? ' selected' : ''}>${esc(option)}</option>`).join('')}</select>`;
@@ -331,7 +331,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${recordList(spec, ctx.key, items)}
       <form class="card content-form" tabindex="-1" data-content-action="save" data-key="${ctx.key}" data-id="${esc(edit?.id)}" data-revision="${edit?.revision ?? 0}">
         <h3>${edit ? 'Kaydı düzenle' : 'Yeni kayıt'}</h3><div class="content-fields">
-        ${spec.fields.map(f => input(f, (edit?.values || draft)?.[f.key] ?? (f.key === 'kisi' ? kisiSec() : undefined))).join('')}
+        ${spec.fields.map(f => input(f, (edit?.values || draft)?.[f.key] ?? (f.key === 'kisi' ? kisiSec() : undefined), ctx.fieldGroup)).join('')}
         ${spec.files ? `<div class="field content-wide"><label for="content-file">${spec.capture ? 'Fotoğraf veya dosya seç' : 'Dosya seç'}</label><input id="content-file" name="attachment" type="file" accept="image/*,application/pdf,application/octet-stream,.txt,.docx,.xlsx,.pptx"><small>En çok 10 MB.</small></div>
           ${spec.capture ? '<div class="field content-wide"><label class="btn ghost">📷 Fotoğraf çek<input name="attachmentCamera" type="file" accept="image/*,application/pdf" capture="environment" hidden></label></div>' : ''}
           ${edit?.attachment ? `<label class="content-wide"><input name="removeAttachment" type="checkbox"> Eski eki kaldır · ${esc(edit.attachment.name)}</label>` : ''}` : ''}</div>
@@ -440,25 +440,51 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   const PLAN = [[6, 9, 'İlk ultrason; gebelik ve kalp atımı doğrulaması'], [10, 14, 'NIPT (isteğe bağlı) ve 11–14. hafta ense kalınlığı / ikili tarama'], [15, 20, 'İkinci trimester tarama testleri'],
     [18, 22, 'Ayrıntılı (anomali) ultrasonu'], [24, 28, 'Şeker yükleme testi (gestasyonel diyabet taraması)'], [27, 36, 'Boğmaca (Tdap) aşısı — doktoruna sor'], [28, 32, 'Kan sayımı ve büyüme takibi'],
     [35, 37, 'GBS taraması; doğum planı'], [37, 41, 'Haftalık kontroller; doğum hazırlığı']];
-  function pregnancy(records) {
+  function pregnancyDate(value) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? Date.parse(value + 'T00:00:00Z') : NaN;
+  }
+
+  function pregnancy(records, withPlan = true) {
     const g = records.filter(r => r.scope === 'ocak/gebelik').sort((a, b) => b.updated - a.updated)[0];
     const sub = { entry: definition('ocak', 'gebelik'), module: 'ocak', id: 'gebelik', key: 'ocak/gebelik' };
-    const day = d => Date.parse(d + 'T00:00:00'), now = day(today());
-    let lmp = g?.values.lmp ? day(g.values.lmp) : null, edd = g?.values.edd ? day(g.values.edd) : null;
-    if (!lmp && edd) lmp = edd - 280 * 864e5; if (lmp && !edd) edd = lmp + 280 * 864e5;
-    if (!lmp) return `<div class="card"><h3>Gebelik sayacı</h3><p class="small mute">Son adet tarihini ya da doktorun verdiği tahmini doğum tarihini gir; hafta, trimester ve kalan gün kendiliğinden hesaplanır.</p></div>${register(sub, records)}`;
+    const now = pregnancyDate(today());
+    let lmp = pregnancyDate(g?.values.lmp), edd = pregnancyDate(g?.values.edd);
+    if (Number.isFinite(edd)) lmp = edd - 280 * 864e5;
+    else if (Number.isFinite(lmp)) edd = lmp + 280 * 864e5;
+    if (!Number.isFinite(lmp) || lmp > now) return `<div class="card"><h3>Gebelik sayacı</h3><p class="small mute">Son adet tarihini ya da doktorun verdiği tahmini doğum tarihini gir; hafta, trimester ve kalan gün kendiliğinden hesaplanır.</p></div>${register(sub, records)}`;
     const days = Math.floor((now - lmp) / 864e5), w = Math.floor(days / 7), d = days % 7, left = Math.ceil((edd - now) / 864e5);
     const tri = w < 14 ? '1. trimester' : w < 28 ? '2. trimester' : '3. trimester';
     const pct = Math.max(0, Math.min(100, days / 280 * 100));
     const kontrol = records.filter(r => r.scope === 'ocak/kontroller');
     const next = PLAN.filter(([a, b]) => b >= w).slice(0, 4);
-    const fmtD = t => formatDate(new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' }).format(new Date(t)));
+    const fmtD = t => formatDate(new Date(t).toISOString().slice(0, 10));
     return `<div class="card content-preg"><div class="content-preg-top"><b>${w} hafta ${d} gün</b><span>${tri}</span></div>
       <div class="content-preg-bar"><i style="width:${pct}%"></i></div>
       <div class="content-preg-meta"><span>Tahmini doğum: <b>${esc(fmtD(edd))}</b></span><span>${left > 0 ? left + ' gün kaldı' : 'tahmini tarih geçti'}</span></div></div>
-      <h3>Önümüzdeki dönem (genel takvim)</h3><div class="list">${next.map(([a, b, t]) => `<div class="card content-expiry"><b>${esc(t)}</b><span class="small mute">${a}–${b}. hafta · ${esc(fmtD(lmp + a * 7 * 864e5))} – ${esc(fmtD(lmp + b * 7 * 864e5))}</span><b class="${w >= a ? 'warn' : 'pos'}">${w >= a ? 'şimdi' : (a - w) + ' hafta sonra'}</b></div>`).join('')}</div>
-      <p class="note">Genel bilgi amaçlıdır; tetkiklerin zamanı ve gerekliliği doktorunun planına göre değişir. Kayıtlı ${kontrol.length} kontrol var.</p>
-      <details class="card"><summary>Gebelik bilgisini düzenle</summary>${register(sub, records)}</details>`;
+      ${withPlan ? `<h3>Önümüzdeki dönem (genel takvim)</h3><div class="list">${next.map(([a, b, t]) => `<div class="card content-expiry"><b>${esc(t)}</b><span class="small mute">${a}–${b}. hafta · ${esc(fmtD(lmp + a * 7 * 864e5))} – ${esc(fmtD(lmp + b * 7 * 864e5))}</span><b class="${w >= a ? 'warn' : 'pos'}">${w >= a ? 'şimdi' : (a - w) + ' hafta sonra'}</b></div>`).join('')}</div>
+      <p class="note">Genel bilgi amaçlıdır; tetkiklerin zamanı ve gerekliliği doktorunun planına göre değişir. Kayıtlı ${kontrol.length} kontrol var.</p>` : ''}
+      <details class="card"${edits?.key === sub.key ? ' open' : ''}><summary>Gebelik bilgisini düzenle</summary>${register(sub, records)}</details>`;
+  }
+
+  function pregnancyHealth(records) {
+    const lists = ['gebelik-randevu', 'gebelik-tarama', 'gebelik-odeme'];
+    return pregnancy(records, false) + `<div class="inline">${button('ajanda/takvim', 'Vakanüvis’te randevulara bak')}</div>`
+      + lists.map(id => {
+        const ctx = { ...context(route('saglik', id)), fieldGroup: id };
+        return `<section><h3>${esc(ctx.entry[0])}</h3>${register(ctx, records)}</section>`;
+      }).join('');
+  }
+
+  async function pregnancyAgenda() {
+    if (!archive.unlocked()) return `<section class="card"><h3>Yerel randevular</h3>${button('saglik/gebelik', 'Gebelik randevularını aç')}</section>`;
+    const local = (await archive.list(true)).filter(row => row.scope === 'saglik/gebelik-randevu' && row.values.status === 'Planlandı')
+      .sort((a, b) => (a.values.date + a.values.time).localeCompare(b.values.date + b.values.time));
+    const rows = local.map(row => {
+      const { date, time, title } = row.values;
+      return `<li>${esc([formatDate(date), time, title].filter(Boolean).join(' · '))}</li>`;
+    }).join('');
+    return `<section class="card"><h3>Yerel gebelik randevuları</h3>${rows ? '<ul>' + rows + '</ul>' : '<p>Planlanmış randevu yok.</p>'}
+      ${button('saglik/gebelik', 'Gebelik randevularını düzenle')}</section>`;
   }
 
   // BÖRÜ · İş birliği dosyaları: durum özeti ve yaklaşan son tarihler
@@ -770,7 +796,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     if (kind === 'finance') return root.BJKP.finans(id);
     if (kind === 'financeStats') return head + await root.BJKP.finans('analiz');
     if (kind === 'garage') return root.BJKP.arac(id);
-    if (kind === 'calendar') return root.BJKP.ajanda();
+    if (kind === 'calendar') return await root.BJKP.ajanda() + await pregnancyAgenda();
     if (kind === 'notes') return root.BJKP.notlar();
     if (kind === 'life') return root.TAMGA.life(spec || module);
     if (kind === 'drive') return root.BJKP.kasa();
@@ -795,12 +821,13 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
         return head + (kind === 'alerts' ? alerts(await withFeed(views)) : resultList(chronology(views))) + await unlockCard();
       }
       if (kind === 'assistant') return head + await assistantView([]) + '<p class="small mute" style="margin-top:12px">Hafızayı ve şifreli kayıtlarını (belgeler, OCAK, rehber) da kullanması için arşivi aç.</p>' + await unlockCard();
-      if (kind === 'pregnancy') return head + '<div class="card"><h3>Gebelik sayacı</h3><p class="small mute">Gebelik bilgileri sağlık verisi olduğu için şifreli tutulur. Sayacı ve kontrol takvimini görmek için arşivi aç.</p></div>' + await unlockCard();
+      if (kind === 'pregnancy' || kind === 'pregnancyHealth') return head + '<div class="card"><h3>Gebelik sayacı</h3><p class="small mute">Gebelik bilgileri sağlık verisi olduğu için şifreli tutulur. Sayacı ve kontrol takvimini görmek için arşivi aç.</p></div>' + await unlockCard();
       return head + additional + await unlockCard();
     }
 
     let records = await archive.list(!spec?.public);
     let content = spec?.public ? '' : `<div class="inline content-lock">${lockButton()}</div>`;
+    if (kind === 'pregnancyHealth') return head + content + pregnancyHealth(records);
     if (ctx.module === 'saglik' && (spec?.fields?.some(f => f.key === 'kisi') || ['medSchedule', 'doctorSummary'].includes(kind))) { const k = kisiSec(); records = records.filter(r => r.scope !== ctx.key || kisiOf(r) === k); content = kisiBar() + content; }
     if (ctx.key === 'saglik/tahliller' && root.BJKP?.tahlilPanel) { try { content += await root.BJKP.tahlilPanel(kisiSec()); } catch (e) { } }
     if (kind === 'search') content += `<form class="card content-form" data-content-action="search">
@@ -862,6 +889,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const spec = ctx?.entry[2];
     if (!spec?.fields) return;
     const values = validate(spec, fields);
+    if (ctx.key === 'ocak/gebelik' && !values.lmp && !values.edd) throw Error('Son adet tarihini veya tahmini doğum tarihini gir.');
     const pickFile = key => { const f = fields.get(key); return f && f.size ? f : null; };
     const file = spec.files ? (pickFile('attachment') || pickFile('attachmentCamera')) : null;
     if (ctx.key === 'bilge/dokumantasyon' && !values.note && file?.size && /\.(?:txt|md|csv)$/i.test(file.name)) {
@@ -944,7 +972,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
             m = { role: 'bot', text: 'Öneriyi kaydettim; pazar akşamı Claude’a aktarılacak.' };
           } else {
             feedback.textContent = 'BÖRÜ düşünüyor…';
-            try { const r = await assistantAnswer(q, records); m = { role: 'bot', text: r.text, hits: r.hits, context: AI.last.context, claude: true, hard: r.hard }; }
+            try { const r = await assistantAnswer(q, records.filter(row => !row.scope.startsWith('saglik/gebelik') && row.scope !== 'ocak/gebelik')); m = { role: 'bot', text: r.text, hits: r.hits, context: AI.last.context, claude: true, hard: r.hard }; }
             catch (err) { m = { role: 'bot', text: 'Cihaz içi BÖRÜ yanıt veremedi (' + (err.message || err) + ').', context: AI.last?.context || '', claude: true, hard: true }; }
             feedback.textContent = '';
           }
