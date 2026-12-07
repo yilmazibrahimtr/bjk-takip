@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=3">
 <link rel="icon" href="icon-192.png?v=2">
 <link rel="preload" href="fonts/inter-latin-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/bricolage-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=32"><link rel="stylesheet" href="tamga.css?v=2"><link rel="stylesheet" href="otag.css?v=4"><link rel="stylesheet" href="yasam.css?v=6"><link rel="stylesheet" href="seyir.css?v=9"><link rel="stylesheet" href="spor.css?v=12"><link rel="stylesheet" href="tamga-icerik.css?v=6"><link rel="stylesheet" href="tamga-ui.css?v=25"><link rel="stylesheet" href="tema-sade.css?v=2"><link rel="stylesheet" href="tema-yumusak.css?v=1"><link rel="stylesheet" href="tema-canli.css?v=1"><link rel="stylesheet" href="tamga-codex.css?v=3"><link rel="stylesheet" href="tamga-tema.css?v=2"><link rel="stylesheet" href="tamga-hareket.css?v=1"><link rel="stylesheet" href="tamga-20.css?v=1"><link rel="stylesheet" href="tamga-moduller.css?v=1"><link rel="stylesheet" href="tamga-tasarim.css?v=1"><link rel="stylesheet" href="tamga-kabuk.css?v=1"><link rel="stylesheet" href="tamga-oda.css?v=1"><link rel="stylesheet" href="tamga-akis.css?v=1"><link rel="stylesheet" href="seyir-yeni.css?v=1"><link rel="stylesheet" href="tamga-divan.css?v=3"><link rel="stylesheet" href="tamga-gece.css?v=1">
+<link rel="stylesheet" href="style.css?v=32"><link rel="stylesheet" href="tamga.css?v=2"><link rel="stylesheet" href="otag.css?v=4"><link rel="stylesheet" href="yasam.css?v=6"><link rel="stylesheet" href="seyir.css?v=9"><link rel="stylesheet" href="spor.css?v=12"><link rel="stylesheet" href="tamga-icerik.css?v=6"><link rel="stylesheet" href="tamga-ui.css?v=25"><link rel="stylesheet" href="tema-sade.css?v=2"><link rel="stylesheet" href="tema-yumusak.css?v=1"><link rel="stylesheet" href="tema-canli.css?v=1"><link rel="stylesheet" href="tamga-codex.css?v=3"><link rel="stylesheet" href="tamga-tema.css?v=2"><link rel="stylesheet" href="tamga-hareket.css?v=1"><link rel="stylesheet" href="tamga-20.css?v=1"><link rel="stylesheet" href="tamga-moduller.css?v=1"><link rel="stylesheet" href="tamga-tasarim.css?v=1"><link rel="stylesheet" href="tamga-kabuk.css?v=2"><link rel="stylesheet" href="tamga-oda.css?v=1"><link rel="stylesheet" href="tamga-akis.css?v=1"><link rel="stylesheet" href="seyir-yeni.css?v=1"><link rel="stylesheet" href="tamga-divan.css?v=3"><link rel="stylesheet" href="tamga-gece.css?v=1">
 </head>
 <body class="codex-ui tamam-30">
 <div id="tamga-splash" class="tamga-splash kabuk-acilis" role="status" aria-label="TAMGA açılıyor">
@@ -16,9 +16,11 @@
   <button type="button" id="tamga-skip" class="tamga-skip">Geç</button>
 </div>
 <aside class="kabuk-kenar" aria-label="TAMGA çalışma alanı">
-  <button type="button" class="kabuk-imza" data-go="otag" aria-label="TAMGA ana ekranı">
-    <span class="kabuk-damga" aria-hidden="true"></span><strong>TAMGA</strong>
-  </button>
+  <div class="kabuk-imza">
+    <button type="button" class="kabuk-amblem-dugme" data-merkez-menu aria-label="Bölüm menüsünü aç"
+      aria-controls="merkez-menu" aria-haspopup="dialog" aria-expanded="false"><img class="kabuk-menu-amblem" src="icon-192.png?v=2" width="42" height="42" alt=""></button>
+    <button type="button" class="kabuk-imza-yazi" data-go="otag" aria-label="TAMGA ana ekranı">TAMGA</button>
+  </div>
   <nav class="kabuk-ana" aria-label="Başlangıç">
     <button type="button" data-go="otag"><span class="kabuk-isaret kabuk-ev" aria-hidden="true"></span>OTAĞ</button>
     <button type="button" data-go="akis"><span class="kabuk-isaret kabuk-akis" aria-hidden="true"></span>DİVAN</button>
@@ -33,7 +35,7 @@
   <header class="kabuk-ust">
     <div class="kabuk-ust-ic">
       <button type="button" class="kabuk-mobil-menu kabuk-arac" data-merkez-menu aria-label="Bölüm menüsünü aç"
-        aria-controls="merkez-menu" aria-haspopup="dialog" aria-expanded="false"><span class="kabuk-isaret kabuk-menu-isaret" aria-hidden="true"></span></button>
+        aria-controls="merkez-menu" aria-haspopup="dialog" aria-expanded="false"><img class="kabuk-menu-amblem" src="icon-192.png?v=2" width="42" height="42" alt=""></button>
       <div class="kabuk-yol">
         <b class="kabuk-mobil-marka">TAMGA</b>
         <span class="kabuk-yol-ana" data-kabuk-yol></span><span class="kabuk-yol-alt" data-kabuk-alt hidden></span>
@@ -82,7 +84,7 @@
   </div>
 </dialog>
 <script src="tamga.js?v=5"></script>
-<script src="tamga-merkez.js?v=5"></script>
+<script src="tamga-merkez.js?v=6"></script>
 <script src="otag.js?v=17"></script>
 <script src="basketbol-adlari.js?v=1"></script>
 <script src="spor.js?v=10"></script>

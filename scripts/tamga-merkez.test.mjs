@@ -52,6 +52,17 @@ test('lists OTAĞ and all twelve sections with bespoke artwork and the current s
   assert.match(hub.menuRows('transfer', 'b'), /data-go="spor" aria-current="page"/);
 });
 
+test('lays out labeled section cards in alternating directions after filtering', async () => {
+  const html = hub.menuRows('seyahat', '');
+  assert.match(html, /data-go="seyahat" aria-current="page" data-kabuk-yon="sol"[^>]*>[\s\S]*?<strong>SEYİR<\/strong><small>Seyahat arşivi<\/small>/);
+  assert.match(html, /data-go="kasa" data-kabuk-yon="sag"/);
+  const filtered = hub.menuRows('seyahat', '', 'belgeler');
+  assert.match(filtered, /data-go="kasa" data-kabuk-yon="sol"/);
+  assert.doesNotMatch(filtered, /data-go="seyahat"/);
+  const index = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.equal([...index.matchAll(/data-merkez-menu aria-label="Bölüm menüsünü aç"\s+aria-controls="merkez-menu"[^>]*><img class="kabuk-menu-amblem" src="icon-192\.png\?v=2"/g)].length, 2);
+});
+
 test('serves the transparent OTAĞ artwork separately from both local clocks', async () => {
   const html = globalThis.TAMGA.otag();
   assert.match(html, /class="otag30-art"[\s\S]*?img\/otag-v30\/otag-diorama.webp[\s\S]*?class="otag30-time"/);
@@ -131,8 +142,8 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   handlers.install(event);
   await waiting;
   assert.equal(installed.length, new Set(installed).size);
-  for (const asset of ['app.js?v=53', 'otag.js?v=17', 'tamga-tasarim.css?v=1', 'tamga-kabuk.css?v=1', 'tamga-oda.css?v=1', 'tamga-oda.js?v=1',
-    'tamga-merkez.js?v=5', 'tamga-tema.js?v=3', 'tamga-akis.js?v=2', 'tamga-akis.css?v=1', 'tamga-divan.js?v=2', 'tamga-divan.css?v=3',
+  for (const asset of ['app.js?v=53', 'otag.js?v=17', 'tamga-tasarim.css?v=1', 'tamga-kabuk.css?v=2', 'tamga-oda.css?v=1', 'tamga-oda.js?v=1',
+    'tamga-merkez.js?v=6', 'tamga-tema.js?v=3', 'tamga-akis.js?v=2', 'tamga-akis.css?v=1', 'tamga-divan.js?v=2', 'tamga-divan.css?v=3',
     'seyir-yeni.css?v=1', 'tamga-gece.css?v=1', 'img/otag-v30/otag-diorama.webp', 'fonts/bricolage-latin-variable.woff2', 'manifest.webmanifest?v=3', 'icon-192.png?v=2']) {
     assert.equal(installed.includes(asset), true, asset);
   }

@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v3.0';
+  const VERSION = 'TAMGA update by CODEX v3.1';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
@@ -263,6 +263,7 @@
     dialog.showModal();
     if (trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded', 'true');
     dialog.addEventListener('close', () => {
+      if (!dialog.open) cancelCardExit(dialog);
       if (trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded', 'false');
       trigger.focus({ preventScroll: true });
     }, { once: true });
@@ -278,8 +279,8 @@
   function menuRows(view, sport, query = '') {
     const active = sport ? 'spor' : aliases[view] || view;
     const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
-    const row = mod => `<li><button type="button" class="kabuk-menu-satir" data-go="${mod[1]}" ${active === mod[1] ? 'aria-current="page"' : ''}>
-      ${icon(mod)}<span><strong>${mod[0]}</strong><small>${mod[4]}</small></span><span class="kabuk-yon" aria-hidden="true">↗</span>
+    const row = (mod, index) => `<li><button type="button" class="kabuk-menu-satir kabuk-bolum-kart" data-go="${mod[1]}" ${active === mod[1] ? 'aria-current="page" ' : ''}data-kabuk-yon="${index % 2 === 0 ? 'sol' : 'sag'}" style="--kart-renk:${mod[3]}">
+      <span class="kabuk-kart-cip" aria-hidden="true"></span>${icon(mod)}<span class="kabuk-kart-metin"><strong>${mod[0]}</strong><small>${mod[4]}</small></span><span class="kabuk-yon" aria-hidden="true">↗</span>
     </button></li>`;
     return [['Başlangıç', ['otag']], ...moduleGroups].map(([title, routes]) => {
       const entries = routes.map(route => moduleByRoute.get(route))
@@ -289,12 +290,14 @@
   }
 
   function filterMenu(query = '') {
+    cancelCardExit(root.document.getElementById('merkez-menu'));
     const { view, sport } = root.document.body.dataset;
     root.document.querySelector('[data-merkez-menu-list]').innerHTML = menuRows(view, sport, query);
   }
 
   function showMenu(trigger) {
     const dialog = root.document.getElementById('merkez-menu');
+    if (dialog.open) return;
     dialog.querySelector('[data-kabuk-filtre]').value = '';
     filterMenu();
     openDialog(dialog, trigger, 'moduller');
@@ -303,8 +306,44 @@
   function closeActions() {
     const dialog = root.document.querySelector('#merkez-menu[open]');
     if (!dialog) return false;
+    cancelCardExit(dialog);
     dialog.close();
     return true;
+  }
+
+  const cardExits = new WeakMap();
+
+  function cancelCardExit(dialog) {
+    const animation = cardExits.get(dialog);
+    if (!animation) return;
+    cardExits.delete(dialog);
+    animation.cancel();
+  }
+
+  function chooseMenuCard(event) {
+    const button = event.target.closest('button[data-kabuk-yon]');
+    if (!button) return;
+    event.stopPropagation();
+    const dialog = event.currentTarget;
+    if (!dialog.open || cardExits.has(dialog)) return;
+    const route = button.dataset.go;
+    const openSection = () => { dialog.close(); nav(route); };
+    if (!button.animate || root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return openSection();
+
+    const distance = button.dataset.kabukYon === 'sol' ? '-110%' : '110%';
+    const animation = button.animate([
+      { transform: 'translateX(0)', opacity: 1 },
+      { transform: `translateX(${distance})`, opacity: 0 },
+    ], { duration: 280, easing: 'cubic-bezier(.46,.03,.75,.41)', fill: 'forwards' });
+    cardExits.set(dialog, animation);
+    animation.finished.then(() => {
+      if (cardExits.get(dialog) !== animation) return;
+      cardExits.delete(dialog);
+      if (dialog.open) openSection();
+      animation.cancel();
+    }, () => {
+      if (cardExits.get(dialog) === animation) cardExits.delete(dialog);
+    });
   }
 
   function click(event) {
@@ -334,6 +373,7 @@
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, safeUrl, selectNavigation, settings, shareView, togglePin };
   root.bjkSharedTextReady = takeShare;
+  root.document?.getElementById('merkez-menu')?.addEventListener('click', chooseMenuCard);
   root.document?.addEventListener('click', click);
   root.document?.addEventListener('keydown', event => {
     if (event.key === 'Escape' && event.target.closest?.('#merkez-menu[open]')) {
