@@ -56,11 +56,12 @@ test('OTAĞ reads current receipt and movement approvals silently on a fresh ses
   const summary = summaries[0];
   assert.deepEqual(summaries.map(item => item.pending), [2, 2]);
   assert.doesNotMatch(JSON.stringify(summary), /Örnek (fiş|hareket)/);
-  assert.deepEqual(active.reads, [range]);
+  const calRanges = ['Randevular!A1:O400', 'Yerler!A1:C200', 'Listeler!A1:C30'];
+  assert.deepEqual(active.reads, [range, ...calRanges]);
   assert.deepEqual(active.login, { interactive: 0, silent: 1 });
-  assert.deepEqual(active.sheetRequests, [{ method: 'GET', authorization: 'Bearer authorized', ranges: [range] }]);
+  assert.deepEqual(active.sheetRequests.map(request => request.ranges), [[range], calRanges]);
   assert.equal((await active.api.otagOzet()).pending, 2);
-  assert.deepEqual(active.reads, [range]);
+  assert.deepEqual(active.reads, [range, ...calRanges]);
   const disconnected = setup();
   const unavailable = await disconnected.api.otagOzet();
   assert.equal(unavailable.pending, null);
@@ -91,7 +92,7 @@ test('DEFTERDAR and OTAĞ reuse the same pending count and manual refresh picks 
   const reads = [...tabs.reads];
   const home = await tabs.api.otagOzet();
   assert.equal(home.pending, 2);
-  assert.deepEqual(tabs.reads, reads);
+  assert.deepEqual(tabs.reads, [...reads, 'Randevular!A1:O400', 'Yerler!A1:C200', 'Listeler!A1:C30']);
 
   sheets[range][2][1] = 'Onaylandı';
   const refreshed = await tabs.api.otagOzet(true);
@@ -155,23 +156,26 @@ test('DEFTERDAR uses Turkish month names in the selector and offered month chips
 
 test('GARAJ shows ownership duration and calculates each currency difference separately', async () => {
   const { api } = setup({ sheets: {
+    'Piyasa!A1:E12': [['Parite', 'Güncel'], ['USD/TRY', 43], ['USD/KRW', 1400]],
     "'Eski araçlar'!A1:L30": [
       ['Marka', 'Model', 'Dönem', 'Model yılı'],
       ['Örnek', 'Kent', '2011–2013', 2010],
       ['Örnek', 'Yıldız', '2021–2024', 2020],
     ],
     "'Alım-satım'!A1:AA20": [
-      ['Araç', 'Alış (ay/yıl)', 'Satış (ay/yıl)', 'Alış ₺', 'Satış ₺', 'Alış ₩', 'Satış ₩'],
-      ['Örnek Kent', '02/2011', '10/2013', 100000, 120000, 18000000, 14000000],
+      ['Araç', 'Alış (ay/yıl)', 'Satış (ay/yıl)', 'Alış ₺', 'Satış ₺', 'Alış ₩', 'Satış ₩', 'Alış $', 'Satış $'],
+      ['Örnek Kent', '02/2011', '10/2013', 100000, 120000, 18000000, 14000000, 12000, 10000],
       ['Örnek Yıldız', '2021-01', '2024-01', 213000, '', '', 34900000],
     ],
   } });
   const [first, second] = [...(await api.arac('gecmis')).matchAll(/<article class="gcar"[^>]*>([\s\S]*?)<\/article>/g)].map(match => match[1]);
   assert.match(first, /Sahiplik süresi · 2 yıl 8 ay/);
-  assert.match(first, /<strong>Alış<\/strong><small>Şubat 2011<\/small><b>100\.000 TL<\/b><b>18\.000\.000 ₩<\/b>/);
-  assert.match(first, /<strong>Satış<\/strong><small>Ekim 2013<\/small><b>120\.000 TL<\/b><b>14\.000\.000 ₩<\/b>/);
-  assert.match(first, /\+20\.000 TL[\s\S]*?Kazanç · %20,0/);
-  assert.match(first, /−4\.000\.000 ₩[\s\S]*?Kayıp · %22,2/);
-  assert.match(second, /Sahiplik süresi · 3 yıl[\s\S]*213\.000 TL[\s\S]*34\.900\.000 ₩/);
+  assert.match(first, /<strong>Alış<\/strong><small>Şubat 2011<\/small>[\s\S]*?₺\s?100\.000/);
+  assert.match(first, /<strong>Satış<\/strong><small>Ekim 2013<\/small>[\s\S]*?₺\s?120\.000/);
+  assert.match(first, /\+₺\s?20\.000[\s\S]*?Kazanç · %20,0/);
+  assert.match(first, /-₩\s?4\.000\.000[\s\S]*?Kayıp · %22,2/);
+  assert.match(first, /Bugünkü değer[\s\S]*?₺\s?430\.000[\s\S]*?₩\s?14\.000\.000[\s\S]*?\$\s?10\.000/);
+  assert.match(first, /Bugünkü kurla satılsaydı[\s\S]*?₺\s?330\.000/);
+  assert.match(second, /Sahiplik süresi · 3 yıl[\s\S]*₺\s?213\.000[\s\S]*₩\s?34\.900\.000/);
   assert.doesNotMatch(second, /gtrade-diff/);
 });

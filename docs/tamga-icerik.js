@@ -475,6 +475,13 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       }).join('');
   }
 
+  async function calendarFixtures() {
+    const matches = await (root.TAMGA.matchFeed?.() || Promise.resolve([])).catch(() => []);
+    const day = new URLSearchParams(root.location?.hash.split('?')[1]).get('gun');
+    const rows = (root.TAMGA.otagAgenda?.rows([], matches, false) || []).filter(row => day ? row.due === day : row.due >= today()).slice(0, 30);
+    return `<section class="card"><h3>Spor fikstürü</h3>${rows.length ? `<ul class="vakan-fikstur">${rows.map(row => `<li><button type="button" class="btn ghost" data-go="${esc(row.route)}"><span><b>${esc(row.title)}</b><small>${esc(row.label)}</small></span><small>${esc(formatDate(row.due))} ${esc(row.time)}</small></button></li>`).join('')}</ul>` : '<p>Bu tarihlerde planlanmış maç yok.</p>'}</section>`;
+  }
+
   async function pregnancyAgenda() {
     if (!archive.unlocked()) return `<section class="card"><h3>Yerel randevular</h3>${button('saglik/gebelik', 'Gebelik randevularını aç')}</section>`;
     const local = (await archive.list(true)).filter(row => row.scope === 'saglik/gebelik-randevu' && row.values.status === 'Planlandı')
@@ -573,8 +580,9 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const entry = definition('ajanda', section);
     if (!entry) return '';
     const head = heading('ajanda', entry[0]);
-    if (!archive.unlocked()) return head + await unlockCard();
-    return head + `<div class="inline content-lock">${lockButton()}</div>` + register({ entry, module: 'ajanda', id: section, key: `ajanda/${section}` }, await archive.list(true));
+    const fixtures = section === 'bugun' ? await calendarFixtures() : '';
+    if (!archive.unlocked()) return head + fixtures + await unlockCard();
+    return head + fixtures + `<div class="inline content-lock">${lockButton()}</div>` + register({ entry, module: 'ajanda', id: section, key: `ajanda/${section}` }, await archive.list(true));
   }
 
   async function openRecord(id, scope) {
@@ -796,7 +804,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     if (kind === 'finance') return root.BJKP.finans(id);
     if (kind === 'financeStats') return head + await root.BJKP.finans('analiz');
     if (kind === 'garage') return root.BJKP.arac(id);
-    if (kind === 'calendar') return await root.BJKP.ajanda() + await pregnancyAgenda();
+    if (kind === 'calendar') return await root.BJKP.ajanda() + await calendarFixtures() + await pregnancyAgenda();
     if (kind === 'notes') return root.BJKP.notlar();
     if (kind === 'life') return root.TAMGA.life(spec || module);
     if (kind === 'drive') return root.BJKP.kasa();

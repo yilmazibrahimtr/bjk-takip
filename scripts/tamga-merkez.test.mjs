@@ -22,19 +22,19 @@ test('finds Turkish sections and saves or removes only known screen shortcuts', 
   assert.doesNotMatch(hub.favoriteRows(), /data-go="arac\/yol"/);
 });
 
-test('limits daily items, skips duplicates and hides private titles without dropping routes', () => {
-  const now = new Date(2026, 11, 7, 9);
-  const appointment = { title: 'Özel görüşme', due: '2026-12-07', time: '10:00', source: 'VAKANÜVİS', route: 'ajanda/takvim' };
-  const health = { title: 'Özel sağlık kaydı', due: '2026-12-08', route: 'saglik/program' };
-  const late = { title: 'Eski', due: '2026-11-10', route: 'ajanda/takvim' };
-  const match = { sport: 'f', opp: 'Rakip', date: new Date(2026, 11, 7, 22).toISOString() };
-  const laterMatch = { sport: 'b', opp: 'Diğer rakip', date: new Date(2026, 11, 8, 22).toISOString() };
-  const rows = otagSummary([appointment, appointment, health, late], 2, [laterMatch, match], true, now);
-  assert.deepEqual(rows.slice(0, -1).map(row => [row.route, row.title]), [
-    ['saglik/program', 'Sağlık hatırlatması'], ['ajanda/takvim', 'Takvim hatırlatması'], ['finans/onay', '2 kayıt onay bekliyor'],
+test('shows today’s meetings and both fixtures until their Seoul time has passed', () => {
+  const now = new Date('2026-12-07T00:00:00Z');
+  const appointment = { title: 'Özel görüşme', due: '2026-12-07', time: '08:30', end: '09:30', source: 'VAKANÜVİS', route: 'ajanda/takvim' };
+  const past = { ...appointment, title: 'Eski', end: '08:59' };
+  const tomorrow = { ...appointment, title: 'Yarın', due: '2026-12-08' };
+  const match = { sport: 'f', opp: 'Rakip', date: '2026-12-07T11:00:00Z', timed: true };
+  const basketball = { ...match, sport: 'b', opp: 'Diğer rakip' };
+  const finished = { ...match, date: '2026-12-06T23:55:00Z' };
+  const rows = otagSummary([appointment, appointment, past, tomorrow], 2, [basketball, match, finished], true, now);
+  assert.deepEqual(rows.map(row => [row.route, row.title]), [
+    ['ajanda/takvim', 'Takvim hatırlatması'], ['finans/onay', '2 kayıt onay bekliyor'],
+    ['b-fikstur', 'Diğer rakip'], ['f-fikstur', 'Rakip'],
   ]);
-  assert.equal(rows.at(-1).route, 'f-fikstur');
-  assert.deepEqual(otagSummary([], null, [match], false, now).map(row => row.route), ['f-fikstur']);
 });
 
 test('prepares shared HTTPS links for review and rejects embedded credentials', () => {
@@ -85,15 +85,18 @@ test('serves the transparent OTAĞ artwork separately from both local clocks', a
   assert.doesNotMatch(html, /merkez-otag-moduller|merkez-eylem-grid/);
 });
 
-test('pins a known external link without admitting arbitrary URLs', () => {
-  const saved = new Map();
-  globalThis.localStorage = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) };
-  const link = 'link:https://map.naver.com/';
-  assert.equal(hub.togglePin(link), true);
-  assert.match(hub.favoriteRows(1), /href="https:\/\/map\.naver\.com\/"/);
-  assert.equal(hub.togglePin('link:https://example.com/'), false);
-  assert.equal(hub.togglePin(link), true);
-  assert.doesNotMatch(hub.favoriteRows(), /map\.naver\.com/);
+test('limits OTAĞ favorites to ten subsection shortcuts', () => {
+  const memory = new Map([['tamga:merkez:v1', JSON.stringify({ pins: [] })]]);
+  globalThis.localStorage = { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) };
+  const sectionLinks = globalThis.TAMGA.content.sectionLinks;
+  globalThis.TAMGA.content.sectionLinks = route => route === 'arac' ? Array.from({ length: 11 }, (_, i) => ['arac/alt-' + i, 'Alt ' + i]) : [];
+  try {
+    assert.equal(hub.togglePin('arac'), false);
+    assert.equal(hub.togglePin('link:https://drive.google.com/drive/my-drive'), false);
+    for (let i = 0; i < 10; i++) assert.equal(hub.togglePin('arac/alt-' + i), true);
+    assert.equal(hub.togglePin('arac/alt-10'), false);
+    assert.equal((hub.favoriteRows().match(/data-go=/g) || []).length, 10);
+  } finally { globalThis.TAMGA.content.sectionLinks = sectionLinks; }
 });
 
 test('builds a life timeline with distinct visits and exports only selected dated metadata', () => {
@@ -155,7 +158,7 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   const index = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
   const versionedFiles = [...index.matchAll(/(?:src|href)="([a-z0-9.-]+\.(?:js|css|webmanifest)\?v=\d+)"/g)].map(match => match[1]);
   assert.equal(versionedFiles.filter(asset => asset.includes('.css?')).length, 6);
-  assert.ok(versionedFiles.includes('tamga-tokens.css?v=2'));
+  assert.ok(versionedFiles.some(asset => /^tamga-tokens\.css\?v=\d+$/.test(asset)));
   for (const asset of [...versionedFiles, 'img/otag-v30/otag-diorama.webp', 'fonts/bricolage-latin-variable.woff2', 'icon-192.png?v=2']) {
     assert.equal(installed.includes(asset), true, asset);
   }

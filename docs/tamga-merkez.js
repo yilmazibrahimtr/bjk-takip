@@ -1,8 +1,9 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v4.17';
+  const VERSION = 'TAMGA update by CODEX v4.18';
   const KEY = 'tamga:merkez:v1';
+  const MAX_PINS = 10;
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
     ['VAKANÜVİS', 'ajanda', 'ajanda', '#8ba2f1', 'Takvim ve görevler'],
@@ -39,7 +40,10 @@
     'notlar', 'kunye', 'bilge', 'futbol', 'basket', 'sporhaber', 'x', 'fis', 'ulak',
   ]);
   const sports = [
-    ['f-maclar', 'Futbol'], ['b-maclar', 'Basketbol'], ['f-transfer', 'Futbol transfer radarı'],
+    ['f-fikstur', 'Futbol fikstürü'], ['b-fikstur', 'Basketbol fikstürü'],
+    ['f-kadro', 'Futbol kadrosu'], ['b-kadro', 'Basketbol kadrosu'],
+    ['f-puan', 'Futbol puan durumu'], ['b-puan', 'Basketbol puan durumu'],
+    ['f-maclar', 'Futbol maçları'], ['b-maclar', 'Basketbol maçları'], ['f-transfer', 'Futbol transfer radarı'],
     ['b-transfer', 'Basketbol transfer radarı'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi'],
   ];
   const directLinks = [
@@ -65,11 +69,21 @@
     } catch { return ''; }
   }
 
+  function favoriteDestination(route) {
+    const item = destinations().get(route);
+    return item && item.route !== item.mod[1] ? item : null;
+  }
+
   function preferences() {
     let saved;
     try { saved = JSON.parse(root.localStorage.getItem(KEY)); } catch { }
+    const pins = (Array.isArray(saved?.pins) ? saved.pins : DEFAULT_PINS).flatMap(route => {
+      if (typeof route !== 'string') return [];
+      if (favoriteDestination(route)) return [route];
+      return moduleByRoute.has(route) ? sections(route).slice(0, 1).map(([first]) => first) : [];
+    });
     return {
-      pins: Array.isArray(saved?.pins) ? [...new Set(saved.pins.filter(pin => typeof pin === 'string'))] : DEFAULT_PINS.slice(),
+      pins: [...new Set(pins)].slice(0, MAX_PINS),
       privatePreview: saved?.privatePreview === true,
     };
   }
@@ -104,8 +118,9 @@
   }
 
   function togglePin(route) {
-    if (!destinations().has(route) && !externalPins.has(route)) return false;
+    if (!favoriteDestination(route)) return false;
     const prefs = preferences();
+    if (!prefs.pins.includes(route) && prefs.pins.length >= MAX_PINS) return false;
     prefs.pins = prefs.pins.includes(route) ? prefs.pins.filter(pin => pin !== route) : [route, ...prefs.pins];
     return store(prefs);
   }
@@ -136,12 +151,9 @@
   }
 
   function favoriteRows(limit = Infinity) {
-    const known = destinations();
-    const pins = preferences().pins.map(id => known.get(id) || externalPins.get(id)).filter(Boolean);
-    if (!pins.length) return '<p class="merkez-bos">Favorilere ekran veya bağlantı eklemek için yanındaki yıldızı seç.</p>';
-    return pins.slice(0, limit).map(({ route, title, mod, href, group }) => href
-      ? `<a class="merkez-satir" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span><strong>${esc(title)}</strong><small>${esc(group)}</small></span><span class="merkez-ok" aria-hidden="true">↗</span></a>`
-      : `<button type="button" class="merkez-satir" data-go="${route}"><span class="merkez-ico">${routeArt(route)}</span><span><strong>${esc(title)}</strong>${route === mod[1] ? '' : `<small>${mod[0]}</small>`}</span><span class="merkez-ok" aria-hidden="true">›</span></button>`).join('');
+    const pins = preferences().pins.map(favoriteDestination).filter(Boolean);
+    if (!pins.length) return '<p class="merkez-bos">Bir alt başlığı favorilere eklemek için yıldızı seç.</p>';
+    return pins.slice(0, limit).map(({ route, title, mod }) => `<button type="button" class="merkez-satir" data-go="${route}"><span class="merkez-ico">${routeArt(route)}</span><span><strong>${esc(title)}</strong>${route === mod[1] ? '' : `<small>${mod[0]}</small>`}</span><span class="merkez-ok" aria-hidden="true">›</span></button>`).join('');
   }
 
   function directoryRows(query = '') {
@@ -154,7 +166,7 @@
       const list = matches.filter(row => row.route !== id);
       return `<section class="merkez-modul">
         <div class="merkez-modul-ust"><button type="button" class="merkez-satir" data-go="${id}">${icon(mod)}<span><strong>${title}</strong><small>${description}</small></span></button>
-        ${pinButton(id, title, pins.includes(id))}</div>
+        </div>
         ${list.length ? `<details ${query ? 'open' : ''}><summary>Alt bölümler</summary><div>${list.map(item => `<div class="merkez-alt">
           <button type="button" data-go="${item.route}">${esc(item.title)}</button>${pinButton(item.route, item.title, pins.includes(item.route))}</div>`).join('')}</div></details>` : ''}
       </section>`;
@@ -165,15 +177,14 @@
     return `<h1>Modüller</h1><div class="merkez-dizin-giris"><div class="field"><label for="merkez-ara">Modül veya alt bölüm ara</label>
       <input id="merkez-ara" type="search" placeholder="Harcama, ilaç, seyahat…" autocomplete="off"></div>
       <details class="merkez-sakli"><summary>Sabitlenen ekranlar</summary><div data-merkez-sabit>${favoriteRows()}</div></details></div>
-      <p class="merkez-dizin-notu">OTAĞ’a eklemek için ekranın yanındaki yıldızı seç.</p><p data-merkez-status class="merkez-status" role="status"></p>
+      <p class="merkez-dizin-notu">OTAĞ’a en fazla 10 alt başlık ekleyebilirsin.</p><p data-merkez-status class="merkez-status" role="status"></p>
       <div class="merkez-dizin" data-merkez-list>${directoryRows()}</div>`;
   }
 
   function links() {
-    const pins = preferences().pins;
     return `<h1>Bağlantılar</h1><p data-merkez-status class="merkez-status" role="status"></p><div class="merkez-dis-grid">
-      ${[...externalPins].map(([id, { title, group, href }]) => `<div class="merkez-dis"><a class="merkez-satir" href="${esc(href)}" target="_blank" rel="noopener noreferrer">
-        <span><strong>${esc(title)}</strong><small>${esc(group)} · ${esc(new URL(href).hostname.replace(/^www\./, ''))}</small></span><span class="merkez-ok" aria-hidden="true">↗</span></a>${pinButton(id, title, pins.includes(id))}</div>`).join('')}
+      ${[...externalPins.values()].map(({ title, group, href }) => `<div class="merkez-dis"><a class="merkez-satir" href="${esc(href)}" target="_blank" rel="noopener noreferrer">
+        <span><strong>${esc(title)}</strong><small>${esc(group)} · ${esc(new URL(href).hostname.replace(/^www\./, ''))}</small></span><span class="merkez-ok" aria-hidden="true">↗</span></a></div>`).join('')}
       </div><section class="merkez-panel merkez-uygulama"><h2>TAMGA’dan aç</h2>
       <button type="button" class="merkez-satir" data-go="arac/yol"><span><strong>Kayıtlı adresler</strong><small>GARAJ · Naver, Kakao veya Google ile aç</small></span><span class="merkez-ok" aria-hidden="true">›</span></button>
       <button type="button" class="merkez-satir" data-go="saglik/aktivite"><span><strong>Health Connect</strong><small>SAĞLIK · Bağlantı ve izinler</small></span><span class="merkez-ok" aria-hidden="true">›</span></button></section>`;
@@ -376,7 +387,7 @@
     if (!button.dataset.merkezPin) return;
     const route = button.dataset.merkezPin;
     const status = root.document.querySelector('[data-merkez-status]');
-    if (!togglePin(route)) { status.textContent = 'Favori kaydedilemedi.'; return; }
+    if (!togglePin(route)) { status.textContent = preferences().pins.length >= MAX_PINS ? 'En fazla 10 favori seçebilirsin.' : 'Favori kaydedilemedi.'; return; }
     const pinned = preferences().pins.includes(route);
     button.textContent = pinned ? '★' : '☆';
     button.setAttribute('aria-pressed', String(pinned));

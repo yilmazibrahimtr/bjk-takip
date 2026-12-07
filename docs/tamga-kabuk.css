@@ -347,7 +347,7 @@ summary.c3stats:focus-visible{outline-offset:-3px}
 /* araç geçmişi */
 .garage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:12px}
 .gcar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);min-width:0;background:var(--surface,var(--card));border:1px solid var(--edge,var(--line));border-radius:14px;overflow:hidden}
-.gcar .gimg{align-self:start;aspect-ratio:1;min-width:0;margin:8px 0 8px 8px;background:var(--surface-soft,var(--soft));border-radius:8px;display:grid;place-items:center;overflow:hidden}
+.gcar .gimg{align-self:start;aspect-ratio:1;min-width:0;margin:8px 0 8px 8px;background:var(--car-photo-backdrop);border-radius:8px;display:grid;place-items:center;overflow:hidden}
 .gcar .gimg img{width:100%;height:100%;object-fit:contain;transition:opacity .3s}.gcar .gimg img[data-drive]:not(.on){opacity:0}
 .gnow{padding:6px;text-align:center;color:var(--subtle,var(--mute));font:600 .75rem 'Montserrat',sans-serif}
 .gbody{min-width:0;padding:10px 10px 12px;overflow-wrap:anywhere}.gbody>b{display:block;font:700 clamp(.95rem,3.1vw,1.25rem)/1.15 'Montserrat',sans-serif;margin-top:2px}
@@ -356,10 +356,10 @@ summary.c3stats:focus-visible{outline-offset:-3px}
 .gbody .gduration{margin-top:5px;color:var(--fg,var(--ink));font-weight:650}
 .gq{color:color-mix(in srgb,var(--acc) 70%,var(--mute))!important}
 @media (prefers-reduced-motion:reduce){.gcar .gimg img{transition:none}}
-.gtrade{margin-top:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.gtrade{grid-column:1/-1;margin:0 8px 8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .gtr{min-width:0;padding:6px;background:var(--surface-soft,var(--soft));border:1px solid var(--edge,var(--line));border-radius:6px}
-.gtr strong{font-size:.75rem}.gtr b{display:block;margin-top:4px;font:700 clamp(.67rem,2.9vw,.95rem)/1.2 'Montserrat',sans-serif;font-variant-numeric:tabular-nums}.gtr small{margin-top:2px;font-size:.67rem}
-.gtrade-diff{grid-column:1/-1;list-style:none;padding:0;margin:1px 0 0}
+.gtr strong{font-size:.75rem}.gtr b{display:block;margin-top:4px;font:700 clamp(.67rem,2.9vw,.95rem)/1.2 'Montserrat',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-x:auto;scrollbar-width:none}.gtr small{display:block;margin-top:2px;font-size:.67rem}
+.gtrade-diff{grid-column:1/-1;padding:8px;border:1px solid var(--edge);border-radius:8px}.gtrade-diff ul{list-style:none;margin:0;padding:0}.gtrade-diff h4{margin:4px 0}
 .gtrade-diff li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 5px;padding:5px 0;border-bottom:1px solid var(--edge,var(--line));font-size:.74rem}
 .gtrade-diff small{margin:0;font-size:inherit}
 .gtrade-diff .pos{color:var(--success,var(--win))}.gtrade-diff .neg{color:var(--danger,var(--loss))}

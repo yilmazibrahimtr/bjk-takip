@@ -126,3 +126,16 @@ test('separates Gmail authorization from Sheets and limits the native bridge to 
   assert.match(bridge, /!main \|\| origin\.toString\(\)\.trimEnd\('\/'\) != ORIGIN/);
   assert.deepEqual([...bridge.matchAll(/\.postMessage\(([^\r\n]+)/g)].map(match => match[1]), ['count.toString())']);
 });
+
+test('imports plaintext only after confirmation and keeps favorite photos and unread rows on-device', async () => {
+  const [manifest, share, activity, store] = await Promise.all([
+    nativeRead('AndroidManifest.xml'), ...['UlakShareActivity', 'UlakActivity', 'UlakStore'].map(kotlinRead),
+  ]);
+  assert.match(manifest, /name="\.UlakShareActivity"[\s\S]*?mimeType="text\/plain"/);
+  assert.match(share, /source.action == Intent.ACTION_SEND && source.type == "text\/plain"/);
+  assert.doesNotMatch(share, /UlakStore/);
+  assert.match(activity, /if \(!unlocked\) return[\s\S]*?Okunmamış olarak kaydet[\s\S]*?store.addSharedMessage/);
+  assert.match(activity, /!unreadOnly \|\| it.unread/);
+  assert.match(store, /photo-.*digest/);
+  assert.match(store, /File\(app.noBackupFilesDir, "ulak"\)/);
+});

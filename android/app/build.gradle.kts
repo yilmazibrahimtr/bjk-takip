@@ -14,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "4.17"
+        versionName = "4.18"
         manifestPlaceholders["tamgaShareEnabled"] = !seyirPreview
     }
 

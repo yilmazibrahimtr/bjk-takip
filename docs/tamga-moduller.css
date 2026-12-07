@@ -142,7 +142,18 @@
 .mod20-match-list span { grid-area: 1 / 2 / span 2; align-self: center; color: var(--merkez-gold); }
 
 .fin-dengesi-satir { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.fin-dengesi-satir > div { display: grid; align-content: start; gap: 4px; overflow-wrap: anywhere; }
+.fin-dengesi-satir > div { display:grid; align-content:start; gap:5px; min-width:0; }
+.fin-dengesi-satir > div > i { display:grid; place-items:center; width:25px; height:25px; border-radius:7px; font:800 .95rem/1 var(--body); color:var(--active); background:color-mix(in srgb,var(--active) 15%,transparent); }
+.fin-dengesi-satir > [data-balance-kind="gelir"] > i,.fin-dengesi-satir > [data-balance-kind="birikim"] > i { color:var(--success); background:color-mix(in srgb,var(--success) 13%,transparent); }
+.fin-dengesi-satir > [data-balance-kind="harcama"] > i { color:var(--danger); background:color-mix(in srgb,var(--danger) 13%,transparent); }
+.fin-dengesi-satir b[data-unit] { white-space:nowrap; overflow-x:auto; scrollbar-width:none; font-size:clamp(.68rem,2.5vw,.93rem); }
+.fin-dengesi-satir b[data-unit="USD"] { color:var(--success); }
+.fin-dengesi-satir b[data-unit="TRY"] { color:var(--active); }
+.fin-dengesi-satir b[data-unit].neg { color:var(--danger); }
+.vakan-fikstur { list-style:none; padding:0; display:grid; gap:6px; }
+.vakan-fikstur button { width:100%; display:flex; justify-content:space-between; gap:8px; text-align:start; }
+.vakan-fikstur button span { display:grid; }
+.vakan-fikstur small { color:var(--subtle); }
 .fin-dengesi-satir span, .fin-dengesi-satir small { color: var(--muted); font-size: .75rem; }
 .fin-dengesi-satir b { font-size: clamp(.8rem, 3.4vw, 1.15rem); }
 .fin-dengesi > p { margin-block-end: 0; }
@@ -418,6 +429,7 @@
   cursor: pointer;
 }
 .otag30-week-ruler button small { font: 600 .67rem/1.2 var(--body); }
+.otag30-week-ruler button .otag30-month { font-size: clamp(.46rem, 2vw, .66rem); }
 .otag30-week-ruler button b { font: 750 1.15rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .otag30-day-dot { height: 4px; width: 4px; border-radius: 50%; }
 .otag30-day-has { background: currentColor; }

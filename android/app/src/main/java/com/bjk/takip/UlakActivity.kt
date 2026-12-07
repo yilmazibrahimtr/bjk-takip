@@ -15,11 +15,14 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -34,6 +37,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 
@@ -65,6 +69,9 @@ class UlakActivity : Activity() {
     private var biometric: CancellationSignal? = null
     private var tab = Tab.INBOX
     private var filter = Source.ALL
+    private var unreadOnly = false
+    private var pendingPhoto: UlakContact? = null
+    private var sharedText: String? = null
     private var conversation: String? = null
     private var contactQuery = ""
     private var contacts = emptyList<UlakContact>()
@@ -82,6 +89,8 @@ class UlakActivity : Activity() {
         window.statusBarColor = canvas
         window.navigationBarColor = canvas
         if (!dark) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        sharedText = intent.getStringExtra(EXTRA_SHARED_TEXT)
+        intent.removeExtra(EXTRA_SHARED_TEXT)
         store = UlakStore(this)
         device = UlakDeviceData(this)
         tab = when (intent.getStringExtra("tab")) { "aramalar" -> Tab.CALLS; "ayarlar" -> Tab.SETTINGS; else -> Tab.INBOX }
@@ -207,6 +216,7 @@ class UlakActivity : Activity() {
         render()
         refreshDevice()
         if (store.gmailEnabled()) requestGmail(false)
+        sharedText?.let { text -> sharedText = null; showMessageForm(text) }
     }
 
     private fun unlock() {
@@ -255,6 +265,11 @@ class UlakActivity : Activity() {
         if (id != null) return renderConversation(id)
         body.removeAllViews()
         val history = store.messages()
+        body.row(action("Mesaj ekle") { showMessageForm() }, action("Okunmamış", unreadOnly) {
+            unreadOnly = !unreadOnly
+            renderInboxBody()
+        })
+        body.note("SMS, WhatsApp veya KakaoTalk mesajını paylaş ya da buraya yapıştır.")
         if (history.isEmpty()) filter = Source.ALL
         else {
             val sources = history.map { sourceOf(it.source) }.toSet()
@@ -265,7 +280,6 @@ class UlakActivity : Activity() {
                 scroll.scrollTo(0, 0)
                 renderInboxBody()
             } }))
-            body.note("Önceki sürümde alınan bildirimler 30 gün dolana kadar burada görünür.")
         }
         status?.let { body.note(it, danger) }
         if (filter == Source.GMAIL || filter == Source.ALL) {
@@ -293,8 +307,9 @@ class UlakActivity : Activity() {
                 UlakGmailOpenResult.UNAVAILABLE -> announce("Gmail uygulaması açılamadı.")
             }
         } }
-        val visible = cards.filter { filter == Source.ALL || filter == it.source }.sortedByDescending { it.time }
-        if (visible.isEmpty()) panel(body, "Gelen kutusu boş", "Gmail’i ULAK ayarlarından bağlayabilirsin.")
+        val visible = cards.filter { (filter == Source.ALL || filter == it.source) && (!unreadOnly || it.unread) }.sortedByDescending { it.time }
+        if (visible.isEmpty()) panel(body, if (unreadOnly) "Okunmamış mesaj yok" else "Gelen kutusu boş",
+            if (unreadOnly) "" else "Bir mesaj ekleyebilir veya Gmail’i ULAK ayarlarından bağlayabilirsin.")
         visible.forEach { card ->
             val line = card.detail.lineSequence().firstOrNull().orEmpty()
             val mark = if (card.unread) "● " else ""
@@ -332,9 +347,52 @@ class UlakActivity : Activity() {
         body.removeAllViews()
         body.space(action("Gelen kutusu") { conversation = null; renderInboxBody() })
         body.space(label(newest.conversation, 22, true))
-        body.note("Bu sohbet önceki sürümde alınan bildirimleri gösterir.")
+        body.note("Bu sohbetteki yerel kayıtlar 30 gün saklanır.")
         lines.forEach { line ->
             panel(body, line.sender + " · " + date(line.time)).space(label(line.text, 14), 4)
+        }
+    }
+
+    private fun showMessageForm(text: String = "") {
+        if (!unlocked) return
+        val fields = stack().apply { setPadding(dp(20), 0, dp(20), 0) }
+        val sources = UlakNotificationSource.entries
+        val channel = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@UlakActivity, android.R.layout.simple_spinner_dropdown_item, sources.map { it.label })
+            contentDescription = "Mesajın kaynağı"
+        }
+        val sender = EditText(this).apply { hint = "Gönderen (isteğe bağlı)"; isSaveEnabled = false }
+        val bodyText = EditText(this).apply {
+            hint = "Mesaj metni"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            filters = arrayOf(android.text.InputFilter.LengthFilter(2_000))
+            isSaveEnabled = false
+            setText(text)
+        }
+        fields.space(channel)
+        fields.space(sender)
+        fields.space(bodyText)
+        val dialog = AlertDialog.Builder(this).setTitle("Mesaj ekle").setView(fields)
+            .setNegativeButton("Vazgeç", null).setPositiveButton("Okunmamış olarak kaydet", null).create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (bodyText.text.isBlank()) { bodyText.error = "Mesaj metnini gir."; return@setOnClickListener }
+            val source = sources[channel.selectedItemPosition]
+            val who = sender.text.toString()
+            val message = bodyText.text.toString()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) { store.addSharedMessage(source, who, message) }
+                if (saved) {
+                    filter = Source.ALL
+                    unreadOnly = true
+                    dialog.dismiss()
+                    renderInboxBody()
+                } else {
+                    bodyText.error = "Mesaj kaydedilemedi."
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                }
+            }
         }
     }
 
@@ -367,10 +425,36 @@ class UlakActivity : Activity() {
     }
 
     private fun contactCard(contact: UlakContact, favorite: Boolean) {
-        val box = panel(body, contact.name, contact.number)
-        box.row(action("Ara") {
+        val box = panel(body, if (favorite) "" else contact.name, if (favorite) "" else contact.number)
+        if (favorite) {
+            val initials = contact.name.split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }
+            val avatar = android.widget.FrameLayout(this).apply {
+                background = shape(canvas, border, 32)
+                outlineProvider = ViewOutlineProvider.BACKGROUND
+                clipToOutline = true
+                isFocusable = true
+                contentDescription = "${contact.name} için fotoğraf seç"
+                setOnClickListener {
+                    pendingPhoto = contact
+                    launchForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), RC_PHOTO)
+                }
+            }
+            val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.INVISIBLE }
+            avatar.addView(label(initials.uppercase(), 20, true, gold).apply { gravity = Gravity.CENTER }, android.widget.FrameLayout.LayoutParams(-1, -1))
+            avatar.addView(image, android.widget.FrameLayout.LayoutParams(-1, -1))
+            box.addView(avatar, LinearLayout.LayoutParams(dp(64), dp(64)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            box.space(label(contact.name, 16, true).apply { gravity = Gravity.CENTER })
+            scope.launch {
+                val photo = withContext(Dispatchers.IO) { store.photo(contact) }
+                if (photo != null && image.isAttachedToWindow) {
+                    image.setImageBitmap(photo)
+                    image.visibility = View.VISIBLE
+                } else photo?.recycle()
+            }
+        }
+        box.row(iconAction("Ara", R.drawable.ulak_phone) {
             if (!device.dial(contact)) announce("Telefon uygulaması açılamadı.")
-        }, action("WhatsApp") {
+        }, iconAction("WhatsApp", R.drawable.ulak_whatsapp) {
             scope.launch {
                 when (device.openWhatsApp(contact, store.region() ?: device.defaultRegion())) {
                     UlakWhatsAppResult.CALL -> Unit
@@ -382,6 +466,13 @@ class UlakActivity : Activity() {
         box.space(action(if (favorite) "Favoriden çıkar" else "Favoriye ekle") {
             store.setFavorite(contact, !favorite); render()
         })
+    }
+
+    private fun iconAction(label: String, icon: Int, onClick: () -> Unit) = action(label, run = onClick).apply {
+        val glyph = getDrawable(icon)?.mutate()
+        glyph?.setTint(textColor)
+        compoundDrawablePadding = dp(6)
+        setCompoundDrawablesRelativeWithIntrinsicBounds(glyph, null, null, null)
     }
 
     private fun renderSettings() {
@@ -402,10 +493,10 @@ class UlakActivity : Activity() {
         region.row(action("Türkiye +90", country == "TR") { store.setRegion("TR"); render() },
             action("Kore +82", country == "KR") { store.setRegion("KR"); render() })
         if (store.messages().isEmpty()) return
-        val data = panel(body, "Eski bildirimler", "Önceki sürümde alınan bildirimler en fazla 30 gün tutulur.")
+        val data = panel(body, "Cihazdaki mesajlar", "Yerel mesajlar en fazla 30 gün tutulur.")
         data.space(action("Tümünü sil") {
-            AlertDialog.Builder(this).setTitle("Bildirim geçmişi silinsin mi?")
-                .setMessage("ULAK’ta saklanan WhatsApp, SMS ve KakaoTalk bildirimleri silinecek.")
+            AlertDialog.Builder(this).setTitle("Yerel mesajlar silinsin mi?")
+                .setMessage("ULAK’ta saklanan WhatsApp, SMS ve KakaoTalk mesajları silinecek.")
                 .setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> store.clearMessages(); render() }.show()
         })
     }
@@ -441,6 +532,19 @@ class UlakActivity : Activity() {
         externalResult = false
         when (requestCode) {
             RC_LOCK -> if (resultCode == RESULT_OK) enter() else { prompting = false; status = "Kimlik doğrulaması iptal edildi."; render() }
+            RC_PHOTO -> {
+                val contact = pendingPhoto
+                val uri = data?.data
+                pendingPhoto = null
+                if (unlocked && resultCode == RESULT_OK && contact != null && uri != null) scope.launch {
+                    val saved = withContext(Dispatchers.IO) {
+                        try { store.setPhoto(contact, uri) }
+                        catch (_: IOException) { false }
+                        catch (_: SecurityException) { false }
+                    }
+                    if (saved) render() else announce("Fotoğraf kaydedilemedi.")
+                }
+            }
             RC_PICK -> if (unlocked && resultCode == RESULT_OK) data?.data?.let { uri ->
                 scope.launch {
                     val person = withContext(Dispatchers.IO) { loadOrNull { device.pickedContact(uri) } }
@@ -525,6 +629,8 @@ class UlakActivity : Activity() {
     private fun announce(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     companion object {
+        internal const val EXTRA_SHARED_TEXT = "tamga.ulak.shared_text"
+        private const val RC_PHOTO = 837
         private const val RC_LOCK = 830
         private const val RC_PICK = 831
         private const val RC_GMAIL = 832

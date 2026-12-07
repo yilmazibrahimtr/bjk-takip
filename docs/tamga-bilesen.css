@@ -630,6 +630,10 @@ fieldset.dag legend{font-size:12.5px;color:var(--altin2);padding:0 4px}fieldset.
 .kc-on{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}.kc-on span{flex:none;font-size:11px;padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.07)}
 .kc-on div{flex:1;min-width:0}.kc-on b{display:block;font-size:13.5px}.kc-on small{display:block;font-size:11.5px;color:var(--gumus)}.kc-on em{font-style:normal;font-size:11px;color:#e0a96b}.kc-on.var{opacity:.55}.kc-on.hata b{color:#e59a8c}
 /* DEFTERDAR · Vergi iadesi */
+.vg-hero { display:flex; align-items:center; justify-content:space-between; gap:12px; border-color:var(--active); background:color-mix(in srgb,var(--active) 13%,var(--surface)); }
+.vg-hero-copy h2,.vg-hero-copy p { margin:3px 0; }
+.vg-hero-copy small { color:var(--subtle); }
+.vg-hero > strong { color:var(--active); font:750 clamp(1.15rem,5vw,1.8rem)/1.2 var(--display); white-space:nowrap; }
 .vg-sinir{display:grid;gap:12px;padding:14px}
 .vg-bar .vg-ust{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px}.vg-bar .vg-ust b{font-size:15px}.vg-bar .vg-ust small{font-weight:500;color:var(--gumus);font-size:11px}
 .vg-bar>i{display:block;height:8px;border-radius:6px;background:rgba(255,255,255,.07);margin:6px 0 4px;overflow:hidden}.vg-bar>i>i{display:block;height:100%;border-radius:6px;background:var(--mod,#4cc47f)}
@@ -699,7 +703,7 @@ body[data-view=otag] main::before{background:radial-gradient(80% 40% at 50% 0%,r
 .bebek-bar span{box-shadow:none!important}
 
 /* GARAJ: büyük araç kartı (görsel üstte, yazılar altta) */
-.car3d.photo{border-radius:22px!important;overflow:hidden;border:1px solid var(--sade-cizgi)!important;background:#15191f!important;box-shadow:var(--sade-golge)!important}
+.car3d.photo{border-radius:22px!important;overflow:hidden;border:1px solid var(--sade-cizgi)!important;background:var(--car-photo-backdrop)!important;box-shadow:var(--sade-golge)!important}
 .car3d.photo .cgal img{object-fit:cover;aspect-ratio:976/560}
 .c3eyebrow{display:block;font:600 11px/1 'Montserrat',sans-serif;letter-spacing:.28em;text-transform:uppercase;color:var(--altin2);margin-bottom:6px}
 

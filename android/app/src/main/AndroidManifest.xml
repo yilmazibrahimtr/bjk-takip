@@ -51,6 +51,19 @@
             android:enabled="${tamgaShareEnabled}"
             android:exported="false" />
 
+        <activity
+            android:name=".UlakShareActivity"
+            android:enabled="${tamgaShareEnabled}"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="ULAK’a mesaj ekle">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <activity-alias
             android:name=".Paylasim"
             android:targetActivity=".MainActivity"
