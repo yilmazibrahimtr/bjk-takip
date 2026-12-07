@@ -59,7 +59,11 @@
     return groups;
   }
 
-  function open(scope, { current = '', region = '', trips = [], apply, inspect, inspectCountry } = {}) {
+  let mapSequence = 0;
+
+  function draw(container, scope, { current = '', region = '', trips = [], apply, inspect, inspectCountry, change } = {}) {
+    const modal = !container;
+    const instance = ++mapSequence;
     const { title, item, width, height, regions } = layer(scope);
     const byId = new Map(regions.map(row => [row[0], row]));
     const sorted = regions.slice().sort((a, b) => collator.compare(a[1], b[1]));
@@ -72,19 +76,19 @@
       const bands = purposes.filter(([key]) => keys.has(key)).map(([key]) => key);
       if (bands.length <= 1) fills.set(id, colors.get(bands[0]) || colors.get('belirsiz'));
       else {
-        const pattern = 'seyir-fill-' + bands.join('-');
+        const pattern = 'seyir-fill-' + instance + '-' + bands.join('-');
         patterns.set(pattern, bands);
         fills.set(id, 'url(#' + pattern + ')');
       }
     }
     const legend = purposes.map(([key, label]) => `<span><i data-purpose="${key}"></i>${label}</span>`).join('');
-    const dialog = document.createElement('dialog');
-    dialog.className = 'seyir-map';
-    dialog.setAttribute('aria-labelledby', 'seyir-map-title');
+    const dialog = container || document.createElement('dialog');
+    dialog.classList.add(modal ? 'seyir-map' : 'seyir-map-embedded');
+    dialog.setAttribute('aria-labelledby', 'seyir-map-title-' + instance);
     dialog.innerHTML = `
       <header class="seyir-map-top">
-        <h2 id="seyir-map-title">${title}</h2>
-        <button type="button" data-map="close" aria-label="Haritayı kapat" autofocus>×</button>
+        <h2 id="seyir-map-title-${instance}">${title}</h2>
+        ${modal ? '<button type="button" data-map="close" aria-label="Haritayı kapat" autofocus>×</button>' : ''}
       </header>
       <div class="seyir-map-controls">
         <label>${item} <select data-map="list">
@@ -127,8 +131,9 @@
     let box = { x: 0, y: 0, zoom: 1 };
     let drag = null;
     let panned = false;
+    let running = 0;
 
-    function selectRegion(id) {
+    function selectRegion(id, notify = true) {
       active = byId.has(id) ? id : '';
       select.value = active;
       if (accept) accept.disabled = !active;
@@ -137,11 +142,13 @@
         const visits = groups.get(active) || [];
         visitsPanel.innerHTML = active ? `<b>${esc(byId.get(active)[1])}</b>
           ${visits.length ? `<span> · ${visits.length} ziyaret</span><ul>
-          ${inspectCountry ? '<li><button type="button" data-map="country">Ülkenin ziyaretlerini aç</button></li>' : ''}
+          ${inspectCountry ? '<li><button type="button" data-map="country">Buradaki ziyaretleri aç</button></li>' : ''}
           ${visits.map(trip => `<li><button type="button" data-map="visit" data-trip="${esc(trip.id)}">
-            ${esc(trip.city)} · ${esc(root.TAMGA.seyirDates.format(trip.start))}</button></li>`).join('')}</ul>` :
+            ${esc(trip.city)} · ${esc(root.TAMGA.seyirDates.format(trip.start || trip.end))}</button></li>`).join('')}</ul>` :
             '<p>Bu yerde kayıtlı seyahat yok.</p>'}` : '<p>Seyahatlerini görmek için haritadan bir yer seç.</p>';
       }
+      if (!modal && (active || notify)) focusRegion(active, notify);
+      if (notify && change) change(active, byId.get(active)?.[1] || '');
     }
 
     function renderBox(x, y, zoom) {
@@ -156,20 +163,48 @@
     }
 
     function scale(factor) {
+      root.cancelAnimationFrame(running);
       const next = Math.max(1, Math.min(12, box.zoom * factor));
       const shift = (1 / box.zoom - 1 / next) / 2;
       renderBox(box.x + width * shift, box.y + height * shift, next);
     }
 
+    function focusRegion(id, animate) {
+      root.cancelAnimationFrame(running);
+      const shape = targets.find(target => target.dataset.region === id);
+      const bounds = shape?.getBBox();
+      const zoom = bounds ? Math.max(1, Math.min(10, width / Math.max(bounds.width, 15) / 1.9,
+        height / Math.max(bounds.height, 15) / 1.9)) : 1;
+      const x = bounds ? Math.max(0, Math.min(width - width / zoom, bounds.x + bounds.width / 2 - width / zoom / 2)) : 0;
+      const y = bounds ? Math.max(0, Math.min(height - height / zoom, bounds.y + bounds.height / 2 - height / zoom / 2)) : 0;
+      if (!animate || root.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        renderBox(x, y, zoom);
+        return;
+      }
+      const start = root.performance.now();
+      const origin = box;
+      const frame = now => {
+        if (!svg.isConnected) return;
+        const elapsed = Math.min(1, (now - start) / 250);
+        const t = 1 - (1 - elapsed) ** 3;
+        renderBox(origin.x + (x - origin.x) * t, origin.y + (y - origin.y) * t, origin.zoom + (zoom - origin.zoom) * t);
+        if (elapsed < 1) running = root.requestAnimationFrame(frame);
+      };
+      running = root.requestAnimationFrame(frame);
+    }
+
     select.addEventListener('change', () => selectRegion(select.value));
-    dialog.addEventListener('click', event => {
+    dialog.onclick = event => {
       const button = event.target.closest('[data-map]');
       if (!button) return;
       switch (button.dataset.map) {
         case 'close': dialog.close(); break;
         case 'in': scale(1.7); break;
         case 'out': scale(1 / 1.7); break;
-        case 'reset': renderBox(0, 0, 1); break;
+        case 'reset':
+          root.cancelAnimationFrame(running);
+          renderBox(0, 0, 1);
+          break;
         case 'apply':
           if (!active) return;
           dialog.close();
@@ -184,7 +219,7 @@
           inspectCountry(active);
           break;
       }
-    });
+    };
     svg.addEventListener('click', event => {
       if (panned) return;
       const region = event.target.closest('[data-region]');
@@ -192,6 +227,7 @@
     });
     svg.addEventListener('pointerdown', event => {
       if (!event.isPrimary || event.button !== 0) return;
+      root.cancelAnimationFrame(running);
       panned = false;
       if (box.zoom <= 1) return;
       const rect = svg.getBoundingClientRect();
@@ -217,12 +253,17 @@
       });
     }
 
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    document.body.append(dialog);
-    selectRegion(initial);
     renderBox(0, 0, 1);
-    dialog.showModal();
+    if (modal) {
+      dialog.addEventListener('close', () => dialog.remove(), { once: true });
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+    selectRegion(initial, false);
+    return { selectRegion };
   }
 
-  root.TAMGA.seyirMap = { open, layer, find, tripRegions };
+  const open = (scope, options) => draw(null, scope, options);
+  const embed = (container, scope, options) => draw(container, scope, options);
+  root.TAMGA.seyirMap = { open, embed, layer, find, tripRegions };
 })(globalThis);

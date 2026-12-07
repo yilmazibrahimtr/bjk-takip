@@ -117,6 +117,22 @@ test('keeps private content and document names encrypted, locks reads and reject
   assert.equal(maps.get('files').values.size, 0);
 });
 
+test('exports only allowed archive record metadata to global search and hides it when locked', async () => {
+  const { content, localArchive } = setup();
+  await localArchive.unlock(pass, true);
+  const stored = await localArchive.save({ scope: 'kasa/belgeler', values: { title: 'Deneme belgesi', due: '2029-03-01', note: 'Özel not içeriği' } }, null, { encrypted: true });
+  await localArchive.save({ scope: 'bilge/arama', values: { title: 'Özel hafıza' } }, null, { encrypted: true });
+  const result = await content.recordEntries();
+  assert.equal(result.length, 1);
+  assert.equal(result[0].id, stored.id);
+  assert.equal(result[0].route, 'kasa/belgeler');
+  assert.equal(result[0].due, '2029-03-01');
+  assert.doesNotMatch(JSON.stringify(result), /Özel not içeriği|Özel hafıza/);
+  localArchive.lock();
+  assert.equal((await content.recordEntries()).length, 0);
+  assert.equal(await content.openRecord(stored.id, stored.scope), false);
+});
+
 test('restores encrypted backups and files without overwriting edits or accepting changed ciphertext', async () => {
   const first = setup().localArchive;
   const second = setup().localArchive;

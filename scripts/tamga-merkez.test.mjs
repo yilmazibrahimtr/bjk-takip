@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import '../docs/tamga-merkez.js';
 import '../docs/otag.js';
+import '../docs/tamga-akis.js';
 
 const { hub, otagSummary } = globalThis.TAMGA;
 globalThis.TAMGA.content = {
@@ -58,6 +59,35 @@ test('serves the transparent OTAĞ artwork separately from both local clocks', a
   const image = await readFile(new URL('../docs/img/otag-v12/otag-yurt.webp', import.meta.url));
   assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8X');
   assert.ok(image[20] & 0x10, 'the WebP declares an alpha channel');
+  assert.match(html, /data-otag-week-days/);
+  assert.doesNotMatch(html, /merkez-otag-moduller|merkez-eylem-grid/);
+});
+
+test('pins a known external link without admitting arbitrary URLs', () => {
+  const saved = new Map();
+  globalThis.localStorage = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) };
+  const link = 'link:https://map.naver.com/';
+  assert.equal(hub.togglePin(link), true);
+  assert.match(hub.favoriteRows(1), /href="https:\/\/map\.naver\.com\/"/);
+  assert.equal(hub.togglePin('link:https://example.com/'), false);
+  assert.equal(hub.togglePin(link), true);
+  assert.doesNotMatch(hub.favoriteRows(), /map\.naver\.com/);
+});
+
+test('builds a life timeline with distinct visits and exports only selected dated metadata', () => {
+  const { timelineRows, summaryHTML } = globalThis.TAMGA.akis;
+  const rows = timelineRows([
+    { id: 'career', scope: 'kunye/meslek', values: { title: '<Görev>', date: '2024-06', note: 'Özel not' } },
+    { id: 'health', scope: 'saglik/tahliller', values: { title: 'Hassas kayıt', date: '2024-06-08' } },
+  ], [
+    { id: 'a-2019', city: 'Atina', country: 'Yunanistan', start: '2019' },
+    { id: 'a-2024', city: 'Atina', country: 'Yunanistan', start: '2024-05' },
+  ]);
+  assert.deepEqual(rows.map(row => [row.key, row.date]), [['arsiv:career', '2024-06'], ['seyir:a-2024', '2024-05'], ['seyir:a-2019', '2019']]);
+  assert.match(rows[1].route, /ziyaret=a-2024/);
+  const report = summaryHTML('2024', [rows[0]]);
+  assert.match(report, /&lt;Görev&gt;[\s\S]*Haziran 2024/);
+  assert.doesNotMatch(report, /Atina|Özel not|Hassas kayıt/);
 });
 
 test('applies theme before rendering and keeps the selection on restart', async () => {
@@ -100,8 +130,9 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   handlers.install(event);
   await waiting;
   assert.equal(installed.length, new Set(installed).size);
-  for (const asset of ['app.js?v=51', 'otag.js?v=15', 'tamga-codex.css?v=3', 'tamga-merkez.js?v=3', 'tamga-tema.js?v=1',
-    'tamga-tema.css?v=2', 'tamga-hareket.css?v=1', 'img/otag-v11/bolumler.webp', 'img/otag-v12/otag-yurt.webp']) {
+  for (const asset of ['app.js?v=52', 'otag.js?v=16', 'tamga-codex.css?v=3', 'tamga-merkez.js?v=4', 'tamga-tema.js?v=1',
+    'tamga-tema.css?v=2', 'tamga-hareket.css?v=1', 'tamga-20.css?v=1', 'tamga-moduller.css?v=1', 'tamga-akis.js?v=1', 'tamga-divan.js?v=1',
+    'tamga-divan.css?v=1', 'seyir-dosya.js?v=1', 'img/otag-v11/bolumler.webp', 'img/otag-v12/otag-yurt.webp']) {
     assert.equal(installed.includes(asset), true, asset);
   }
   handlers.activate(event);

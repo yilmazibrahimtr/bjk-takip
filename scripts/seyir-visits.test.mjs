@@ -6,9 +6,10 @@ import '../docs/seyir-map-world.js';
 import '../docs/seyir-map.js';
 import '../docs/seyir-visits.js';
 import '../docs/seyir-archive.js';
+import '../docs/seyir-dosya.js';
 
 const { groupCountries, byYear } = globalThis.TAMGA.seyirVisits;
-const { pack, unpack } = globalThis.TAMGA.seyirArchive;
+const { pack, unpack, mergeDossier } = globalThis.TAMGA.seyirArchive;
 
 const base = { country: 'Güney Kore', city: 'Seul', scope: 'yurtdisi',
   end: '', purposes: ['turistik'], event: '', notes: '' };
@@ -47,4 +48,32 @@ test('a backup preserves dates, names and photos for distinct visits to the same
   const restored = await unpack(pack({ trips: [first, third], photos }));
   assert.deepEqual(restored.trips, [first, third]);
   assert.deepEqual(restored.photos.map(({ id, tripId }) => [id, tripId]), [['photo-a', first.id], ['photo-c', third.id]]);
+});
+
+test('a dossier backup preserves date precision, phase, checklist, and references', async () => {
+  const dossier = {
+    phase: 'plan', tasks: [{ id: 'check-ticket', title: 'Bileti kontrol et', checked: true }],
+    documents: ['document-1'], expenses: ['approved-ledger-line'], plan: 'plan-1',
+  };
+  const row = { ...first, dossier };
+  assert.deepEqual(await unpack(pack({ trips: [row, second], photos: [] })), { trips: [row, second], photos: [] });
+  assert.deepEqual(mergeDossier(dossier, {
+    phase: 'visit', tasks: [{ id: 'check-ticket', title: 'Yeni metin', checked: false }],
+    documents: ['document-1', 'document-2'], expenses: [], plan: '',
+  }), { ...dossier, documents: ['document-1', 'document-2'] });
+  assert.throws(() => pack({ trips: [{ ...row, dossier: { ...dossier, phase: 'unknown' } }], photos: [] }), /geçersiz/);
+});
+
+test('search entries link separately to repeated visits and keep the saved date precision', async () => {
+  const tamga = globalThis.TAMGA;
+  tamga.seyirStore = { listTrips: async () => [first, second, third, endOnly, undated] };
+  const rows = await tamga.seyir20.searchEntries();
+  assert.equal(rows.length, 5);
+  assert.equal(rows[0].date, '2021');
+  assert.equal(rows[1].date, '2024-06');
+  assert.equal(rows[1].route, 'seyahat/ziyaretler?ziyaret=visit-b');
+  assert.equal(rows[2].route, 'seyahat/ziyaretler?ziyaret=visit-c');
+  assert.equal(rows[3].date, '2023-03');
+  assert.equal(rows[4].date, '');
+  assert.equal(tamga.seyir20.recordRoute('distinct?/id'), 'seyahat/ziyaretler?ziyaret=distinct%3F%2Fid');
 });

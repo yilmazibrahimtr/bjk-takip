@@ -68,6 +68,39 @@
     return [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
   }
 
+  async function matchDay(now = Date.now()) {
+    const source = await Promise.resolve().then(() => root.TAMGA.matchFeed?.()).catch(() => []);
+    const today = calendarDay.format(now);
+    const rank = match => {
+      if (match.state === 'live') return 0;
+      if (match.day === today) return match.state === 'upcoming' ? 1 : 2;
+      return match.state === 'upcoming' ? 3 : 4;
+    };
+    const fixtures = (Array.isArray(source) ? source : []).filter(match => match && Object.hasOwn(brans, match.sport) && match.opp && ['live', 'upcoming', 'final'].includes(match.state)).map(match => {
+      const time = Date.parse(match.date);
+      return { ...match, time, day: Number.isFinite(time) ? (match.timed ? calendarDay.format(time) : String(match.date).slice(0, 10)) : '' };
+    }).filter(match => /^\d{4}-\d{2}-\d{2}$/.test(match.day) && (match.state !== 'upcoming' || match.day >= today) && (match.state !== 'live' || Math.abs(now - match.time) < 8 * 3600000)).sort((a, b) => rank(a) - rank(b) || (a.state === 'final' ? b.time - a.time : a.time - b.time));
+    const first = fixtures[0];
+    if (!first) return '';
+    const safeRoute = x => /^[fb]-mac-[\w.-]+$/.test(x.route || '') ? x.route : `${x.sport}-fikstur`;
+    const labels = { live: 'Canlı', upcoming: first.day === today ? 'Bugün' : 'Sıradaki maç', final: first.day === today ? 'Maç sonucu' : 'Son maç' };
+    const dateTime = x => {
+      if (!x.timed) return `${new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(x.day))} · Saat açıklanmadı`;
+      return new Intl.DateTimeFormat('tr-TR', { ...zone, day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(x.time) + ' TSİ';
+    };
+    const score = (x, board = false) => {
+      const parts = /^(\d{1,3})\s*[-–:]\s*(\d{1,3})$/.exec(x.score || '');
+      if (!parts) return '';
+      return board ? (x.home ? `${parts[1]}–${parts[2]}` : `${parts[2]}–${parts[1]}`) : `Beşiktaş ${parts[1]}–${parts[2]}`;
+    };
+    const next = fixtures.filter(x => x !== first && (x.day === today || x.state === 'upcoming')).slice(0, 3);
+    return `<section class="mod20-spor" aria-labelledby="mod20-spor-title"><h2 id="mod20-spor-title">Maç günü</h2>
+      <article class="mod20-match"><div class="mod20-match-meta"><span>${labels[first.state]}</span><small>${escape([brans[first.sport], first.org].filter(Boolean).join(' · '))}</small></div>
+      <div class="mod20-match-board"><strong>${first.home ? 'Beşiktaş' : escape(first.opp)}</strong><b>${score(first, true) || '–'}</b><strong>${first.home ? escape(first.opp) : 'Beşiktaş'}</strong></div>
+      <div class="mod20-match-meta"><small>${escape(dateTime(first))}</small><button type="button" class="btn ghost" data-go="${escape(safeRoute(first))}">${safeRoute(first).includes('-mac-') ? 'Maçı aç' : 'Fikstürü aç'} <span aria-hidden="true">›</span></button></div></article>
+      ${next.length ? `<div class="mod20-match-list list">${next.map(x => `<button type="button" class="card" data-go="${escape(safeRoute(x))}"><strong>${escape(x.opp)}</strong><small>${escape([brans[x.sport], dateTime(x), score(x)].filter(Boolean).join(' · '))}</small><span aria-hidden="true">›</span></button>`).join('')}</div>` : ''}</section>`;
+  }
+
   function safeLink(value) {
     try {
       const url = new URL(value);
@@ -203,7 +236,7 @@
 
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.sports = {
-    nextFixture, remaining, safeLink, watched, updateWatched, records: sport => entries(read(), sport),
+    nextFixture, remaining, matchDay, safeLink, watched, updateWatched, records: sport => entries(read(), sport),
     news: (profiles = '') => `<h1>Haberler</h1>${newsCards()}${profiles}
       <h2>Kaydedilen haberler</h2>${archive('haberler')}`,
     radar: sport => root.TAMGA.radarSearch

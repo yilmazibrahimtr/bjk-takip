@@ -85,10 +85,27 @@
     };
   }));
 
-  function saveTrip(trip, editing) {
+  function saveTrip(trip, editing, phase = '') {
     return transact([TRIPS], 'readwrite', async trips => {
-      if (editing && !await request(trips.getKey(trip.id))) throw Error('Bu seyahat artık arşivde yok.');
-      await request(editing ? trips.put(trip) : trips.add(trip));
+      const current = editing && await request(trips.get(trip.id));
+      if (editing && !current) throw Error('Bu seyahat artık arşivde yok.');
+      const dossier = current?.dossier || trip.dossier;
+      const row = dossier || phase === 'plan' ? {
+        ...trip,
+        dossier: root.TAMGA.seyirArchive.dossierData({ ...root.TAMGA.seyirArchive.dossierData(dossier), phase: phase || dossier.phase }),
+      } : trip;
+      await request(editing ? trips.put(row) : trips.add(row));
+    });
+  }
+
+  function editDossier(id, update) {
+    return transact([TRIPS], 'readwrite', async trips => {
+      const trip = await request(trips.get(id));
+      if (!trip) throw Error('Bu seyahat artık arşivde yok.');
+      const { dossierData } = root.TAMGA.seyirArchive;
+      trip.dossier = dossierData(update(dossierData(trip.dossier)));
+      await request(trips.put(trip));
+      return trip;
     });
   }
 
@@ -128,8 +145,10 @@
         const existing = await request(trips.get(trip.id));
         if (existing) {
           result.kept++;
-          const merged = root.TAMGA.seyirArchive.mergePeople(existing, trip);
-          if (merged.added) {
+          const format = root.TAMGA.seyirArchive;
+          const merged = format.mergePeople(existing, trip);
+          if (trip.dossier) merged.trip.dossier = format.mergeDossier(existing.dossier, trip.dossier);
+          if (merged.added || trip.dossier) {
             await request(trips.put(merged.trip));
             result.peopleAdded += merged.added;
           }
@@ -150,5 +169,5 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.seyirStore = { listTrips, listPhotos, coverPhoto, photoTripIds, saveTrip, addPhotos, removeTrip, removePhoto, snapshot, merge };
+  root.TAMGA.seyirStore = { listTrips, listPhotos, coverPhoto, photoTripIds, saveTrip, editDossier, addPhotos, removeTrip, removePhoto, snapshot, merge };
 })(globalThis);

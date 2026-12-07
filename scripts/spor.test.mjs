@@ -42,9 +42,10 @@ test('links news cards to the requested sites and keeps the saved-news form', ()
   assert.match(html, /data-sport-form="haberler"/);
 });
 
-function setup(storage = new Map()) {
+function setup(storage = new Map(), matchFeed) {
   const listeners = {};
   const window = {
+    TAMGA: { matchFeed },
     crypto: { randomUUID },
     document: { addEventListener: (event, handler) => { listeners[event] = handler; } },
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
@@ -64,6 +65,17 @@ function setup(storage = new Map()) {
   const remove = (scope, sportRemove) => listeners.click({ target: { closest: () => ({ dataset: { scope, sportRemove } }) } });
   return { sports: window.TAMGA.sports, submit, remove, storage };
 }
+
+test('puts the official recent live score first and keeps scheduled fixtures without a score', async () => {
+  const { sports } = setup(new Map(), async () => [
+    { sport: 'b', date: '2026-12-04', timed: false, opp: 'Örnek Basketbol', home: false, state: 'upcoming', route: 'b-fikstur' },
+    { sport: 'f', date: '2026-12-04T17:30:00+03:00', timed: true, opp: 'Örnek Futbol', home: true, state: 'live', score: '1 - 0', route: 'f-mac-42' },
+  ]);
+  const html = await sports.matchDay(Date.parse('2026-12-04T15:00:00Z'));
+  assert.match(html, /Canlı[\s\S]*Beşiktaş[\s\S]*1–0[\s\S]*Örnek Futbol/);
+  assert.match(html, /data-go="f-mac-42"/);
+  assert.match(html, /Örnek Basketbol[\s\S]*Saat açıklanmadı/);
+});
 
 const match = (id, date, status = 'NS') => ({ id, date, status, home: { name: 'Beşiktaş' }, away: { name: 'Rakip' } });
 

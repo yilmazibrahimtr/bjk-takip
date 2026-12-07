@@ -3,7 +3,6 @@ package com.bjk.takip
 import android.annotation.SuppressLint
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
@@ -22,7 +21,6 @@ import android.webkit.WebChromeClient
 import android.webkit.ValueCallback
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
-import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
@@ -51,6 +49,9 @@ class MainActivity : Activity() {
     private lateinit var seyirFiles: SeyirFiles
     private var personalFiles: PersonalFiles? = null
     private val sharedText = AtomicReference("")
+    private val sharedFile = AtomicReference<SharedCapture?>(null)
+    private val shareError = AtomicReference("")
+    private var shareGeneration = 0
     private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
 
     /** Web sayfasının çağırdığı köprü: window.Android */
@@ -72,6 +73,20 @@ class MainActivity : Activity() {
         fun setAppearance(light: Boolean) { runOnUiThread { applyAppearance(light) } }
         @JavascriptInterface
         fun takeSharedText(): String = sharedText.getAndSet("")
+        @JavascriptInterface
+        fun sharedFileInfo(): String {
+            val error = shareError.getAndSet("")
+            if (error.isNotEmpty()) return JSONObject().put("error", error).toString()
+            return sharedFile.get()?.info() ?: "null"
+        }
+        @JavascriptInterface
+        fun readSharedFile(id: String, offset: Int, count: Int): String =
+            sharedFile.get()?.takeIf { it.id == id }?.chunk(offset, count).orEmpty()
+        @JavascriptInterface
+        fun discardSharedFile(id: String) {
+            val file = sharedFile.get()?.takeIf { it.id == id } ?: return
+            sharedFile.compareAndSet(file, null)
+        }
         @JavascriptInterface
         fun pickReceipt(mode: String, tag: String) { runOnUiThread { try { FisAlici.start(this@MainActivity, mode, tag) } catch (e: Exception) { aiJs("bjkFisHata", if (mode == "camera") "Kamera açılamadı" else "Dosya seçici açılamadı") } } }
         @JavascriptInterface
@@ -497,7 +512,7 @@ class MainActivity : Activity() {
         if (!preview) {
             WidgetWorker.schedule(this)
             WidgetWorker.runNow(this)
-            if (share && savedInstanceState == null) intent?.let(::paylasim)
+            if (share && savedInstanceState == null && packageName == "com.tamga.otag") intent?.let(::paylasim)
         }
     }
 
@@ -515,6 +530,10 @@ class MainActivity : Activity() {
 
     private fun paylasim(incoming: Intent) {
         val type = incoming.type.orEmpty()
+        val generation = ++shareGeneration
+        sharedText.set("")
+        sharedFile.set(null)
+        shareError.set("")
         if (type == "text/plain") {
             val text = runCatching { incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim() }.getOrNull().orEmpty()
             if (text.isNotEmpty()) {
@@ -524,26 +543,17 @@ class MainActivity : Activity() {
             return
         }
         if (type != "application/pdf" && !type.startsWith("image/")) return
-        val uri = runCatching {
-            IntentCompat.getParcelableExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)
-                ?: incoming.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
-        }.getOrNull()
-        if (uri == null || uri.scheme != "content" || uri.authority == "$packageName.files") {
-            aiJs("bjkFisHata", "Paylaşılan dosya okunamadı")
-            return
+        aiScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { SharedCapture.read(this@MainActivity, incoming, type) }
+            }
+            if (generation != shareGeneration) return@launch
+            result.fold(
+                { sharedFile.set(it) },
+                { shareError.set((it as? SharedCapture.Rejected)?.message ?: "Paylaşılan dosya okunamadı.") }
+            )
+            aiJs("bjkShareFileReady")
         }
-        AlertDialog.Builder(this)
-            .setTitle("DEFTERDAR’a fiş veya ekstre ekle")
-            .setMessage("Dosya Fiş Gelen kutusuna yüklenecek. İşlendikten sonra onay kuyruğunda inceleyebilirsin.")
-            .setNegativeButton("Vazgeç", null)
-            .setPositiveButton("Yükle") { _, _ ->
-                aiJs("bjkFisHazirlaniyor")
-                aiScope.launch {
-                    val ok = withContext(Dispatchers.IO) { FisAlici.shared(this@MainActivity, uri, type) }
-                    if (ok) aiJs("bjkFisHazir")
-                    else aiJs("bjkFisHata", "Dosya açılamadı veya PDF 20 MB sınırını aşıyor")
-                }
-            }.show()
     }
 
     /** Hızlı eylem widget'ı: fiş kamerası doğrudan açılır; diğer eylemler sayfa yüklenince JS'e iletilir. */

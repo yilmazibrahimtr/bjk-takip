@@ -10,6 +10,7 @@
   const MAX_MANIFEST = 8 * MIB;
   const MAX_LEGACY = 64 * MIB;
   const MAX_PHOTO = 15 * MIB;
+  const MAX_DOSSIER_ITEMS = 120;
   const PURPOSES = ['gorev', 'turistik', 'festival', 'diger'];
   const PEOPLE_FIELDS = ['companions', 'visitedPeople'];
   const dates = root.TAMGA.seyirDates;
@@ -67,6 +68,43 @@
     return { trip, added };
   }
 
+  function dossierData(value) {
+    if (value == null) return { phase: 'visit', tasks: [], documents: [], expenses: [], plan: '' };
+    if (typeof value !== 'object' || !['visit', 'plan'].includes(value.phase)) throw invalid();
+    const list = (rows, convert) => {
+      if (!Array.isArray(rows) || rows.length > MAX_DOSSIER_ITEMS) throw invalid();
+      return rows.map(convert);
+    };
+    const reference = id => string(id, 128, true);
+    const tasks = list(value.tasks, row => {
+      if (!row || typeof row.checked !== 'boolean') throw invalid();
+      return { id: reference(row.id), title: string(row.title, 180, true), checked: row.checked };
+    });
+    return {
+      phase: value.phase,
+      tasks: [...new Map(tasks.map(task => [task.id, task])).values()],
+      documents: [...new Set(list(value.documents, reference))],
+      expenses: [...new Set(list(value.expenses, reference))],
+      plan: value.plan ? reference(value.plan) : '',
+    };
+  }
+
+  function mergeDossier(existing, incoming) {
+    if (!incoming) return existing;
+    if (!existing) return dossierData(incoming);
+    const current = dossierData(existing);
+    const other = dossierData(incoming);
+    const union = (a, b) => [...new Set([...a, ...b])].slice(0, MAX_DOSSIER_ITEMS);
+    const ids = new Set(current.tasks.map(row => row.id));
+    return {
+      phase: current.phase,
+      tasks: [...current.tasks, ...other.tasks.filter(row => !ids.has(row.id))].slice(0, MAX_DOSSIER_ITEMS),
+      documents: union(current.documents, other.documents),
+      expenses: union(current.expenses, other.expenses),
+      plan: current.plan || other.plan,
+    };
+  }
+
   function tripData(row) {
     if (!row || !['yurtici', 'yurtdisi'].includes(row.scope) ||
         !Array.isArray(row.purposes) || row.purposes.length > PURPOSES.length ||
@@ -89,6 +127,7 @@
       const people = peopleList(row[field]);
       if (people.length) trip[field] = people;
     }
+    if (row.dossier != null) trip.dossier = dossierData(row.dossier);
     return trip;
   }
 
@@ -174,5 +213,5 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.seyirArchive = { MIME, MAX_PHOTO, pack, unpack, photoType, parsePeople, mergePeople };
+  root.TAMGA.seyirArchive = { MIME, MAX_PHOTO, MAX_DOSSIER_ITEMS, pack, unpack, photoType, parsePeople, mergePeople, dossierData, mergeDossier };
 })(globalThis);

@@ -36,6 +36,7 @@
   }
 
   function context(value) {
+    if (typeof value !== 'string') return null;
     const [module, id] = value.split('/');
     const entry = definition(module, id);
     return entry ? { module, id, entry, key: value } : null;
@@ -87,7 +88,7 @@
     if (!records.length) return empty('Henüz kayıt yok.');
     return `<div class="list content-list">${records.map(record => {
       const detail = spec.fields.filter(field => field.key !== 'title' && field.type !== 'url' && record.values[field.key]);
-      return `<details class="card content-record"><summary>${esc(record.values.title)}${record.values.date ? ` <small>${esc(formatDate(record.values.date))}</small>` : ''}</summary>
+      return `<details class="card content-record" data-content-record-id="${esc(record.id)}" tabindex="-1"><summary>${esc(record.values.title)}${record.values.date ? ` <small>${esc(formatDate(record.values.date))}</small>` : ''}</summary>
         ${detail.length ? `<dl>${detail.map(f => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.type === 'date' ? formatDate(record.values[f.key]) : record.values[f.key])}</dd></div>`).join('')}</dl>` : ''}
         ${record.values.url ? link(record.values.url, 'Kaynağı aç') : ''}
         <div class="inline">
@@ -359,21 +360,25 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   // Kasa · Belgeler ve süreler: kalan gün sayaçları (belgeler + eski "Belge süreleri" kayıtları)
   const MUST = ['Pasaport', 'Diplomatik kimlik', 'Yabancı kimlik kartı (ARC)', 'Ehliyet'];
   function expiries(records) {
-    const day = d => Date.parse(d + 'T00:00:00');
+    const day = d => Date.parse(d + 'T00:00:00Z');
     const now = day(today());
     const rows = records.filter(r => ['kasa/belgeler', 'kasa/sureler'].includes(r.scope) && r.values.due)
-      .map(r => ({ title: r.values.title, kind: r.values.kind || '', owner: r.values.owner || '', due: r.values.due, left: Math.round((day(r.values.due) - now) / 864e5) }))
+      .map(r => ({ id: r.id, scope: r.scope, title: r.values.title, kind: r.values.kind || '', owner: r.values.owner || '', due: r.values.due, left: Math.round((day(r.values.due) - now) / 864e5) }))
+      .filter(r => Number.isFinite(r.left))
       .sort((a, b) => a.left - b.left);
     const missing = MUST.filter(k => !rows.some(r => r.kind === k));
     const tone = n => n < 0 ? 'neg' : n <= 30 ? 'neg' : n <= 90 ? 'warn' : 'pos';
     const label = n => n < 0 ? `${-n} gün önce doldu` : n === 0 ? 'bugün doluyor' : n < 60 ? `${n} gün kaldı` : n < 730 ? `${Math.round(n / 30)} ay kaldı` : `${(n / 365).toFixed(1).replace('.', ',')} yıl kaldı`;
-    return `<h3>Süre sayaçları</h3>${rows.length ? `<div class="list">${rows.map(r => `<div class="card content-expiry"><b>${esc(r.title)}</b><span class="small mute">${esc([r.kind, r.owner, 'bitiş ' + formatDate(r.due)].filter(Boolean).join(' · '))}</span><b class="${tone(r.left)}">${label(r.left)}</b></div>`).join('')}</div>` : empty('Bitiş tarihi girilmiş belge yok.')}
+    const cards = list => `<div class="list mod20-expiries">${list.map(r => `<button type="button" class="card content-expiry" data-content-action="focus-record" data-key="${esc(r.scope)}" data-id="${esc(r.id)}"><b>${esc(r.title)}</b><span class="small mute">${esc([r.kind, r.owner, 'Bitiş ' + formatDate(r.due)].filter(Boolean).join(' · '))}</span><b class="${tone(r.left)}">${label(r.left)}</b></button>`).join('')}</div>`;
+    const near = rows.filter(r => r.left <= 90), later = rows.filter(r => r.left > 90);
+    return `<h3>Yaklaşan belge süreleri</h3>${near.length ? cards(near) : `<p class="small mute">${rows.length ? '90 gün içinde bitiş tarihi olan belge yok.' : 'Bitiş tarihi girilmiş belge yok.'}</p>`}
+      ${later.length ? `<details class="card mod20-expiry-later"><summary>Daha sonraki tarihler (${later.length})</summary>${cards(later)}</details>` : ''}
       ${missing.length ? `<p class="small mute">Henüz eklenmeyen: ${missing.map(esc).join(', ')}.</p>` : ''}
-      <p class="note">90 gün kala sarı, 30 gün kala kırmızı görünür; tüm tarihler Uyarı merkezine de düşer.</p>`;
+      <div class="inline">${button('akis', 'Akış’ı aç')}</div>`;
   }
 
   // BÖRÜ · Asistan: cihaz içi Gemini Nano + kayıtlardan bağlam; zor sorularda onayla Claude'a
-  const AI = { status: null, wait: new Map(), log: [], last: null };
+  const AI = { status: null, wait: new Map(), log: [], last: null, generation: 0 };
   root.bjkAiStatus = st => { AI.status = st; const el = root.document.querySelector('[data-ai-status]'); if (el) el.innerHTML = aiStatusText(); };
   root.bjkAiResult = (id, text, err) => { const w = AI.wait.get(id); if (!w) return; AI.wait.delete(id); err ? w.reject(new Error(err)) : w.resolve(text); };
   const hasAi = () => !!(root.Android && root.Android.aiPrompt);
@@ -516,7 +521,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     if (!ctx) return null;
     const values = ctx.entry[2]?.fields.filter(f => f.type !== 'url').map(f => entry.values[f.key]).filter(Boolean) || [];
     const closed = ['Alındı', 'Tamamlandı'].includes(entry.values.status);
-    return { title: entry.values.title, source: `${modules[ctx.module].title} · ${ctx.entry[0]}`, route: entry.scope,
+    return { id: entry.id, title: entry.values.title, source: `${modules[ctx.module].title} · ${ctx.entry[0]}`, route: entry.scope,
       timeline: ['ajanda/kronoloji', 'bilge/kariyer', 'ocak/anilar', 'ocak/tarihler', 'arac/bakim'].includes(entry.scope),
       date: entry.values.date, time: entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? ilacSaat(entry.values) : entry.values.time,
       due: closed ? '' : entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? bugunYmd() : entry.values.due, body: values.join(' · '), excerpt: entry.values.note };
@@ -525,6 +530,49 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   async function homeReminders() {
     const records = await archive.list(archive.unlocked());
     return records.map(itemFromRecord).filter(item => item?.due);
+  }
+
+  async function recordEntries() {
+    const records = await archive.list(archive.unlocked());
+    return records.flatMap(entry => {
+      const item = itemFromRecord(entry);
+      if (!item?.title || ['kasa/sifreler', 'bilge/arama'].includes(item.route)) return [];
+      return [{ id: item.id, title: item.title, subtitle: item.source, route: item.route, date: item.date, due: item.due, kind: item.route.split('/')[0] }];
+    });
+  }
+
+  const agendaRegisters = new Set(['bugun', 'uyarilar', 'kronoloji']);
+  async function agendaRegister(section) {
+    if (!agendaRegisters.has(section)) return '';
+    const entry = definition('ajanda', section);
+    if (!entry) return '';
+    const head = heading('ajanda', entry[0]);
+    if (!archive.unlocked()) return head + await unlockCard();
+    return head + `<div class="inline content-lock">${lockButton()}</div>` + register({ entry, module: 'ajanda', id: section, key: `ajanda/${section}` }, await archive.list(true));
+  }
+
+  async function openRecord(id, scope) {
+    if (!id || !scope || !context(scope)) return false;
+    const entry = (await archive.list(archive.unlocked())).find(record => record.id === id && record.scope === scope);
+    if (!entry) return false;
+    const hash = root.location.hash.slice(1);
+    const [base, query] = hash.split('?');
+    const agenda = scope.startsWith('ajanda/') && agendaRegisters.has(scope.slice(7));
+    if (base !== scope || (agenda && new URLSearchParams(query).get('duzenle') !== '1')) {
+      root.bjkNavigate(`${scope}?kayit=${encodeURIComponent(id)}${agenda ? '&duzenle=1' : ''}`);
+      return true;
+    }
+    if (scope.startsWith('saglik/') && entry.values.kisi && kisiOf(entry) !== kisiSec()) {
+      root.localStorage.setItem(KISI_KEY, kisiOf(entry));
+      root.bjkRender();
+      return true;
+    }
+    const detail = [...root.document.querySelectorAll('[data-content-record-id]')].find(el => el.dataset.contentRecordId === id);
+    if (!detail) return false;
+    detail.open = true;
+    detail.focus({ preventScroll: true });
+    detail.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return true;
   }
 
   function prefillNews(url) {
@@ -539,7 +587,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     return [
       ...records.map(itemFromRecord).filter(Boolean),
       ...(root.BJKP?.contentSnapshot?.() || []),
-      ...trips.map(trip => ({ title: [trip.city, trip.country].filter(Boolean).join(', '), source: 'SEYİR · Ziyaretler', route: 'seyahat/ziyaretler', date: trip.start, body: [trip.event, trip.notes].filter(Boolean).join(' · ') })),
+      ...trips.map(trip => ({ title: [trip.city, trip.country].filter(Boolean).join(', '), source: 'SEYİR · Ziyaretler', route: root.TAMGA.seyir20?.recordRoute?.(trip.id) || 'seyahat/ziyaretler', date: trip.start, body: [trip.event, trip.notes].filter(Boolean).join(' · ') })),
     ];
   }
 
@@ -556,8 +604,9 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
 
   function resultList(items, dateKey = 'date', preview = false) {
     if (!items.length) return empty('Gösterilecek kayıt yok.');
+    const locate = item => item.id && item.route === 'finans/harcamalar' ? `<button type="button" class="btn ghost" data-content-action="focus-expense" data-id="${esc(item.id)}">Harcamayı aç</button>` : item.id && context(item.route) ? `<button type="button" class="btn ghost" data-content-action="focus-record" data-key="${esc(item.route)}" data-id="${esc(item.id)}">Kaydı aç</button>` : button(item.route, 'Bölümü aç');
     return `<div class="list content-results">${items.map(item => `<div class="card"><b>${esc(item.title)}</b><p class="small mute">${esc([item.date || item.due ? formatDate(item[dateKey] || item.date) : '', dateKey === 'due' ? item.time : '', item.source].filter(Boolean).join(' · '))}</p>
-       ${preview && item.body ? `<p>${esc(item.body.slice(0, 260))}</p>` : ''}${button(item.route, 'Bölümü aç')}</div>`).join('')}</div>`;
+       ${preview && item.body ? `<p>${esc(item.body.slice(0, 260))}</p>` : ''}${locate(item)}</div>`).join('')}</div>`;
   }
 
   async function withFeed(items) {
@@ -878,6 +927,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
         }
         case 'ask': {
           const q = String(data.get('q')).trim(); if (!q) break;
+          const generation = AI.generation;
           const box = root.document.querySelector('[data-ai-chat]');
           const paint = () => { if (box) box.innerHTML = chatHtml(); };
           if (!AI.log.length && box) box.innerHTML = '';
@@ -897,7 +947,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
             catch (err) { m = { role: 'bot', text: 'Cihaz içi BÖRÜ yanıt veremedi (' + (err.message || err) + ').', context: AI.last?.context || '', claude: true, hard: true }; }
             feedback.textContent = '';
           }
-          AI.log.push(m); paint();
+          if (generation === AI.generation) { AI.log.push(m); paint(); }
           break;
         }
         case 'draft': {
@@ -932,6 +982,8 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const { contentAction: action, key, id } = target.dataset;
     const feedback = target.closest('.content-record, .content-backup')?.querySelector('[role="status"]');
     try {
+      if (action === 'focus-record') { await openRecord(id, key); return; }
+      if (action === 'focus-expense') { root.BJKP?.openExpense(id); return; }
       if (action === 'ilac') {
         let L = []; try { L = JSON.parse(root.localStorage.getItem(key) || '[]'); } catch (e) { }
         L = L.includes(id) ? L.filter(x => x !== id) : L.concat(id);
@@ -971,7 +1023,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       }
       if (action === 'kisi') { try { root.localStorage.setItem(KISI_KEY, id); } catch (e) { } edits = null; await root.bjkRender(); return; }
       if (action === 'lock' || action === 'cancel') {
-        if (action === 'lock') archive.lock();
+        if (action === 'lock') { archive.lock(); AI.generation++; AI.log = []; AI.last = null; }
         edits = null;
         await root.bjkRender();
       } else if (action === 'cv') {
@@ -1010,5 +1062,5 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
 
   root.document?.addEventListener('submit', submit);
   root.document?.addEventListener('click', click);
-  root.TAMGA.content = { definition, defaultSection, sectionLinks, navigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews };
+  root.TAMGA.content = { definition, defaultSection, sectionLinks, navigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews, recordEntries, openRecord, agendaRegister };
 })(globalThis);

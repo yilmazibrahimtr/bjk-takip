@@ -111,18 +111,21 @@ function ligComps() { return state.s === 'b' ? [['EuroLeague', 'EuroLeague'], ['
 const ligKey = lg => state.s === 'b' ? (/euro/i.test(lg) ? 'el' : 'bsl') : (isEuro(lg) ? 'uel' : 'sl');
 // ---------- yönlendirme ----------
 const PERSONAL = new Set(['otag', 'spor', 'sporhaber', 'sporxtakibi', 'gundem', 'finans', 'arac', 'saglik', 'ajanda', 'kasa',
-  'ocak', 'seyahat', 'notlar', 'kunye', 'bilge', 'gorevler', 'belgeler', 'kore', 'ayarlar', 'moduller', 'baglantilar', 'paylasim']);
+  'ocak', 'seyahat', 'notlar', 'kunye', 'bilge', 'gorevler', 'belgeler', 'kore', 'ayarlar', 'moduller', 'baglantilar', 'paylasim', 'akis', 'ara', 'ekle']);
 let state = { s: 'f', view: 'maclar', section: null, arg: null, filter: {} };
 try { const s = localStorage.getItem('bjk:sport'); if (s === 'b' || s === 'f') state.s = s; } catch (e) { }
 function go(hash) { if (location.hash === '#' + hash) route(); else location.hash = hash; }
 function route() {
-  const h = location.hash.slice(1);
+  const [h, query] = location.hash.slice(1).split('?');
+  const params = new URLSearchParams(query);
   const m = /^([fb])-([a-z]+)(?:-(.+))?$/.exec(h);
   const [, module, section] = /^([a-z]+)\/([a-z-]+)$/.exec(h) || [];
   const content = window.TAMGA?.content;
   state.section = null;
-  if (content?.definition(module, section)) { state.view = module; state.section = section; state.arg = null; }
-  else if (PERSONAL.has(h)) { state.view = h; state.section = content?.defaultSection(h); state.arg = null; }
+  if (module === 'ajanda' && ['bugun', 'uyarilar', 'kronoloji'].includes(section) && !params.has('duzenle') && !params.has('kayit')) {
+    state.view = 'akis'; state.arg = section === 'kronoloji' ? 'yasam' : null;
+  } else if (content?.definition(module, section)) { state.view = module; state.section = section; state.arg = null; }
+  else if (PERSONAL.has(h)) { state.view = h; state.section = h === 'ajanda' ? 'takvim' : content?.defaultSection(h); state.arg = null; }
   else if (m) { state.s = m[1]; state.view = m[2]; state.arg = m[3] || null; }
   else { state.view = 'otag'; state.arg = null; }
   try { localStorage.setItem('bjk:sport', state.s); } catch (e) { }
@@ -186,6 +189,10 @@ function shell() {
   const subnav = $('#content-tools');
   const prevLeft = subnav.scrollLeft;
   subnav.innerHTML = window.TAMGA?.content?.navigation(state.view, state.section) || '';
+  if (state.view === 'ajanda') {
+    subnav.querySelectorAll('[data-go="ajanda/bugun"],[data-go="ajanda/uyarilar"],[data-go="ajanda/kronoloji"]').forEach(button => button.remove());
+    subnav.insertAdjacentHTML('afterbegin', '<button type="button" class="chip" data-go="akis">Akış</button>');
+  }
   subnav.hidden = !subnav.innerHTML;
   centerTab(subnav, prevLeft); centerTab(tools, 0);
   document.querySelector('nav.nav').style.display = personal ? 'none' : '';
@@ -205,7 +212,9 @@ async function render() {
   try {
     if (!PERSONAL.has(state.view) && !['transfer', 'radaroyuncu'].includes(state.view)) { el.innerHTML = '<div class="empty"><span class="spin"></span> Yükleniyor…</div>'; await Promise.all([ensureData(state.s), ensureLogos()]); }
     if (id !== renderId) return;
-    const html = state.section ? window.TAMGA.content.render(state.view, state.section) : V();
+    const section = window.TAMGA.content;
+    const register = state.view === 'ajanda' && ['bugun', 'uyarilar', 'kronoloji'].includes(state.section) && section.agendaRegister;
+    const html = register ? register(state.section) : state.section ? section.render(state.view, state.section) : V();
     if (html && typeof html.then === 'function') {
       el.innerHTML = '<div class="empty"><span class="spin"></span> Yükleniyor…</div>';
       const out = await html;
@@ -226,8 +235,10 @@ async function render() {
     }
     window.scrollTo(0, 0); after(); startMatchCountdown();
     if (state.view === 'otag') window.TAMGA.otagAfter();
+    if (state.view === 'akis') window.TAMGA.akis?.after();
     window.TAMGA.hub.afterRoute(state.view, state.section);
     if (seyir) window.TAMGA?.seyir?.after?.();
+    window.TAMGA.divan20?.afterRoute(state.view);
     const radar = ['transfer', 'radaroyuncu'].includes(state.view) ? el.querySelector?.('[data-radar-lookup]') : null;
     if (radar) window.TAMGA.radarSearch?.after(radar);
   }
@@ -1066,6 +1077,9 @@ const VIEWS = {
   saglik: () => window.TAMGA?.life?.('saglik') || '<div class="empty">Yükleniyor…</div>',
   otag: () => window.TAMGA && window.TAMGA.otag ? window.TAMGA.otag() : '<div class="empty">OTAĞ yükleniyor…</div>',
   moduller: () => window.TAMGA.hub.directory(),
+  akis: () => window.TAMGA.akis.view(state.arg),
+  ara: () => window.TAMGA.divan20.searchView(),
+  ekle: () => window.TAMGA.divan20.intakeView(),
   baglantilar: () => window.TAMGA.hub.links(),
   paylasim: () => window.TAMGA.hub.shareView(),
   spor: () => window.TAMGA.spor(),
@@ -1138,6 +1152,42 @@ window.TAMGA.nextMatches = async function () {
     if (b) { const home = b.home.name === BJK_B || b.home.id === ((ba && ba.team) || 'BES'); out.push({ sport: 'b', date: b.date, timed: b.status !== 'TBD', opp: (home ? b.away : b.home).name, home, org: b.org || '' }); }
   } catch (e) { }
   return out;
+};
+
+window.TAMGA.matchFeed = async function () {
+  const live = new Set(['LIVE', 'IN', '1H', 'HT', '2H', 'ET', 'BT', 'P', 'Q1', 'Q2', 'Q3', 'Q4', 'OT']);
+  const unavailable = new Set(['CANC', 'ABD', 'PST', 'SUSP', 'INT']);
+  await Promise.allSettled(['f', 'b'].map(sport => ensureData(sport)));
+  const sources = await Promise.all(['f', 'b'].map(sport => ensureApi(sport)));
+  const football = DATA.f?.matches || [], basketball = DATA.b?.matches || [];
+  const timeKey = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Europe/Istanbul' });
+  const localDay = date => date.includes('T') ? timeKey.format(new Date(date)) : date;
+  const fromApi = sources.flatMap((api, index) => {
+    const sport = index === 0 ? 'f' : 'b';
+    const fixtures = sport === 'f' ? api?.teamFixtures || [] : [...(api?.teamFixtures || []).filter(isDone), ...bFixtures(api)];
+    return fixtures.flatMap(fixture => {
+      if (!fixture.date || !Number.isFinite(Date.parse(fixture.date)) || unavailable.has(fixture.status)) return [];
+      const team = api?.team || 'BES';
+      const home = fixture.home.id === team || (sport === 'b' && fixture.home.name === BJK_B);
+      const opp = (home ? fixture.away : fixture.home).name;
+      const state = isDone(fixture) ? 'final' : live.has(fixture.status) ? 'live' : 'upcoming';
+      if (state === 'upcoming' && localDay(fixture.date) < timeKey.format()) return [];
+      const final = sport === 'f'
+        ? football.find(match => match.date === localDay(fixture.date) && normName(match['Rakip']) === normName(opp))
+        : basketball.find(match => match.date === localDay(fixture.date) && normName(match.rival) === normName(opp));
+      return [{ sport, id: String(fixture.id), date: fixture.date, timed: fixture.date.includes('T') && fixture.status !== 'TBD', opp, home,
+        org: fixture.org || fixture.league?.name || '', state,
+        score: fixture.hs != null && fixture.as != null ? `${home ? fixture.hs : fixture.as}–${home ? fixture.as : fixture.hs}` : '',
+        route: final ? `${sport}-mac-${sport === 'f' ? final.date : final.no}` : `${sport}-fikstur` }];
+    });
+  });
+  const fallback = [
+    ...football.map(match => ({ sport: 'f', id: match.date, date: match.date, opp: match['Rakip'], home: match['Saha'] === 'İç saha', org: match['Organizasyon'], score: `${match['Atılan']}–${match['Yenilen']}`, route: `f-mac-${match.date}` })),
+    ...basketball.map(match => ({ sport: 'b', id: String(match.no), date: match.date, opp: match.rival, home: match.bjkHome, org: match.org, score: `${match.pts}–${match.opp}`, route: `b-mac-${match.no}` })),
+  ].filter(match => match.date && match.opp).map(match => ({ ...match, timed: false, state: 'final' }));
+  const keyed = new Map();
+  for (const match of [...fallback, ...fromApi]) keyed.set(`${match.sport}/${localDay(match.date)}/${normName(match.opp)}`, match);
+  return [...keyed.values()];
 };
 window.bjkBack = () => { if (state.view !== 'otag') { go('otag'); return true; } return false; };
 route();

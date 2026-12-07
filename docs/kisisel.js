@@ -131,11 +131,44 @@
     const cards = K.list.filter(c => c['Kart / hesap']).map((c, i) => ({ ...c, _logo: logo(i) }));
     const kv = {}; kur.forEach(r => { if (r[0]) kv[r[0]] = r[1]; });
     const tryKrw = +kv['Kullanılan kur'] || +kv['1 TL = ? won (canlı)'] || null, usdKrw = +kv['1 USD = ? won (canlı)'] || null;
-    const exp = H.list.filter(o => typeof o['Tarih'] === 'number' && o['Tutar (kart para birimi)'] !== '').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((a, b) => b.d - a.d);
+    const ids = new Map();
+    const exp = H.list.filter(o => typeof o['Tarih'] === 'number' && o['Tutar (kart para birimi)'] !== '').map(o => {
+      const d = serialDate(o['Tarih']);
+      const linkable = o['Kategori'] !== 'Para transferi' && !['Onay bekliyor', 'Reddedildi'].includes(o['Durum']);
+      const key = [ymd(d), o['Açıklama / işyeri'], o['Tutar (kart para birimi)'], o['Para birimi']].join('\u001f');
+      const count = (ids.get(key) || 0) + 1;
+      if (linkable) ids.set(key, count);
+      const id = linkable ? `h-${expenseKey(key)}-${count}` : '';
+      return { ...o, d, id };
+    }).sort((a, b) => b.d - a.d);
     const inst = objs(tk || []).list.filter(x => x['Kart'] && x['Kalan taksit'] !== '');
     const dues = objs(od || []).list.filter(x => x['Kart'] && x['Durum'] !== 'Ödendi' && typeof x['Son ödeme tarihi'] === 'number').map(x => ({ ...x, d: serialDate(x['Son ödeme tarihi']) })).sort((a, b) => a.d - b.d);
     STATE.fin = { cards, H, exp, inst, dues, inc: G.list.filter(x => x['Açıklama']), tryKrw, usdKrw, usdTry: +kv['1 USD = ? TL (canlı)'] || (usdKrw && tryKrw ? usdKrw / tryKrw : null), goals, budget, cats: l.slice(1).map(x => x[0]).filter(Boolean) };
     return STATE.fin;
+  }
+  function expenseKey(value) {
+    let a = 0x811c9dc5, b = 0x9e3779b9;
+    for (let i = 0; i < value.length; i++) {
+      a = Math.imul(a ^ value.charCodeAt(i), 0x01000193);
+      b = Math.imul(b ^ value.charCodeAt(i), 0x85ebca6b);
+    }
+    return `${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+  }
+  async function approvedExpenses({ start = '', end = '' } = {}) {
+    const F = await loadFin();
+    return F.exp.flatMap(x => {
+      const date = ymd(x.d);
+      const amount = typeof x['Tutar (kart para birimi)'] === 'number' ? x['Tutar (kart para birimi)'] : num(x['Tutar (kart para birimi)']);
+      const currency = String(x['Para birimi'] || '').toUpperCase();
+      if (!x.id || !Number.isFinite(amount) || !/^[A-Z]{3}$/.test(currency) || (start && date < start) || (end && date.slice(0, end.length) > end)) return [];
+      return [{ id: x.id, title: String(x['Açıklama / işyeri'] || x['Kategori'] || 'Harcama'), date, amount, currency, route: 'finans/harcamalar' }];
+    });
+  }
+  function openExpense(id) {
+    const expense = STATE.fin?.exp.find(x => x.id && x.id === id);
+    if (!expense) return false;
+    (window.bjkNavigate || (route => { location.hash = route; }))(`finans/harcamalar?harcama=${encodeURIComponent(id)}`);
+    return true;
   }
   const AYK = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
   const shortD = n => { const d = serialDate(n); return `${d.getDate()} ${AYK[d.getMonth()]} ${d.getFullYear()}`; };
@@ -203,8 +236,10 @@
   const monthStart = k => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() - k, 1); };
   const spendIn = (F, m0) => { const m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1); return F.exp.filter(x => x.d >= m0 && x.d < m1 && x['Kategori'] !== 'Para transferi'); };
   const sumK = (rows, F) => rows.reduce((t, x) => t + krwOf(x, F), 0);
+  const monthsShown = [0, 1, 2, 3, 4, 5];
+  const monthLabel = date => `${AY[date.getMonth()]} ${date.getFullYear()}`;
   function monthChips(sel) {
-    return `<div class="chips">${[0, 1, 2].map(i => { const m = monthStart(i); return `<button class="chip" data-p="spendm" data-v="${i}" aria-pressed="${i === sel}">${AY[m.getMonth()]} ${m.getFullYear()}</button>`; }).join('')}</div>`;
+    return `<div class="chips mod20-months" aria-label="Harcama ayı">${monthsShown.map(i => `<button class="chip" data-p="spendm" data-v="${i}" aria-pressed="${i === sel}">${monthLabel(monthStart(i))}</button>`).join('')}</div>`;
   }
   function incomeKrw(F) { const g = F.goals['Aylık net gelir']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
   function goalKrw(F) { const g = F.goals['Aylık birikim hedefi']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
@@ -239,10 +274,15 @@
   }
   function trend(F) { // son 6 ay: harcama ve tasarruf oranı
     const inc = incomeKrw(F), first = F.exp.length ? F.exp[F.exp.length - 1].d : null;
-    const rows = [5, 4, 3, 2, 1, 0].map(k => { const m = monthStart(k); const has = first && m >= new Date(first.getFullYear(), first.getMonth(), 1); const sp = has ? sumK(spendIn(F, m), F) : null; return { m, sp, rate: inc && sp != null ? (inc - sp) / inc : null }; });
+    const rows = monthsShown.slice().reverse().map(k => { const m = monthStart(k); const has = first && m >= new Date(first.getFullYear(), first.getMonth(), 1); const sp = has ? sumK(spendIn(F, m), F) : null; return { k, m, sp, rate: inc && sp != null ? (inc - sp) / inc : null }; });
     const max = Math.max(1, ...rows.map(r => r.sp || 0));
-    return `<h2>Tasarruf oranı eğilimi</h2><div class="sp-bars">${rows.map(r => `<div class="sp-bar"><span>${AYK[r.m.getMonth()]} ${String(r.m.getFullYear()).slice(2)}</span><div><i style="width:${(r.sp || 0) / max * 100}%;background:#b8975a"></i></div><b class="${r.rate == null ? '' : r.rate >= 0 ? 'pos' : 'neg'}">${r.rate == null ? 'kayıt yok' : Math.round(r.rate * 100) + '%'}</b></div>`).join('')}</div>
-      <p class="note">Çubuk: o ayın harcaması (para transferleri hariç). Yüzde: aylık net gelire göre tasarruf oranı. Kayıtlar ${first ? AY[first.getMonth()] + ' ' + first.getFullYear() : '—'} ayından başlıyor.</p>`;
+    return `<h2>Tasarruf oranı eğilimi</h2><div class="sp-bars mod20-trend">${rows.map(r => `<button type="button" class="sp-bar" data-p="spend-open" data-v="${r.k}" aria-label="${monthLabel(r.m)} harcamalarını aç"><span>${AYK[r.m.getMonth()]} ${String(r.m.getFullYear()).slice(2)}</span><span class="mod20-bar" aria-hidden="true"><i style="width:${Math.max(0, (r.sp || 0) / max * 100)}%"></i></span><b class="${r.rate == null ? '' : r.rate >= 0 ? 'pos' : 'neg'}">${r.rate == null ? (r.sp == null ? 'Kayıt yok' : money(r.sp, 'KRW')) : Math.round(r.rate * 100) + '%'}</b></button>`).join('')}</div>
+      <p class="note">Ayın harcamalarını açmak için çubuğa dokun. Para transferleri toplam dışındadır.</p>`;
+  }
+  const pendingRefunds = F => F.inc.filter(x => x['Durum'] === 'Bekleniyor' && /iade|geri|merkez/i.test(x['Açıklama'] + ' ' + (x['Not'] || '')));
+  function closingBlock(F, queue) {
+    const actions = [[queue?.bekleyen.length, 'Onay bekleyen fiş ve hareket', 'finans/onay', 'İncele'], [detayBekleyen(F).length, 'Fiş detayı bekleyen harcama', 'finans/fisler', 'Fiş ekle'], [pendingRefunds(F).length, 'Beklenen geri ödeme', 'finans/iade', 'Görüntüle']].filter(([count]) => count > 0);
+    return `<section class="mod20-overview" aria-labelledby="fin-kapanis"><h2 id="fin-kapanis">Ay Kapanışı</h2>${actions.length ? `<div class="mod20-actions">${actions.map(([count, title, route, cta]) => `<button type="button" class="card" data-go="${route}"><strong>${count}</strong><span>${title}</span><small>${cta} <span aria-hidden="true">›</span></small></button>`).join('')}</div>` : `<p class="small mute">${queue ? 'Şu anda inceleme bekleyen işlem yok.' : 'Onay kuyruğunun durumu alınamadı.'}</p>`}</section>`;
   }
   function viewBuAy(F) {
     const sel = STATE.spendMonth || 0, m0 = monthStart(sel), rows = spendIn(F, m0), spent = sumK(rows, F);
@@ -483,16 +523,22 @@
     for (const file of files) {
       if (file.size > 20 * 1024 * 1024) { toast(file.name + ': 20 MB sınırını aşıyor'); continue; }
       const d = new Date(), stamp = ymd(d).replace(/-/g, '') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
-      const body = new FormData();
       const tahlil = /^TAHLIL:/.test(String(satir || '')), kisi = tahlil ? String(satir).slice(7) : '';
       const ad = tahlil ? `${kisi.toLocaleUpperCase('tr')} ${stamp} ${file.name || 'tahlil.pdf'}` : `${satir ? 'DETAY-H' + satir + ' ' : ''}${stamp} ${file.name || 'fis.jpg'}`;
-      body.append('metadata', new Blob([JSON.stringify({ name: ad, parents: [tahlil ? IDS.tahlil : IDS.fisGelen] })], { type: 'application/json' }));
-      body.append('file', file);
-      const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + t }, body });
+      const type = /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(file.type) ? file.type : 'application/octet-stream';
+      const boundary = 'tamga_' + window.crypto.randomUUID().replace(/-/g, '');
+      const metadata = JSON.stringify({ name: ad, parents: [tahlil ? IDS.tahlil : IDS.fisGelen], mimeType: type });
+      const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`, file, `\r\n--${boundary}--\r\n`]);
+      const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': `multipart/related; boundary=${boundary}` }, body });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.error && j.error.message) || 'Yükleme hatası ' + r.status); }
       n++;
     }
     return n;
+  }
+  function uploadReceiptFile(file) {
+    if (!file || !Number.isFinite(file.size) || file.size <= 0 || file.size > 20 * 1024 * 1024) throw Error('Fiş dosyası 20 MB veya daha küçük olmalı.');
+    if (!/^(application\/pdf|image\/(jpeg|png|webp|gif|heic|heif))$/i.test(file.type)) throw Error('Fiş için bir fotoğraf ya da PDF seç.');
+    return uploadFis([file], '');
   }
   async function viewFisler() {
     let D; try { D = await loadFis(); } catch (e) { return '<h1>DEFTERDAR</h1><h2>Fiş ve ekstre</h2>' + errCard(e); }
@@ -783,24 +829,50 @@
     const lo = x['Referans alt'] === '' ? null : +String(x['Referans alt']).replace(',', '.'), hi = x['Referans üst'] === '' ? null : +String(x['Referans üst']).replace(',', '.');
     if (isNaN(x.v)) return ''; if (hi != null && !isNaN(hi) && x.v > hi) return 'yuksek'; if (lo != null && !isNaN(lo) && x.v < lo) return 'dusuk'; return lo != null || hi != null ? 'normal' : '';
   }
+  function labReport(x) {
+    const names = ['Rapor bağlantısı', 'Kaynak bağlantısı', 'Rapor URL', 'Kaynak URL', 'Dosya bağlantısı', 'Kaynak dosya'];
+    for (const name of names) {
+      try {
+        const url = new URL(x[name]);
+        if (url.protocol === 'https:' && !url.username && !url.password && ['drive.google.com', 'docs.google.com'].includes(url.hostname)) return url.href;
+      } catch (e) { }
+    }
+    return '';
+  }
   async function tahlilPanel(kisi) {
     const ekle = `<div class="inline" style="margin:8px 0"><button class="btn" type="button" data-p="fis-al" data-m="file" data-satir="TAHLIL:${esc(kisi)}">📄 Tahlil PDF’i ekle</button><button class="btn ghost" type="button" data-p="fis-al" data-m="camera" data-satir="TAHLIL:${esc(kisi)}">📷 Fotoğraf</button>${gorevBtn('tahlil', true)}</div>`;
     let W; try { W = await loadTahlil(); } catch (e) { return `<h2>Tahlil karşılaştırma</h2>${ekle}${errCard(e)}`; }
-    const L = W.list.filter(x => (x['Kişi'] || 'Ben') === kisi);
+    const L = W.list.filter(x => (x['Kişi'] || 'Ben') === kisi && x.d && Number.isFinite(+x.d));
     if (!L.length) return `<h2>Tahlil karşılaştırma</h2><div class="card"><p class="small">Tahlil sonuçlarının PDF’ini ya da fotoğrafını ekle, sonra “Tahlilleri şimdi işlet”e bas. Claude değerleri tabloya çevirir; bir sonraki tahlilde aynı testler burada yan yana karşılaştırılır.</p>${ekle}<p class="small mute">Dosyalar Drive’daki “TAMGA Tahliller” klasörüne, değerler “TAMGA Tahlil Sonuçları” tablosuna yazılır; ikisi de yalnızca sana açık.</p></div>`;
-    const tarihler = [...new Set(L.map(x => +x.d))].sort((a, b) => b - a), gos = tarihler.slice(0, STATE.tahlilTum ? 12 : 4).reverse();
-    const testler = {}; L.forEach(x => { const k = x['Test']; (testler[k] = testler[k] || { grup: x['Grup'] || 'Diğer', birim: x['Birim'], ref: x['Referans metni'] || [x['Referans alt'], x['Referans üst']].filter(v => v !== '').join(' – '), byD: {} }).byD[+x.d] = x; });
-    const gruplar = {}; Object.entries(testler).forEach(([k, t]) => (gruplar[t.grup] = gruplar[t.grup] || []).push([k, t]));
+    const tarihler = [...new Set(L.map(x => +x.d))].sort((a, b) => b - a);
+    const dateLabel = v => new Date(v).toLocaleDateString('tr-TR');
+    const picked = (STATE.tahlilDates || []).filter(d => tarihler.includes(d));
+    const gos = (picked.length === 2 ? [...new Set(picked)] : tarihler.slice(0, STATE.tahlilTum ? 12 : 4)).sort((a, b) => a - b);
+    const dateOption = v => tarihler.map(d => `<option value="${d}"${d === v ? ' selected' : ''}>${dateLabel(d)}</option>`).join('');
+    const picker = tarihler.length > 1 ? `<details class="card mod20-lab-picker"${picked.length === 2 ? ' open' : ''}><summary>Karşılaştırılacak tarihleri seç</summary><form data-lab-compare class="inline"><label>İlk tarih <select name="a">${dateOption(picked[0] || tarihler[1])}</select></label><label>İkinci tarih <select name="b">${dateOption(picked[1] || tarihler[0])}</select></label><button type="submit" class="btn">Yan yana göster</button>${picked.length === 2 ? '<button type="button" class="btn ghost" data-p="lab-reset">Tarih filtresini kaldır</button>' : ''}</form></details>` : '';
+    const testler = new Map();
+    for (const x of L) {
+      const title = String(x['Test']);
+      const key = [title.trim().toLocaleLowerCase('tr'), String(x['Birim'] || '').trim().toLocaleLowerCase('tr')].join('\u001f');
+      if (!testler.has(key)) testler.set(key, { title, grup: String(x['Grup'] || 'Diğer'), birim: x['Birim'], byD: new Map() });
+      testler.get(key).byD.set(+x.d, x);
+    }
+    const gruplar = new Map();
+    for (const t of testler.values()) {
+      if (!gos.some(d => t.byD.has(d))) continue;
+      if (!gruplar.has(t.grup)) gruplar.set(t.grup, []);
+      gruplar.get(t.grup).push(t);
+    }
     const son = tarihler[0], disari = L.filter(x => +x.d === son && /yuksek|dusuk/.test(tahlilDurum(x)));
-    const hucre = x => { if (!x) return '<td class="bos">–</td>'; const du = tahlilDurum(x); return `<td class="t-${du}">${esc(typeof x['Değer'] === 'number' ? fmt(x['Değer'], 2) : x['Değer'])}${du === 'yuksek' ? ' ▲' : du === 'dusuk' ? ' ▼' : ''}</td>`; };
-    const egilim = t => { const v = gos.map(d => t.byD[d]).filter(Boolean); if (v.length < 2) return ''; const a = v[v.length - 2].v, b = v[v.length - 1].v; if (isNaN(a) || isNaN(b) || !a) return ''; const p = (b - a) / Math.abs(a) * 100; return `<small class="${Math.abs(p) < 3 ? 'mute' : ''}">${p > 0 ? '↑' : p < 0 ? '↓' : '→'} %${fmt(Math.abs(p), 0)}</small>`; };
+    const hucre = x => { if (!x) return '<td class="bos">–</td>'; const du = tahlilDurum(x); const report = labReport(x); return `<td class="t-${du}">${esc(typeof x['Değer'] === 'number' ? fmt(x['Değer'], 2) : x['Değer'])}${du === 'yuksek' ? ' ▲' : du === 'dusuk' ? ' ▼' : ''}${x['Kurum'] ? `<small class="mute">${esc(x['Kurum'])}</small>` : ''}${report ? `<a class="mod20-lab-source" href="${esc(report)}" target="_blank" rel="noopener noreferrer">Raporu aç</a>` : ''}</td>`; };
+    const egilim = t => { const v = gos.map(d => t.byD.get(d)).filter(Boolean); if (v.length < 2) return ''; const [x, y] = v.slice(-2); const a = x.v, b = y.v; if (!Number.isFinite(a) || !Number.isFinite(b) || !a || /[<>≤≥]/.test(x['Değer']) || /[<>≤≥]/.test(y['Değer'])) return ''; const p = (b - a) / Math.abs(a) * 100; return `<small class="${Math.abs(p) < 3 ? 'mute' : ''}">${p > 0 ? '↑' : p < 0 ? '↓' : '→'} %${fmt(Math.abs(p), 0)}</small>`; };
     const tablo = `<div class="card th-kart"><div class="th-scroll"><table class="th-tablo"><thead><tr><th>Test</th>${gos.map(d => `<th>${new Date(d).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</th>`).join('')}<th>Referans</th></tr></thead><tbody>
-      ${Object.keys(gruplar).sort().map(g => `<tr class="th-grup"><td colspan="${gos.length + 2}">${esc(g)}</td></tr>` + gruplar[g].sort((a, b) => a[0].localeCompare(b[0], 'tr')).map(([k, t]) => `<tr><td><b>${esc(k)}</b><small>${esc(t.birim || '')} ${egilim(t)}</small></td>${gos.map(d => hucre(t.byD[d])).join('')}<td class="th-ref">${esc(t.ref || '')}</td></tr>`).join('')).join('')}
+      ${[...gruplar].sort(([a], [b]) => a.localeCompare(b, 'tr')).map(([g, list]) => `<tr class="th-grup"><td colspan="${gos.length + 2}">${esc(g)}</td></tr>` + list.sort((a, b) => a.title.localeCompare(b.title, 'tr')).map(t => { const x = gos.slice().reverse().map(d => t.byD.get(d)).find(Boolean); const ref = x['Referans metni'] || [x['Referans alt'], x['Referans üst']].filter(v => v !== '').join(' – '); return `<tr><td><b>${esc(t.title)}</b><small>${esc(t.birim || '')} ${egilim(t)}</small></td>${gos.map(d => hucre(t.byD.get(d))).join('')}<td class="th-ref">${esc(ref)}</td></tr>`; }).join('')).join('')}
       </tbody></table></div></div>`;
     return `<h2>Tahlil karşılaştırma</h2>${ekle}
       <div class="card th-ozet"><div><small>Son tahlil</small><b>${new Date(son).toLocaleDateString('tr-TR')}</b></div><div><small>Tahlil sayısı</small><b>${tarihler.length}</b></div><div><small>Referans dışı (son)</small><b class="${disari.length ? 'neg' : 'pos'}">${disari.length}</b></div></div>
       ${disari.length ? `<div class="card th-disari">${disari.map(x => `<span class="t-${tahlilDurum(x)}">${esc(x['Test'])}: ${esc(typeof x['Değer'] === 'number' ? fmt(x['Değer'], 2) : x['Değer'])} ${esc(x['Birim'] || '')} ${tahlilDurum(x) === 'yuksek' ? '▲' : '▼'}</span>`).join('')}<p class="small mute">Referans dışı değerleri doktorunla konuş; bu ekran teşhis koymaz.</p></div>` : ''}
-      ${tablo}<div class="inline" style="margin:8px 0">${tarihler.length > 4 ? `<button class="btn ghost" data-p="tahlil-tum">${STATE.tahlilTum ? 'Son 4 tahlil' : 'Tüm tahliller'}</button>` : ''}<button class="btn ghost" data-p="tahlil-excel" data-v="${esc(kisi)}">Excel’i indir</button><a class="btn ghost" href="https://docs.google.com/spreadsheets/d/${IDS.tahlilTablo}/edit" target="_blank" rel="noopener">Tabloyu aç</a></div>`;
+      ${picker}${tablo}<div class="inline" style="margin:8px 0">${tarihler.length > 4 && picked.length !== 2 ? `<button class="btn ghost" data-p="tahlil-tum">${STATE.tahlilTum ? 'Son 4 tahlil' : 'Son 12 tahlil'}</button>` : ''}<button class="btn ghost" data-p="tahlil-excel" data-v="${esc(kisi)}">Excel’i indir</button><a class="btn ghost" href="https://docs.google.com/spreadsheets/d/${IDS.tahlilTablo}/edit" target="_blank" rel="noopener noreferrer">Kaynak tabloyu aç</a></div>`;
   }
   async function tahlilExcel(kisi) {
     const W = await loadTahlil(), L = W.list.filter(x => (x['Kişi'] || 'Ben') === kisi);
@@ -903,7 +975,6 @@
   async function viewFinans(section) {
     let heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
     if (section === 'onay') section = 'hesaplar';
-    if (section === 'odemeler') { try { const O = await loadOnay(); if (O.bekleyen.length) heading += `<button type="button" class="card onay-bant" data-go="finans/hesaplar"><b>${O.bekleyen.length} kayıt onayını bekliyor</b><small>Fiş ve ekstrelerden gelenler onaylanınca hesaplamalara girer. Dokun, kontrol et.</small></button>`; } catch (e) { } }
     const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
     const source = '<p class="note">Kaynak: Google Drive’daki Harcamalar tablosu.</p>';
     if (section !== 'hesaplar') STATE.kartAc = null;
@@ -912,26 +983,37 @@
     if (section === 'iade') {
       const info = await vatBlock();
       let F = null; try { F = await loadFin(); } catch (e) { }
-      const refunds = F ? F.inc.filter(x => x['Durum'] === 'Bekleniyor' && /iade|geri|merkez/i.test(x['Açıklama'] + ' ' + (x['Not'] || ''))) : [];
+      const refunds = F ? pendingRefunds(F) : [];
       return heading + '<h2>Geri ödemeler</h2>' + (refunds.length ? `<h3>Beklenen iadeler</h3><div class="list">${refunds.map(incRow).join('')}</div>` : '') +
         (info || '<div class="empty">Vergi iadesi tablosu açılamadı.</div>') + refresh;
     }
     let F;
     try { F = await loadFin(); } catch (e) { return heading + errCard(e); }
     if (section === 'analiz') return spendCharts(F);
-    if (section === 'odemeler' || section === 'buay') return heading + '<h2>Bu ay</h2>' + viewBuAy(F) + refresh;
+    if (section === 'odemeler' || section === 'buay') {
+      const queue = await loadOnay().catch(() => null);
+      return heading + closingBlock(F, queue) + viewBuAy(F) + refresh;
+    }
     const sumBy = (cur, credit) => F.cards.filter(c => c['Para birimi'] === cur && (c['Tür'] === 'Kredi kartı') === credit && c['Güncel bakiye / borç (tahmini)'] !== '').reduce((t, c) => t + (+c['Güncel bakiye / borç (tahmini)'] || 0), 0);
     const block = (title, cur) => { const bal = sumBy(cur, false), debt = sumBy(cur, true); return `<div class="cblock"><h3>${title}</h3><div class="crow"><span>Hesaplardaki bakiye</span><b>${money(bal, cur)}</b></div><div class="crow"><span>Kredi kartı borcu</span><b class="${debt > 0 ? 'neg' : ''}">${debt > 0 ? '−' : ''}${money(debt, cur)}</b></div><div class="crow tot"><span>Net</span><b class="${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</b></div></div>`; };
     if (section === 'harcamalar') {
       const sel = STATE.spendMonth || 0, rows = spendIn(F, monthStart(sel));
-      const recent = F.exp.slice(0, 15);
+      const id = new URLSearchParams(location.hash.split('?')[1]).get('harcama');
+      const selected = F.exp.find(x => x.id && x.id === id);
+      const expenseRow = x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`;
+      if (selected) setTimeout(() => document.getElementById('mod20-expense')?.focus(), 30);
       if (STATE.expFocus && STATE.form === 'exp') {
         STATE.expFocus = false;
         requestAnimationFrame(() => document.querySelector('form[data-form=exp]')?.focus());
       }
-      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` +
-        spendCharts(F) + magazaGrafik(F) + budgetBlock(F, rows, false) +
-        `<h2>Son harcamalar</h2>${recent.length ? `<div class="list">${recent.map(x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), x['Kategori'], x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="empty">Henüz harcama kaydı yok.</div>'}` + source;
+      const focus = selected ? `<section class="card mod20-selected" id="mod20-expense" tabindex="-1"><h3>Seçilen harcama</h3>${expenseRow(selected)}</section>` : '';
+      const date = monthStart(sel), month = ymd(date).slice(0, 7);
+      const all = F.exp.filter(x => ymd(x.d).startsWith(month));
+      const rest = all.slice(30);
+      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthChips(sel) +
+        `<label class="mod20-period">Başka ay <input data-mod20-month type="month" value="${month}" max="${ymd(monthStart(0)).slice(0, 7)}"></label>` +
+        `<section class="mod20-expense-list"><h3>${monthLabel(date)} · Harcamalar</h3>${all.length ? `<div class="list">${all.slice(0, 30).map(expenseRow).join('')}</div>${rest.length ? `<details class="card"><summary>Diğer ${rest.length} harcama</summary><div class="list">${rest.map(expenseRow).join('')}</div></details>` : ''}` : '<div class="empty">Bu ay kayıtlı harcama yok.</div>'}</section>` +
+        spendCharts(F, false) + magazaGrafik(F) + budgetBlock(F, rows, false) + source;
     }
     // hesaplar
     if (STATE.kartAc) return heading + await kartDetay(F, STATE.kartAc);
@@ -988,10 +1070,9 @@
       <p class="small mute">Çubuk renkleri o yerdeki harcamanın kategorilere dağılımı (fiş detayı girildikçe netleşir). Toplam olarak girilmiş satırlar dışarıda tutuldu.</p>` : '<div class="empty">Bu dönemde harcama yok.</div>'}`;
   }
   const PAL = ['#111111', '#d7141e', '#2f6db5', '#e0a100', '#178a4c', '#8a4fbf', '#e2627d', '#5a8f9e', '#a86b2d', '#7a7a74'];
-  function spendCharts(F) {
-    const now = new Date(); const months = [0, 1, 2].map(k => new Date(now.getFullYear(), now.getMonth() - k, 1));
-    const sel = STATE.spendMonth || 0; const m0 = months[sel], m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1);
-    const inM = F.exp.filter(x => x.d >= m0 && x.d < m1 && x['Kategori'] !== 'Para transferi');
+  function spendCharts(F, showMonths = true) {
+    const sel = STATE.spendMonth || 0;
+    const inM = spendIn(F, monthStart(sel));
     const part = (cur, label) => {
       const rows = inM.filter(x => x['Para birimi'] === cur);
       const by = {}; rows.forEach(x => { const k = x['Kategori'] || 'Diğer'; by[k] = (by[k] || 0) + (+x['Tutar (kart para birimi)'] || 0); });
@@ -1002,7 +1083,7 @@
       <div class="sp-list">${list.map(([k, v], i) => `<div class="sp-row"><i style="background:${PAL[i % PAL.length]}"></i><span>${esc(k)}</span><b>${Math.round(v / tot * 100)}%</b></div>`).join('')}</div></div>
       <div class="sp-bars">${list.map(([k, v], i) => `<div class="sp-bar"><span>${esc(k)}</span><div><i style="width:${v / list[0][1] * 100}%;background:${PAL[i % PAL.length]}"></i></div><b>${money(v, cur)}</b></div>`).join('')}</div></div>`;
     };
-    return `<h2>Harcama dağılımı</h2><div class="chips">${months.map((m, i) => `<button class="chip" data-p="spendm" data-v="${i}" aria-pressed="${i === sel}">${AY[m.getMonth()]} ${m.getFullYear()}</button>`).join('')}</div>
+    return `<h2>Harcama dağılımı</h2>${showMonths ? monthChips(sel) : ''}
     ${part('KRW', 'Kore (₩)')}${part('TRY', 'Türkiye (₺)')}
     <p class="note">Harcamalar kartın para biriminde, ülkelere göre ayrı gösterilir. Tek seferlik büyük kalemler (ör. hastane) oranları etkiler.</p>`;
   }
@@ -1093,6 +1174,18 @@
       ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start); return `<div class="fcard noimg"><div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${perLab[per]} kayıtlı yolculuk yok.</div>`}
       ${tripSetup(st)}`;
   }
+  function garageOverview(C, T, now, m0, fuelM) {
+    const records = C.exp.filter(e => e.next).sort((a, b) => a.next - b.next);
+    const upcoming = records.find(e => e.next >= now) || records.at(-1);
+    const fuel = C.fuel.at(-1);
+    const km = T.filter(t => t.start >= +m0).reduce((total, t) => total + (+t.km || 0), 0);
+    const costs = C.exp.filter(e => e.d >= m0).reduce((total, e) => total + (+e['Tutar (₩)'] || 0), fuelM);
+    return `<section class="mod20-overview" aria-labelledby="garaj-plan"><h2 id="garaj-plan">Araç özeti</h2><div class="mod20-actions mod20-garage-actions">
+      ${fuel ? `<button type="button" class="card" data-go="arac/giderler"><small>Son yakıt</small><strong>${money(fuelParts(fuel).e, 'KRW')}</strong><span>${esc(fuel.d.toLocaleDateString('tr-TR'))}${+fuel['Litre'] ? ` · ${fmt(fuel['Litre'], 1)} L` : ''}</span></button>` : ''}
+      ${upcoming ? `<button type="button" class="card" data-go="arac/bakim-drive"><small>${upcoming.next < now ? 'Tarihi geçmiş son kayıt' : 'Sıradaki bakım veya sigorta'}</small><strong>${esc(upcoming.next.toLocaleDateString('tr-TR'))}</strong><span>${esc(upcoming['Açıklama'] || upcoming['Tür'] || 'Bakım')}</span></button>` : `<button type="button" class="card" data-go="arac/bakim"><small>Bakım ve sigorta</small><span>Planı aç <span aria-hidden="true">›</span></span></button>`}
+      ${costs || km ? `<button type="button" class="card" data-go="arac/giderler"><small>Bu ay kayıtlı gider</small><strong>${money(costs, 'KRW')}</strong>${costs && km > 0 ? `<span>${money(costs / km, 'KRW')} / kayıtlı km · ${fmt(km, 1)} km</span>` : ''}</button>` : ''}
+    </div></section>`;
+  }
   async function viewArac(section) {
     const heading = '<h1>GARAJ</h1>', T = trips();
     if (section === 'surusler') return heading + driveHistory(T, tripStatus(), STATE.tripPer || 'hafta');
@@ -1100,7 +1193,7 @@
     try { C = await loadCar(); } catch (e) { return heading + errCard(e); }
     const I = C.info;
     const refresh = '<button class="btn ghost" data-p="refresh-car">Yenile</button>';
-    if (section === 'gecmis') return heading + (historyBlock(C) || '<h2>Araç geçmişi</h2><div class="empty">Kayıtlı eski araç yok.</div>') + refresh;
+    if (section === 'gecmis') return heading + historyBlock(C) + refresh;
     if (section === 'bakim-drive') {
       const records = C.exp.filter(e => e.next || /bakım|sigorta|muayene|servis/i.test(e['Tür']));
       return heading + `<h2>Drive bakım kayıtları</h2>${records.length ? `<div class="list">${records.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc([e['Tür'], e['Açıklama']].filter(Boolean).join(' · '))}</b><small>${esc(e.d.toLocaleDateString('tr-TR'))}${e.next ? ' · Sonraki tarih ' + esc(e.next.toLocaleDateString('tr-TR')) : ''}</small></div></div>`).join('')}</div>` : '<div class="empty">Bakım veya sigorta kaydı yok.</div>'}` + refresh;
@@ -1121,7 +1214,7 @@
         <div class="sel2">${field("Ortalama L/100 km · 0 km'den beri (Trip A)", `<input name="lifeA" inputmode="decimal" placeholder="ör. 13,1" value="${ks.life ? String(Math.round(ks.life * 10) / 10).replace('.', ',') : ''}">`)}${field('Ortalama L/100 km · son yakıttan beri (Trip B)', `<input name="sinceB" inputmode="decimal" placeholder="ör. 14,1" value="${ks.since ? String(Math.round(ks.since * 10) / 10).replace('.', ',') : ''}">`)}</div>
         ${field('Son yakıttan beri km (Trip B)', `<input name="sinceKm" inputmode="decimal" placeholder="ör. 237,1" value="${ks.sinceKm ? String(Math.round(ks.sinceKm * 10) / 10).replace('.', ',') : ''}">`)}<div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>` : '';
       const kayitYok = inApp() && !T.length ? `<div class="card"><p class="small">Henüz kayıtlı sürüş yok, bu yüzden kilometre ilerlemiyor. <a href="#arac/surusler">Sürüşler</a> sekmesinde aracın Bluetooth’unu seç ve izinleri ver; bağlanınca kayıt kendiliğinden başlar.</p></div>` : '';
-      return heading + carHero(I, ks) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh;
+      return heading + carHero(I, ks) + garageOverview(C, T, today0(), m0, fuelM) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh;
     }
     return `${heading}${summary}
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
@@ -1130,7 +1223,13 @@
     <h2>Giderler</h2>${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz gider kaydı yok.</div>'}
     <p class="note">Yakıt ve giderler Drive’daki Araç tablosundan gelir. Yolculuk kayıtları yalnızca telefonda tutulur, hiçbir yere gönderilmez.</p>`;
   }
-  function carPhotos() { try { return inApp() && window.Android.getCarPhotos ? JSON.parse(window.Android.getCarPhotos()) : []; } catch (e) { return []; } }
+  function carPhotos() {
+    if (!inApp() || !window.Android.getCarPhotos) return [];
+    try {
+      const photos = JSON.parse(window.Android.getCarPhotos());
+      return Array.isArray(photos) ? photos.filter(x => x && /^\d+\.jpg$/.test(x.id) && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.src)).reverse() : [];
+    } catch (e) { return []; }
+  }
   window.bjkCarPhotosChanged = () => { if (/^#arac(?:\/|$)/.test(location.hash)) { toast('Fotoğraf eklendi'); rerender(); } };
   const cityOf = (t, w) => (w === 'from' ? t.fromCity : t.toCity) || String((w === 'from' ? t.from : t.to) || '').split(',').pop().trim();
   // Kural: varış ya da çıkış yeri Seul dışında bir '-시' (si) şehriyse şehirlerarası; gerisi şehir içi
@@ -1228,15 +1327,23 @@
       <div class="kpi"><b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : '−'}$${fmt(Math.abs(d))}</b><span>Dolar bazında toplam sonuç</span></div></div>`;
   }
   function historyBlock(C) {
-    if (!C.old || !C.old.length) return '';
-    const items = [...C.old, { 'Dönem': '20.10.2026 – bugün', 'Marka': 'KGM', 'Model': C.info['Marka / model'] ? String(C.info['Marka / model']).replace(/^KGM\s*/i, '') : 'Torres', 'Model yılı': C.info['Model yılı'], 'Motor': C.info['Motor'], 'Renk': C.info['Renk'], _now: true }];
+    const currentPhoto = carPhotos()[0]?.src;
+    const items = [...C.old, { 'Dönem': 'Güncel araç', 'Marka': C.info['Marka / model'] || 'Araç', 'Model yılı': C.info['Model yılı'], 'Motor': C.info['Motor'], 'Renk': C.info['Renk'], _now: true }];
     setTimeout(() => document.querySelectorAll('img[data-drive]').forEach(im => driveImg(im.dataset.drive).then(u => { im.src = u; im.classList.add('on'); }).catch(() => { })), 40);
-    return `<h2>Araç geçmişim</h2>${tradeSummary(C)}<div class="garage">${items.map(x => `<article class="gcar${x._now ? ' now' : ''}">
-      <div class="gimg">${x['Görsel'] ? `<img data-drive="${esc(x['Görsel'])}" alt="${esc(x['Marka'] + ' ' + x['Model'])}">` : '<span class="gnow">Şimdiki aracım</span>'}</div>
-      <div class="gbody"><span class="gyear">${esc(x['Dönem'])}</span><b>${esc(x['Marka'] + ' ' + x['Model'])}</b>
+    return `<h2>Araç galerisi</h2>${tradeSummary(C)}<div class="garage mod20-car-gallery">${items.map(x => { const name = [x['Marka'], x['Model']].filter(Boolean).join(' ');
+      const cover = x._now ? `<img src="${currentPhoto || 'img/otag/garaj-arac.webp'}" alt="${esc(name)}" loading="lazy">` : x['Görsel'] ? `<img data-drive="${esc(x['Görsel'])}" alt="${esc(name)}" loading="lazy">` : `<span class="gnow">${esc(name)}</span>`;
+      const trade = tradeLines(C, x);
+      const key = s => String(s || '').trim().toLocaleLowerCase('tr');
+      const matching = C.exp.filter(e => key(e['Araç'] || e['Marka / model']) === key(name));
+      const matchingFuel = C.fuel.filter(e => key(e['Araç'] || e['Marka / model']) === key(name));
+      return `<article class="gcar${x._now ? ' now' : ''}">
+      <div class="gimg">${cover}</div>
+      <div class="gbody"><span class="gyear">${esc(x['Dönem'])}</span><b>${esc(name)}</b>
       <small>${esc([x['Model yılı'] && x['Model yılı'] + ' model', x['Renk']].filter(Boolean).join(' · '))}</small>
       <small>${esc([x['Motor'], x['Yakıt'], x['Vites']].filter(Boolean).join(' · '))}</small>
-      ${x['Donanım paketi'] ? `<small><b>Paket:</b> ${esc(x['Donanım paketi'])}</small>` : x['O yılın paketleri'] ? `<small class="gq">Paket? ${esc(x['O yılın paketleri'])}</small>` : ''}${tradeLines(C, x)}</div></article>`).join('')}</div>
+      ${x['Donanım paketi'] ? `<small><b>Paket:</b> ${esc(x['Donanım paketi'])}</small>` : x['O yılın paketleri'] ? `<small class="gq">Paket? ${esc(x['O yılın paketleri'])}</small>` : ''}
+      ${trade ? `<details><summary>Alış ve satış</summary>${trade}</details>` : ''}
+      ${x._now ? '<button type="button" class="btn ghost" data-go="arac/guncel">Araç sayfasını aç</button>' : matching.length || matchingFuel.length ? `<details><summary>Bakım, yakıt ve gider</summary><ul>${[...matching.map(e => [e.d, e['Açıklama'] || e['Tür'], e['Tutar (₩)']]), ...matchingFuel.map(e => [e.d, e['İstasyon'] || 'Yakıt', fuelParts(e).e])].sort((a, b) => b[0] - a[0]).map(([date, title, cost]) => `<li>${esc(date.toLocaleDateString('tr-TR'))} · ${esc(title)}${cost ? ` · ${money(cost, 'KRW')}` : ''}</li>`).join('')}</ul></details>` : ''}</div></article>`; }).join('')}</div>
     ${C.rate && C.rate['1 USD = ? ₺'] ? `<p class="note">Alış ve satış değerleri o ayın son iş günündeki TCMB döviz alış kuruyla, “bugünkü kurla” değerleri ${esc(String(C.rate['Tarih'] || '').includes('TCMB') ? 'Google Finance yedek kuruyla' : 'TCMB ' + C.rate['Tarih'] + ' kuruyla')} hesaplanır (1 $ = ${fmt(C.rate['1 USD = ? ₺'], 2)} ₺ · ${fmt(C.rate['1 USD = ? ₩'])} ₩).</p>` : ''}`;
   }
   function carHero(I, ks) {
@@ -1246,9 +1353,8 @@
       <div><b>${ks.since ? fmt(ks.since, 1) : '–'}</b><span>L/100 km · son yakıttan beri${ks.sinceKm ? ' (' + fmt(ks.sinceKm, 0) + ' km)' : ''}</span></div></div>` : '';
     const info = `<div class="c3info"><span class="c3eyebrow">Garajım</span><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>`;
     const tools = inApp() && window.Android.pickCarPhotos ? `<div class="c3tools"><button class="btn sm" data-p="carphoto-add">+ Fotoğraf</button>${P.length ? '<button class="btn sm ghost" data-p="carphoto-del">Bu fotoğrafı sil</button>' : ''}</div>` : '';
-    // ilk kare her zaman Torres görseli (uygulama içinde); kullanıcının eklediği fotoğraflar arkasından gelir
-    const all = [{ src: 'img/otag/garaj-arac.webp', id: '' }, ...P];
-    return `<div class="car3d photo"><div class="cgal" id="cgal">${all.map(x => `<img src="${x.src}" ${x.id ? `data-id="${esc(x.id)}"` : ''} alt="Araç fotoğrafı" decoding="async">`).join('')}</div>${info}${strip}
+    const all = [...P, { src: 'img/otag/garaj-arac.webp', id: '' }];
+    return `<div class="car3d photo mod20-car-hero"><div class="cgal" id="cgal" tabindex="0" aria-label="Araç fotoğraf galerisi">${all.map((x, i) => `<img src="${x.src}" ${x.id ? `data-id="${esc(x.id)}"` : ''} alt="${x.id ? 'Yüklenen araç fotoğrafı ' + (i + 1) : 'Temsili araç görseli'}" decoding="async"${i ? ' loading="lazy"' : ''}>`).join('')}</div>${info}${strip}
       ${all.length > 1 ? `<div class="cdots">${all.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>${tools}`;
   }
   document.addEventListener('scroll', e => {
@@ -1616,6 +1722,7 @@
     else if (a === 'tripstart') { window.Android.startTrip(); setTimeout(rerender, 800); }
     else if (a === 'tripstop') { window.Android.stopTrip(); setTimeout(rerender, 1500); }
     else if (a === 'spendm') { STATE.spendMonth = +t.dataset.v; rerender(); }
+    else if (a === 'spend-open') { STATE.spendMonth = +t.dataset.v; window.bjkNavigate?.('finans/harcamalar'); }
     else if (a === 'refresh-news') { STATE.news = null; rerender(); }
     else if (a === 'news-old') { STATE.newsIdx = +t.dataset.v; rerender(); window.scrollTo(0, 0); }
     else if (a === 'form-cal') { STATE.form = 'cal'; rerender(); }
@@ -1624,6 +1731,7 @@
     else if (a === 'form-hareket') { STATE.form = 'hareket'; rerender(); }
     else if (a === 'fis-al') fisAl(t.dataset.m, t.dataset.satir);
     else if (a === 'tahlil-tum') { STATE.tahlilTum = !STATE.tahlilTum; rerender(); }
+    else if (a === 'lab-reset') { STATE.tahlilDates = null; rerender(); }
     else if (a === 'tahlil-excel') { tahlilExcel(t.dataset.v).then(() => toast('Excel hazır')).catch(err => toast('Excel hazırlanamadı: ' + (err.message || err))); }
     else if (a === 'vergi-q') { STATE.vergiQ = t.dataset.v; rerender(); }
     else if (a === 'vergi-excel') { t.disabled = true; vergiExcel(t.dataset.v).then(S => { t.disabled = false; toast(`Excel hazır: ${S.sec.length} fiş, hesabına yansıyacak ${fmt(S.k)} ₩`); }).catch(err => { t.disabled = false; toast('Excel hazırlanamadı: ' + (err.message || err)); }); }
@@ -1787,6 +1895,22 @@
     const out = f.querySelector('[data-cv-out]'); if (out) out.innerHTML = convert(STATE.piy, num(f.amt.value), from);
   });
   document.addEventListener('change', e => { const f = e.target.closest('form[data-cv]'); if (f) f.dispatchEvent(new Event('input', { bubbles: true })); });
+  document.addEventListener('submit', e => {
+    const form = e.target.closest('form[data-lab-compare]');
+    if (!form) return;
+    e.preventDefault();
+    const a = +form.elements.a.value, b = +form.elements.b.value;
+    if (a === b) { toast('Karşılaştırmak için iki farklı tarih seç.'); return; }
+    STATE.tahlilDates = [a, b];
+    rerender();
+  });
+  document.addEventListener('change', e => {
+    if (!e.target.matches('[data-mod20-month]') || !/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) return;
+    const [year, month] = e.target.value.split('-').map(Number);
+    const current = monthStart(0);
+    const offset = (current.getFullYear() - year) * 12 + current.getMonth() - month + 1;
+    if (year >= 1900 && offset >= 0) { STATE.spendMonth = offset; rerender(); }
+  });
   document.addEventListener('submit', e => { if (e.target.closest('form[data-cv]')) e.preventDefault(); }, true);
   async function viewGundem(section) {
     const title = section === 'arsiv' ? '<h3>Seoul Gündem arşivi</h3>' : '<h1>AHVAL</h1>';
@@ -1813,10 +1937,29 @@
     const item = (title, source, route, date, body, due, timeline = false) => ({ title, source, route, date, body, due, timeline });
     return [
       ...(STATE.cal?.ev || []).map(e => item(e.title, 'VAKANÜVİS · Randevular', 'ajanda/takvim', ymd(e.d), [e.place, e.note].filter(Boolean).join(' · '))),
-      ...(STATE.fin?.exp || []).map(e => item(e['Açıklama / işyeri'] || e['Kategori'], 'DEFTERDAR · Harcamalar', 'finans/harcamalar', ymd(e.d), [e['Kategori'], e['Tutar (kart para birimi)']].join(' · '))),
+      ...(STATE.fin?.exp || []).map(e => ({ ...item(e['Açıklama / işyeri'] || e['Kategori'], 'DEFTERDAR · Harcamalar', 'finans/harcamalar', ymd(e.d), [e['Kategori'], e['Tutar (kart para birimi)']].join(' · ')), id: e.id })),
       ...(STATE.car?.exp || []).map(e => item(e['Açıklama'] || e['Tür'], 'Garaj · Giderler', 'arac/giderler', ymd(e.d), e['Not'], e.next ? ymd(e.next) : '')),
       ...(STATE.notes?.items || []).map(e => item(e['Başlık'], 'Notlar', 'notlar/notlarim', '', e['İçerik'])),
     ].filter(row => row.title);
+  }
+
+  function timelineMilestones() {
+    const trade = STATE.car?.trade || [];
+    const parse = window.TAMGA.seyirDates?.parse;
+    if (!parse) return [];
+    const localDate = value => {
+      const text = String(value || '').trim();
+      if (parse(text)) return text;
+      const month = /^(0?[1-9]|1[0-2])[./](\d{4})$/.exec(text);
+      if (month) return `${month[2]}-${month[1].padStart(2, '0')}`;
+      const day = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(text);
+      const iso = day && `${day[3]}-${day[2].padStart(2, '0')}-${day[1].padStart(2, '0')}`;
+      return iso && parse(iso) ? iso : '';
+    };
+    return trade.flatMap(x => ['Alış', 'Satış'].flatMap(kind => {
+      const date = localDate(x[`${kind} (ay/yıl)`]);
+      return date ? [{ key: `garaj-${x._row}-${kind}`, title: `${x['Araç']} · ${kind}`, date, route: 'arac/gecmis' }] : [];
+    }));
   }
 
   // Ana ekran widget'ı için araç özeti (km çapası: son gösterge ya da km'li yakıt kaydı; sonraki yolculuklar telefonda eklenir)
@@ -1837,5 +1980,5 @@
     else location.hash = 'finans/harcamalar';
   }
 
-  window.BJKP = { widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot };
+  window.BJKP = { widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones };
 })();

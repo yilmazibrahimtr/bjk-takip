@@ -1,0 +1,111 @@
+.codex-ui #main .mod20-overview { margin-block: 1rem; }
+.codex-ui #main .mod20-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .65rem;
+}
+.codex-ui #main .mod20-actions > button {
+  display: grid;
+  align-content: start;
+  gap: .3rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 6rem;
+  margin: 0;
+  padding: .9rem;
+  border-inline-start: 3px solid var(--ara-aksan, var(--merkez-gold));
+  background: var(--merkez-panel);
+  color: var(--merkez-ink);
+  font: inherit;
+  text-align: start;
+}
+.codex-ui #main .mod20-actions > button:hover { background: var(--merkez-high); }
+.mod20-actions strong { font-size: clamp(1.1rem, 5vw, 1.5rem); font-variant-numeric: tabular-nums; }
+.mod20-actions small { color: var(--merkez-gold); font-weight: 700; }
+.mod20-actions span { overflow-wrap: anywhere; }
+.codex-ui #main .mod20-trend .sp-bar {
+  min-height: 2.75rem;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: .6rem;
+  padding-inline: .45rem;
+  background: transparent;
+  color: var(--merkez-ink);
+  text-align: start;
+}
+.codex-ui #main .mod20-trend .sp-bar:hover { background: var(--merkez-high); border-color: var(--merkez-line); }
+.mod20-trend .mod20-bar { block-size: .55rem; border-radius: 1rem; background: var(--merkez-high); }
+.mod20-trend .mod20-bar i { background: var(--merkez-gold); }
+.mod20-months { flex-wrap: wrap; }
+.mod20-period { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-block: .5rem; }
+.mod20-period input,.mod20-lab-picker select { min-height: 2.75rem; max-width: 100%; }
+.mod20-selected,.content-record[data-content-record-id] { scroll-margin-top: 8rem; }
+.codex-ui #main .mod20-selected { border-color: var(--merkez-gold); }
+
+.codex-ui #main .mod20-car-hero .cgal { height: auto; aspect-ratio: 16 / 10; max-height: 29rem; }
+.codex-ui #main .mod20-car-hero .cgal img { height: 100%; aspect-ratio: auto; }
+.codex-ui #main .mod20-car-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  overflow: visible;
+}
+.codex-ui #main .mod20-car-gallery .gcar { min-width: 0; width: 100%; }
+.mod20-car-gallery .gbody > details { margin-top: .5rem; }
+.mod20-car-gallery .gbody > details summary { cursor: pointer; padding-block: .4rem; }
+.mod20-car-gallery .gbody > button { margin-block: .5rem; }
+
+.codex-ui #main .mod20-lab-picker { margin-block: .65rem; }
+.mod20-lab-picker form { margin-top: .75rem; }
+.mod20-lab-picker label { display: grid; gap: .3rem; }
+.mod20-lab-source { display: block; color: inherit; text-decoration: underline; }
+.codex-ui #main .mod20-expiries > button {
+  width: 100%;
+  text-align: start;
+  font: inherit;
+  color: var(--merkez-ink);
+  background: var(--merkez-panel);
+}
+.codex-ui #main .mod20-expiries > button:hover { background: var(--merkez-high); }
+.mod20-expiry-later { margin-block: .75rem; }
+
+.mod20-match {
+  padding: clamp(.85rem, 4vw, 1.6rem);
+  border: 1px solid #5a616a;
+  border-radius: 1.25rem;
+  color: #f8f5ee;
+  background: #20252d;
+}
+.mod20-match-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.mod20-match-meta > span { color: #ecd5a8; font-weight: 750; }
+.mod20-match-meta > small { color: #d6dce3; }
+.codex-ui #main .mod20-match-meta .btn { color: #f8f5ee; background: #2e3540; border-color: #777f8b; }
+.mod20-match-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: clamp(.45rem, 2vw, 1rem);
+  align-items: center;
+  margin-block: .8rem;
+  padding-block: clamp(.9rem, 4vw, 2rem);
+  border-block: 1px solid #525a66;
+  text-align: center;
+}
+.mod20-match-board strong { overflow-wrap: anywhere; font-size: clamp(1rem, 4vw, 1.55rem); line-height: 1.1; }
+.mod20-match-board b { font-size: clamp(1.3rem, 5vw, 2.35rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.mod20-match-list { margin-top: .6rem; }
+.codex-ui #main .mod20-match-list > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .6rem;
+  margin: 0;
+  color: var(--merkez-ink);
+  font: inherit;
+  text-align: start;
+}
+.mod20-match-list small { grid-column: 1; color: var(--merkez-dim); }
+.mod20-match-list span { grid-area: 1 / 2 / span 2; align-self: center; color: var(--merkez-gold); }

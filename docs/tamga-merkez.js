@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v1.2';
+  const VERSION = 'TAMGA update by CODEX v2.0';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
@@ -37,11 +37,7 @@
     ['Google Haritalar', 'Harita', 'https://www.google.com/maps/'],
     ['X', 'Sosyal medya', 'https://x.com/'],
   ];
-  const actions = [
-    ['kamera', 'fis', 'Fiş çek', 'DEFTERDAR'],
-    ['harcama', 'finans', 'Harcama ekle', 'DEFTERDAR'],
-    ['yol', 'seyahat', 'Yol tarifi', 'GARAJ'],
-  ];
+  const externalPins = new Map(directLinks.map(([title, group, href]) => ['link:' + href, { title, group, href }]));
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const normalize = value => String(value ?? '').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
   const nav = target => root.bjkNavigate?.(target);
@@ -95,7 +91,7 @@
   }
 
   function togglePin(route) {
-    if (!destinations().has(route)) return false;
+    if (!destinations().has(route) && !externalPins.has(route)) return false;
     const prefs = preferences();
     prefs.pins = prefs.pins.includes(route) ? prefs.pins.filter(pin => pin !== route) : [route, ...prefs.pins];
     return store(prefs);
@@ -115,21 +111,16 @@
   }
 
   function pinButton(route, title, pinned) {
-    return `<button type="button" class="merkez-yildiz" data-merkez-pin="${route}" aria-label="${esc(title)} favorisi" aria-pressed="${pinned}">${pinned ? '★' : '☆'}</button>`;
+    return `<button type="button" class="merkez-yildiz" data-merkez-pin="${esc(route)}" aria-label="${esc(title)} favorisi" aria-pressed="${pinned}">${pinned ? '★' : '☆'}</button>`;
   }
 
   function favoriteRows(limit = Infinity) {
     const known = destinations();
-    const pins = preferences().pins.map(id => known.get(id)).filter(Boolean);
-    if (!pins.length) return '<p class="merkez-bos">Modüller listesindeki yıldızla bir ekranı buraya ekle.</p>';
-    return pins.slice(0, limit).map(({ route, title, mod }) => `<button type="button" class="merkez-satir" data-go="${route}">
-      ${icon(mod)}<span><strong>${esc(title)}</strong>${route === mod[1] ? '' : `<small>${mod[0]}</small>`}</span><span class="merkez-ok" aria-hidden="true">›</span>
-    </button>`).join('');
-  }
-
-  function actionButtons() {
-    return actions.map(([id, image, label, group]) => `<button type="button" class="merkez-eylem" data-merkez-action="${id}">
-      ${art(image)}<strong>${label}</strong><small>${group}</small></button>`).join('');
+    const pins = preferences().pins.map(id => known.get(id) || externalPins.get(id)).filter(Boolean);
+    if (!pins.length) return '<p class="merkez-bos">Favorilere ekran veya bağlantı eklemek için yanındaki yıldızı seç.</p>';
+    return pins.slice(0, limit).map(({ route, title, mod, href, group }) => href
+      ? `<a class="merkez-satir" href="${esc(href)}" target="_blank" rel="noopener noreferrer"><span><strong>${esc(title)}</strong><small>${esc(group)}</small></span><span class="merkez-ok" aria-hidden="true">↗</span></a>`
+      : `<button type="button" class="merkez-satir" data-go="${route}">${icon(mod)}<span><strong>${esc(title)}</strong>${route === mod[1] ? '' : `<small>${mod[0]}</small>`}</span><span class="merkez-ok" aria-hidden="true">›</span></button>`).join('');
   }
 
   function directoryRows(query = '') {
@@ -158,9 +149,10 @@
   }
 
   function links() {
-    return `<h1>Bağlantılar</h1><div class="merkez-dis-grid">
-      ${directLinks.map(([title, group, href]) => `<a class="merkez-satir merkez-dis" href="${href}" target="_blank" rel="noopener noreferrer">
-        <span><strong>${title}</strong><small>${group} · ${new URL(href).hostname.replace(/^www\./, '')}</small></span><span class="merkez-ok" aria-hidden="true">↗</span></a>`).join('')}
+    const pins = preferences().pins;
+    return `<h1>Bağlantılar</h1><p data-merkez-status class="merkez-status" role="status"></p><div class="merkez-dis-grid">
+      ${[...externalPins].map(([id, { title, group, href }]) => `<div class="merkez-dis"><a class="merkez-satir" href="${esc(href)}" target="_blank" rel="noopener noreferrer">
+        <span><strong>${esc(title)}</strong><small>${esc(group)} · ${esc(new URL(href).hostname.replace(/^www\./, ''))}</small></span><span class="merkez-ok" aria-hidden="true">↗</span></a>${pinButton(id, title, pins.includes(id))}</div>`).join('')}
       </div><section class="merkez-panel merkez-uygulama"><h2>TAMGA’dan aç</h2>
       <button type="button" class="merkez-satir" data-go="arac/yol"><span><strong>Kayıtlı adresler</strong><small>GARAJ · Naver, Kakao veya Google ile aç</small></span><span class="merkez-ok" aria-hidden="true">›</span></button>
       <button type="button" class="merkez-satir" data-go="saglik/aktivite"><span><strong>Health Connect</strong><small>SAĞLIK · Bağlantı ve izinler</small></span><span class="merkez-ok" aria-hidden="true">›</span></button></section>`;
@@ -201,6 +193,7 @@
   function takeShare() {
     const content = root.Android?.takeSharedText?.();
     if (!content) return;
+    if (root.TAMGA.divan20?.receiveSharedText) return root.TAMGA.divan20.receiveSharedText(content);
     sharedText = String(content).slice(0, 2048);
     nav('paylasim');
   }
@@ -243,12 +236,6 @@
     root.document.querySelector('form[data-key="gundem/arsiv"]')?.focus();
   }
 
-  function quick(action) {
-    if (action === 'yol') return nav('arac/yol');
-    if (action === 'kamera') return root.BJKP?.eylem('fis-camera');
-    if (action === 'harcama') return root.BJKP?.eylem('form-exp');
-  }
-
   function openDialog(dialog, trigger, fallback) {
     if (typeof dialog.showModal !== 'function') return nav(fallback);
     if (dialog.open) return;
@@ -258,12 +245,6 @@
       if (trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded', 'false');
       trigger.focus({ preventScroll: true });
     }, { once: true });
-  }
-
-  function showActions(trigger) {
-    const dialog = root.document.getElementById('merkez-ekle');
-    dialog.querySelector('[data-merkez-dialog-actions]').innerHTML = actionButtons();
-    openDialog(dialog, trigger, 'otag');
   }
 
   function menuRows(view, sport) {
@@ -283,7 +264,7 @@
   }
 
   function closeActions() {
-    const dialog = root.document.querySelector('#merkez-menu[open], #merkez-ekle[open]');
+    const dialog = root.document.querySelector('#merkez-menu[open]');
     if (!dialog) return false;
     dialog.close();
     return true;
@@ -297,14 +278,9 @@
     }
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.hasAttribute('data-merkez-open')) return showActions(button);
     if (button.hasAttribute('data-merkez-menu')) return showMenu(button);
     if (button.hasAttribute('data-merkez-close')) return button.closest('dialog')?.close();
     if (button.dataset.go && button.closest('#merkez-menu')) return closeActions();
-    if (button.dataset.merkezAction) {
-      button.closest('dialog')?.close();
-      return quick(button.dataset.merkezAction);
-    }
     if (button.hasAttribute('data-merkez-share-cancel')) { sharedText = ''; return nav('otag'); }
     if (!button.dataset.merkezPin) return;
     const route = button.dataset.merkezPin;
@@ -314,11 +290,12 @@
     button.textContent = pinned ? '★' : '☆';
     button.setAttribute('aria-pressed', String(pinned));
     status.textContent = pinned ? 'OTAĞ’a eklendi.' : 'OTAĞ’dan kaldırıldı.';
-    root.document.querySelector('[data-merkez-sabit]').innerHTML = favoriteRows();
+    const favorites = root.document.querySelector('[data-merkez-sabit]');
+    if (favorites) favorites.innerHTML = favoriteRows();
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.hub = { actionButtons, afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, safeUrl, selectNavigation, settings, shareView, togglePin };
+  root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, safeUrl, selectNavigation, settings, shareView, togglePin };
   root.bjkSharedTextReady = takeShare;
   root.document?.addEventListener('click', click);
   root.document?.addEventListener('input', event => {
