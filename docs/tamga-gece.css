@@ -1,0 +1,104 @@
+:root[data-theme="dark"] {
+  --canvas: #101113;
+  --surface: #1a191c;
+  --surface-soft: #282329;
+  --fg: #fff6e9;
+  --subtle: #ccbdba;
+  --edge: #484044;
+  --active: #ebc97f;
+  --on-active: #241909;
+  --success: #86dcb1;
+  --danger: #ffabae;
+  --gece-bordo: #791f3b;
+  --gece-bordo-koyu: #481e31;
+  --gece-bordo-yuzey: #321923;
+  --gece-altin-cizgi: #8c704d;
+  --gece-bordo-yazi: #ffedf3;
+  background-color: var(--canvas);
+}
+
+:root[data-theme="dark"] .tamam-30 {
+  --kabuk-koyu: #151315;
+  --kabuk-koyu-yazi: var(--fg);
+  --kabuk-koyu-soluk: var(--subtle);
+  --kabuk-koyu-cizgi: var(--edge);
+  --kabuk-muhur: var(--active);
+  background: var(--canvas);
+}
+:root[data-theme="dark"] .tamam-30 :is(.kabuk-ust,.kabuk-sayfa #main) { background-color: var(--canvas); }
+:root[data-theme="dark"] .tamam-30 .kabuk-damga::before,
+:root[data-theme="dark"] .tamam-30 .kabuk-damga::after { background: var(--on-active); }
+:root[data-theme="dark"] .tamam-30 .kabuk-acilis-imza { color: var(--fg); }
+:root[data-theme="dark"] .tamam-30 .kabuk-kenar button:hover { background: var(--surface-soft); }
+:root[data-theme="dark"] .tamam-30 .kabuk-kenar button:focus-visible { outline-color: var(--active); }
+:root[data-theme="dark"] .tamam-30 :is(.kabuk-kenar button,.kabuk-menu-satir)[aria-current="page"],
+:root[data-theme="dark"] .tamam-30 #merkez-nav.kabuk-dok button[aria-current="page"] {
+  background: var(--gece-bordo-koyu);
+  color: var(--fg);
+  box-shadow: inset 2px 0 var(--active);
+}
+:root[data-theme="dark"] .tamam-30 #merkez-nav.kabuk-dok { border-color: var(--gece-altin-cizgi); }
+:root[data-theme="dark"] .tamam-30 #merkez-nav.kabuk-dok button[data-go="ekle"] { color: var(--fg); }
+:root[data-theme="dark"] .tamam-30 #merkez-nav.kabuk-dok button[data-go="ekle"] span { color: var(--on-active); }
+:root[data-theme="dark"] .tamam-30 #merkez-menu .kabuk-menu-ust { border-block-end: 1px solid var(--gece-altin-cizgi); }
+:root[data-theme="dark"] .tamam-30 .kabuk-menu-kume h3 { color: var(--active); }
+
+:root[data-theme="dark"] .tamam-30 .otag30-cover { --cover-field: var(--gece-bordo); }
+:root[data-theme="dark"] .tamam-30 .otag30-cover h1 span { color: var(--active); }
+:root[data-theme="dark"] .tamam-30 .otag30-time > span + span { border-color: #e3ac81; }
+:root[data-theme="dark"] .tamam-30 .otag30-lead.otag30-urgent {
+  background: var(--gece-bordo-yuzey);
+  border-color: var(--active);
+}
+:root[data-theme="dark"] .tamam-30 .otag30-lead.otag30-urgent p { color: #f1cfbc; }
+:root[data-theme="dark"] .tamam-30 .otag30-lead p span { background: var(--active); }
+:root[data-theme="dark"] .tamam-30 .otag30-lead.otag30-urgent button { color: var(--on-active); background: var(--active); }
+:root[data-theme="dark"] .tamam-30 .otag30-lead.otag30-urgent button:focus-visible { outline-color: var(--active) !important; }
+
+:root[data-theme="dark"] .tamam-30 .oda30 { --oda-quiet: var(--surface-soft); }
+:root[data-theme="dark"] .tamam-30 .akis30 { --akis-selected: var(--gece-bordo-koyu); }
+:root[data-theme="dark"] .tamam-30 .oda30 .oda30-masthead {
+  background: linear-gradient(110deg,var(--gece-bordo-yuzey) 9%,var(--gece-bordo) 100%);
+  border-block-end: 1px solid var(--gece-altin-cizgi);
+}
+:root[data-theme="dark"] .tamam-30 .oda30 .oda30-masthead[data-composition="ledger"] {
+  background: linear-gradient(110deg,#1e151a 0%,var(--gece-bordo-koyu) 65%,#6e2441);
+}
+:root[data-theme="dark"] .tamam-30 .oda30 .oda30-masthead[data-composition="feature"] {
+  background: linear-gradient(110deg,#181519 0%,#43202e 48%,#6c253b);
+}
+:root[data-theme="dark"] .tamam-30 :is(.oda30-subtitle,.akis30-detay-baslik p) { color: #ffe4ec; }
+:root[data-theme="dark"] .tamam-30 .oda30-subtitle { border-color: #ecd0a269; }
+:root[data-theme="dark"] .tamam-30 .oda30 .oda30-tab:is([aria-current="page"],[aria-pressed="true"]),
+:root[data-theme="dark"] .tamam-30 .kabuk-bolumler button:is([aria-current="page"],[aria-pressed="true"]) {
+  color: var(--active);
+  background: var(--gece-bordo-yuzey);
+}
+:root[data-theme="dark"] .tamam-30 .oda30 .oda30-feature .mod20-match { color: var(--fg); background: var(--gece-bordo-koyu); }
+:root[data-theme="dark"] .tamam-30 .oda30 .oda30-feature .mod20-match :is(.mod20-match-meta > span, .mod20-match-meta > small, .mod20-match-list small, .mod20-match-list span) { color: #ffe4ec; }
+:root[data-theme="dark"] .tamam-30 .oda30 .oda30-feature .mod20-match-board { border-color: var(--gece-altin-cizgi); }
+:root[data-theme="dark"] .tamam-30 .oda30 .oda30-feature .mod20-match-meta .btn { color: var(--on-active); background: var(--active); border-color: var(--active); }
+:root[data-theme="dark"] .tamam-30 .oda30[data-layout="studio"] .ai-user { color: var(--gece-bordo-yazi); background: var(--gece-bordo-koyu); }
+:root[data-theme="dark"] .tamam-30 .oda30[data-layout="studio"] .ai-bot { color: var(--fg); background: var(--surface); }
+:root[data-theme="dark"] .tamam-30 .akis30-detay-baslik { color: var(--gece-bordo-yazi); background: var(--gece-bordo); }
+
+:root[data-theme="dark"] .tamam-30 .divan30-arama-ustu { color: var(--gece-bordo-yazi); background: var(--gece-bordo); }
+:root[data-theme="dark"] .tamam-30 .divan30-ekle .divan30-baslik { background: var(--gece-bordo-koyu); border-color: var(--active); }
+:root[data-theme="dark"] .tamam-30 .divan30-arama-ustu .divan30-kapsam select,
+:root[data-theme="dark"] .tamam-30 .divan30-arama-ustu .divan30-kapsam select option { background: var(--gece-bordo-yuzey); color: var(--fg); border-color: var(--active); }
+:root[data-theme="dark"] .tamam-30 .divan30-arama-komutu input[type="search"] { color: var(--fg); background: var(--surface); }
+:root[data-theme="dark"] .tamam-30 .divan30-arama-komutu input[type="search"]::placeholder { color: var(--subtle); }
+:root[data-theme="dark"] .tamam-30 .divan30-gonder { background: var(--active); color: var(--on-active); }
+:root[data-theme="dark"] .tamam-30 .divan30-baslik kbd { color: var(--fg); border-color: #deb985; }
+
+:root[data-theme="dark"] .tamam-30 .seyir30 .seyir-atlas-map-frame { color: var(--fg); background: var(--gece-bordo-yuzey); }
+:root[data-theme="dark"] .tamam-30 .seyir30 :is(.seyir-atlas-tabs,.seyir-map-embedded select,.seyir-map-embedded .seyir-map-zoom button) {
+  background: var(--surface);
+  color: var(--fg);
+  border-color: var(--gece-altin-cizgi);
+}
+:root[data-theme="dark"] .tamam-30 .seyir30 .seyir-map-embedded select option { background: var(--surface); color: var(--fg); }
+:root[data-theme="dark"] .tamam-30 .seyir30 .seyir-atlas-tabs button[aria-pressed="true"] { background: var(--active); color: var(--on-active); }
+:root[data-theme="dark"] .tamam-30 .seyir30 .seyir-map-embedded .seyir-map-svg { background: #171619; border-color: var(--gece-altin-cizgi); }
+:root[data-theme="dark"] .tamam-30 .seyir30 .seyir-map-embedded :is(.seyir-map-controls label,.seyir-map-credit,.seyir-map-legend span) { color: var(--subtle); }
+:root[data-theme="dark"] .tamam-30 .seyir30 .seyir30-dosya-kapak { background: var(--gece-bordo); color: var(--gece-bordo-yazi); }

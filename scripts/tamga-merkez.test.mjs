@@ -132,8 +132,8 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   await waiting;
   assert.equal(installed.length, new Set(installed).size);
   for (const asset of ['app.js?v=53', 'otag.js?v=17', 'tamga-tasarim.css?v=1', 'tamga-kabuk.css?v=1', 'tamga-oda.css?v=1', 'tamga-oda.js?v=1',
-    'tamga-merkez.js?v=5', 'tamga-tema.js?v=2', 'tamga-akis.js?v=2', 'tamga-akis.css?v=1', 'tamga-divan.js?v=2', 'tamga-divan.css?v=2',
-    'seyir-yeni.css?v=1', 'img/otag-v30/otag-diorama.webp', 'fonts/bricolage-latin-variable.woff2', 'manifest.webmanifest?v=2', 'icon-192.png?v=2']) {
+    'tamga-merkez.js?v=5', 'tamga-tema.js?v=3', 'tamga-akis.js?v=2', 'tamga-akis.css?v=1', 'tamga-divan.js?v=2', 'tamga-divan.css?v=3',
+    'seyir-yeni.css?v=1', 'tamga-gece.css?v=1', 'img/otag-v30/otag-diorama.webp', 'fonts/bricolage-latin-variable.woff2', 'manifest.webmanifest?v=3', 'icon-192.png?v=2']) {
     assert.equal(installed.includes(asset), true, asset);
   }
   handlers.activate(event);

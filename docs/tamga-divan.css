@@ -213,6 +213,8 @@
 .divan30-hizli h2 { margin: 0 0 8px; font-size: 1.15rem; }
 .divan30-hizli h2::before { content: none; }
 .divan30-hizli button { display: flex; justify-content: space-between; align-items: center; gap: 9px; min-height: 48px; border: 0; border-bottom: 1px solid var(--edge); background: transparent; color: var(--fg); text-align: start; cursor: pointer; font-weight: 650; }
+.divan30-hizli button > span:first-child { display: grid; gap: 3px; min-width: 0; padding-block: 6px; }
+.divan30-hizli button small { color: var(--subtle); font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
 .divan30-hizli button:hover { background: var(--surface-soft); color: var(--active); }
 
 .divan30-ekle .divan30-baslik { min-height: clamp(110px,17vw,205px); padding: clamp(17px,4vw,44px); color: white; background: #141c42; border-inline-start: 5px solid #798cfd; }
