@@ -36,26 +36,22 @@
 .codex-ui #main .mod20-trend .sp-bar:hover { background: var(--merkez-high); border-color: var(--merkez-line); }
 .mod20-trend .mod20-bar { block-size: .55rem; border-radius: 1rem; background: var(--merkez-high); }
 .mod20-trend .mod20-bar i { background: var(--merkez-gold); }
-.mod20-months { flex-wrap: wrap; }
-.mod20-period { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-block: .5rem; }
-.mod20-period input,.mod20-lab-picker select { min-height: 2.75rem; max-width: 100%; }
+.mod20-months { flex-wrap: nowrap; gap: .35rem; padding-block: .2rem .4rem; scrollbar-width: thin; }
+.mod20-months .chip { flex: none; min-height: 2.5rem; padding-inline: .65rem; font-size: .78rem; }
+.mod20-period { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .35rem .65rem; font-size: .78rem; }
+.mod20-period input { min-height: 2.25rem; max-width: 100%; }
 .mod20-selected,.content-record[data-content-record-id] { scroll-margin-top: 8rem; }
 .codex-ui #main .mod20-selected { border-color: var(--merkez-gold); }
 
 .codex-ui #main .mod20-car-hero .cgal { height: auto; aspect-ratio: 16 / 10; max-height: 29rem; }
 .codex-ui #main .mod20-car-hero .cgal img { height: 100%; aspect-ratio: auto; }
-.codex-ui #main .mod20-car-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  overflow: visible;
-}
-.codex-ui #main .mod20-car-gallery .gcar { min-width: 0; width: 100%; }
 .mod20-car-gallery .gbody > details { margin-top: .5rem; }
 .mod20-car-gallery .gbody > details summary { cursor: pointer; padding-block: .4rem; }
 .mod20-car-gallery .gbody > button { margin-block: .5rem; }
 
 .codex-ui #main .mod20-lab-picker { margin-block: .65rem; }
 .mod20-lab-picker form { margin-top: .75rem; }
+.mod20-lab-picker select { min-height: 2.75rem; max-width: 100%; }
 .mod20-lab-picker label { display: grid; gap: .3rem; }
 .mod20-lab-source { display: block; color: inherit; text-decoration: underline; }
 .codex-ui #main .mod20-expiries > button {

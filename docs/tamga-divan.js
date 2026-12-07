@@ -100,7 +100,7 @@
             <div class="divan30-arama-komutu"><input id="divan20-query" name="query" type="search" maxlength="180" enterkeyhint="search" autocomplete="off" placeholder="Örn. Ankara 2024 veya bakım"><button class="divan30-gonder" type="submit" aria-label="Aramayı çalıştır">↵</button></div>
           </div>
           <div class="divan20-field divan30-kapsam"><label for="divan20-scope">Kapsam</label><select id="divan20-scope" name="scope"><option value="all">Tümü</option>
-            <option value="record">Kayıtlar</option><option value="section">Bölümler</option></select></div>
+            <option value="record">Kayıtlar</option><option value="section">Kurultay</option></select></div>
         </form>
       </div>
       <div class="divan30-bulunanlar"><div data-divan20-results aria-live="polite"></div>

@@ -6,7 +6,7 @@ import test from 'node:test';
 
 const source = await readFile(new URL('../docs/kisisel.js', import.meta.url), 'utf8');
 
-function setup() {
+function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
   const headings = ['Tarih', 'Açıklama / işyeri', 'Kategori', 'Tutar (kart para birimi)', 'Para birimi', 'Durum'];
   const expenses = [headings,
     [45658, 'Deneme kaydı', 'Yeme içme', 500, 'KRW', 'Onaylandı'],
@@ -15,20 +15,68 @@ function setup() {
     [45658, 'Onaysız örnek', 'Yeme içme', 42, 'KRW', 'Onay bekliyor'],
     [45659, 'İkinci kayıt', 'Giyim', 900, 'TRY'],
   ];
-  const requests = [], location = { hash: '' };
-  const window = { TAMGA: {}, crypto: { randomUUID }, Android: { requestToken: () => window.bjkOnToken('fixture') }, bjkNavigate(route) { location.hash = `#${route}`; } };
+  const requests = [], reads = [], login = { interactive: 0, silent: 0 }, location = { hash: '' };
+  const window = {
+    TAMGA: {}, crypto: { randomUUID }, navigator: { onLine: true },
+    Android: {
+      requestToken: () => { login.interactive++; window.bjkOnToken('fixture'); },
+      requestTokenSilently: id => { login.silent++; window.bjkOnSilentToken(id, silentToken); },
+    },
+    bjkNavigate(route) { location.hash = `#${route}`; },
+  };
   const document = { addEventListener() {} };
-  runInNewContext(source, { window, document, location, URL, URLSearchParams, Blob, setTimeout() {}, fetch: async (url, options) => {
+  runInNewContext(source, { window, document, location, URL, URLSearchParams, Blob, setTimeout() {}, clearTimeout() {}, fetch: async (url, options) => {
     const path = new URL(url);
     if (path.pathname.includes('/upload/')) {
       requests.push(options);
       return { ok: true, json: async () => ({ id: 'fixture' }) };
     }
-    const valueRanges = path.searchParams.getAll('ranges').map(range => ({ values: range.startsWith('Harcamalar!') ? expenses : [] }));
+    const ranges = path.searchParams.getAll('ranges');
+    reads.push(...ranges);
+    if (denied) return { ok: false, status: 403, json: async () => ({}) };
+    const valueRanges = ranges.map(range => ({ values: sheets[range] ?? (range.startsWith('Harcamalar!') ? expenses : []) }));
     return { ok: true, json: async () => ({ valueRanges }) };
   } });
-  return { api: window.BJKP, requests, location };
+  return { api: window.BJKP, login, reads, requests, location };
 }
+
+test('OTAĞ reads current receipt and movement approvals silently on a fresh session', async () => {
+  const range = "'Onay kuyruğu'!A1:R500";
+  const sheets = { [range]: [
+    ['ID', 'Durum', 'Tür', 'Açıklama'],
+    ['f1', 'Onay bekliyor', 'Harcama', 'Örnek fiş'],
+    ['h1', ' ONAY BEKLiYOR ', 'Transfer', 'Örnek hareket'],
+    ['h2', 'Onaylandı', 'Gelen para', 'Örnek hareket'],
+    ['', 'Onay bekliyor', '', ''],
+  ] };
+  const active = setup({ sheets, silentToken: 'authorized' });
+  const summary = await active.api.otagOzet();
+  assert.equal(summary.pending, 2);
+  assert.doesNotMatch(JSON.stringify(summary), /Örnek (fiş|hareket)/);
+  assert.deepEqual(active.reads, [range]);
+  assert.deepEqual(active.login, { interactive: 0, silent: 1 });
+  const disconnected = setup();
+  assert.equal((await disconnected.api.otagOzet()).pending, null);
+  assert.deepEqual(disconnected.login, { interactive: 0, silent: 1 });
+  assert.deepEqual(disconnected.reads, []);
+  const denied = setup({ silentToken: 'expired', denied: true });
+  assert.equal((await denied.api.otagOzet()).pending, null);
+  assert.deepEqual(denied.login, { interactive: 0, silent: 1 });
+});
+
+test('AHVAL keeps source exchange rates and directional close changes without rendering the market bulletin', async () => {
+  const { api } = setup({ sheets: {
+    "'Gündem arşivi'!A1:G400": [['Tarih', 'Sayı', 'Manşet', 'Piyasa özeti', 'Başlıklar'], ['07.12.2026', 12, 'Deneme sayısı', 'Örnek piyasa içeriği', 'Örnek başlık']],
+    'Piyasa!A1:E12': [['Kur', 'Güncel', 'Önceki kapanış', 'Değişim', 'Not'], ['USD/KRW', 1400, 1390, .012, ''], ['USD/TRY', 43, 44, -.011, '']],
+  } });
+  const bulletin = await api.gundem('bulten');
+  assert.match(bulletin, /USD\/KRW[\s\S]*1\.400 <em>₩<\/em>[\s\S]*para-ch pos[\s\S]*%1,20/);
+  assert.match(bulletin, /para-ch neg[\s\S]*%1,10/);
+  assert.match(bulletin, /Önceki kapanışa göre/);
+  assert.match(bulletin, /Örnek başlık/);
+  assert.doesNotMatch(bulletin, /<h2>Piyasa<\/h2>|Örnek piyasa içeriği/);
+  assert.match(await api.piyasa(), /Kur çevirici/);
+});
 
 test('the visit linking picker exposes approved expenses without payout or transfer rows', async () => {
   const { api, location } = setup();

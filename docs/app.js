@@ -66,8 +66,8 @@ async function ensureData(k, force) {
 const LOGOS = {};
 const LOGOS_B = {};
 async function ensureLogos() { if (LOGOS.__loaded) return; LOGOS.__loaded = 1; try { const w = await getJSON('data/widget.json?t=' + Math.floor(Date.now() / 6e5)); Object.assign(LOGOS, w.logos || {}); Object.assign(LOGOS_B, w.logosB || {}); } catch (e) { } }
-function logoOf(name) {
-  const k = normName(name); const D = DATA[state.s]; const G = state.s === 'b' ? LOGOS_B : LOGOS;
+function logoOf(name, sport = state.s) {
+  const k = normName(name); const D = DATA[sport]; const G = sport === 'b' ? LOGOS_B : LOGOS;
   if (D && D.logos && D.logos[k]) return D.logos[k];
   if (G[k]) return G[k];
   if (isBJK(name)) return (D && D.logos && D.logos.besiktas) || G.besiktas || null;
@@ -76,8 +76,8 @@ function logoOf(name) {
   for (const t of toks(name)) { if (t.length < 4) continue; for (const src of [D && D.logos, G]) if (src) for (const key in src) if (key !== '__loaded' && (key.startsWith(t) || (key.length >= 5 && t.startsWith(key)))) return src[key]; }
   return null;
 }
-function tlogo(name, cls = 'logo') {
-  const src = logoOf(name);
+function tlogo(name, cls = 'logo', sport = state.s, fixtureLogo = '') {
+  const src = logoOf(name, sport) || fixtureLogo;
   if (src) return `<img class="${cls}" src="${esc(src)}" alt="" decoding="async" data-image-error="hide">`;
   const ini = String(name || '?').replace(/[^A-Za-zÇĞİÖŞÜçğıöşü0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr');
   return `<span class="${cls} ini">${esc(ini)}</span>`;
@@ -1144,19 +1144,25 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 // Android uygulaması geri tuşu için
 // OTAĞ özet kartı için sıradaki futbol ve basketbol maçı (görünümü değiştirmeden)
 window.TAMGA = window.TAMGA || {};
+window.TAMGA.teamLogo = (team, cls, sport) => tlogo(team.name, cls, sport, team.logo);
 window.TAMGA.nextMatches = async function () {
   const out = [];
+  const logos = ensureLogos();
+  const football = ensureApi('f');
+  const basketball = Promise.allSettled([ensureData('b'), ensureApi('b')]);
   try {
-    const fa = await ensureApi('f');
+    const fa = await football;
     const id = fa && fa.team;
     const f = ((fa && fa.teamFixtures) || []).filter(x => !isDone(x) && !['CANC', 'ABD', 'PST'].includes(x.status) && Date.parse(x.date) > Date.now() - 2 * 3600e3).sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0];
-    if (f) { const home = f.home.id === id; out.push({ sport: 'f', date: f.date, timed: f.status !== 'TBD', opp: (home ? f.away : f.home).name, home, org: f.league && f.league.name || '' }); }
+    if (f) { const home = f.home.id === id; out.push({ sport: 'f', date: f.date, timed: f.status !== 'TBD', opp: (home ? f.away : f.home).name, home, teams: [f.home, f.away], org: f.league && f.league.name || '' }); }
   } catch (e) { }
   try {
-    await ensureData('b'); const ba = await ensureApi('b');
+    const [, response] = await basketball;
+    const ba = response.value;
     const b = bFixtures(ba)[0];
-    if (b) { const home = b.home.name === BJK_B || b.home.id === ((ba && ba.team) || 'BES'); out.push({ sport: 'b', date: b.date, timed: b.status !== 'TBD', opp: (home ? b.away : b.home).name, home, org: b.org || '' }); }
+    if (b) { const home = b.home.name === BJK_B || b.home.id === ((ba && ba.team) || 'BES'); out.push({ sport: 'b', date: b.date, timed: b.status !== 'TBD', opp: (home ? b.away : b.home).name, home, teams: [b.home, b.away], org: b.org || '' }); }
   } catch (e) { }
+  await logos;
   return out;
 };
 

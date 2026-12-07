@@ -172,7 +172,6 @@
 
 .oda30 .oda30-feature > .car3d.photo { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
 .oda30 .oda30-feature .mod20-car-hero .cgal { aspect-ratio: 16 / 9; max-height: 33rem; }
-.oda30 .oda30-feature .c3info { background: #10162bea; }
 .oda30 .oda30-feature .mod20-match {
   padding: clamp(13px, 3.8vw, 44px);
   border: 0;

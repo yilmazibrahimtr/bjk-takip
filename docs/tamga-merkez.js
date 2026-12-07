@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v3.1';
+  const VERSION = 'TAMGA update by CODEX v3.2';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
@@ -24,6 +24,12 @@
     ['Arşiv ve işler', ['seyahat', 'kasa', 'notlar', 'kunye']],
     ['Takip ve analiz', ['finans', 'gundem', 'spor', 'bilge']],
   ];
+  const cardDescriptions = {
+    ajanda: 'Takvim ve işler', finans: 'Bütçe ve gider', arac: 'Araç ve yakıt', saglik: 'İlaç ve tahlil',
+    seyahat: 'Seyahat atlası', gundem: 'Haber ve kurlar', spor: 'Futbol ve basketbol',
+    ocak: 'Aile ve yaşam', kasa: 'Belgeler ve süreler', notlar: 'Notlar ve rehber',
+    kunye: 'Kariyer çizelgesi', bilge: 'Yapay zekâ asistanı',
+  };
   const views = { akis: 'DİVAN', ara: 'Ara', ekle: 'Ekle', ayarlar: 'Ayarlar', moduller: 'Favoriler', baglantilar: 'Bağlantılar', paylasim: 'Paylaşım' };
   const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
   const moduleByRoute = new Map([homeModule, ...modules].map(mod => [mod[1], mod]));
@@ -284,14 +290,14 @@
   function menuRows(view, sport, query = '') {
     const active = sport ? 'spor' : aliases[view] || view;
     const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
-    const row = mod => `<li><button type="button" class="kabuk-bolum-kart" data-go="${mod[1]}"${active === mod[1] ? ' aria-current="page"' : ''}>
-      ${icon(mod)}<span class="kabuk-kart-metin"><strong>${mod[0]}</strong><small>${mod[4]}</small></span>
+    const row = mod => `<li><button type="button" class="kabuk-bolum-kart" data-go="${mod[1]}" style="--kart-renk:${mod[3]}"${active === mod[1] ? ' aria-current="page"' : ''}>
+      ${icon(mod)}<span class="kabuk-kart-metin"><strong>${mod[0]}</strong><small>${cardDescriptions[mod[1]] || mod[4]}</small></span>
     </button></li>`;
-    const entries = ['otag', ...moduleGroups.flatMap(([, routes]) => routes)]
+    const entries = moduleGroups.flatMap(([, routes]) => routes)
       .map(route => moduleByRoute.get(route))
-      .filter(mod => terms.every(term => normalize(`${mod[0]} ${mod[4]}`).includes(term)));
+      .filter(mod => terms.every(term => normalize(`${mod[0]} ${mod[4]} ${cardDescriptions[mod[1]] || ''}`).includes(term)));
     return entries.length ? `<ul class="kabuk-menu-izgara">${entries.map(row).join('')}</ul>`
-      : '<p class="kabuk-menu-bos" role="status">Bölüm bulunamadı.</p>';
+      : '<p class="kabuk-menu-bos" role="status">Kurultayda eşleşme bulunamadı.</p>';
   }
 
   function filterMenu(query = '') {

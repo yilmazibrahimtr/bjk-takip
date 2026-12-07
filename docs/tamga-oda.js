@@ -123,9 +123,10 @@
 
     if (rail.childElementCount) reading.append(rail);
     const feature = showcases[moduleKey] && shell.querySelector(`:scope > :is(${showcases[moduleKey]})`);
-    if (feature) {
+    const rates = moduleKey === 'gundem' && shell.querySelector(':scope > [data-ahval-kurlar]');
+    if (rates || feature) {
       const stage = create(doc, 'div', 'oda30-feature');
-      stage.append(feature);
+      stage.append(...[rates, feature].filter(Boolean));
       reading.append(stage);
     }
 

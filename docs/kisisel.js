@@ -20,6 +20,7 @@
 
   // ---------- Google erişimi (Android köprüsü) ----------
   let TOKEN = null; const waiters = [];
+  let silentTokenRequest, finishSilentToken, silentRequestNumber = 0;
   window.bjkOnToken = t => { TOKEN = t; waiters.splice(0).forEach(w => w.res(t)); };
   window.bjkOnTokenError = m => { waiters.splice(0).forEach(w => w.rej(new Error(m))); };
   const inApp = () => !!(window.Android && window.Android.requestToken);
@@ -28,17 +29,35 @@
     if (!inApp()) return Promise.reject(new Error('Google E-Tablolar bağlantısı TAMGA’nın Android uygulamasında kullanılabilir.'));
     return new Promise((res, rej) => { waiters.push({ res, rej }); window.Android.requestToken(); setTimeout(() => rej(new Error('Google girişi zaman aşımına uğradı.')), 120000); });
   }
-  async function gapi(url, opt = {}, retry = true) {
-    const t = await getToken();
+  window.bjkOnSilentToken = (id, token) => finishSilentToken?.(id, token);
+  function silentToken() {
+    if (!window.Android?.requestTokenSilently || window.navigator?.onLine === false) return Promise.resolve('');
+    if (silentTokenRequest) return silentTokenRequest;
+    const id = String(++silentRequestNumber);
+    const request = new Promise(resolve => {
+      const timer = setTimeout(() => finishSilentToken?.(id, ''), 3500);
+      finishSilentToken = (reply, token) => {
+        if (reply !== id) return;
+        clearTimeout(timer);
+        finishSilentToken = null;
+        resolve(token);
+      };
+    });
+    silentTokenRequest = request.finally(() => { silentTokenRequest = null; });
+    try { window.Android.requestTokenSilently(id); } catch (_) { finishSilentToken?.(id, ''); }
+    return silentTokenRequest;
+  }
+  async function gapi(url, opt = {}, retry = true, readToken = null) {
+    const t = readToken ?? await getToken();
     const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' } });
-    if ((r.status === 401 || r.status === 403) && retry) { TOKEN = null; await getToken(true); return gapi(url, opt, false); }
+    if ((r.status === 401 || r.status === 403) && retry && readToken === null) { TOKEN = null; await getToken(true); return gapi(url, opt, false); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j.error && j.error.message) || 'Google E-Tablolar hatası ' + r.status);
     return j;
   }
-  async function read(id, ranges, render = 'UNFORMATTED_VALUE') {
+  async function read(id, ranges, render = 'UNFORMATTED_VALUE', readToken = null) {
     const q = ranges.map(r => 'ranges=' + encodeURIComponent(r)).join('&');
-    const j = await gapi(`${SHEETS}${id}/values:batchGet?${q}&valueRenderOption=${render}&dateTimeRenderOption=SERIAL_NUMBER`);
+    const j = await gapi(`${SHEETS}${id}/values:batchGet?${q}&valueRenderOption=${render}&dateTimeRenderOption=SERIAL_NUMBER`, {}, true, readToken);
     return j.valueRanges.map(v => v.values || []);
   }
   const write = (id, data) => gapi(`${SHEETS}${id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data }) });
@@ -239,7 +258,11 @@
   const monthsShown = [0, 1, 2, 3, 4, 5];
   const monthLabel = date => `${AY[date.getMonth()]} ${date.getFullYear()}`;
   function monthChips(sel) {
-    return `<div class="chips mod20-months" aria-label="Harcama ayı">${monthsShown.map(i => `<button class="chip" data-p="spendm" data-v="${i}" aria-pressed="${i === sel}">${monthLabel(monthStart(i))}</button>`).join('')}</div>`;
+    const choices = monthsShown.includes(sel) ? monthsShown : [sel, ...monthsShown];
+    return `<div class="chips mod20-months" role="group" aria-label="Harcama ayı">${choices.map(i => `<button type="button" class="chip" data-p="spendm" data-v="${i}" aria-pressed="${i === sel}">${monthLabel(monthStart(i))}</button>`).join('')}</div>`;
+  }
+  function monthPicker(sel) {
+    return `${monthChips(sel)}<label class="mod20-period">Başka ay <input data-mod20-month type="month" value="${ymd(monthStart(sel)).slice(0, 7)}" max="${ymd(monthStart(0)).slice(0, 7)}"></label>`;
   }
   function incomeKrw(F) { const g = F.goals['Aylık net gelir']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
   function goalKrw(F) { const g = F.goals['Aylık birikim hedefi']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
@@ -290,7 +313,7 @@
     const kpi = (v, l, cls = '') => `<div class="kpi"><b class="${cls}">${v}</b><span>${l}</span></div>`;
     const pend = F.inc.filter(x => x['Durum'] === 'Bekleniyor');
     const soon = F.dues.filter(x => (x.d - new Date()) / 864e5 <= 31);
-    return `${monthChips(sel)}
+    return `${monthPicker(sel)}
       <div class="kpis">${kpi(inc != null ? money(inc, 'KRW') : '–', 'Aylık net gelir')}${kpi(money(spent, 'KRW'), 'Harcama')}
       ${kpi(saved != null ? money(saved, 'KRW') : '–', sel === 0 ? 'Birikim (bugüne kadar)' : 'Birikim', saved != null && saved < 0 ? 'neg' : 'pos')}${kpi(rate != null ? Math.round(rate * 100) + '%' : '–', 'Tasarruf oranı')}</div>
       <div class="card" style="margin-top:10px"><div class="crow"><span>Harcama</span><b>${tri(spent, F)}</b></div>${saved != null ? `<div class="crow"><span>Birikim</span><b class="${saved < 0 ? 'neg' : 'pos'}">${tri(saved, F)}</b></div>` : ''}
@@ -333,14 +356,28 @@
   }
 
   async function otagOzet(refresh) {
+    let pending = STATE.onay?.bekleyen.length ?? null, failed = false;
     if (refresh) {
       if (navigator.onLine === false) throw Error('Çevrimdışı');
       await getToken();
-      await loadCal(true);
-      await Promise.all([loadFin(true), loadCar(true), loadOnay(true)]);
-      STATE.otagUpdated = Date.now();
+      const results = await Promise.allSettled([loadCal(true), loadFin(true), loadCar(true), loadOnay(true)]);
+      if (results.some(result => result.status === 'fulfilled')) STATE.otagUpdated = Date.now();
+      else throw results[3].reason;
+      pending = STATE.onay?.bekleyen.length ?? null;
+      failed = results.some(result => result.status === 'rejected');
+    } else if (window.navigator?.onLine !== false && (!STATE.onay || Date.now() - STATE.onayAt > 60e3)) {
+      const count = async token => {
+        const [rows] = await read(IDS.fin, [ONAY_RANGE], 'UNFORMATTED_VALUE', token);
+        return objs(rows || []).list.filter(onayBekliyor).length;
+      };
+      const known = TOKEN ? await count(TOKEN).catch(() => null) : null;
+      if (known != null) pending = known;
+      else {
+        const token = await silentToken();
+        if (token) pending = (await count(token).catch(() => null)) ?? pending;
+      }
     }
-    return { items: await feed(7, true), pending: STATE.onay?.bekleyen.length ?? null, updated: STATE.otagUpdated };
+    return { items: await feed(7, true), pending, updated: STATE.otagUpdated, failed };
   }
   function lifeTasks() { try { const v = JSON.parse(localStorage.getItem('tamga:life:v1') || '{}'); return (v.gorevler || []).filter(x => !x.done && !x.starter); } catch (e) { return []; } }
 
@@ -635,13 +672,16 @@
   // Fiş/ekstre işleyicisi kayıtları önce "Onay kuyruğu"na yazar; kullanıcı düzeltip onaylayınca Harcamalar'a ya da Hareketler'e geçer.
   // Hareketler (gelen para, kart ödemesi, transfer, nakit çekim) Kartlar sayfasında güncel bakiye/borca ve kalan limite yansır.
   const TURLER = ['Harcama', 'Gelen para', 'Kart ödemesi', 'Transfer', 'Nakit çekim', 'İade'];
+  const ONAY_RANGE = "'Onay kuyruğu'!A1:R500";
+  const onayBekliyor = x => x['ID'] && String(x['Durum']).trim().toLocaleLowerCase('tr-TR') === 'onay bekliyor';
   async function loadOnay(force) {
     if (STATE.onay && !force) return STATE.onay;
-    const [q, h] = await read(IDS.fin, ["'Onay kuyruğu'!A1:R500", 'Hareketler!A1:M1000']);
+    const [q, h] = await read(IDS.fin, [ONAY_RANGE, 'Hareketler!A1:M1000']);
     const Q = objs(q || []), H = objs(h || []);
     const dt = v => typeof v === 'number' ? serialDate(v) : null;
-    STATE.onay = { Q, H, bekleyen: Q.list.filter(x => x['ID'] && x['Durum'] === 'Onay bekliyor').map(x => ({ ...x, d: dt(x['Tarih']) })),
+    STATE.onay = { Q, H, bekleyen: Q.list.filter(onayBekliyor).map(x => ({ ...x, d: dt(x['Tarih']) })),
       hareket: H.list.filter(x => typeof x['Tarih'] === 'number').map(x => ({ ...x, d: dt(x['Tarih']) })).sort((a, b) => b.d - a.d) };
+    STATE.onayAt = Date.now();
     return STATE.onay;
   }
   // Fiş dağılımı: "Market / gıda: 52000 (et, süt); Giyim: 38000 (mont)"
@@ -1013,8 +1053,7 @@
       const date = monthStart(sel), month = ymd(date).slice(0, 7);
       const all = F.exp.filter(x => ymd(x.d).startsWith(month));
       const rest = all.slice(30);
-      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthChips(sel) +
-        `<label class="mod20-period">Başka ay <input data-mod20-month type="month" value="${month}" max="${ymd(monthStart(0)).slice(0, 7)}"></label>` +
+      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) +
         `<section class="mod20-expense-list"><h3>${monthLabel(date)} · Harcamalar</h3>${all.length ? `<div class="list">${all.slice(0, 30).map(expenseRow).join('')}</div>${rest.length ? `<details class="card"><summary>Diğer ${rest.length} harcama</summary><div class="list">${rest.map(expenseRow).join('')}</div></details>` : ''}` : '<div class="empty">Bu ay kayıtlı harcama yok.</div>'}</section>` +
         spendCharts(F, false) + magazaGrafik(F) + budgetBlock(F, rows, false) + source;
     }
@@ -1144,12 +1183,13 @@
   const loadCss = href => { if (!document.querySelector(`link[href="${href}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); } };
   async function loadCar(force) {
     if (STATE.car && !force) return STATE.car;
-    const [a, y, g, l, ea, as, kr] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:M601', 'Giderler!A1:I401', 'Listeler!A1:A30', "'Eski araçlar'!A1:L30", "'Alım-satım'!A1:AA20", 'Kurlar!A1:B5']);
+    const [a, y, g, l, ea, as] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:M601', 'Giderler!A1:I401', 'Listeler!A1:A30', "'Eski araçlar'!A1:L30", "'Alım-satım'!A1:AA20"]);
     const info = {}, infoRow = {}; a.slice(1).forEach((r, i) => { if (r[0]) { info[r[0]] = r[1] == null ? '' : r[1]; infoRow[r[0]] = i + 2; } });
     const Y = objs(y), G = objs(g);
     const fuel = Y.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((p, q) => p.d - q.d || (+p['Km sayacı'] || 0) - (+q['Km sayacı'] || 0));
     const exp = G.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']), next: typeof o['Sonraki tarih'] === 'number' ? serialDate(o['Sonraki tarih']) : null })).sort((p, q) => q.d - p.d);
-    STATE.car = { info, infoRow, rows: a.length, Y, G, fuel, exp, old: objs(ea || []).list.filter(x => x['Marka']), trade: objs(as || []).list.filter(x => x['Araç']).map(x => { const raw = (as || [])[x._row - 1] || []; return { ...x, _kurA: [raw[5], raw[6]], _kurS: [raw[17], raw[18]] }; }), rate: (kr || []).reduce((o, r) => (o[r[0]] = r[1], o), {}), types: l.slice(1).map(x => x[0]).filter(Boolean) };
+    STATE.car = { info, infoRow, rows: a.length, Y, G, fuel, exp, old: objs(ea || []).list.filter(x => x['Marka']),
+      trade: objs(as || []).list.filter(x => x['Araç']), types: l.slice(1).map(x => x[0]).filter(Boolean) };
     return STATE.car;
   }
   function consumption(fuel) { // tam depodan tam depoya L/100 km
@@ -1300,26 +1340,68 @@
     if (!r.ok) throw new Error('görsel ' + r.status);
     return (IMGC[id] = URL.createObjectURL(await r.blob()));
   }
-  const fmtW = v => Math.abs(v) >= 1e6 ? fmt(v / 1e6, 1) + ' mn ₩' : fmt(v) + ' ₩';
-  // Alım-satım: ana para birimi dolar. Alış ve satış o dönemin kuruyla $ ve ₩; satıştan elde edilen $ bugün kaç ₺ ve ₩ eder.
-  function tradeRow(C, x) {
-    const name = (x['Marka'] + ' ' + x['Model']).toLowerCase();
-    return (C.trade || []).find(t => name.includes(String(t['Araç']).toLowerCase().split(' ').pop()) && name.includes(String(t['Araç']).toLowerCase().split(' ')[0]));
+  const tradeUnits = [['₺', 'TL'], ['₩', '₩'], ['$', 'USD']];
+  function tradeAmount(value) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+    const amount = typeof value === 'number' ? value : num(value);
+    return Number.isFinite(amount) ? amount : null;
   }
-  function tradeLines(C, x) {
-    const r = tradeRow(C, x);
-    if (!r) return '';
-    const n = v => typeof v === 'number' ? v : (typeof v === 'string' && v.trim() && !isNaN(+v.replace(/\./g, '').replace(',', '.')) ? +v.replace(/\./g, '').replace(',', '.') : null);
-    const uTry = n(C.rate && C.rate['1 USD = ? ₺']), uKrw = n(C.rate && C.rate['1 USD = ? ₩']);
-    const kurTxt = (k, w) => n(k) ? `<small class="gkur">o dönem 1 $ = ${fmt(n(k), 2)} ₺${n(k) && n(w) ? ' · ' + fmt(n(k) / n(w)) + ' ₩' : ''}</small>` : '';
-    const blok = (lab, when, us, tl, kw, k, w) => n(us) == null ? '' : `<div class="gtr"><span>${lab}${when ? ' · ' + esc(when) : ''}</span><b>$${fmt(n(us))}</b><small>${fmt(n(tl))} ₺ · ${fmtW(n(kw))}</small>${kurTxt(k, w)}</div>`;
-    const a = blok('Alış', r['Alış (ay/yıl)'], r['Alış $'], r['Alış ₺'], r['Alış ₩'], (r._kurA || [])[0], (r._kurA || [])[1]);
-    const sUs = n(r['Satış $']);
-    const b = blok('Satış', r['Satış (ay/yıl)'], r['Satış $'], r['Satış ₺'], r['Satış ₩'], (r._kurS || [])[0], (r._kurS || [])[1]);
-    const now = (us, lab) => n(us) != null && uTry && uKrw ? `<div class="gtr gnow2"><span>${lab}</span><b>${fmt(n(us) * uTry)} ₺</b><small>${fmtW(n(us) * uKrw)} · bugün 1 $ = ${fmt(uTry, 2)} ₺ · ${fmt(uKrw)} ₩</small></div>` : '';
-    const d = sUs != null && n(r['Alış $']) != null ? sUs - n(r['Alış $']) : null;
-    return `<div class="gtrade">${a}${b}${sUs != null ? now(sUs, 'Satıştan gelen $' + fmt(sUs) + ' bugün') : now(r['Alış $'], 'Alış bedeli ($' + fmt(n(r['Alış $'])) + ') bugün')}
-      ${d != null ? `<div class="gtr diff"><span>Dolar bazında sonuç</span><b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : '−'}$${fmt(Math.abs(d))}</b><small>%${fmt(Math.abs(d) / n(r['Alış $']) * 100, 1)} ${d >= 0 ? 'kazanç' : 'kayıp'}</small></div>` : ''}</div>`;
+  function tradeRow(C, x) {
+    const words = value => String(value).toLocaleLowerCase('tr').match(/[\p{L}\p{N}]+/gu) || [];
+    const name = words([x['Marka'], x['Model']].filter(Boolean).join(' '));
+    const candidates = C.trade.filter(row => {
+      const tokens = words(row['Araç']);
+      return tokens.length && name.includes(tokens[0]) && name.includes(tokens.at(-1));
+    });
+    return candidates.find(row => words(row['Araç']).join(' ') === name.join(' ')) || (candidates.length === 1 ? candidates[0] : null);
+  }
+  function tradeDate(value) {
+    if (typeof value === 'number' && value > 10000) {
+      const date = serialDate(value);
+      return { year: date.getFullYear(), month: date.getMonth() + 1 };
+    }
+    const source = String(value ?? '').trim();
+    const iso = source.match(/^(\d{4})(?:[-/.](\d{1,2})(?:[-/.]\d{1,2})?)?$/);
+    const local = source.match(/^(?:\d{1,2}[./-])?(\d{1,2})[./-](\d{4})$/);
+    const named = source.toLocaleLowerCase('tr').match(/^(\p{L}+)\s+(\d{4})$/u);
+    const year = Number(iso?.[1] || local?.[2] || named?.[2]);
+    const monthText = iso?.[2] || local?.[1];
+    const month = named ? AY.findIndex(label => label.toLocaleLowerCase('tr') === named[1]) + 1 : Number(monthText || 0);
+    return year >= 1900 && (monthText || named ? month > 0 && month <= 12 : true) ? { year, month } : null;
+  }
+  function ownership(start, end, period) {
+    if (start?.month && end?.month) {
+      const months = (end.year - start.year) * 12 + end.month - start.month;
+      if (months < 0) return '';
+      if (!months) return 'Bir aydan kısa';
+      return [months >= 12 && `${Math.floor(months / 12)} yıl`, months % 12 && `${months % 12} ay`].filter(Boolean).join(' ');
+    }
+    const years = String(period || '').match(/\b(?:19|20)\d{2}\b/g) || [];
+    const span = start && end ? end.year - start.year : years.length === 2 ? Number(years[1]) - Number(years[0]) : 0;
+    return span > 0 ? `Yaklaşık ${span} yıl` : '';
+  }
+  function tradeLines(row, bought, sold) {
+    if (!row) return '';
+    const pairs = tradeUnits.map(([key, unit]) => ({
+      unit, buy: tradeAmount(row['Alış ' + key]), sell: tradeAmount(row['Satış ' + key]),
+    }));
+    if (pairs.every(({ buy, sell }) => buy == null && sell == null)) return '';
+    const price = (amount, unit) => `${fmt(amount, amount % 1 ? 2 : 0)} ${unit}`;
+    const block = (side, title, date) => {
+      const text = date ? [date.month && AY[date.month - 1], date.year].filter(Boolean).join(' ') : '';
+      const entries = pairs.filter(pair => pair[side] != null);
+      return `<div class="gtr"><strong>${title}</strong>${text ? `<small>${text}</small>` : ''}${
+        entries.length ? entries.map(pair => `<b>${price(pair[side], pair.unit)}</b>`).join('') : '<small>Kayıt yok</small>'}</div>`;
+    };
+    const changes = pairs.filter(({ buy, sell }) => buy != null && sell != null).map(({ unit, buy, sell }) => {
+      const delta = sell - buy, positive = delta > 0, negative = delta < 0;
+      const label = positive ? 'Kazanç' : negative ? 'Kayıp' : 'Değişim yok';
+      const percent = buy > 0 ? ` · %${fmt(Math.abs(delta) / buy * 100, 1)}` : '';
+      return `<li><b class="${positive ? 'pos' : negative ? 'neg' : ''}"><span aria-hidden="true">${positive ? '↑ ' : negative ? '↓ ' : ''}</span>${positive ? '+' : negative ? '−' : ''}${price(Math.abs(delta), unit)}</b>
+        <small>${label}${percent}</small></li>`;
+    });
+    return `<div class="gtrade">${block('buy', 'Alış', bought)}${block('sell', 'Satış', sold)}
+      ${changes.length ? `<ul class="gtrade-diff" aria-label="Para birimine göre fark">${changes.join('')}</ul>` : ''}</div>`;
   }
   function tradeSummary(C) {
     const rows = (C.trade || []).filter(r => typeof r['Satış $'] === 'number' && typeof r['Alış $'] === 'number');
@@ -1332,21 +1414,21 @@
     const currentPhoto = carPhotos()[0]?.src;
     const items = [...C.old, { 'Dönem': 'Güncel araç', 'Marka': C.info['Marka / model'] || 'Araç', 'Model yılı': C.info['Model yılı'], 'Motor': C.info['Motor'], 'Renk': C.info['Renk'], _now: true }];
     setTimeout(() => document.querySelectorAll('img[data-drive]').forEach(im => driveImg(im.dataset.drive).then(u => { im.src = u; im.classList.add('on'); }).catch(() => { })), 40);
-    return `<h2>Araç galerisi</h2>${tradeSummary(C)}<div class="garage mod20-car-gallery">${items.map(x => { const name = [x['Marka'], x['Model']].filter(Boolean).join(' ');
-      const cover = x._now ? `<img src="${currentPhoto || 'img/otag/garaj-arac.webp'}" alt="${esc(name)}" loading="lazy">` : x['Görsel'] ? `<img data-drive="${esc(x['Görsel'])}" alt="${esc(name)}" loading="lazy">` : `<span class="gnow">${esc(name)}</span>`;
-      const trade = tradeLines(C, x);
+    return `<h2>Araç geçmişi</h2>${tradeSummary(C)}<div class="garage mod20-car-gallery">${items.map(x => { const name = [x['Marka'], x['Model']].filter(Boolean).join(' ');
+      const cover = x._now ? `<img src="${currentPhoto || 'img/otag/garaj-arac.webp'}" alt="${esc(name)}" loading="lazy">` : x['Görsel'] ? `<img data-drive="${esc(x['Görsel'])}" alt="${esc(name)}" loading="lazy">` : '<span class="gnow">Fotoğraf yok</span>';
+      const trade = tradeRow(C, x), bought = tradeDate(trade?.['Alış (ay/yıl)']), sold = tradeDate(trade?.['Satış (ay/yıl)']);
+      const kept = ownership(bought, sold, x['Dönem']);
       const key = s => String(s || '').trim().toLocaleLowerCase('tr');
       const matching = C.exp.filter(e => key(e['Araç'] || e['Marka / model']) === key(name));
       const matchingFuel = C.fuel.filter(e => key(e['Araç'] || e['Marka / model']) === key(name));
       return `<article class="gcar${x._now ? ' now' : ''}">
       <div class="gimg">${cover}</div>
       <div class="gbody"><span class="gyear">${esc(x['Dönem'])}</span><b>${esc(name)}</b>
-      <small>${esc([x['Model yılı'] && x['Model yılı'] + ' model', x['Renk']].filter(Boolean).join(' · '))}</small>
-      <small>${esc([x['Motor'], x['Yakıt'], x['Vites']].filter(Boolean).join(' · '))}</small>
+      <small>${esc([x['Model yılı'] && x['Model yılı'] + ' model', x['Renk'], x['Motor'], x['Yakıt'], x['Vites']].filter(Boolean).join(' · '))}</small>
+      ${kept ? `<small class="gduration">Sahiplik süresi · ${kept}</small>` : ''}
       ${x['Donanım paketi'] ? `<small><b>Paket:</b> ${esc(x['Donanım paketi'])}</small>` : x['O yılın paketleri'] ? `<small class="gq">Paket? ${esc(x['O yılın paketleri'])}</small>` : ''}
-      ${trade ? `<details><summary>Alış ve satış</summary>${trade}</details>` : ''}
-      ${x._now ? '<button type="button" class="btn ghost" data-go="arac/guncel">Araç sayfasını aç</button>' : matching.length || matchingFuel.length ? `<details><summary>Bakım, yakıt ve gider</summary><ul>${[...matching.map(e => [e.d, e['Açıklama'] || e['Tür'], e['Tutar (₩)']]), ...matchingFuel.map(e => [e.d, e['İstasyon'] || 'Yakıt', fuelParts(e).e])].sort((a, b) => b[0] - a[0]).map(([date, title, cost]) => `<li>${esc(date.toLocaleDateString('tr-TR'))} · ${esc(title)}${cost ? ` · ${money(cost, 'KRW')}` : ''}</li>`).join('')}</ul></details>` : ''}</div></article>`; }).join('')}</div>
-    ${C.rate && C.rate['1 USD = ? ₺'] ? `<p class="note">Alış ve satış değerleri o ayın son iş günündeki TCMB döviz alış kuruyla, “bugünkü kurla” değerleri ${esc(String(C.rate['Tarih'] || '').includes('TCMB') ? 'Google Finance yedek kuruyla' : 'TCMB ' + C.rate['Tarih'] + ' kuruyla')} hesaplanır (1 $ = ${fmt(C.rate['1 USD = ? ₺'], 2)} ₺ · ${fmt(C.rate['1 USD = ? ₩'])} ₩).</p>` : ''}`;
+      ${tradeLines(trade, bought, sold)}
+      ${x._now ? '<button type="button" class="btn ghost" data-go="arac/guncel">Araç sayfasını aç</button>' : matching.length || matchingFuel.length ? `<details><summary>Bakım, yakıt ve gider</summary><ul>${[...matching.map(e => [e.d, e['Açıklama'] || e['Tür'], e['Tutar (₩)']]), ...matchingFuel.map(e => [e.d, e['İstasyon'] || 'Yakıt', fuelParts(e).e])].sort((a, b) => b[0] - a[0]).map(([date, title, cost]) => `<li>${esc(date.toLocaleDateString('tr-TR'))} · ${esc(title)}${cost ? ` · ${money(cost, 'KRW')}` : ''}</li>`).join('')}</ul></details>` : ''}</div></article>`; }).join('')}</div>`;
   }
   function carHero(I, ks, fuel) {
     const P = carPhotos();
@@ -1360,11 +1442,12 @@
     const strip = anchor ? `<details class="c3distance"><summary class="c3stats">${stats}</summary>
       <p class="c3calc"><strong>Kilometre hesabı</strong> · ${esc(origin)} + ${anchor.n} sürüş (${fmt(anchor.sonraKm, 1)} km)</p></details>`
       : `<div class="c3stats">${stats}</div>`;
-    const info = `<div class="c3info"><span class="c3eyebrow">Garajım</span><b>${esc(I['Marka / model'] || 'Araç')}</b><small>${esc([I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · '))}</small>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</div>`;
+    const meta = [I['Model yılı'], I['Motor'], I['Renk']].filter(Boolean).join(' · ');
+    const info = `<header class="c3info"><div><span class="c3eyebrow">Garajım</span><b>${esc(I['Marka / model'] || 'Araç')}</b>${meta ? `<small>${esc(meta)}</small>` : ''}</div>${I['Plaka'] ? `<span class="plate">${esc(I['Plaka'])}</span>` : ''}</header>`;
     const tools = inApp() && window.Android.pickCarPhotos ? `<div class="c3tools"><button class="btn sm" data-p="carphoto-add">+ Fotoğraf</button>${P.length ? '<button class="btn sm ghost" data-p="carphoto-del">Bu fotoğrafı sil</button>' : ''}</div>` : '';
     const all = [...P, { src: 'img/otag/garaj-arac.webp', id: '' }];
-    return `<div class="car3d photo mod20-car-hero"><div class="cgal" id="cgal" tabindex="0" aria-label="Araç fotoğraf galerisi">${all.map((x, i) => `<img src="${x.src}" ${x.id ? `data-id="${esc(x.id)}"` : ''} alt="${x.id ? 'Yüklenen araç fotoğrafı ' + (i + 1) : 'Temsili araç görseli'}" decoding="async"${i ? ' loading="lazy"' : ''}>`).join('')}</div>${info}${strip}
-      ${all.length > 1 ? `<div class="cdots">${all.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>${tools}`;
+    return `<div class="car3d photo mod20-car-hero">${info}<div class="cgal-frame"><div class="cgal" id="cgal" tabindex="0" aria-label="Araç fotoğraf galerisi">${all.map((x, i) => `<img src="${x.src}" ${x.id ? `data-id="${esc(x.id)}"` : ''} alt="${x.id ? 'Yüklenen araç fotoğrafı ' + (i + 1) : 'Temsili araç görseli'}" decoding="async"${i ? ' loading="lazy"' : ''}>`).join('')}</div>
+      ${all.length > 1 ? `<div class="cdots" aria-hidden="true">${all.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>${strip}</div>${tools}`;
   }
   document.addEventListener('scroll', e => {
     const g = e.target; if (!g || g.id !== 'cgal') return;
@@ -1730,7 +1813,17 @@
     else if (a === 'setcar') { window.Android.setCar(t.dataset.a, t.dataset.n); STATE.pickCar = false; toast('Araç seçildi: ' + t.dataset.n); rerender(); }
     else if (a === 'tripstart') { window.Android.startTrip(); setTimeout(rerender, 800); }
     else if (a === 'tripstop') { window.Android.stopTrip(); setTimeout(rerender, 1500); }
-    else if (a === 'spendm') { STATE.spendMonth = +t.dataset.v; rerender(); }
+    else if (a === 'spendm') {
+      const scroll = t.closest('.mod20-months').scrollLeft;
+      const focused = t === document.activeElement;
+      STATE.spendMonth = +t.dataset.v;
+      Promise.resolve(rerender()).then(() => {
+        const selected = document.querySelector(`.mod20-months [data-v="${t.dataset.v}"][aria-pressed="true"]`);
+        if (!selected) return;
+        selected.closest('.mod20-months').scrollLeft = scroll;
+        if (focused) selected.focus({ preventScroll: true });
+      });
+    }
     else if (a === 'spend-open') { STATE.spendMonth = +t.dataset.v; window.bjkNavigate?.('finans/harcamalar'); }
     else if (a === 'refresh-news') { STATE.news = null; rerender(); }
     else if (a === 'news-old') { STATE.newsIdx = +t.dataset.v; rerender(); window.scrollTo(0, 0); }
@@ -1848,7 +1941,12 @@
       <text x="16" y="76" font-family="Archivo,sans-serif" font-weight="700" font-size="9" fill="#fff" fill-opacity=".85">${k}</text>
       ${bayrak(k, 34, 50, 10)}</svg>`;
   }
-  const degisim = x => typeof x === 'number' ? `<small class="para-ch ${x > 0 ? 'pos' : x < 0 ? 'neg' : 'mute'}">${x > 0 ? '▲' : x < 0 ? '▼' : '•'} %${fmt(Math.abs(x * 100), 2)}</small>` : '';
+  function degisim(x) {
+    if (!Number.isFinite(x)) return '';
+    const percent = '%' + fmt(Math.abs(x * 100), 2);
+    const [color, arrow, direction] = x > 0 ? ['pos', '↑', 'artış'] : x < 0 ? ['neg', '↓', 'düşüş'] : ['mute', '–', 'değişim'];
+    return `<small class="para-ch ${color}" title="Önceki kapanışa göre" aria-label="Önceki kapanışa göre ${percent} ${direction}"><span aria-hidden="true">${arrow}</span> ${percent}</small>`;
+  }
   function paraKart(P, k) {
     const R = { USD: [['USD/KRW', '₩', 2], ['USD/TRY', '₺', 4]], EUR: [['EUR/KRW', '₩', 2], ['EUR/TRY', '₺', 4], ['EUR/USD', '$', 4]], TRY: [['TRY/KRW', '₩', 2]], GAU: [['Gram altın (KRW, yaklaşık)', '₩', 0], ['Gram altın (TRY, yaklaşık)', '₺', 0], ['Ons altın (USD, yaklaşık)', '$ /ons', 0]] }[k] || [];
     const sat = R.filter(([key]) => P.by[key] && P.by[key].v != null);
@@ -1858,14 +1956,16 @@
   }
   function piyRow(P, key, label, dig, unit = '') {
     const x = P.by[key]; if (!x || x.v == null) return '';
-    const ch = x.ch;
-    return `<div class="kur"><span>${esc(label)}</span><b>${fmt(x.v, dig)}${unit}</b>${typeof ch === 'number' ? `<small class="${ch > 0 ? 'pos' : ch < 0 ? 'neg' : 'mute'}">${ch > 0 ? '▲' : ch < 0 ? '▼' : '•'} %${fmt(Math.abs(ch * 100), 2)}</small>` : ''}</div>`;
+    return `<div class="kur"><span>${esc(label)}</span><b>${fmt(x.v, dig)}${unit}</b>${degisim(x.ch)}</div>`;
   }
   async function kurCard() {
     try {
       const P = await loadPiyasa();
-      const mini = (k, key, u, dig) => P.by[key] && P.by[key].v != null ? `<button type="button" class="para-mini" data-go="gundem/piyasa" style="--pa:${PARA[k].a};--pb:${PARA[k].b}">${paraArt(k, 64)}<span><small>${k === 'GAU' ? 'Gram altın' : '1 ' + k}</small><b>${fmt(P.by[key].v, dig)} ${u}</b>${degisim(P.by[key].ch)}</span></button>` : '';
-      return `<div class="para-serit">${mini('USD', 'USD/KRW', '₩', 0)}${mini('USD', 'USD/TRY', '₺', 2)}${mini('EUR', 'EUR/TRY', '₺', 2)}${mini('TRY', 'TRY/KRW', '₩', 1)}${mini('GAU', 'Gram altın (TRY, yaklaşık)', '₺', 0)}</div>`;
+      const mini = (k, key, unit, digits) => P.by[key]?.v != null ? `<button type="button" class="para-mini" data-go="gundem/piyasa" style="--pa:${PARA[k].a};--pb:${PARA[k].b}">
+        <span class="para-mini-ust"><span class="para-mini-isaret" aria-hidden="true">${PARA[k].sem}</span><span>${k === 'GAU' ? 'Gram altın' : key}</span></span>
+        <b>${fmt(P.by[key].v, digits)} <em>${unit}</em></b>${degisim(P.by[key].ch)}</button>` : '';
+      const cards = mini('USD', 'USD/KRW', '₩', 0) + mini('USD', 'USD/TRY', '₺', 2) + mini('EUR', 'EUR/TRY', '₺', 2) + mini('TRY', 'TRY/KRW', '₩', 1) + mini('GAU', 'Gram altın (TRY, yaklaşık)', '₺', 0);
+      return cards ? `<section data-ahval-kurlar aria-label="Güncel kurlar"><div class="para-serit">${cards}</div><p class="note">Değişim önceki kapanışa göre${P.cached ? ' · Son alınan değerler' : ''}.</p></section>` : '';
     } catch (e) { return ''; }
   }
   // Çevirici: her birim için 1 biriminin ₩ karşılığı
@@ -1923,18 +2023,19 @@
   document.addEventListener('submit', e => { if (e.target.closest('form[data-cv]')) e.preventDefault(); }, true);
   async function viewGundem(section) {
     const title = section === 'arsiv' ? '<h3>Seoul Gündem arşivi</h3>' : '<h1>AHVAL</h1>';
+    let failed;
     try {
       if (!STATE.news) { const [r] = await read(IDS.cal, ["'Gündem arşivi'!A1:G400"], 'FORMATTED_VALUE'); STATE.news = objs(r).list.filter(x => x['Tarih']).reverse(); }
-    } catch (e) { return title + errCard(e); }
+    } catch (e) { failed = e; }
+    const header = title + (section === 'arsiv' ? '' : await kurCard());
+    if (failed) return header + errCard(failed);
     const L = STATE.news;
-    if (!L.length) return `${title}<div class="card"><b>Henüz sayı yok</b><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
+    if (!L.length) return `${header}<div class="card"><b>Henüz sayı yok</b><button class="btn ghost" data-p="refresh-news">Yenile</button></div>`;
     const i = Math.min(STATE.newsIdx || 0, L.length - 1), n = L[i];
     const lines = s => String(s || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
-    const kur = section === 'arsiv' ? '' : await kurCard();
-    return `${title}${kur}
+    return `${header}
     <div class="hero news"><div class="meta"><span>Seoul Gündem</span><span>${esc(n['Tarih'])}</span><span>Sayı ${esc(n['Sayı'])}</span></div><div class="nm" style="font-size:26px;margin:8px 0">${esc(n['Manşet'])}</div>
     ${n['PDF'] ? `<a class="btn" style="display:inline-flex;align-items:center;background:#fff;color:#111;border-color:#fff;text-decoration:none" href="${esc(n['PDF'])}">PDF’yi aç</a>` : '<span class="small">PDF yok</span>'}</div>
-    ${lines(n['Piyasa özeti']).length ? `<h2>Piyasa</h2><div class="card">${lines(n['Piyasa özeti']).map(x => `<div class="crow"><span>${esc(x)}</span></div>`).join('')}</div>` : ''}
     <h2>Başlıklar</h2><div class="card">${lines(n['Başlıklar']).map(x => /^#/.test(x) ? `<h3>${esc(x.replace(/^#+\s*/, ''))}</h3>` : `<div class="hl">${esc(x.replace(/^[-•]\s*/, ''))}</div>`).join('')}</div>
     ${n['Not'] ? `<p class="note">${esc(n['Not'])}</p>` : ''}
     ${i ? `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="news-old" data-v="0">En son sayıya dön</button></div>` : ''}

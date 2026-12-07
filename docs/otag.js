@@ -54,7 +54,7 @@
       if (!Number.isFinite(+when) || +when < +now - 2 * 3600000) return [];
       return [{ title: match.opp, due: fullDate.test(match.date) ? match.date : ymd.format(when),
         time: match.timed ? new Intl.DateTimeFormat('tr-TR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }).format(when) : '',
-        route: match.sport === 'b' ? 'b-fikstur' : 'f-fikstur', source: match.sport === 'b' ? 'BASKETBOL' : 'FUTBOL', kind: 'mac' }];
+        route: match.sport === 'b' ? 'b-fikstur' : 'f-fikstur', source: match.sport === 'b' ? 'BASKETBOL' : 'FUTBOL', kind: 'mac', match }];
     });
     const seen = new Set();
     return [...items, ...games].filter(item => item.title && fullDate.test(item.due))
@@ -65,7 +65,7 @@
         if (seen.has(key)) return [];
         seen.add(key);
         const hidden = privatePreview && !['tatil', 'mac'].includes(item.kind);
-        return [{ route, due: item.due, time: item.time || '', kind: item.kind, title: hidden ? privateTitle(base) : item.title,
+        return [{ route, due: item.due, time: item.time || '', kind: item.kind, match: item.match, title: hidden ? privateTitle(base) : item.title,
           label: hidden ? '' : String(item.source || '').split(' · ')[0],
           detail: dueLabel(item.due, item.time, now), mark: item.kind === 'mac' ? '◇' : '◷',
           health: isHealthItem(item, base),
@@ -91,6 +91,17 @@
     return visible;
   }
 
+  function matchRow(row) {
+    const fixture = row.match || { opp: row.title, sport: row.route[0] };
+    const sides = fixture.teams?.length === 2 ? fixture.teams
+      : (fixture.home === false ? [fixture.opp, 'Beşiktaş'] : ['Beşiktaş', fixture.opp]).map(name => ({ name }));
+    const logos = sides.map(team => root.TAMGA.teamLogo?.(team, 'otag30-match-logo', fixture.sport) ||
+      `<span class="otag30-match-logo ini">${esc(team.name.trim()[0]?.toLocaleUpperCase('tr-TR') || '?')}</span>`);
+    return `<li class="otag30-match"><button type="button" data-go="${row.route}" aria-label="${esc([...sides.map(team => team.name), row.label, row.detail].join(' · '))}">
+      <span class="otag30-match-sides" aria-hidden="true">${logos.join('<span>–</span>')}</span>
+      <strong>${esc(row.title)}</strong><small>${esc(row.detail)}</small></button></li>`;
+  }
+
   function renderSummary(rows) {
     if (!rows.length) return `<div class="otag30-clear"><strong>Planın açık.</strong><p>Yaklaşan veya bekleyen işlem yok.</p>
       <button type="button" data-go="ekle">Yeni kayıt <span aria-hidden="true">↗</span></button></div>`;
@@ -104,8 +115,7 @@
     const list = other.map(row => `<li><button type="button" data-go="${row.route}">
         <span><small>${meta(row)}</small><strong>${esc(row.title)}</strong></span>
         <span class="otag30-work-cta">${esc(row.action)} <span aria-hidden="true">↗</span></span></button></li>`);
-    if (match) list.push(`<li class="otag30-match"><button type="button" data-go="${match.route}">
-      <strong>${esc(match.title)}</strong><small>${meta(match)} <span aria-hidden="true">↗</span></small></button></li>`);
+    if (match) list.push(matchRow(match));
     return lead + (list.length ? `<ul class="otag30-work-list">${list.join('')}</ul>` : '');
   }
 
@@ -129,7 +139,7 @@
       remote = await limited(root.BJKP?.otagOzet(false), fallback) || fallback;
     }
     const items = [...(await local || []), ...(remote.items || [])];
-    return { items, pending: remote.pending, matches: await matches || [], updated: remote.updated, failed };
+    return { items, pending: remote.pending, matches: await matches || [], updated: remote.updated, failed: failed || remote.failed };
   }
 
   const weeks = new WeakMap();

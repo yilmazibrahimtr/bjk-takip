@@ -200,7 +200,7 @@
     const parts = opt.parts || KUNYE_BOL.map(([id]) => id), lang = opt.lang || 'tr', notes = opt.notes !== false;
     const txt = cvText(D, { parts, lang, notes });
     return `<form class="card cv-ayar" data-content-action="cv-ayar">
-        <h3>Bölümler</h3><div class="cv-sec">${KUNYE_BOL.map(([id, tr]) => `<label class="cv-cb"><input type="checkbox" name="parts" value="${id}" ${parts.includes(id) ? 'checked' : ''}><span>${tr} <b>${say(id)}</b></span></label>`).join('')}</div>
+        <h3>Özgeçmiş alanları</h3><div class="cv-sec">${KUNYE_BOL.map(([id, tr]) => `<label class="cv-cb"><input type="checkbox" name="parts" value="${id}" ${parts.includes(id) ? 'checked' : ''}><span>${tr} <b>${say(id)}</b></span></label>`).join('')}</div>
         <div class="cv-sec"><label class="cv-cb"><input type="radio" name="lang" value="tr" ${lang === 'tr' ? 'checked' : ''}><span>Türkçe başlıklar</span></label><label class="cv-cb"><input type="radio" name="lang" value="en" ${lang === 'en' ? 'checked' : ''}><span>İngilizce başlıklar</span></label>
         <label class="cv-cb"><input type="checkbox" name="notes" ${notes ? 'checked' : ''}><span>Açıklamaları ekle</span></label></div>
         <button type="submit" class="btn">CV’yi yenile</button></form>

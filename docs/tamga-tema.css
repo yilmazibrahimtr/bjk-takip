@@ -49,17 +49,7 @@
   background: repeating-linear-gradient(110deg,#1b2129 0 24px,#222a34 24px 48px);
 }
 :root[data-theme="dark"] .codex-ui .r:is(.G,.W,.B,.D,.M,.L) { color: #090e15; }
-:root[data-theme="dark"] .codex-ui .para-ch.neg { color: #ffa497; }
 
-/* The garage image keeps an independent caption palette in both modes. */
-.codex-ui .car3d.photo .c3info {
-  inset: 12px auto auto 12px;
-  max-width: calc(100% - 24px);
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: #151b24f0;
-}
-.codex-ui .car3d.photo .c3eyebrow { color: #ead09d; }
 .codex-ui .cv-b:has(input[value="GAU"]) > span { background: #805e12; }
 
 :root[data-theme="light"],:root[data-theme="light"] .codex-ui {
@@ -133,7 +123,6 @@
 :root[data-theme="light"] .codex-ui :is(.vg-durum.neg,.kd-azal .kd-tutar,.kc-on.hata b) { color: var(--yakut); }
 :root[data-theme="light"] .codex-ui .vg-durum.mute { color: var(--mute); }
 :root[data-theme="light"] .codex-ui .kc-on.var { opacity: 1; }
-:root[data-theme="light"] .codex-ui .gkur { color: var(--mute) !important; }
 
 :root[data-theme="light"] :where(.seyir,.seyir-map,.seyir-show) {
   --seyir-bg: #f3f4ed; --seyir-surface: #fffdf7; --seyir-raised: #f1f0e8; --seyir-line: #cbd3c7;

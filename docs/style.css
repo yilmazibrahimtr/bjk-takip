@@ -173,16 +173,16 @@ body.personal main{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 .car3d{background:linear-gradient(180deg,#e9e4dc,#cfc6b8);border-radius:18px;overflow:hidden;position:relative;margin-bottom:10px}
 :root[data-theme=dark] .car3d,@media (prefers-color-scheme:dark){.car3d{background:linear-gradient(180deg,#2a2723,#171614)}}
 .c3{height:230px;touch-action:pan-y;cursor:grab}
-.c3info{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:2px}.c3info b{font:700 22px 'Montserrat',sans-serif;color:#111}.c3info small{color:#444;font-size:13px}
+.c3info{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:12px 14px;background:var(--surface,var(--card));color:var(--fg,var(--ink))}
+.c3info>div{min-width:0}.c3info b{display:block;font:700 22px 'Montserrat',sans-serif;overflow-wrap:anywhere}.c3info small{display:block;color:var(--subtle,var(--mute));font-size:13px}
 .plate{display:inline-block;margin-top:4px;background:#fff;border:2px solid #111;border-radius:4px;padding:1px 8px;font:700 14px sans-serif;color:#111;width:max-content}
 .c3note{position:absolute;left:14px;right:14px;bottom:6px;margin:0;font-size:11px;color:#555}
 .tripmap{height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin-top:10px;background:var(--soft)}
 .car3d.photo{background:#111}
+.cgal-frame{position:relative}
 .cgal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;height:300px}
 .cgal::-webkit-scrollbar{display:none}
 .cgal img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:center}
-.car3d.photo .c3info{background:linear-gradient(180deg,rgba(0,0,0,.6),transparent);left:0;right:0;top:0;padding:12px 14px 26px}
-.car3d.photo .c3info b{color:#fff}.car3d.photo .c3info small{color:#ddd}
 .cdots{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:6px}
 .cdots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45)}.cdots i.on{background:#fff}
 .c3tools{display:flex;gap:8px;margin:-2px 0 10px}.btn.sm{padding:6px 12px;font-size:13px}
@@ -353,22 +353,25 @@ summary.c3stats:focus-visible{outline-offset:-3px}
 .ocmp.me .oc-t i{background:linear-gradient(90deg,var(--acc),var(--acc2))}
 .ocmp.me .oc-h span{font-weight:700}
 .oc-d{display:block;margin-top:4px;font-size:12.5px;font-weight:600}
-/* araç geçmişi: yatay kaydırmalı garaj şeridi */
-.garage{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;scrollbar-width:none}
-.garage::-webkit-scrollbar{display:none}
-.gcar{flex:0 0 72%;max-width:280px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
-.gcar .gimg{height:120px;background:linear-gradient(180deg,#fff,#EEF1F5);display:grid;place-items:center}
-.gcar .gimg img{width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .3s}.gcar .gimg img.on{opacity:1}
-.gcar.now .gimg{background:linear-gradient(150deg,var(--acc2),var(--acc))}.gnow{color:#fff;font:700 18px 'Montserrat',sans-serif}
-.gbody{padding:10px 12px 12px}.gbody b{display:block;font:700 19px/1.1 'Montserrat',sans-serif;margin-top:2px}
+/* araç geçmişi */
+.garage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:12px}
+.gcar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);min-width:0;background:var(--surface,var(--card));border:1px solid var(--edge,var(--line));border-radius:14px;overflow:hidden}
+.gcar .gimg{align-self:start;aspect-ratio:1;min-width:0;margin:8px 0 8px 8px;background:var(--surface-soft,var(--soft));border-radius:8px;display:grid;place-items:center;overflow:hidden}
+.gcar .gimg img{width:100%;height:100%;object-fit:contain;transition:opacity .3s}.gcar .gimg img[data-drive]:not(.on){opacity:0}
+.gnow{padding:6px;text-align:center;color:var(--subtle,var(--mute));font:600 .75rem 'Montserrat',sans-serif}
+.gbody{min-width:0;padding:10px 10px 12px;overflow-wrap:anywhere}.gbody>b{display:block;font:700 clamp(.95rem,3.1vw,1.25rem)/1.15 'Montserrat',sans-serif;margin-top:2px}
 .gbody small{display:block;color:var(--mute);font-size:12.5px;margin-top:3px;line-height:1.35}
-.gyear{font:700 13px 'Montserrat',sans-serif;color:var(--acc)}
+.gyear{font:700 12px 'Montserrat',sans-serif;color:var(--merkez-gold,var(--acc))}
+.gbody .gduration{margin-top:5px;color:var(--fg,var(--ink));font-weight:650}
 .gq{color:color-mix(in srgb,var(--acc) 70%,var(--mute))!important}
 @media (prefers-reduced-motion:reduce){.gcar .gimg img{transition:none}}
-.gtrade{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);display:grid;gap:6px}
-.gtr span{display:block;font-size:11.5px;color:var(--mute)}.gtr b{font:700 18px/1.1 'Montserrat',sans-serif}
-.gtr small{margin-top:1px!important}.gtr .gnowv{color:color-mix(in srgb,var(--acc) 75%,var(--mute))!important}
-.gtr.diff{display:flex;justify-content:space-between;align-items:baseline}
+.gtrade{margin-top:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.gtr{min-width:0;padding:6px;background:var(--surface-soft,var(--soft));border:1px solid var(--edge,var(--line));border-radius:6px}
+.gtr strong{font-size:.75rem}.gtr b{display:block;margin-top:4px;font:700 clamp(.67rem,2.9vw,.95rem)/1.2 'Montserrat',sans-serif;font-variant-numeric:tabular-nums}.gtr small{margin-top:2px;font-size:.67rem}
+.gtrade-diff{grid-column:1/-1;list-style:none;padding:0;margin:1px 0 0}
+.gtrade-diff li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 5px;padding:5px 0;border-bottom:1px solid var(--edge,var(--line));font-size:.74rem}
+.gtrade-diff small{margin:0;font-size:inherit}
+.gtrade-diff .pos{color:var(--success,var(--win))}.gtrade-diff .neg{color:var(--danger,var(--loss))}
 
 .chips.wrap{flex-wrap:wrap;overflow:visible}
 .rkh{margin:14px 0 8px;font-size:14px;color:var(--mute);font-weight:600}

@@ -526,9 +526,6 @@ svg.trend{display:block;width:100%;height:auto;margin:8px 0 4px;background:rgba(
 .seg .geri-otag span{font:700 22px/1 'Archivo',sans-serif;color:var(--altin2);margin-top:-2px}
 .seg .geri-otag img{width:42px;height:auto;display:block;filter:drop-shadow(0 3px 5px rgba(0,0,0,.6))}
 .seg .geri-otag:active{transform:scale(.94)}
-.gkur{display:block;color:#7f90a1!important;font-size:11.5px!important}
-.gtr.gnow2{border-left:2px solid var(--altin);padding-left:8px}
-.gtr.gnow2 b{color:var(--altin2)}
 /* OTAĞ · KÜNYE kartı */
 .k-kunye{width:100%;display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:8px 14px 8px 8px;cursor:pointer;text-align:left;color:var(--platin);border-radius:20px;
   border:1px solid rgba(214,160,90,.38);background:radial-gradient(90% 160% at 0% 50%,rgba(177,140,255,.16),transparent 60%),linear-gradient(180deg,#1b2128,#0e1216);
@@ -702,13 +699,18 @@ body.komuta.personal .kc-gir .btn{text-transform:none!important;letter-spacing:0
 /* AHVAL · para birimleri */
 .para-art{display:block;flex:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
 .para-kartlar{display:grid;grid-template-columns:1fr;gap:10px;margin:8px 0 14px}
-.para-kart{display:flex;gap:14px;align-items:center;padding:12px 14px;border-radius:16px;background:linear-gradient(120deg,color-mix(in srgb,var(--pa) 30%,#1f252f),#1f252f 70%);border:1px solid color-mix(in srgb,var(--pb) 25%,transparent)}
+.para-kart{display:flex;gap:clamp(9px,3vw,16px);align-items:center;padding:12px 14px;border-radius:16px;background:linear-gradient(120deg,color-mix(in srgb,var(--pa) 26%,var(--surface)),var(--surface) 70%);border:1px solid var(--edge)}
+.para-kart>.para-art{width:clamp(58px,24vw,132px);height:auto}
 .para-bilgi{flex:1;min-width:0}.para-bilgi>small{display:block;font-size:11.5px;color:color-mix(in srgb,var(--pb) 70%,#cfd6de);font-weight:600;margin-bottom:2px}
-.para-sat{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.para-sat b{font:800 22px/1.2 'Montserrat',sans-serif;color:#f4efe4}.para-sat b em{font-style:normal;font-size:14px;color:var(--pb)}
-.para-sat.ikincil b{font-size:15px;font-weight:700;color:#dfe5ec}.para-ch{font-size:11.5px;font-weight:700}
-.para-serit{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;margin:6px 0}.para-serit::-webkit-scrollbar{display:none}
-.para-mini{all:unset;cursor:pointer;flex:none;display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:14px;background:linear-gradient(120deg,color-mix(in srgb,var(--pa) 28%,#1f252f),#1f252f);border:1px solid color-mix(in srgb,var(--pb) 22%,transparent)}
-.para-mini span{display:flex;flex-direction:column}.para-mini small{font-size:10.5px;color:var(--gumus)}.para-mini b{font:800 14px 'Montserrat',sans-serif;color:#f4efe4}.para-mini .para-ch{font-size:10px}
+.para-sat{display:flex;align-items:baseline;gap:4px 9px;flex-wrap:wrap}.para-sat b{font:800 clamp(20px,5.3vw,28px)/1.18 'Montserrat',sans-serif;color:var(--fg);font-variant-numeric:tabular-nums}.para-sat b em{font-style:normal;font-size:14px;color:var(--subtle)}
+.para-sat.ikincil b{font-size:15px;font-weight:700}.para-ch{font-size:.76rem;font-weight:750;white-space:nowrap}
+.para-ch.pos{color:var(--success,var(--win))}.para-ch.neg{color:var(--danger,var(--loss))}
+.para-serit{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 8px;scrollbar-width:thin;margin:6px 0 0}
+.para-mini{box-sizing:border-box;cursor:pointer;flex:none;display:grid;align-content:start;gap:6px;min-width:134px;padding:9px 11px;border-radius:12px;background:linear-gradient(130deg,color-mix(in srgb,var(--pa) 15%,var(--surface)),var(--surface));border:1px solid var(--edge);color:var(--fg);text-align:start;font:inherit}
+.para-mini-ust{display:flex;align-items:center;gap:7px;color:var(--subtle);font-size:.72rem;font-weight:650;white-space:nowrap}
+.para-mini-isaret{display:grid;place-items:center;width:22px;height:22px;border:1px solid color-mix(in srgb,var(--pb) 40%,var(--edge));border-radius:50%;color:var(--fg)}
+.para-mini b{font:800 clamp(18px,4.7vw,23px)/1.1 'Montserrat',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.para-mini b em{color:var(--subtle);font-style:normal;font-size:.75em}
 .cv-kart h3{margin-top:0}
 .cv-gir{display:flex;gap:12px;align-items:center;margin:4px 0 10px}.cv-gir input{flex:1;min-width:0;font:800 30px 'Montserrat',sans-serif;background:transparent;border:0;border-bottom:2px solid rgba(255,255,255,.15);border-radius:0;padding:6px 2px;color:#f4efe4}
 .cv-gir input:focus{outline:none;border-bottom-color:var(--mod,#4f9dff)}

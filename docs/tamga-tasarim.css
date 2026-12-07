@@ -129,10 +129,10 @@
   isolation: isolate;
   position: relative;
   display: grid;
-  grid-template: 'title art' minmax(104px,1fr) 'clock art' auto / minmax(0,1fr) minmax(0,1fr);
+  grid-template: 'title art' auto 'clock art' 1fr / minmax(0,1fr) minmax(0,1fr);
   align-items: end;
-  min-height: clamp(234px,31vw,326px);
-  padding: clamp(19px,3.5vw,39px);
+  min-height: clamp(152px,20vw,212px);
+  padding: clamp(12px,2.4vw,24px);
   background: var(--cover-field);
   color: var(--cover-ink);
   overflow: hidden;
@@ -154,13 +154,13 @@
 .codex-ui #main .otag30-cover h1 {
   display: block;
   color: var(--cover-ink);
-  margin: 11px 0 0;
-  font: 800 clamp(54px,10vw,126px)/.83 var(--display);
+  margin: 7px 0 0;
+  font: 800 clamp(43px,7vw,87px)/.86 var(--display);
   letter-spacing: -.085em;
 }
 .otag30-cover h1 span { color: #ffc3d5; }
 .otag30-cover-mark {
-  --cover-mark-size: clamp(68px,8vw,86px);
+  --cover-mark-size: clamp(44px,6vw,63px);
   position: absolute;
   top: 8px;
   right: calc(29% - var(--cover-mark-size) / 2);
@@ -172,8 +172,10 @@
 .otag30-art {
   grid-area: art;
   display: block;
-  width: min(100%,620px);
+  width: 100%;
   height: auto;
+  max-height: clamp(108px,15vw,165px);
+  object-fit: contain;
   align-self: center;
   justify-self: center;
   pointer-events: none;
@@ -187,7 +189,7 @@
 .otag30-time b { color: var(--cover-ink); font: 700 clamp(20px,3.5vw,33px)/1 var(--display); font-variant-numeric: tabular-nums; }
 
 @media (min-width: 541px) {
-  .otag30-cover:has(.otag30-cover-mark) .otag30-art { margin-block-start: 18px; }
+  .otag30-cover:has(.otag30-cover-mark) .otag30-art { margin-block-start: 11px; }
 }
 
 .otag30-workspace, .otag30-workspace-side { display: grid; gap: 28px; align-items: start; min-width: 0; }
@@ -267,7 +269,10 @@
 .otag30-work-list strong,.otag30-appointment strong { margin-top: 3px; font-weight: 700; }
 .otag30-work-list .otag30-work-cta { color: var(--active); font: 700 .75rem/1.25 var(--body); max-width: 90px; text-align: end; }
 .otag30-work-list button:hover,.otag30-appointment:hover { background: var(--surface-soft); }
-.otag30-work-list .otag30-match button { min-height: 44px; padding-block: 6px; }
+.otag30-work-list .otag30-match button { grid-template-columns: auto minmax(0,1fr) auto; min-height: 44px; padding-block: 6px; }
+.otag30-match-sides { display: inline-flex; align-items: center; gap: 4px; color: var(--subtle); }
+.otag30-match-logo { width: 22px; height: 22px; object-fit: contain; }
+.otag30-match-logo.ini { display: grid; place-items: center; border: 1px solid var(--edge); border-radius: 50%; color: var(--fg); font-size: .66rem; }
 .otag30-work-list .otag30-match strong { margin: 0; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otag30-work-list .otag30-match small { white-space: nowrap; }
 .otag30-week-ruler {
@@ -308,19 +313,18 @@
 .otag30-pin-list .merkez-bos { grid-column: 1 / -1; margin: 0; padding: 12px; background: var(--surface); }
 
 @media (max-width: 540px) {
-  .otag30-cover { grid-template-columns: minmax(0,1fr) minmax(0,1fr); min-height: 222px; }
-  .otag30-cover-text { grid-column: 1 / -1; }
-  .otag30-cover-mark { --cover-mark-size: 72px; top: 14px; right: calc(31.5% - var(--cover-mark-size) / 2); }
-  .otag30-art { grid-area: auto; position: absolute; right: 1%; bottom: 3%; width: 61%; max-width: 304px; }
+  .otag30-cover { min-height: 144px; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .otag30-cover-mark { --cover-mark-size: 49px; top: 2px; right: calc(26% - var(--cover-mark-size) / 2); }
+  .otag30-art { grid-area: auto; position: absolute; right: 1%; bottom: 2%; width: 54%; max-width: 200px; object-position: center bottom; }
   .otag30-time { align-self: end; gap: 12px; }
   .otag30-time > span + span { padding-inline-start: 12px; }
   .otag30-time b { font-size: clamp(17px,5vw,22px); }
   .otag30-lead { min-height: 136px; }
 }
 @media (max-width: 365px) {
-  .otag30-cover { min-height: 204px; }
-  .otag30-cover-mark { --cover-mark-size: 66px; top: 11px; right: calc(28.5% - var(--cover-mark-size) / 2); }
-  .otag30-art { right: -1%; bottom: 2%; width: 59%; }
+  .otag30-cover { min-height: 133px; }
+  .otag30-cover-mark { --cover-mark-size: 43px; right: calc(24% - var(--cover-mark-size) / 2); }
+  .otag30-art { right: 0; width: 50%; max-height: 98px; }
   .otag30-lead { grid-template-columns: minmax(0,1fr); }
   .otag30-lead button { justify-self: start; }
 }

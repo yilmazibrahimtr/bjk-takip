@@ -258,14 +258,17 @@
   gap: 12px;
   animation: none;
 }
-.kabuk-menu-ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 65px; }
+.kabuk-menu-ust { display: flex; align-items: center; gap: clamp(6px, 2vw, 16px); min-height: 65px; }
 .kabuk-menu-ust h2 {
+  flex: 1 1 auto;
   margin: 0;
   color: var(--fg, #f2f4ff);
   font: 825 clamp(2.15rem, 8.2vw, 4.4rem)/1.06 var(--display, Manrope, system-ui);
   letter-spacing: -.065em;
 }
 .kabuk-menu-ust h2::before { content: none; }
+.kabuk-kurultay-otag { width: 70px; height: 48px; }
+.kabuk-kurultay-otag img { display: block; width: 70px; height: 48px; object-fit: contain; }
 .kabuk-menu-kapat { background: var(--surface, #171d38); font-size: 1.45rem; }
 .kabuk-menu-ara {
   display: flex;
@@ -294,7 +297,7 @@
 .tamam-30 #merkez-menu .kabuk-menu-nav { min-height: 0; overflow-x: hidden; scrollbar-width: thin; }
 .tamam-30 #merkez-menu .kabuk-menu-izgara {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(8px, 2vw, 16px);
   margin: 0;
   padding: 2px;
@@ -304,48 +307,46 @@
 .tamam-30 #merkez-menu .kabuk-bolum-kart {
   box-sizing: border-box;
   display: grid;
-  grid-template: minmax(0, 13fr) minmax(0, 7fr) / minmax(0, 1fr);
-  justify-items: center;
+  grid-template-columns: minmax(44px, .9fr) minmax(0, 1.1fr);
+  align-items: center;
   min-width: 0;
   width: 100%;
-  aspect-ratio: 1 / 1.08;
-  padding: 3px 4px;
-  text-align: center;
+  min-height: 73px;
+  aspect-ratio: 2;
+  padding: 4px 6px 4px 0;
+  text-align: start;
   color: var(--fg, #111b36);
-  background: var(--surface);
-  border: 1px solid var(--kart-kenar, var(--edge));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--kart-renk) 34%, var(--surface)), var(--surface));
+  border: 1px solid var(--kart-kenar, #a38758);
   border-radius: clamp(12px, 3vw, 18px);
   cursor: pointer;
 }
 :root[data-theme="dark"] .tamam-30 #merkez-menu .kabuk-bolum-kart {
-  --kart-kenar: color-mix(in srgb, var(--gece-bordo-koyu) 55%, var(--gece-altin-cizgi));
+  --kart-kenar: var(--gece-altin-cizgi);
   --kart-secili: var(--active);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--kart-renk) 27%, var(--surface)), var(--canvas) 92%);
 }
-.tamam-30 #merkez-menu .kabuk-bolum-kart:hover { border-color: var(--active); }
-.tamam-30 #merkez-menu .kabuk-bolum-kart[aria-current="page"] {
+.tamam-30 #merkez-menu .kabuk-bolum-kart:is(:hover, [aria-current="page"]) {
   border-color: var(--kart-secili, #8c704d);
 }
-.kabuk-bolum-kart .merkez-ico {
-  align-self: center;
-  width: min(76%, 105px);
-  height: 100%;
-  transform: translateY(-2px);
+.tamam-30 #merkez-menu .kabuk-bolum-kart[aria-current="page"] {
+  box-shadow: inset 0 0 0 1px var(--kart-secili, #8c704d);
 }
-.kabuk-bolum-kart .merkez-art { height: 100%; }
+.kabuk-bolum-kart .merkez-ico {
+  width: 105%;
+  max-width: 105px;
+  transform: translateX(-5%);
+}
 .kabuk-kart-metin {
-  align-self: start;
   width: 100%;
   overflow-wrap: anywhere;
 }
-.kabuk-kart-metin strong { display: block; font: 825 clamp(.67rem, 3.1vw, 1.04rem)/1.15 var(--display, Manrope, system-ui); }
+.kabuk-kart-metin strong { display: block; font: 825 clamp(.65rem, 3.1vw, .99rem)/1.15 var(--display, Manrope, system-ui); }
 .tamam-30 #merkez-menu .kabuk-kart-metin small {
   display: block;
   margin-top: 3px;
   color: var(--subtle);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 550 clamp(.60rem, 2.15vw, .73rem)/1.2 var(--merkez-font, system-ui);
+  font: 550 clamp(.65rem, 2.55vw, .79rem)/1.2 var(--merkez-font, system-ui);
 }
 .kabuk-menu-bos { color: var(--subtle, #bdc5e1); }
 .kabuk-menu-alt { display: flex; gap: 9px; }
@@ -374,10 +375,10 @@
 }
 @media(min-width: 600px) {
   .tamam-30 #merkez-menu.kabuk-menu { padding-inline: max(38px, calc((100% - 780px) / 2)); }
-  .tamam-30 #merkez-menu .kabuk-menu-izgara { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tamam-30 #merkez-menu .kabuk-menu-izgara { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media(min-width: 1000px) {
-  .tamam-30 #merkez-menu .kabuk-menu-izgara { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tamam-30 #merkez-menu .kabuk-menu-izgara { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .kabuk-kenar {
     position: fixed;
     z-index: 25;

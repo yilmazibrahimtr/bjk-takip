@@ -162,6 +162,9 @@ class MainActivity : Activity() {
         fun requestToken() { runOnUiThread { authorize() } }
 
         @JavascriptInterface
+        fun requestTokenSilently(requestId: String) { runOnUiThread { authorize(silentRequest = requestId) } }
+
+        @JavascriptInterface
         fun isApp(): Boolean = true
 
         // ---- araç / yolculuk ----
@@ -276,17 +279,21 @@ class MainActivity : Activity() {
         if (::web.isInitialized) web.evaluateJavascript("window.bjkTripStatusChanged && window.bjkTripStatusChanged()", null)
     }
 
-    private fun authorize() {
+    private fun authorize(silentRequest: String? = null) {
         val req = AuthorizationRequest.builder().setRequestedScopes(scopes).build()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener { res ->
-                if (res.hasResolution()) {
+                if (silentRequest != null) {
+                    aiJs("bjkOnSilentToken", silentRequest, if (res.hasResolution()) "" else res.accessToken.orEmpty())
+                } else if (res.hasResolution()) {
                     try {
                         startIntentSenderForResult(res.pendingIntent!!.intentSender, RC_AUTH, null, 0, 0, 0, null)
                     } catch (e: Exception) { deliverError("Google girişi açılamadı: " + e.message) }
                 } else deliver(res)
             }
-            .addOnFailureListener { e -> deliverError(authErrorText(e)) }
+            .addOnFailureListener { e ->
+                if (silentRequest != null) aiJs("bjkOnSilentToken", silentRequest, "") else deliverError(authErrorText(e))
+            }
     }
 
     private fun deliver(res: AuthorizationResult) {
