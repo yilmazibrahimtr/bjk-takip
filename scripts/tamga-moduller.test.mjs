@@ -149,3 +149,26 @@ test('DEFTERDAR uses Turkish month names in the selector and offered month chips
     if (date.getMonth() < 11) assert.ok(html.includes('<option value="11" disabled>Aralık</option>'));
   }
 });
+
+test('GARAJ shows ownership duration and calculates each currency difference separately', async () => {
+  const { api } = setup({ sheets: {
+    "'Eski araçlar'!A1:L30": [
+      ['Marka', 'Model', 'Dönem', 'Model yılı'],
+      ['Örnek', 'Kent', '2011–2013', 2010],
+      ['Örnek', 'Yıldız', '2021–2024', 2020],
+    ],
+    "'Alım-satım'!A1:AA20": [
+      ['Araç', 'Alış (ay/yıl)', 'Satış (ay/yıl)', 'Alış ₺', 'Satış ₺', 'Alış ₩', 'Satış ₩'],
+      ['Örnek Kent', '02/2011', '10/2013', 100000, 120000, 18000000, 14000000],
+      ['Örnek Yıldız', '2021-01', '2024-01', 213000, '', '', 34900000],
+    ],
+  } });
+  const [first, second] = [...(await api.arac('gecmis')).matchAll(/<article class="gcar"[^>]*>([\s\S]*?)<\/article>/g)].map(match => match[1]);
+  assert.match(first, /Sahiplik süresi · 2 yıl 8 ay/);
+  assert.match(first, /<strong>Alış<\/strong><small>Şubat 2011<\/small><b>100\.000 TL<\/b><b>18\.000\.000 ₩<\/b>/);
+  assert.match(first, /<strong>Satış<\/strong><small>Ekim 2013<\/small><b>120\.000 TL<\/b><b>14\.000\.000 ₩<\/b>/);
+  assert.match(first, /\+20\.000 TL[\s\S]*?Kazanç · %20,0/);
+  assert.match(first, /−4\.000\.000 ₩[\s\S]*?Kayıp · %22,2/);
+  assert.match(second, /Sahiplik süresi · 3 yıl[\s\S]*213\.000 TL[\s\S]*34\.900\.000 ₩/);
+  assert.doesNotMatch(second, /gtrade-diff/);
+});
