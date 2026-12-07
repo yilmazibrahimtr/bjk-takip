@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v4.10';
+  const VERSION = 'TAMGA update by CODEX v4.11';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
@@ -190,7 +190,7 @@
       </div></fieldset>
       <label class="merkez-secim"><input type="checkbox" id="merkez-ozel" ${preferences().privatePreview ? 'checked' : ''}>
       <span><strong>Kişisel ayrıntıları gizle</strong><small>OTAĞ ve telefon widget’larında sağlık, finans ve takvim ayrıntıları yerine kısa özet gösterir.</small></span></label>
-      <p data-merkez-status class="merkez-status" role="status"></p><p class="merkez-surum">${VERSION}</p></section>`;
+      <p data-merkez-status class="merkez-status" role="status"></p><p class="merkez-surum">${VERSION}</p></section>${root.BJKP?.financeSettings?.() || ''}`;
   }
 
   function findSharedUrl(text) {

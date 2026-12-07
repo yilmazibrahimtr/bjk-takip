@@ -275,8 +275,101 @@
       </form>
     </details>`;
   }
-  function incomeKrw(F) { const g = F.goals['Aylık net gelir']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
-  function goalKrw(F) { const g = F.goals['Aylık birikim hedefi']; if (!g || !g.v) return null; return g.u === 'KRW' ? g.v : g.u === 'TRY' ? g.v * (F.tryKrw || 0) : g.v * (F.usdKrw || 0); }
+  const BALANCE_KEYS = ['Aylık net gelir', 'Aylık birikim hedefi'];
+  const BALANCE_UNITS = ['USD', 'KRW', 'TRY'];
+  const BALANCE_RANGE = "'Ayarlar'!A1:C3";
+  const BALANCE_HEADER = ['Ayar', 'Tutar', 'Para birimi'];
+  let balanceSettings;
+
+  async function hasBalanceSheet() {
+    const book = await gapi(SHEETS + IDS.fin + '?fields=sheets(properties(title))');
+    return (book.sheets || []).some(sheet => sheet.properties.title === 'Ayarlar');
+  }
+
+  async function balanceRows() {
+    const [rows] = await read(IDS.fin, [BALANCE_RANGE]);
+    const headersMatch = BALANCE_HEADER.every((value, column) => rows[0]?.[column] === value);
+    const keysMatch = BALANCE_KEYS.every((key, index) => !rows[index + 1]?.length || rows[index + 1][0] === key);
+    if (rows.length && (!headersMatch || !keysMatch)) throw Error('Harcamalar tablosundaki Ayarlar sayfası farklı bir düzen kullanıyor.');
+    return rows;
+  }
+
+  async function loadBalanceSettings() {
+    if (balanceSettings) return balanceSettings;
+    const rows = await hasBalanceSheet() ? await balanceRows() : [];
+    const settings = {};
+    BALANCE_KEYS.forEach((key, index) => {
+      const row = rows[index + 1];
+      if (row?.[0] === key && Number.isFinite(row[1]) && row[1] >= 0 && BALANCE_UNITS.includes(row[2])) {
+        settings[key] = { v: row[1], u: row[2] };
+      }
+    });
+    return (balanceSettings = settings);
+  }
+
+  function financeSettings() {
+    return `<details class="card merkez-ayar" data-fin-settings><summary>Gelir ve birikim hedefi</summary>
+      <div data-fin-settings-body></div></details>`;
+  }
+
+  function financeSettingsForm(goals) {
+    const fields = BALANCE_KEYS.map((key, i) => {
+      const record = goals[key];
+      const options = BALANCE_UNITS.map(unit => `<option${unit === (record?.u || 'USD') ? ' selected' : ''}>${unit}</option>`).join('');
+      return `<div class="field"><label for="fin-goal-${i}">${key}</label>
+        <div class="inline"><input id="fin-goal-${i}" name="amount${i}" inputmode="decimal" required maxlength="20" value="${esc(record?.v ?? '')}">
+        <select name="unit${i}" aria-label="${key} para birimi">${options}</select></div></div>`;
+    });
+    return `<form class="pform" data-form="finance-settings">${fields.join('')}
+      <button type="submit" class="btn">Kaydet</button><p role="status"></p></form>`;
+  }
+
+  document.addEventListener('toggle', async event => {
+    const card = event.target;
+    if (!card.open || !card.matches?.('[data-fin-settings]')) return;
+    const body = card.querySelector('[data-fin-settings-body]');
+    if (body.childElementCount) return;
+    if (!inApp()) { body.textContent = 'Bu ayar Google bağlantısı olan Android uygulamasında kullanılabilir.'; return; }
+    body.textContent = 'Ayarlar okunuyor…';
+    try {
+      const [F, settings] = await Promise.all([loadFin(), loadBalanceSettings()]);
+      body.innerHTML = financeSettingsForm({ ...F.goals, ...settings });
+    } catch (error) {
+      body.textContent = error.message;
+    }
+  }, true);
+
+  async function saveFinanceSettings(form) {
+    const values = BALANCE_KEYS.map((key, i) => {
+      const input = form.elements['amount' + i].value.trim();
+      const unit = form.elements['unit' + i].value;
+      const amount = /^[0-9]+(?:[.,][0-9]{1,2})?$|^[0-9]{1,3}(?:[. ][0-9]{3})+(?:,[0-9]{1,2})?$/.test(input) ? num(input) : NaN;
+      if (!input || !Number.isFinite(amount) || amount < 0 || !BALANCE_UNITS.includes(unit)) throw Error(key + ' için geçerli bir tutar ve para birimi gir.');
+      return [key, amount, unit];
+    });
+    if (!await hasBalanceSheet()) {
+      try {
+        await gapi(SHEETS + IDS.fin + ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: 'Ayarlar' } } }] }) });
+      } catch (error) {
+        if (!await hasBalanceSheet()) throw error;
+      }
+    }
+    await balanceRows();
+    await gapi(SHEETS + IDS.fin + '/values:batchUpdate', {
+      method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: [{ range: BALANCE_RANGE, values: [BALANCE_HEADER, ...values] }] }),
+    });
+    balanceSettings = null;
+    form.querySelector('[role="status"]').textContent = 'Gelir ve hedef kaydedildi.';
+  }
+
+  function amountInKrw(record, F) {
+    if (!record || record.v == null) return null;
+    const rate = { KRW: 1, TRY: F.tryKrw, USD: F.usdKrw }[record.u];
+    return rate > 0 ? record.v * rate : null;
+  }
+
+  function incomeKrw(F) { return amountInKrw(F.goals[BALANCE_KEYS[0]], F); }
+  function goalKrw(F) { return amountInKrw(F.goals[BALANCE_KEYS[1]], F); }
   function budgetRows(F, rows) {
     const by = {}; rows.forEach(x => { const k = x['Kategori'] || 'Diğer'; by[k] = (by[k] || 0) + krwOf(x, F); });
     return Object.entries(F.budget).filter(([k, b]) => b.v > 0 || by[k]).map(([k, b]) => ({ k, spent: by[k] || 0, limit: b.v })).sort((p, q) => (q.limit ? q.spent / q.limit : 0) - (p.limit ? p.spent / p.limit : 0) || q.spent - p.spent);
@@ -318,22 +411,38 @@
     const actions = [[queue?.bekleyen.length, 'Onay bekleyen fiş ve hareket', 'finans/onay', 'İncele'], [detayBekleyen(F).length, 'Fiş detayı bekleyen harcama', 'finans/fisler', 'Fiş ekle'], [pendingRefunds(F).length, 'Beklenen geri ödeme', 'finans/iade', 'Görüntüle']].filter(([count]) => count > 0);
     return `<section class="mod20-overview" aria-labelledby="fin-kapanis"><h2 id="fin-kapanis">Ay Kapanışı</h2>${actions.length ? `<div class="mod20-actions">${actions.map(([count, title, route, cta]) => `<button type="button" class="card" data-go="${route}"><strong>${count}</strong><span>${title}</span><small>${cta} <span aria-hidden="true">›</span></small></button>`).join('')}</div>` : `<p class="small mute">${queue ? 'Şu anda inceleme bekleyen işlem yok.' : 'Onay kuyruğunun durumu alınamadı.'}</p>`}</section>`;
   }
+  function monthBalance(F) {
+    const date = monthStart(STATE.spendMonth || 0);
+    const income = F.goals[BALANCE_KEYS[0]];
+    const target = F.goals[BALANCE_KEYS[1]];
+    const incomeWon = incomeKrw(F);
+    const targetWon = goalKrw(F);
+    const spent = sumK(spendIn(F, date), F);
+    const saved = incomeWon == null ? null : incomeWon - spent;
+    const remaining = saved == null || targetWon == null ? null : Math.max(0, targetWon - saved);
+    const units = { KRW: 1, TRY: F.tryKrw, USD: F.usdKrw };
+    const primaryUnit = income?.u || 'KRW';
+    const rate = units[primaryUnit];
+    const details = (value, original = null) => {
+      const primary = original ? money(original.v, original.u) : value != null && rate > 0 ? money(value / rate, primaryUnit) : '–';
+      return `<b>${esc(primary)}</b><small>${value == null ? '–' : esc(money(value, 'KRW'))}</small>`;
+    };
+    const cells = [['Gelir', incomeWon, income], ['Harcanan', spent], ['Birikim', saved], ['Hedefe kalan', remaining]];
+    const percent = incomeWon > 0 ? fmt(saved / incomeWon * 100, 1) + '%' : '–';
+    return `<section class="card fin-dengesi" aria-label="Aylık denge">
+      <div class="fin-dengesi-satir">${cells.map(([label, value, record]) => `<div><span>${label}</span>${details(value, record)}</div>`).join('')}</div>
+      <p class="small">Tasarruf oranı <strong>${percent}</strong> · ${monthLabel(date)}</p></section>`;
+  }
   function viewBuAy(F) {
-    const sel = STATE.spendMonth || 0, m0 = monthStart(sel), rows = spendIn(F, m0), spent = sumK(rows, F);
-    const inc = incomeKrw(F), goal = goalKrw(F), saved = inc != null ? inc - spent : null, rate = inc ? saved / inc : null;
-    const kpi = (v, l, cls = '') => `<div class="kpi"><b class="${cls}">${v}</b><span>${l}</span></div>`;
+    const sel = STATE.spendMonth || 0, m0 = monthStart(sel), rows = spendIn(F, m0);
     const pend = F.inc.filter(x => x['Durum'] === 'Bekleniyor');
     const soon = F.dues.filter(x => (x.d - new Date()) / 864e5 <= 31);
     return `${monthPicker(sel)}
-      <div class="kpis">${kpi(inc != null ? money(inc, 'KRW') : '–', 'Aylık net gelir')}${kpi(money(spent, 'KRW'), 'Harcama')}
-      ${kpi(saved != null ? money(saved, 'KRW') : '–', sel === 0 ? 'Birikim (bugüne kadar)' : 'Birikim', saved != null && saved < 0 ? 'neg' : 'pos')}${kpi(rate != null ? Math.round(rate * 100) + '%' : '–', 'Tasarruf oranı')}</div>
-      <div class="card" style="margin-top:10px"><div class="crow"><span>Harcama</span><b>${tri(spent, F)}</b></div>${saved != null ? `<div class="crow"><span>Birikim</span><b class="${saved < 0 ? 'neg' : 'pos'}">${tri(saved, F)}</b></div>` : ''}
-      ${goal ? `<div class="crow tot"><span>Birikim hedefi (${fmtUsd(F.goals['Aylık birikim hedefi'].v)})</span><b class="${saved >= goal ? 'pos' : 'neg'}">${saved >= goal ? 'Hedef tuttu' : 'Hedefe ' + money(goal - saved, 'KRW') + ' kaldı'}</b></div>` : ''}</div>
       ${budgetBlock(F, rows, true)}
       <h2>Yaklaşan kart ödemeleri</h2>${soon.length ? `<div class="list">${soon.map(dueRow(F)).join('')}</div>` : '<div class="empty">31 gün içinde kart ödemesi yok.</div>'}
       <h2>Beklenen gelirler</h2>${pend.length ? `<div class="list">${pend.map(incRow).join('')}</div>` : '<div class="empty">Beklenen gelir kaydı yok.</div>'}
       ${trend(F)}
-      <p class="note">Gelir ve birikim hedefi Harcamalar tablosundaki “Hedefler” sayfasından, kurlar “Kurlar” sayfasından gelir. Para transferleri harcamaya sayılmaz.</p>`;
+      <p class="note">Gelir ve birikim hedefi Harcamalar tablosundaki “Ayarlar” sayfasından, kurlar “Kurlar” sayfasından gelir. Para transferleri harcamaya sayılmaz.</p>`;
   }
   const incRow = x => `<div class="fcard noimg"><div class="fb"><b>${esc(x['Açıklama'])}</b><small>${esc([typeof x['Beklenen tarih'] === 'number' ? serialDate(x['Beklenen tarih']).toLocaleDateString('tr-TR') : 'tarih belli değil', x['Kesinlik']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b class="pos">+${x['Para birimi'] === 'USD' ? fmtUsd(x['Tutar']) : money(x['Tutar'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' && x['₩ karşılığı'] ? `<small>≈ ${money(x['₩ karşılığı'], 'KRW')}</small>` : ''}</div></div>`;
   const dueRow = F => x => {
@@ -1095,7 +1204,9 @@
     if (section === 'analiz') return spendCharts(F);
     if (section === 'odemeler' || section === 'buay') {
       const queue = await loadOnay().catch(() => null);
-      return heading + closingBlock(F, queue) + viewBuAy(F) + refresh;
+      try { F = { ...F, goals: { ...F.goals, ...await loadBalanceSettings() } }; }
+      catch (error) { heading += `<p class="small">Gelir ayarları okunamadı. ${esc(error.message)}</p>`; }
+      return heading + monthBalance(F) + closingBlock(F, queue) + viewBuAy(F) + refresh;
     }
     const sumBy = (cur, credit) => F.cards.filter(c => c['Para birimi'] === cur && (c['Tür'] === 'Kredi kartı') === credit && c['Güncel bakiye / borç (tahmini)'] !== '').reduce((t, c) => t + (+c['Güncel bakiye / borç (tahmini)'] || 0), 0);
     const block = (title, cur) => { const bal = sumBy(cur, false), debt = sumBy(cur, true); return `<div class="cblock"><h3>${title}</h3><div class="crow"><span>Hesaplardaki bakiye</span><b>${money(bal, cur)}</b></div><div class="crow"><span>Kredi kartı borcu</span><b class="${debt > 0 ? 'neg' : ''}">${debt > 0 ? '−' : ''}${money(debt, cur)}</b></div><div class="crow tot"><span>Net</span><b class="${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</b></div></div>`; };
@@ -1819,7 +1930,7 @@
     const t = e.target.closest('[data-p]'); if (!t) return;
     const a = t.dataset.p;
     if (a === 'refresh-cal') { STATE.cal = null; rerender(); }
-    else if (a === 'refresh-fin') { STATE.vergi = null; STATE.fin = null; STATE.vat = null; expireApprovalQueue(); rerender(); }
+    else if (a === 'refresh-fin') { STATE.vergi = null; STATE.fin = null; STATE.vat = null; balanceSettings = null; expireApprovalQueue(); rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
     else if (a === 'note-new') { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); }
@@ -1932,6 +2043,11 @@
     if (STATE.busy) return; STATE.busy = true;
     const btn = f.querySelector('[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Kaydediliyor…'; }
     try {
+      if (f.dataset.form === 'finance-settings') {
+        await saveFinanceSettings(f);
+        if (btn) { btn.disabled = false; btn.textContent = 'Kaydet'; }
+        return;
+      }
       if (f.dataset.form === 'cal') await saveCal(f);
       else if (f.dataset.form === 'exp') await saveExp(f);
       else if (f.dataset.form === 'bal') { await saveBal(f); expireApprovalQueue(); }
@@ -2161,5 +2277,5 @@
     else location.hash = 'finans/harcamalar';
   }
 
-  window.BJKP = { widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones };
+  window.BJKP = { financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones };
 })();
