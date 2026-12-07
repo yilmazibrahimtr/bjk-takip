@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v1.0';
+  const VERSION = 'TAMGA update by CODEX v1.1';
   const KEY = 'tamga:merkez:v1';
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
@@ -16,8 +16,15 @@
     ['KASA', 'kasa', 'kasa', '#83c7b5', 'Belgeler ve süreler'],
     ['NOTLAR', 'notlar', 'notlar', '#dcc58c', 'Notlar ve rehber'],
     ['KÜNYE', 'kunye', 'kunye', '#9fb4dd', 'Kariyer ve zaman çizelgesi'],
-    ['BÖRÜ', 'bilge', 'bilge', '#c8b1eb', 'Asistan ve mesleki araçlar'],
+    ['BÖRÜ AI', 'bilge', 'bilge', '#c8b1eb', 'Asistan ve mesleki araçlar'],
   ];
+  const artSheets = {
+    'gunluk': ['ajanda', 'finans', 'arac', 'saglik', 'seyahat', 'gundem'],
+    'bolumler': ['spor', 'ocak', 'kasa', 'notlar', 'kunye', 'bilge'],
+    'spor-otag': ['otag', 'futbol', 'basket', 'sporhaber', 'x', 'fis'],
+  };
+  const illustrations = new Map(Object.entries(artSheets).flatMap(([sheet, keys]) =>
+    keys.map((key, cell) => [key, { sheet, column: cell % 3, row: Math.floor(cell / 3) }])));
   const sports = [
     ['f-maclar', 'Futbol'], ['b-maclar', 'Basketbol'], ['f-transfer', 'Futbol transfer radarı'],
     ['b-transfer', 'Basketbol transfer radarı'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi'],
@@ -31,9 +38,9 @@
     ['X', 'Sosyal medya', 'https://x.com/'],
   ];
   const actions = [
-    ['kamera', '▣', 'Fiş çek', 'DEFTERDAR'],
-    ['harcama', '+', 'Harcama ekle', 'DEFTERDAR'],
-    ['yol', '↗', 'Yol tarifi', 'GARAJ'],
+    ['kamera', 'fis', 'Fiş çek', 'DEFTERDAR'],
+    ['harcama', 'finans', 'Harcama ekle', 'DEFTERDAR'],
+    ['yol', 'seyahat', 'Yol tarifi', 'GARAJ'],
   ];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const normalize = value => String(value ?? '').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
@@ -94,9 +101,15 @@
     return store(prefs);
   }
 
+  function art(key, loading = 'lazy') {
+    const item = illustrations.get(key);
+    if (!item) return '';
+    return `<span class="merkez-art" aria-hidden="true" data-art="${key}" style="--art-x:${-100 * item.column}%;--art-y:${-100 * item.row}%">
+      <img src="img/otag-v11/${item.sheet}.webp" alt="" width="1152" height="768" loading="${loading}" decoding="async" draggable="false"></span>`;
+  }
+
   function icon(mod) {
-    const file = mod[2] === 'kunye' ? 'bilge' : mod[2];
-    return `<span class="merkez-ico" aria-hidden="true" style="--yer-renk:${mod[3]}"><img src="img/ikon/${file}.png" alt="" width="24" height="24" loading="lazy"></span>`;
+    return `<span class="merkez-ico" style="--yer-renk:${mod[3]}">${art(mod[2])}</span>`;
   }
 
   function pinButton(route, title, pinned) {
@@ -113,8 +126,8 @@
   }
 
   function actionButtons() {
-    return actions.map(([id, mark, label, group]) => `<button type="button" class="merkez-eylem" data-merkez-action="${id}">
-      <span aria-hidden="true">${mark}</span><strong>${label}</strong><small>${group}</small></button>`).join('');
+    return actions.map(([id, image, label, group]) => `<button type="button" class="merkez-eylem" data-merkez-action="${id}">
+      ${art(image)}<strong>${label}</strong><small>${group}</small></button>`).join('');
   }
 
   function directoryRows(query = '') {
@@ -152,7 +165,14 @@
   }
 
   function settings() {
+    const appearance = root.TAMGA.theme.get();
     return `<section class="card merkez-ayar"><h2>Görünüm ve gizlilik</h2>
+      <fieldset class="merkez-tema"><legend>Tema</legend><div class="merkez-tema-secimler">
+        ${[['light', 'Açık'], ['dark', 'Koyu']].map(([value, label]) => `<label>
+          <input type="radio" name="tamga-tema" value="${value}" data-merkez-theme ${appearance === value ? 'checked' : ''}>
+          <span class="merkez-tema-ornek" data-ornek="${value}" aria-hidden="true"></span><strong>${label}</strong>
+        </label>`).join('')}
+      </div></fieldset>
       <label class="merkez-secim"><input type="checkbox" id="merkez-ozel" ${preferences().privatePreview ? 'checked' : ''}>
       <span><strong>Kişisel ayrıntıları gizle</strong><small>OTAĞ ve telefon widget’larında sağlık, finans ve takvim ayrıntıları yerine kısa özet gösterir.</small></span></label>
       <p data-merkez-status class="merkez-status" role="status"></p><p class="merkez-surum">${VERSION}</p></section>`;
@@ -196,7 +216,26 @@
     connection();
   }
 
+  function viewArt(view) {
+    const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporxtakibi: 'x' };
+    return aliases[view] || (root.document.body.dataset.sport === 'b' ? 'basket'
+      : root.document.body.dataset.sport === 'f' ? 'futbol' : view);
+  }
+
   function afterRoute(view, section) {
+    const key = viewArt(view);
+    if (view !== 'otag' && illustrations.has(key)) {
+      const heading = root.document.querySelector('#main > h1, #main .seyir-hero h1');
+      if (heading) {
+        heading.classList.add('merkez-resimli-baslik');
+        heading.insertAdjacentHTML('afterbegin', art(key, 'eager'));
+      }
+      const glyph = root.document.querySelector('#main .life-glyph');
+      if (glyph) {
+        glyph.classList.add('merkez-resimli-glyph');
+        glyph.innerHTML = art(key, 'eager');
+      }
+    }
     if (!focusNews || view !== 'gundem' || section !== 'arsiv') return;
     focusNews = false;
     root.document.querySelector('form[data-key="gundem/arsiv"]')?.focus();
@@ -208,26 +247,58 @@
     if (action === 'harcama') return root.BJKP?.eylem('form-exp');
   }
 
+  function openDialog(dialog, trigger, fallback) {
+    if (typeof dialog.showModal !== 'function') return nav(fallback);
+    if (dialog.open) return;
+    dialog.showModal();
+    if (trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded', 'true');
+    dialog.addEventListener('close', () => {
+      if (trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded', 'false');
+      trigger.focus({ preventScroll: true });
+    }, { once: true });
+  }
+
   function showActions(trigger) {
     const dialog = root.document.getElementById('merkez-ekle');
     dialog.querySelector('[data-merkez-dialog-actions]').innerHTML = actionButtons();
-    if (typeof dialog.showModal !== 'function') return nav('otag');
-    if (!dialog.open) dialog.showModal();
-    dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }), { once: true });
+    openDialog(dialog, trigger, 'otag');
+  }
+
+  function menuRows(view, sport) {
+    const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
+    const active = sport ? 'spor' : aliases[view] || view;
+    const entries = [['OTAĞ', 'otag', 'otag', '#e3bc78', 'Ana ekran'], ...modules];
+    return entries.map(mod => `<li><button type="button" class="merkez-menu-satir" data-go="${mod[1]}" ${active === mod[1] ? 'aria-current="page"' : ''}>
+      ${icon(mod)}<span><strong>${mod[0]}</strong><small>${mod[4]}</small></span><span class="merkez-ok" aria-hidden="true">›</span>
+    </button></li>`).join('');
+  }
+
+  function showMenu(trigger) {
+    const dialog = root.document.getElementById('merkez-menu');
+    const { view, sport } = root.document.body.dataset;
+    dialog.querySelector('[data-merkez-menu-list]').innerHTML = menuRows(view, sport);
+    openDialog(dialog, trigger, 'moduller');
   }
 
   function closeActions() {
-    const dialog = root.document.getElementById('merkez-ekle');
-    if (!dialog?.open) return false;
+    const dialog = root.document.querySelector('#merkez-menu[open], #merkez-ekle[open]');
+    if (!dialog) return false;
     dialog.close();
     return true;
   }
 
   function click(event) {
+    const panel = event.target;
+    if (panel.id === 'merkez-menu') {
+      const bounds = panel.getBoundingClientRect();
+      if (event.clientX >= bounds.right || event.clientX < bounds.left) panel.close();
+    }
     const button = event.target.closest('button');
     if (!button) return;
     if (button.hasAttribute('data-merkez-open')) return showActions(button);
+    if (button.hasAttribute('data-merkez-menu')) return showMenu(button);
     if (button.hasAttribute('data-merkez-close')) return button.closest('dialog')?.close();
+    if (button.dataset.go && button.closest('#merkez-menu')) return closeActions();
     if (button.dataset.merkezAction) {
       button.closest('dialog')?.close();
       return quick(button.dataset.merkezAction);
@@ -245,7 +316,7 @@
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.hub = { actionButtons, afterRoute, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, modules, preferences, safeUrl, selectNavigation, settings, shareView, togglePin };
+  root.TAMGA.hub = { actionButtons, afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, safeUrl, selectNavigation, settings, shareView, togglePin };
   root.bjkSharedTextReady = takeShare;
   root.document?.addEventListener('click', click);
   root.document?.addEventListener('input', event => {
@@ -253,6 +324,12 @@
     root.document.querySelector('[data-merkez-list]').innerHTML = directoryRows(event.target.value.trim());
   });
   root.document?.addEventListener('change', event => {
+    if (event.target.hasAttribute('data-merkez-theme')) {
+      const saved = root.TAMGA.theme.set(event.target.value);
+      root.document.querySelector('[data-merkez-status]').textContent = saved
+        ? 'Tema kaydedildi.' : 'Tema bu oturum için değiştirildi.';
+      return;
+    }
     if (event.target.id !== 'merkez-ozel') return;
     const prefs = { ...preferences(), privatePreview: event.target.checked };
     const status = root.document.querySelector('[data-merkez-status]');

@@ -23,6 +23,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
 import androidx.core.content.IntentCompat
+import androidx.core.view.WindowCompat
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -67,6 +68,8 @@ class MainActivity : Activity() {
         fun setWidgetData(json: String) { try { TamgaWidgetData.put(this@MainActivity, json) } catch (_: Exception) { } }
         @JavascriptInterface
         fun setWidgetPrivacy(hidden: Boolean) { runOnUiThread { TamgaWidgetData.setPrivacy(this@MainActivity, hidden) } }
+        @JavascriptInterface
+        fun setAppearance(light: Boolean) { runOnUiThread { applyAppearance(light) } }
         @JavascriptInterface
         fun takeSharedText(): String = sharedText.getAndSet("")
         @JavascriptInterface
@@ -219,6 +222,17 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun deleteTrips() { try { java.io.File(filesDir, "trips.json").delete() } catch (_: Exception) { } }
+    }
+
+    private fun applyAppearance(light: Boolean) {
+        val color = if (light) 0xFFFBF9F3.toInt() else 0xFF10141B.toInt()
+        window.statusBarColor = color
+        window.navigationBarColor = color
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+        if (::web.isInitialized) web.setBackgroundColor(color)
     }
 
     private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED

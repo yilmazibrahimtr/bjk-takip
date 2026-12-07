@@ -41,6 +41,37 @@ test('prepares shared HTTPS links for review and rejects embedded credentials', 
   assert.equal(hub.safeUrl('https://example.com/x#y'), 'https://example.com/x#y');
 });
 
+test('lists OTAĞ and all twelve sections with bespoke artwork and the current section', () => {
+  const html = hub.menuRows('sporxtakibi', '');
+  assert.equal([...html.matchAll(/<li>/g)].length, 13);
+  assert.equal([...html.matchAll(/aria-current="page"/g)].length, 1);
+  assert.match(html, /data-go="spor" aria-current="page"/);
+  assert.match(html, /data-go="bilge"[\s\S]*?data-art="bilge"[\s\S]*?img\/otag-v11\/bolumler.webp[\s\S]*?BÖRÜ AI/);
+  assert.doesNotMatch(html, /img\/ikon/);
+  assert.match(hub.menuRows('transfer', 'b'), /data-go="spor" aria-current="page"/);
+});
+
+test('applies theme before rendering and keeps the selection on restart', async () => {
+  const script = await readFile(new URL('../docs/tamga-tema.js', import.meta.url), 'utf8');
+  const values = new Map();
+  const native = [];
+  let meta;
+  const launch = () => {
+    const root = { localStorage: { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) },
+      document: { documentElement: { dataset: {} }, querySelector: () => ({ setAttribute: (key, value) => { if (key === 'content') meta = value; } }) },
+      Android: { setAppearance: light => native.push(light) } };
+    runInNewContext(script, root);
+    return root;
+  };
+  const root = launch();
+  assert.equal(root.document.documentElement.dataset.theme, 'dark');
+  assert.equal(root.TAMGA.theme.set('light'), true);
+  assert.equal(meta, '#fbf9f3');
+  assert.equal(root.TAMGA.theme.set('unknown'), false);
+  assert.equal(launch().document.documentElement.dataset.theme, 'light');
+  assert.deepEqual(native, [false, true, true]);
+});
+
 test('installs each web asset once and retains caches owned by other apps', async () => {
   const worker = await readFile(new URL('../docs/sw.js', import.meta.url), 'utf8');
   const handlers = {};
@@ -60,8 +91,9 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   handlers.install(event);
   await waiting;
   assert.equal(installed.length, new Set(installed).size);
-  assert.equal(installed.includes('tamga-codex.css?v=1'), true);
-  assert.equal(installed.includes('tamga-merkez.js?v=1'), true);
+  for (const asset of ['tamga-codex.css?v=2', 'tamga-merkez.js?v=2', 'tamga-tema.js?v=1', 'tamga-tema.css?v=1', 'img/otag-v11/bolumler.webp']) {
+    assert.equal(installed.includes(asset), true, asset);
+  }
   handlers.activate(event);
   await waiting;
   assert.deepEqual(removed, ['tamga-v1']);
