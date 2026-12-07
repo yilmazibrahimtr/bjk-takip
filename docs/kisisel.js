@@ -35,7 +35,7 @@
     if (silentTokenRequest) return silentTokenRequest;
     const id = String(++silentRequestNumber);
     const request = new Promise(resolve => {
-      const timer = setTimeout(() => finishSilentToken?.(id, ''), 3500);
+      const timer = setTimeout(() => finishSilentToken?.(id, ''), 12000);
       finishSilentToken = (reply, token) => {
         if (reply !== id) return;
         clearTimeout(timer);
@@ -55,9 +55,9 @@
     if (!r.ok) throw new Error((j.error && j.error.message) || 'Google E-Tablolar hatası ' + r.status);
     return j;
   }
-  async function read(id, ranges, render = 'UNFORMATTED_VALUE', readToken = null) {
+  async function read(id, ranges, render = 'UNFORMATTED_VALUE', readToken = null, signal) {
     const q = ranges.map(r => 'ranges=' + encodeURIComponent(r)).join('&');
-    const j = await gapi(`${SHEETS}${id}/values:batchGet?${q}&valueRenderOption=${render}&dateTimeRenderOption=SERIAL_NUMBER`, {}, true, readToken);
+    const j = await gapi(`${SHEETS}${id}/values:batchGet?${q}&valueRenderOption=${render}&dateTimeRenderOption=SERIAL_NUMBER`, { signal }, true, readToken);
     return j.valueRanges.map(v => v.values || []);
   }
   const write = (id, data) => gapi(`${SHEETS}${id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data }) });
@@ -356,28 +356,22 @@
   }
 
   async function otagOzet(refresh) {
-    let pending = STATE.onay?.bekleyen.length ?? null, failed = false;
+    let failed = false;
+    let pending = approvalPreview?.pending ?? null;
     if (refresh) {
       if (navigator.onLine === false) throw Error('Çevrimdışı');
       await getToken();
       const results = await Promise.allSettled([loadCal(true), loadFin(true), loadCar(true), loadOnay(true)]);
       if (results.some(result => result.status === 'fulfilled')) STATE.otagUpdated = Date.now();
       else throw results[3].reason;
-      pending = STATE.onay?.bekleyen.length ?? null;
+      pending = approvalPreview?.pending ?? null;
       failed = results.some(result => result.status === 'rejected');
-    } else if (window.navigator?.onLine !== false && (!STATE.onay || Date.now() - STATE.onayAt > 60e3)) {
-      const count = async token => {
-        const [rows] = await read(IDS.fin, [ONAY_RANGE], 'UNFORMATTED_VALUE', token);
-        return objs(rows || []).list.filter(onayBekliyor).length;
-      };
-      const known = TOKEN ? await count(TOKEN).catch(() => null) : null;
-      if (known != null) pending = known;
-      else {
-        const token = await silentToken();
-        if (token) pending = (await count(token).catch(() => null)) ?? pending;
-      }
+    } else if (inApp() && window.navigator?.onLine !== false && (!approvalPreview || Date.now() - approvalPreview.checkedAt > 60e3)) {
+      const latest = await checkApprovalQueue();
+      pending = latest ?? approvalPreview?.pending ?? null;
+      failed = latest == null;
     }
-    return { items: await feed(7, true), pending, updated: STATE.otagUpdated, failed };
+    return { items: await feed(7, true), pending, updated: STATE.otagUpdated, failed, approvalUnavailable: inApp() && pending == null };
   }
   function lifeTasks() { try { const v = JSON.parse(localStorage.getItem('tamga:life:v1') || '{}'); return (v.gorevler || []).filter(x => !x.done && !x.starter); } catch (e) { return []; } }
 
@@ -674,15 +668,61 @@
   const TURLER = ['Harcama', 'Gelen para', 'Kart ödemesi', 'Transfer', 'Nakit çekim', 'İade'];
   const ONAY_RANGE = "'Onay kuyruğu'!A1:R500";
   const onayBekliyor = x => x['ID'] && String(x['Durum']).trim().toLocaleLowerCase('tr-TR') === 'onay bekliyor';
+  let approvalVersion = 0;
+  let approvalPreview;
+  let approvalRead;
+
+  function rememberApprovalCount(pending, version) {
+    if (version === approvalVersion) approvalPreview = { pending, checkedAt: Date.now() };
+  }
+
+  function expireApprovalQueue() {
+    STATE.onay = approvalPreview = approvalRead = null;
+    approvalVersion++;
+  }
+
+  async function getApprovalCount(token) {
+    const request = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeout = request && setTimeout(() => request.abort(), 12000);
+    try {
+      const [rows] = await read(IDS.fin, [ONAY_RANGE], 'UNFORMATTED_VALUE', token, request?.signal);
+      return objs(rows || []).list.filter(onayBekliyor).length;
+    } catch {
+      return null;
+    } finally {
+      if (request) clearTimeout(timeout);
+    }
+  }
+
+  function checkApprovalQueue() {
+    if (approvalRead) return approvalRead;
+    const version = approvalVersion;
+    const check = async () => {
+      let count = TOKEN ? await getApprovalCount(TOKEN) : null;
+      if (count == null) {
+        const token = await silentToken();
+        if (token) count = await getApprovalCount(token);
+      }
+      if (version !== approvalVersion) return approvalPreview?.pending ?? null;
+      if (count != null) rememberApprovalCount(count, version);
+      return count;
+    };
+    const request = check().finally(() => { if (approvalRead === request) approvalRead = null; });
+    approvalRead = request;
+    return request;
+  }
+
   async function loadOnay(force) {
     if (STATE.onay && !force) return STATE.onay;
+    const version = ++approvalVersion;
     const [q, h] = await read(IDS.fin, [ONAY_RANGE, 'Hareketler!A1:M1000']);
     const Q = objs(q || []), H = objs(h || []);
     const dt = v => typeof v === 'number' ? serialDate(v) : null;
-    STATE.onay = { Q, H, bekleyen: Q.list.filter(onayBekliyor).map(x => ({ ...x, d: dt(x['Tarih']) })),
+    const result = { Q, H, bekleyen: Q.list.filter(onayBekliyor).map(x => ({ ...x, d: dt(x['Tarih']) })),
       hareket: H.list.filter(x => typeof x['Tarih'] === 'number').map(x => ({ ...x, d: dt(x['Tarih']) })).sort((a, b) => b.d - a.d) };
-    STATE.onayAt = Date.now();
-    return STATE.onay;
+    if (version === approvalVersion) STATE.onay = result;
+    rememberApprovalCount(result.bekleyen.length, version);
+    return result;
   }
   // Fiş dağılımı: "Market / gıda: 52000 (et, süt); Giyim: 38000 (mont)"
   function dagParse(str, cat, amount) {
@@ -818,7 +858,7 @@
       const O = await loadOnay(true);
       await write(IDS.fin, cellsFor('Onay kuyruğu', O.Q.h, kuyrukRow, { 'Tarih': trDate(f.date.value), 'Tür': tur, 'Açıklama': desc, 'Kategori': tur === 'Harcama' ? parts[0].cat : '', 'Kaynak hesap': src, 'Hedef hesap': dst, 'Tutar': amount, 'Hedef tutar': amount2, 'Para birimi': f.cur.value, 'Durum': durum, 'Dağılım': tur === 'Harcama' && parts.length > 1 ? dagStr(parts) : '', 'Eşleşen satır': match ? 'H' + match : matchH ? 'R' + matchH : '' }));
     }
-    STATE.fin = null; STATE.onay = null; STATE.form = null; toast(durum !== 'Onaylandı' ? 'Mevcut kayda detay işlendi; tutar tekrar eklenmedi' : kuyrukRow ? 'Onaylandı ve hesaplara işlendi' : 'Hareket kaydedildi');
+    STATE.fin = null; expireApprovalQueue(); STATE.form = null; toast(durum !== 'Onaylandı' ? 'Mevcut kayda detay işlendi; tutar tekrar eklenmedi' : kuyrukRow ? 'Onaylandı ve hesaplara işlendi' : 'Hareket kaydedildi');
   }
 
   // ---------- DEFTERDAR · Kart / hesap hareketleri ----------
@@ -1759,7 +1799,7 @@
     const t = e.target.closest('[data-p]'); if (!t) return;
     const a = t.dataset.p;
     if (a === 'refresh-cal') { STATE.cal = null; rerender(); }
-    else if (a === 'refresh-fin') { STATE.vergi = null; STATE.fin = null; STATE.vat = null; rerender(); }
+    else if (a === 'refresh-fin') { STATE.vergi = null; STATE.fin = null; STATE.vat = null; expireApprovalQueue(); rerender(); }
     else if (a === 'retry') { TOKEN = null; STATE.cal = STATE.fin = null; rerender(); }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
     else if (a === 'note-new') { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); }
@@ -1851,13 +1891,13 @@
     else if (a === 'gorev') gorevCalistir(t.dataset.v);
     else if (a === 'onay-duzenle') { const box = document.querySelector(`[data-onay-form="${t.dataset.v}"]`); if (box) { box.hidden = !box.hidden; STATE.onayAcik = box.hidden ? null : +t.dataset.v; } }
     else if (a === 'onay-hizli') { const f = document.querySelector(`[data-onay-form="${t.dataset.v}"] form`); if (f) { t.disabled = true; t.textContent = 'İşleniyor…'; f.requestSubmit(); } }
-    else if (a === 'onay-yenile') { STATE.onay = null; STATE.fin = null; rerender(); }
+    else if (a === 'onay-yenile') { expireApprovalQueue(); STATE.fin = null; rerender(); }
     else if (a === 'onay-red' || a === 'hareket-iptal') {
       (async () => { try {
         const O = await loadOnay(true);
         if (a === 'onay-red') await write(IDS.fin, cellsFor('Onay kuyruğu', O.Q.h, +t.dataset.v, { 'Durum': 'Reddedildi' }));
         else await write(IDS.fin, cellsFor('Hareketler', O.H.h, +t.dataset.v, { 'Durum': 'İptal' }));
-        STATE.onay = null; STATE.fin = null; toast(a === 'onay-red' ? 'Reddedildi' : 'Hareket geri alındı'); rerender();
+        expireApprovalQueue(); STATE.fin = null; toast(a === 'onay-red' ? 'Reddedildi' : 'Hareket geri alındı'); rerender();
       } catch (e) { toast('Yapılamadı: ' + (e.message || e)); } })();
     }
     else if (a === 'form-bud') { STATE.form = 'bud'; rerender(); }
@@ -1874,7 +1914,7 @@
     try {
       if (f.dataset.form === 'cal') await saveCal(f);
       else if (f.dataset.form === 'exp') await saveExp(f);
-      else if (f.dataset.form === 'bal') { await saveBal(f); STATE.onay = null; }
+      else if (f.dataset.form === 'bal') { await saveBal(f); expireApprovalQueue(); }
       else if (f.dataset.form === 'onay') await saveHareket(f, +f.dataset.row);
       else if (f.dataset.form === 'hareket') await saveHareket(f, 0);
       else if (f.dataset.form === 'bud') await saveBud(f);

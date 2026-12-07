@@ -102,8 +102,8 @@
       <strong>${esc(row.title)}</strong><small>${esc(row.detail)}</small></button></li>`;
   }
 
-  function renderSummary(rows) {
-    if (!rows.length) return `<div class="otag30-clear"><strong>Planın açık.</strong><p>Yaklaşan veya bekleyen işlem yok.</p>
+  function renderSummary(rows, approvalUnknown) {
+    if (!rows.length) return `<div class="otag30-clear"><strong>Planın açık.</strong><p>${approvalUnknown ? 'Yaklaşan hatırlatma yok.' : 'Yaklaşan veya bekleyen işlem yok.'}</p>
       <button type="button" data-go="ekle">Yeni kayıt <span aria-hidden="true">↗</span></button></div>`;
     const [primary, ...other] = rows.filter(row => row.kind !== 'mac');
     const match = rows.find(row => row.kind === 'mac');
@@ -126,24 +126,30 @@
     finally { clearTimeout(timeout); }
   }
 
-  async function loadAgenda(refresh = false) {
+  async function loadAgenda(refresh = false, onDeferred = null) {
     const matches = limited(root.TAMGA.nextMatches?.(), []);
     const local = limited(root.TAMGA.content?.homeReminders(), []);
     const fallback = { items: [], pending: null };
-    let remote = fallback, failed = false;
-    try {
-      const request = root.BJKP?.otagOzet(refresh);
-      remote = (refresh ? await request : await limited(request, fallback)) || fallback;
-    } catch {
-      failed = true;
-      remote = await limited(root.BJKP?.otagOzet(false), fallback) || fallback;
-    }
-    const items = [...(await local || []), ...(remote.items || [])];
-    return { items, pending: remote.pending, matches: await matches || [], updated: remote.updated, failed: failed || remote.failed };
+    const readRemote = async () => {
+      try { return (await root.BJKP?.otagOzet(refresh)) || fallback; }
+      catch {
+        const cached = refresh ? await limited(root.BJKP?.otagOzet(false), fallback) : fallback;
+        return { ...(cached || fallback), failed: true };
+      }
+    };
+    const remote = readRemote();
+    const [first, reminders, games] = await Promise.all([refresh ? remote : limited(remote, null), local, matches]);
+    const assemble = result => ({
+      ...result, items: [...(reminders || []), ...(result.items || [])], matches: games || [],
+    });
+    if (!first) onDeferred?.(remote.then(assemble));
+    return assemble(first || fallback);
   }
 
   const weeks = new WeakMap();
+  const paints = new WeakMap();
   function renderWeek(week, selected = week.days[0]) {
+    week.selected = selected;
     const panel = week.node;
     panel.querySelector('[data-otag-week-days]').innerHTML = week.days.map(key => `<button type="button" data-week-day="${key}" aria-label="${day.format(utcNoon(key))}, ${week.rows.filter(row => row.due === key).length} kayıt" aria-pressed="${selected === key}">
         <small>${weekday.format(utcNoon(key))}</small><b>${Number(key.slice(-2))}</b><span class="otag30-day-dot${week.rows.some(row => row.due === key) ? ' otag30-day-has' : ''}" aria-hidden="true"></span></button>`).join('');
@@ -157,22 +163,33 @@
     const box = node.closest('.otag30-today');
     const refreshButton = box.querySelector('[data-otag-refresh]');
     const message = box.querySelector('[data-otag-status]');
+    const paintId = {};
+    paints.set(node, paintId);
     if (refreshButton) refreshButton.disabled = true;
     message.textContent = refresh ? 'Google kayıtları güncelleniyor…' : '';
-    const data = await loadAgenda(refresh);
-    if (!node.isConnected) return;
-    const privatePreview = root.TAMGA.hub.preferences().privatePreview;
-    const now = new Date();
-    node.innerHTML = renderSummary(summary(data.items, data.pending, data.matches, privatePreview, now));
-    node.removeAttribute('aria-busy');
-    const week = node.closest('.otag30').querySelector('[data-otag-week]');
-    const days = Array.from({ length: 7 }, (_, offset) => offsetDay(ymd.format(now), offset));
-    const state = { node: week, days, rows: calendarRows(data.items, data.matches, privatePreview, now) };
-    weeks.set(week, state);
-    renderWeek(state);
-    if (refreshButton) refreshButton.disabled = false;
-    if (data.failed) message.textContent = 'Google kayıtları yenilenemedi. Son açılan kayıtlar gösteriliyor.';
-    else if (data.updated) message.textContent = 'Son Google güncellemesi · ' + new Intl.DateTimeFormat('tr-TR', { timeStyle: 'short' }).format(data.updated);
+    const draw = (data, checking = false) => {
+      if (!node.isConnected || paints.get(node) !== paintId) return;
+      const privatePreview = root.TAMGA.hub.preferences().privatePreview;
+      const now = new Date();
+      node.innerHTML = renderSummary(summary(data.items, data.pending, data.matches, privatePreview, now), data.pending == null && Boolean(refreshButton));
+      node.removeAttribute('aria-busy');
+      const week = node.closest('.otag30').querySelector('[data-otag-week]');
+      const days = Array.from({ length: 7 }, (_, offset) => offsetDay(ymd.format(now), offset));
+      const state = { node: week, days, rows: calendarRows(data.items, data.matches, privatePreview, now) };
+      const selected = weeks.get(week)?.selected;
+      weeks.set(week, state);
+      renderWeek(state, days.includes(selected) ? selected : days[0]);
+      if (refreshButton) refreshButton.disabled = false;
+      if (checking && refreshButton) message.textContent = 'Onay kuyruğu kontrol ediliyor…';
+      else if (data.approvalUnavailable) message.textContent = 'Onay kuyruğu okunamadı. Güncelle ile yeniden dene.';
+      else if (data.failed) message.textContent = 'Google kayıtları yenilenemedi. Son açılan kayıtlar gösteriliyor.';
+      else if (data.updated) message.textContent = 'Son Google güncellemesi · ' + new Intl.DateTimeFormat('tr-TR', { timeStyle: 'short' }).format(data.updated);
+      else message.textContent = '';
+    };
+    let deferred;
+    const data = await loadAgenda(refresh, task => { deferred = task; });
+    draw(data, Boolean(deferred));
+    if (deferred) draw(await deferred);
   }
 
   function startClocks() {

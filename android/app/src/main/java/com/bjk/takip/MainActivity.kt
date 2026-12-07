@@ -53,7 +53,8 @@ class MainActivity : Activity() {
     private val sharedFile = AtomicReference<SharedCapture?>(null)
     private val shareError = AtomicReference("")
     private var shareGeneration = 0
-    private val scopes = listOf(Scope("https://www.googleapis.com/auth/spreadsheets"), Scope("https://www.googleapis.com/auth/drive"))
+    private val sheetsScope = Scope("https://www.googleapis.com/auth/spreadsheets")
+    private val scopes = listOf(sheetsScope, Scope("https://www.googleapis.com/auth/drive"))
     private val gmailScope = Scope(UlakGmail.SCOPE)
 
     /** Web sayfasının çağırdığı köprü: window.Android */
@@ -164,7 +165,7 @@ class MainActivity : Activity() {
         fun requestToken() { runOnUiThread { authorize() } }
 
         @JavascriptInterface
-        fun requestTokenSilently(requestId: String) { runOnUiThread { authorize(silentRequest = requestId) } }
+        fun requestTokenSilently(requestId: String) { runOnUiThread { authorizeApprovalQueue(requestId) } }
 
         @JavascriptInterface
         fun isApp(): Boolean = true
@@ -282,33 +283,41 @@ class MainActivity : Activity() {
         if (::web.isInitialized) web.evaluateJavascript("window.bjkTripStatusChanged && window.bjkTripStatusChanged()", null)
     }
 
-    private fun authorize(silentRequest: String? = null) {
+    private fun authorizeApprovalQueue(requestId: String) {
+        val required = listOf(sheetsScope)
+        val req = AuthorizationRequest.builder().setRequestedScopes(required)
+            .setOptOutIncludingGrantedScopes(true).build()
+        Identity.getAuthorizationClient(this).authorize(req)
+            .addOnSuccessListener { result ->
+                val token = if (result.hasResolution()) "" else googleDataToken(result, required).orEmpty()
+                aiJs("bjkOnSilentToken", requestId, token)
+            }
+            .addOnFailureListener { aiJs("bjkOnSilentToken", requestId, "") }
+    }
+
+    private fun authorize() {
         val req = AuthorizationRequest.builder().setRequestedScopes(scopes)
             .setOptOutIncludingGrantedScopes(true).build()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener { res ->
-                if (silentRequest != null) {
-                    aiJs("bjkOnSilentToken", silentRequest, if (res.hasResolution()) "" else sheetsDriveToken(res).orEmpty())
-                } else if (res.hasResolution()) {
+                if (res.hasResolution()) {
                     try {
                         startIntentSenderForResult(res.pendingIntent!!.intentSender, RC_AUTH, null, 0, 0, 0, null)
                     } catch (e: Exception) { deliverError("Google girişi açılamadı: " + e.message) }
                 } else deliver(res)
             }
-            .addOnFailureListener { e ->
-                if (silentRequest != null) aiJs("bjkOnSilentToken", silentRequest, "") else deliverError(authErrorText(e))
-            }
+            .addOnFailureListener { e -> deliverError(authErrorText(e)) }
     }
 
     private fun deliver(res: AuthorizationResult) {
-        val t = sheetsDriveToken(res)
+        val t = googleDataToken(res, scopes)
         if (t.isNullOrEmpty()) deliverError("Google erişim izni alınamadı")
         else web.evaluateJavascript("window.bjkOnToken && window.bjkOnToken(" + JSONObject.quote(t) + ")", null)
     }
 
-    private fun sheetsDriveToken(result: AuthorizationResult): String? {
+    private fun googleDataToken(result: AuthorizationResult, required: List<Scope>): String? {
         val granted = result.grantedScopes.orEmpty()
-        if (gmailScope.scopeUri in granted || !scopes.all { it.scopeUri in granted }) return null
+        if (gmailScope.scopeUri in granted || !required.all { it.scopeUri in granted }) return null
         return result.accessToken
     }
 

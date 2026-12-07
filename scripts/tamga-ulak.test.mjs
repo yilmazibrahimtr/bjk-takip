@@ -127,10 +127,10 @@ test('separates Gmail authorization from Sheets and limits the native bridge to 
   const [main, gmail, bridge] = await Promise.all(['MainActivity', 'UlakGmail', 'UlakWebBridge'].map(kotlinRead));
   assert.match(main, /setRequestedScopes\(scopes\)\s+\.setOptOutIncludingGrantedScopes\(true\)/);
   assert.match(main, /if \(gmailScope\.scopeUri in granted/);
-  assert.match(main, /else sheetsDriveToken\(res\)\.orEmpty\(\)/);
+  assert.match(main, /val required = listOf\(sheetsScope\)[\s\S]+?else googleDataToken\(result, required\)\.orEmpty\(\)/);
   assert.match(gmail, /setRequestedScopes\(listOf\(Scope\(SCOPE\)\)\)/);
   assert.match(gmail, /setOptOutIncludingGrantedScopes\(true\)/);
   assert.match(gmail, /gmail\.readonly/);
   assert.match(bridge, /!main \|\| origin\.toString\(\)\.trimEnd\('\/'\) != ORIGIN/);
-  assert.deepEqual([...bridge.matchAll(/\.postMessage\(([^\n]+)/g)].map(match => match[1]), ['count.toString())']);
+  assert.deepEqual([...bridge.matchAll(/\.postMessage\(([^\r\n]+)/g)].map(match => match[1]), ['count.toString())']);
 });

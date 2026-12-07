@@ -15,7 +15,7 @@ function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
     [45658, 'Onaysız örnek', 'Yeme içme', 42, 'KRW', 'Onay bekliyor'],
     [45659, 'İkinci kayıt', 'Giyim', 900, 'TRY'],
   ];
-  const requests = [], reads = [], login = { interactive: 0, silent: 0 }, location = { hash: '' };
+  const requests = [], reads = [], sheetRequests = [], login = { interactive: 0, silent: 0 }, location = { hash: '' };
   const window = {
     TAMGA: {}, crypto: { randomUUID }, navigator: { onLine: true },
     Android: {
@@ -25,19 +25,21 @@ function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
     bjkNavigate(route) { location.hash = `#${route}`; },
   };
   const document = { addEventListener() {} };
-  runInNewContext(source, { window, document, location, URL, URLSearchParams, Blob, setTimeout() {}, clearTimeout() {}, fetch: async (url, options) => {
+  runInNewContext(source, { window, document, location, navigator: window.navigator, URL, URLSearchParams, Blob, setTimeout() {}, clearTimeout() {}, fetch: async (url, options) => {
     const path = new URL(url);
     if (path.pathname.includes('/upload/')) {
       requests.push(options);
       return { ok: true, json: async () => ({ id: 'fixture' }) };
     }
     const ranges = path.searchParams.getAll('ranges');
+    if (!ranges.length) return { ok: true, json: async () => ({ TR: [], KR: [] }) };
+    sheetRequests.push({ method: options.method || 'GET', authorization: options.headers.Authorization, ranges });
     reads.push(...ranges);
     if (denied) return { ok: false, status: 403, json: async () => ({}) };
     const valueRanges = ranges.map(range => ({ values: sheets[range] ?? (range.startsWith('Harcamalar!') ? expenses : []) }));
     return { ok: true, json: async () => ({ valueRanges }) };
   } });
-  return { api: window.BJKP, login, reads, requests, location };
+  return { api: window.BJKP, login, reads, sheetRequests, requests, location };
 }
 
 test('OTAĞ reads current receipt and movement approvals silently on a fresh session', async () => {
@@ -50,18 +52,50 @@ test('OTAĞ reads current receipt and movement approvals silently on a fresh ses
     ['', 'Onay bekliyor', '', ''],
   ] };
   const active = setup({ sheets, silentToken: 'authorized' });
-  const summary = await active.api.otagOzet();
-  assert.equal(summary.pending, 2);
+  const summaries = await Promise.all([active.api.otagOzet(), active.api.otagOzet()]);
+  const summary = summaries[0];
+  assert.deepEqual(summaries.map(item => item.pending), [2, 2]);
   assert.doesNotMatch(JSON.stringify(summary), /Örnek (fiş|hareket)/);
   assert.deepEqual(active.reads, [range]);
   assert.deepEqual(active.login, { interactive: 0, silent: 1 });
+  assert.deepEqual(active.sheetRequests, [{ method: 'GET', authorization: 'Bearer authorized', ranges: [range] }]);
+  assert.equal((await active.api.otagOzet()).pending, 2);
+  assert.deepEqual(active.reads, [range]);
   const disconnected = setup();
-  assert.equal((await disconnected.api.otagOzet()).pending, null);
+  const unavailable = await disconnected.api.otagOzet();
+  assert.equal(unavailable.pending, null);
+  assert.equal(unavailable.approvalUnavailable, true);
   assert.deepEqual(disconnected.login, { interactive: 0, silent: 1 });
   assert.deepEqual(disconnected.reads, []);
   const denied = setup({ silentToken: 'expired', denied: true });
   assert.equal((await denied.api.otagOzet()).pending, null);
   assert.deepEqual(denied.login, { interactive: 0, silent: 1 });
+});
+
+test('DEFTERDAR and OTAĞ reuse the same pending count and manual refresh picks up changes', async () => {
+  const range = "'Onay kuyruğu'!A1:R500";
+  const sheets = { [range]: [
+    ['ID', 'Durum', 'Tür', 'Açıklama'],
+    ['f1', 'Onay bekliyor', 'Harcama', 'Örnek fiş'],
+    ['h1', 'Onay bekliyor', 'Transfer', 'Örnek hareket'],
+  ] };
+  const tabs = setup({ sheets });
+  const before = await tabs.api.otagOzet();
+  assert.equal(before.pending, null);
+  const finance = await tabs.api.finans('onay');
+  assert.match(finance, /Onay bekleyenler <span class="sayi">2<\/span>/);
+  assert.deepEqual(tabs.login, { interactive: 1, silent: 1 });
+  const reads = [...tabs.reads];
+  const home = await tabs.api.otagOzet();
+  assert.equal(home.pending, 2);
+  assert.deepEqual(tabs.reads, reads);
+
+  sheets[range][2][1] = 'Onaylandı';
+  const refreshed = await tabs.api.otagOzet(true);
+  assert.equal(refreshed.pending, 1);
+  assert.notEqual(refreshed.updated, undefined);
+  assert.match(await tabs.api.finans('onay'), /Onay bekleyenler <span class="sayi">1<\/span>/);
+  assert.ok(tabs.sheetRequests.every(request => request.method === 'GET'));
 });
 
 test('AHVAL keeps source exchange rates and directional close changes without rendering the market bulletin', async () => {
