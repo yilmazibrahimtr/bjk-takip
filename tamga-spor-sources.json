@@ -1,0 +1,14 @@
+{
+  "files": [
+    {"id":"1wLT0lIDjKSKEaRqR71gc5T_p5C-l5YPU","sport":"futbol","season":"2026-27"},
+    {"id":"1MWqOpHu1RdIGfjA0ZX0WOaUotGowHTFi","sport":"futbol","season":"2025-26"},
+    {"id":"1EyP8S1Go6-NGl3i33mcweAOdxVsF5E_E","sport":"basketbol","season":"2026-27"},
+    {"id":"1o6iCZKnyQCA1X6-H8OiDPpr-tmcrj7Pq","sport":"basketbol","season":"2025-26"}
+  ],
+  "leagues": {
+    "sl":"1ltLK7scA0f7AXSum-dwekACASwRZOdA_",
+    "uel":"1TuZTKRzs1VBHTpcD1Lp8sDL2v-BU79s-",
+    "el":"1gYLLRFt2m5W85S7O2dVx62M2SflTqvsZ",
+    "bsl":"1aKXSsEzbnUBtGyu2iTfKquGj4oKsuLZ8"
+  }
+}

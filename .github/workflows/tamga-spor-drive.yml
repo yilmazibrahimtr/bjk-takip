@@ -1,0 +1,44 @@
+name: TAMGA SPOR · Drive aktarımı
+on:
+  push:
+    branches: [tamga-development]
+    paths:
+      - .github/workflows/tamga-spor-drive.yml
+      - tamga-spor-sources.json
+      - kaynak/istek/tamga-spor-drive.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tamga-spor-drive
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/tamga-development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: tamga-development
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund jszip@3.10.1 sharp@0.33.5
+      - name: Drive Excel dosyalarını TAMGA verisine dönüştür
+        env:
+          TAMGA_SPORT_DRIVE: '1'
+        run: node scripts/update.js
+      - name: Yeni verileri TAMGA dalına yayınla
+        run: |
+          git config user.name 'tamga-bot'
+          git config user.email 'tamga-bot@users.noreply.github.com'
+          git add -- docs/data docs/img
+          git diff --cached --quiet && exit 0
+          git commit -m 'SPOR: Drive Excel verilerini güncelle'
+          git pull --rebase origin tamga-development
+          git push origin HEAD:tamga-development

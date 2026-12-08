@@ -9,7 +9,8 @@ const X = require('./excel.js');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'docs', 'data');
-const SOURCES = JSON.parse(fs.readFileSync(path.join(ROOT, 'sources.json'), 'utf8'));
+const TAMGA_DRIVE = process.env.TAMGA_SPORT_DRIVE === '1';
+const SOURCES = JSON.parse(fs.readFileSync(path.join(ROOT, TAMGA_DRIVE ? 'tamga-spor-sources.json' : 'sources.json'), 'utf8'));
 const API_KEY = process.env.API_SPORTS_KEY || '';
 const FORCE_API = /^(1|true)$/i.test(process.env.FORCE_API || '');
 const API_EVERY_H = 6;
@@ -60,7 +61,7 @@ async function download(id) {
   let last = '';
   for (const u of urls) {
     try {
-      const r = await fetch(u, { redirect: 'follow' });
+      const r = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(90000) });
       const buf = Buffer.from(await r.arrayBuffer());
       if (r.ok && buf.slice(0, 2).toString() === 'PK') return { buf, modified: r.headers.get('last-modified') ? new Date(r.headers.get('last-modified')).toISOString() : null };
       last = `${u} -> ${r.status}, ${buf.length} bayt (xlsx değil)`;
@@ -211,7 +212,6 @@ function apiLogos(sport, apiData, logos) {
     try {
       const { buf, modified } = await download(id);
       // Drive'daki kopya, en son işlenen sürümden eskiyse (yedekleme gecikmesi) eski veriyi koru
-      const old = (readJSON('index.json') || { seasons: {} });
       const known = fs.readdirSync(OUT).filter(f => /^(futbol|basketbol)-.*\.json$/.test(f)).map(f => readJSON(f)).filter(x => x && x.source === id && x.matches && x.matches.length).sort((a, b) => (a.updated < b.updated ? 1 : -1))[0];
       if (known && modified && known.updated && modified < known.updated) {
         index.seasons[known.sport].push({ season: known.season, file: `${known.sport}-${known.season || 'sezon'}.json`, updated: known.updated, matches: known.matches.length, players: known.players.length });
@@ -222,6 +222,9 @@ function apiLogos(sport, apiData, logos) {
       }
       const d = await X.parseExcel(buf, JSZip);
       d.source = id;
+      if (TAMGA_DRIVE && (d.sport !== src.sport || d.season !== src.season || !d.matches.length || !d.players.length)) {
+        throw new Error('Beklenen branş, sezon veya maç ve kadro bilgisi okunamadı.');
+      }
       // Bozuk/eksik hesaplanmış kayıt: önceki iyi veriyi ezme
       if (known && known.matches.length && (!d.matches.length || !d.season)) {
         try {
@@ -242,6 +245,7 @@ function apiLogos(sport, apiData, logos) {
       const file = `${d.sport}-${d.season || 'sezon'}.json`;
       // hash aynıysa eski "updated" korunur
       const prev = readJSON(file);
+      if (TAMGA_DRIVE && prev?.matches?.length > d.matches.length) throw new Error('Excel, yayınlanmış maç sayısının gerisinde.');
       preservePlayerPhotos(prev, d);
       if (prev && prev.hash === d.hash) d.updated = prev.updated;
       writeIfChanged(file, d);
@@ -261,6 +265,7 @@ function apiLogos(sport, apiData, logos) {
   for (const sport of ['futbol', 'basketbol']) {
     const prev = readJSON(`api-${sport}.json`);
     apiOut[sport] = prev;
+    if (TAMGA_DRIVE) continue;
     if (!current[sport] || !current[sport].season) continue;
     let a;
     if (API_KEY && process.env.USE_API_SPORTS === '1') a = await fetchApi(sport, current[sport].season, meta);
@@ -271,7 +276,7 @@ function apiLogos(sport, apiData, logos) {
     apiOut[sport] = a;
     writeIfChanged(`api-${sport}.json`, a);
   }
-  if (API_KEY) fs.writeFileSync(path.join(OUT, 'api-meta.json'), JSON.stringify(meta));
+  if (API_KEY && !TAMGA_DRIVE) fs.writeFileSync(path.join(OUT, 'api-meta.json'), JSON.stringify(meta));
   log('API çağrısı:', apiCalls);
 
   // Lig istatistik dosyaları (Süper Lig, Avrupa Ligi, EuroLeague, BSL) — kullanıcının Excel'leri
@@ -284,16 +289,31 @@ function apiLogos(sport, apiData, logos) {
       const id = LSRC[k]; if (!id) continue;
       try {
         const { buf, modified } = await download(id);
-        if (prev[k] && prev[k].modified && modified && modified < prev[k].modified) { log('Lig dosyası eski kopya, atlandı:', k); continue; }
+        if (prev[k]?.modified && modified && modified < prev[k].modified && (!TAMGA_DRIVE || prev[k].source === id)) { log('Lig dosyası eski kopya, atlandı:', k); continue; }
+        const hash = TAMGA_DRIVE ? crypto.createHash('sha256').update(buf).digest('hex') : null;
+        if (hash && prev[k]?.hash === hash && prev[k].source === id) continue;
         const d = await LG.parseLeague(buf, JSZip);
         const ok = d.kind === 'futbol' ? d.teams.length > 0 : d.players.length > 0;
+        if (TAMGA_DRIVE && (!ok || d.kind !== (file === 'lig-futbol.json' ? 'futbol' : 'basketbol'))) {
+          throw new Error('Beklenen branş veya lig istatistikleri okunamadı.');
+        }
         if (!ok) { log('Lig dosyası boş okundu, önceki veri korunuyor:', k); continue; }
         d.modified = modified || new Date().toISOString();
+        if (TAMGA_DRIVE) { d.source = id; d.hash = hash; }
         outL[k] = d;
         log('Lig dosyası okundu:', k, d.title || '', d.note || '');
-      } catch (e) { log('Lig dosyası okunamadı:', k, e.message); }
+      } catch (e) {
+        log('Lig dosyası okunamadı:', k, e.message);
+        if (TAMGA_DRIVE) index.errors.push({ id, error: e.message });
+      }
     }
     writeIfChanged(file, outL);
+  }
+  if (TAMGA_DRIVE) {
+    if (index.errors.length) { process.exitCode = 1; return; }
+    index.api = readJSON('index.json')?.api;
+    writeIfChanged('index.json', index);
+    return;
   }
 
   const logoMap = sp => {

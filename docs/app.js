@@ -26,11 +26,10 @@ const DATA = { f: null, b: null }, API = { f: undefined, b: undefined }, LIG = {
 const SP = { f: 'futbol', b: 'basketbol' };
 const SEASON = { f: null, b: null };
 try { SEASON.f = localStorage.getItem('bjk:season:f'); SEASON.b = localStorage.getItem('bjk:season:b'); } catch (e) { }
-// Spor verileri önce depodaki güncel kopyadan okunur; böylece veri güncellendiğinde yeni APK gerekmez.
-// Lig dosyaları (lig-*.json) ve maç maç güncellenen basketbol takım dosyası TAMGA dalından; fikstür, skor ve futbol takım dosyaları otomatik güncellenen
-// ana daldan salt okunur alınır. İnternet yoksa ya da yanıt gecikirse APK içindeki kopya kullanılır.
+// Drive'dan üretilen sezon ve lig verileri TAMGA dalından okunur.
+// Canlı fikstür servisi ve paket içi çevrimdışı kopya mevcut akışlarını kullanır.
 const REMOTE_ROOT = 'https://raw.githubusercontent.com/yilmazibrahimtr/bjk-takip/';
-const remoteBase = url => REMOTE_ROOT + (/^data\/(lig-|x-takibi|basketbol-)/.test(url) ? 'tamga-development' : 'main') + '/docs/';
+const remoteBase = url => REMOTE_ROOT + (/^data\/(index\.json(?:\?|$)|lig-|x-takibi|futbol-|basketbol-)/.test(url) ? 'tamga-development' : 'main') + '/docs/';
 function remoteImgs(v, base) {
   if (typeof v === 'string') return /^img\//.test(v) ? base + v : v;
   if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = remoteImgs(v[i], base); return v; }
@@ -54,7 +53,16 @@ async function getJSON(url) {
   }
   return getLocalJSON(url);
 }
-async function ensureIndex(force) { if (!IDX.v || force) IDX.v = await getJSON('data/index.json?t=' + Date.now()); return IDX.v; }
+const SPORT_DATA_TTL = 5 * 60_000;
+let indexReadAt = 0;
+const leagueReadAt = { f: 0, b: 0 };
+async function ensureIndex(force) {
+  if (!IDX.v || force || Date.now() - indexReadAt >= SPORT_DATA_TTL) {
+    IDX.v = await getJSON('data/index.json?t=' + Date.now());
+    indexReadAt = Date.now();
+  }
+  return IDX.v;
+}
 async function ensureData(k, force) {
   await ensureIndex(force);
   const list = IDX.v.seasons[SP[k]] || [];
@@ -93,8 +101,13 @@ async function ensureApi(k) {
   if (API[k] == null) { try { API[k] = await getJSON('data/api-' + SP[k] + '.json?t=' + Math.floor(Date.now() / 6e5)); } catch (e) { API[k] = null; console.error(e); } }
   return API[k];
 }
-async function ensureLig(k) {
-  if (LIG[k] == null) { try { LIG[k] = await getJSON('data/lig-' + SP[k] + '.json?t=' + Math.floor(Date.now() / 6e5)); } catch (e) { LIG[k] = null; } }
+async function ensureLig(k, force) {
+  if (LIG[k] == null || force || Date.now() - leagueReadAt[k] >= SPORT_DATA_TTL) {
+    try {
+      LIG[k] = await getJSON('data/lig-' + SP[k] + '.json?t=' + Date.now());
+      leagueReadAt[k] = Date.now();
+    } catch (e) { /* son iyi lig verisi açık oturumda korunur */ }
+  }
   return LIG[k];
 }
 // Tüm oyuncular: kullanıcının lig dosyaları (varsa) + ücretsiz kaynaklar (ESPN / EuroLeague)
@@ -1141,7 +1154,9 @@ document.addEventListener('click', e => {
   if (t.dataset.chip) { state.filter[t.dataset.chip] = t.dataset.val; if (t.dataset.chip === 'cmpTbl') delete state.filter.cmpTeam; if (/^olg/.test(t.dataset.chip)) { delete state.filter['ot' + state.s]; state.filter['oa' + state.s] = 0; state.filter['ob' + state.s] = 0; } const y = window.scrollY; render().then(() => window.scrollTo(0, y)); return; }
   if (t.dataset.refresh) {
     API.f = API.b = undefined; LIG.f = LIG.b = undefined;
-    ensureIndex(true).then(() => Promise.all(['f', 'b'].map(k => ensureData(k, true).catch(() => null)))).then(() => { toast('Veriler yenilendi'); render(); }).catch(err => toast(err.message));
+    Promise.all(['f', 'b'].map(k => ensureLig(k, true)))
+      .then(() => ensureIndex(true)).then(() => Promise.all(['f', 'b'].map(k => ensureData(k, true))))
+      .then(() => { toast('Veriler yenilendi'); render(); }).catch(err => toast(err.message));
     return;
   }
   if (t.dataset.player) { const i = DATA.f.players.findIndex(p => normName(p.name) === normName(t.dataset.player)); if (i >= 0) go('f-oyuncu-' + i); return; }
