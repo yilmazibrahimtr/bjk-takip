@@ -1200,6 +1200,7 @@
   async function viewFinans(section) {
     let heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
     if (section === 'onay') section = 'hesaplar';
+    const statement = section === 'harcamalar' ? window.TAMGA.bankStatement?.panel() || '' : '';
     const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
     const source = '<p class="note">Kaynak: Google Drive’daki Harcamalar tablosu.</p>';
     if (section !== 'hesaplar') STATE.kartAc = null;
@@ -1214,7 +1215,7 @@
     }
     let F;
     try { F = await loadFin(); }
-    catch (e) { return heading + (section === 'harcamalar' ? autoPaymentPanel() : '') + errCard(e); }
+    catch (e) { return heading + (section === 'harcamalar' ? autoPaymentPanel() + statement : '') + errCard(e); }
     if (section === 'analiz') return spendCharts(F);
     if (section === 'odemeler' || section === 'buay') {
       const queue = await loadOnay().catch(() => null);
@@ -1240,7 +1241,7 @@
       const all = F.exp.filter(x => ymd(x.d).startsWith(month));
       const rest = all.slice(30);
       const ledger = (await loadOnay().catch(() => null))?.hareket.filter(x => x['Durum'] === 'Onaylandı' && ymd(x.d).startsWith(month)) || [];
-      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) + autoPaymentPanel(F) + spendCharts(F, false) + magazaGrafik(F) +
+      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) + autoPaymentPanel(F) + statement + spendCharts(F, false) + magazaGrafik(F) +
         `<section class="mod20-expense-list"><h3>Hesap hareketleri <small>${monthLabel(date)}</small></h3>${merchantEditor([...all, ...ledger.map(x => ({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }))].map(magazaOf), 'movements')}${all.length ? `<div class="list">${all.slice(0, 30).map(expenseRow).join('')}</div>${rest.length ? `<details class="card"><summary>Diğer ${rest.length} harcama</summary><div class="list">${rest.map(expenseRow).join('')}</div></details>` : ''}` : '<div class="empty">Bu ay kayıtlı harcama yok.</div>'}</section>` +
         (ledger.length ? `<details class="card"><summary>Onaylı hesap işlemleri · ${ledger.length}</summary><div class="list">${ledger.slice(0, 30).map(x => `<div class="fcard noimg fin-hareket-logo">${merchantLogo(magazaOf({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }).k, prefs)}<div class="fb"><b>${esc(x['Açıklama'] || x['Tür'])}</b><small>${esc([trDate(ymd(x.d)), x['Tür']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(tradeAmount(x['Tutar']), x['Para birimi'])}</b></div></div>`).join('')}</div></details>` : '') +
         '<button type="button" class="btn ghost" data-go="finans/hesaplar">Hesaplar ve hareketleri aç</button>' + budgetBlock(F, rows, false) + source;

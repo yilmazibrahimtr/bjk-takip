@@ -1752,6 +1752,12 @@ form.divan30-kisi-ara [role="status"]:empty { display: none; }
 .fin-merchant-edit form { display:grid; gap:6px; margin:8px 0; }
 .fin-merchant-edit form > label { display:grid; gap:4px; min-width:0; }
 .fin-merchant-edit form > small { color:var(--subtle); }
+.fin-ekstre > summary { cursor:pointer; font-weight:700; }
+.fin-ekstre label { display:grid; gap:5px; margin-block:8px; }
+.fin-ekstre input, .fin-ekstre select { max-width:100%; }
+.fin-ekstre-row { gap:12px; }
+.fin-ekstre-row small { display:block; color:var(--subtle); }
+.fin-ekstre-row b { white-space:nowrap; }
 .fin-auto-payments .sel2 label { display: grid; gap: 4px; min-width: 0; }
 .fin-auto-payments input:not([type="checkbox"]), .fin-auto-payments select { width: 100%; min-width: 0; }
 .fin-auto-payments > .list { margin-block-start: 12px; }
