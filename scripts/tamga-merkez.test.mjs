@@ -64,7 +64,8 @@ test('lists the thirteen Kurultay cards with bespoke artwork and the current sec
 
 test('lays out labeled section cards in one grid and preserves filtering', async () => {
   const html = hub.menuRows('seyahat', '');
-  assert.match(html, /^<ul class="kabuk-menu-izgara">/);
+  assert.match(html, /Sık kullanılanlar[\s\S]*data-go="ekle"[\s\S]*<ul class="kabuk-menu-izgara">/);
+  assert.match(hub.menuRows('seyahat', '', 'yakıt'), /Alt başlıklar[\s\S]*data-go="arac\/giderler"/);
   assert.match(html, /data-go="seyahat"[^>]*aria-current="page">[\s\S]*?<strong>SEYİR<\/strong><small>Seyahat atlası<\/small>/);
   const filtered = hub.menuRows('seyahat', '', 'belgeler');
   assert.match(filtered, /data-go="kasa"/);
@@ -99,6 +100,10 @@ test('limits OTAĞ favorites to ten subsection shortcuts', () => {
     for (let i = 0; i < 10; i++) assert.equal(hub.togglePin('arac/alt-' + i), true);
     assert.equal(hub.togglePin('arac/alt-10'), false);
     assert.equal((hub.favoriteRows().match(/data-go=/g) || []).length, 10);
+    const shortcuts = hub.menuRows('arac', '').split('<ul class="kabuk-menu-izgara">')[0];
+    assert.match(shortcuts, /data-go="arac\/alt-9"/);
+    assert.equal((shortcuts.match(/data-go="arac\/alt-/g) || []).length, 5);
+    assert.equal(hub.preferences().pins.length, 10);
   } finally { globalThis.TAMGA.content.sectionLinks = sectionLinks; }
 });
 

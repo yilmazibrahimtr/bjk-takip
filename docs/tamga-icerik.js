@@ -20,7 +20,7 @@
   }
 
   function defaultSection(module) {
-    return Object.hasOwn(modules, module) ? Object.keys(modules[module].sections)[0] : null;
+    return Object.hasOwn(modules, module) ? frequentSections[module]?.[0] || Object.keys(modules[module].sections)[0] : null;
   }
 
   function sectionLinks(module) {
@@ -30,8 +30,52 @@
       .map(([id, [title]]) => [route(module, id), title]);
   }
 
+  const frequentSections = {
+    ajanda: ['takvim', 'gorevler', 'uyarilar'],
+    finans: ['odemeler', 'harcamalar', 'duzenli'],
+    arac: ['guncel', 'giderler', 'bakim'],
+    saglik: ['program', 'ilaclar', 'tahliller'],
+    seyahat: ['ziyaretler', 'haritalar', 'planlar'],
+    gundem: ['bulten', 'piyasa', 'arsiv'],
+    ocak: ['tarihler', 'kontroller', 'hazirlik'],
+    kasa: ['belgeler', 'sifreler'],
+    notlar: ['notlarim'],
+    kunye: ['cizelge', 'meslek', 'aktar'],
+    bilge: ['arama', 'dokumantasyon'],
+    ulak: ['gelen', 'aramalar'],
+  };
+  const archiveSections = {
+    finans: ['onay'],
+    arac: ['bakim-drive'],
+    seyahat: ['yedek'],
+    gundem: ['bulten-arsivi', 'acikkaynak'],
+    ajanda: ['kronoloji'],
+    kasa: ['drive'],
+    notlar: ['baglantilar'],
+  };
+
+  function moduleSections(module) {
+    if (!Object.hasOwn(modules, module)) return [];
+    const extra = (archiveSections[module] || []).map(id => [route(module, id), definition(module, id)[0]]);
+    return [...sectionLinks(module), ...extra];
+  }
+
+  function secondaryNavigation(module, current) {
+    if (!Object.hasOwn(frequentSections, module)) return '';
+    const primary = frequentSections[module];
+    const links = moduleSections(module).filter(([target]) => !primary.includes(target.split('/')[1]));
+    if (!links.length) return '';
+    return `<nav class="oda30-extra card" aria-label="Diğer alt başlıklar"><h2>Arşiv ve diğer işlemler</h2><div class="inline">
+      ${links.map(([target, title]) => `<button type="button" class="chip" data-go="${target}"${target === route(module, current) ? ' aria-current="page"' : ''}>${esc(title)}</button>`).join('')}
+      </div></nav>`;
+  }
+
   function navigation(module, current) {
-    return sectionLinks(module).map(([target, title]) =>
+    const all = sectionLinks(module);
+    const order = frequentSections[module];
+    const bySection = new Map(all.map(item => [item[0].split('/')[1], item]));
+    const items = order ? order.map(id => bySection.get(id)).filter(Boolean) : all;
+    return items.map(([target, title]) =>
       `<button type="button" class="chip" data-go="${target}" ${target === (module === 'ajanda' && current === 'bugun' ? 'ajanda/uyarilar' : route(module, current)) ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
 
@@ -1173,5 +1217,5 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
 
   root.document?.addEventListener('submit', submit);
   root.document?.addEventListener('click', click);
-  root.TAMGA.content = { definition, defaultSection, sectionLinks, navigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews, recordEntries, openRecord, agendaRegister, unlockCard };
+  root.TAMGA.content = { definition, defaultSection, sectionLinks, moduleSections, navigation, secondaryNavigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews, recordEntries, openRecord, agendaRegister, unlockCard };
 })(globalThis);

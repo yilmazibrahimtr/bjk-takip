@@ -222,7 +222,7 @@ function shell() {
   centerTab(subnav, prevLeft); centerTab(tools, 0);
   document.querySelector('nav.nav').hidden = personal;
   document.body.classList.toggle('personal', personal);
-  const sectionTitle = subnav.querySelector('[aria-current="page"]')?.textContent.trim();
+  const sectionTitle = window.TAMGA.content?.definition(state.view, state.section)?.[0] || subnav.querySelector('[aria-current="page"]')?.textContent.trim();
   const sportsTitle = [...TABS, ...SPORT_TOOLS].find(([key]) => key === cur)?.[1];
   const sportLabel = state.s === 'b' ? 'Basketbol' : 'Futbol';
   window.TAMGA.hub.selectNavigation(state.view, personal ? '' : state.s, personal ? sectionTitle : [sportLabel, sportsTitle].filter(Boolean).join(' · '));
@@ -267,6 +267,12 @@ async function render() {
     if (state.view === 'akis') window.TAMGA.akis?.after();
     window.TAMGA.hub.afterRoute(state.view, state.section);
     window.TAMGA.oda30?.after(state.view, state.section);
+    const otherSections = window.TAMGA.content?.secondaryNavigation(state.view, state.section);
+    if (otherSections) {
+      const moduleBar = el.querySelector('.oda30-bar');
+      if (moduleBar) moduleBar.insertAdjacentHTML('afterend', otherSections);
+      else el.insertAdjacentHTML('beforeend', otherSections);
+    }
     if (state.view === 'otag' || state.view === 'ulak') window.TAMGA.ulak?.refresh();
     if (seyir) window.TAMGA?.seyir?.after?.();
     window.TAMGA.divan20?.afterRoute(state.view);

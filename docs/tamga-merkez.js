@@ -2,6 +2,11 @@
   'use strict';
 
   const RELEASES = [
+    ['4.31', '2026-12-11', [
+      'Kurultay’da kayıt ekleme ve favori işlemler öne çıkarıldı.',
+      'Modüllerde günlük sekmeler sadeleşti. Arşiv ve diğer işlemler doğrudan açılabiliyor.',
+      'Kurultay araması alt başlıkları da buluyor.',
+    ]],
     ['4.30', '2026-12-11', [
       'DEFTERDAR’da otomatik ödemeler ve abonelikler Düzenli ödemeler ekranında toplandı.',
       'VAKANÜVİS’te hatırlatmalar tek ekrandan yönetiliyor.',
@@ -22,7 +27,7 @@
   const VERSION = 'TAMGA update by CODEX v' + RELEASES[0][0];
   const KEY = 'tamga:merkez:v1';
   const MAX_PINS = 10;
-  const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
+  const DEFAULT_PINS = ['ajanda/takvim', 'finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
   const modules = [
     ['VAKANÜVİS', 'ajanda', 'ajanda', '#8ba2f1', 'Takvim ve görevler'],
     ['DEFTERDAR', 'finans', 'finans', '#e3bc78', 'Bütçe ve harcamalar'],
@@ -121,8 +126,9 @@
 
   function sections(route) {
     if (route === 'spor') return sports;
-    const found = root.TAMGA.content?.sectionLinks(route) || [];
-    if (route === 'finans') return [['finans/onay', 'Onay kuyruğu'], ...found];
+    const content = root.TAMGA.content;
+    const found = content?.moduleSections?.(route) || content?.sectionLinks(route) || [];
+    if (route === 'finans') return [['finans/onay', 'Onay kuyruğu'], ...found.filter(([target]) => target !== 'finans/onay')];
     return found;
   }
 
@@ -335,6 +341,13 @@
     }).join('')}</ul></section>`).join('');
   }
 
+  function menuShortcuts(entries, label) {
+    if (!entries.length) return '';
+    return `<section class="kabuk-menu-kisayol"><h2>${label}</h2><div class="inline">
+      ${entries.map(({ route, title }) => `<button type="button" class="chip" data-go="${esc(route)}">${esc(title)}</button>`).join('')}
+      </div></section>`;
+  }
+
   function menuRows(view, sport, query = '') {
     const active = sport ? 'spor' : aliases[view] || view;
     const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
@@ -344,8 +357,12 @@
     const entries = moduleGroups.flatMap(([, routes]) => routes)
       .map(route => moduleByRoute.get(route))
       .filter(mod => terms.every(term => normalize(`${mod[0]} ${mod[4]} ${cardDescriptions[mod[1]] || ''}`).includes(term)));
-    return entries.length ? `<ul class="kabuk-menu-izgara">${entries.map(row).join('')}</ul>`
-      : '<p class="kabuk-menu-bos" role="status">Kurultayda eşleşme bulunamadı.</p>';
+    const matchingSections = query.trim() ? filtered(query).filter(item => item.route !== item.mod[1]) : [];
+    const favorites = query.trim() ? [] : preferences().pins.map(favoriteDestination).filter(Boolean).slice(0, 5);
+    const shortcuts = query.trim() ? menuShortcuts(matchingSections, 'Alt başlıklar') :
+      menuShortcuts([{ route: 'ekle', title: 'Kayıt ekle' }, ...favorites], 'Sık kullanılanlar');
+    if (!entries.length && !matchingSections.length) return '<p class="kabuk-menu-bos" role="status">Kurultayda eşleşme bulunamadı.</p>';
+    return shortcuts + (entries.length ? `<ul class="kabuk-menu-izgara">${entries.map(row).join('')}</ul>` : '');
   }
 
   function filterMenu(query = '') {

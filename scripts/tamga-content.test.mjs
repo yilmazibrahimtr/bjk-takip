@@ -76,17 +76,24 @@ function setup() {
 
 const pass = 'deneme parolası 1234';
 
-test('lists the 66 menu subsections without adding service routes to the menu', () => {
+test('keeps existing subsections reachable while shortening the primary navigation', () => {
   const { content, contentPlan } = setup();
   const accessible = Object.entries(contentPlan.modules).flatMap(([id, module]) => {
     const menu = content.navigation(id, content.defaultSection(id));
     assert.match(menu, /aria-current="page"/);
+    const other = content.secondaryNavigation(id, content.defaultSection(id));
+    for (const [route] of content.moduleSections(id)) {
+      assert.equal((menu + other).split('data-go="' + route + '"').length, 2, route);
+    }
     return Object.entries(module.sections).filter(([section]) => menu.includes(`data-go="${id}/${section}"`));
   });
-  assert.equal(accessible.length, 66);
+  assert.equal(accessible.length, 31);
+  assert.match(content.secondaryNavigation('seyahat', 'ziyaretler'), /data-go="seyahat\/yedek"/);
+  assert.match(content.secondaryNavigation('arac', 'gecmis'), /data-go="arac\/gecmis" aria-current="page"/);
+  assert.doesNotMatch(content.secondaryNavigation('kasa', 'belgeler'), /kasa\/tarayici/);
   assert.deepEqual(Array.from(content.sectionLinks('ulak'), ([route]) => route), ['ulak/gelen', 'ulak/aramalar', 'ulak/ayarlar']);
   // Varlıklar ve projeksiyon menüde ayrı görünmez ama rotaları korunur.
-  assert.deepEqual(Object.entries(contentPlan.modules.finans.sections).filter(([s]) => content.navigation('finans', 'odemeler').includes(`data-go="finans/${s}"`)).map(([, v]) => v[0]), ['Bu ay', 'Harcamalar', 'Düzenli ödemeler', 'Hesaplar ve hareketler', 'Geri ödemeler', 'Fiş ve ekstre', 'Vergi iadesi']);
+  assert.deepEqual(Object.entries(contentPlan.modules.finans.sections).filter(([s]) => content.navigation('finans', 'odemeler').includes(`data-go="finans/${s}"`)).map(([, v]) => v[0]), ['Bu ay', 'Harcamalar', 'Düzenli ödemeler']);
   assert.equal(content.defaultSection('finans'), 'odemeler');
   assert.deepEqual(Array.from(content.sectionLinks('ajanda'), ([route]) => route), ['ajanda/takvim', 'ajanda/gorevler', 'ajanda/uyarilar']);
   assert.ok(content.definition('finans', 'varliklar'));

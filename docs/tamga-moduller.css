@@ -778,6 +778,12 @@
   list-style: none;
 }
 .kabuk-menu-izgara li { min-width: 0; }
+.kabuk-menu-kisayol { margin-block: 4px 18px; }
+.kabuk-menu-kisayol h2,.oda30-extra h2 { margin: 0 0 6px; font: 700 .9rem/1.4 var(--body); }
+.kabuk-menu-kisayol .inline,.oda30-extra .inline { flex-wrap: wrap; gap: 6px; }
+.kabuk-menu-kisayol .chip,.oda30-extra .chip { min-height: 40px; white-space: normal; text-align: start; }
+.oda30-extra.card { margin-block: 12px; padding: 10px 12px; }
+.oda30-extra .chip[aria-current="page"] { background: var(--active); color: var(--on-active); }
 .tamam-30 #merkez-menu .kabuk-bolum-kart {
   box-sizing: border-box;
   display: grid;
