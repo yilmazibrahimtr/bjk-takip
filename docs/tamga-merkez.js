@@ -2,6 +2,7 @@
   'use strict';
 
   const RELEASES = [
+    ['4.33', '2026-12-11', ['OTAĞ favorileri yukarı ve aşağı taşınarak sıralanabiliyor. Kurultay kısayolları kendi sırasını koruyor.']],
     ['4.32', '2026-12-11', ['Kurultay’daki beş sık kullanılan kısayol seçilip sıralanabiliyor. OTAĞ favorileri kendi düzenini koruyor.']],
     ['4.31', '2026-12-11', [
       'Kurultay’da kayıt ekleme ve favori işlemler öne çıkarıldı.',
@@ -118,6 +119,7 @@
     return {
       pins: [...new Set(pins)].slice(0, MAX_PINS),
       privatePreview: saved?.privatePreview === true,
+      ...(Array.isArray(saved?.kurultayFallback) ? { kurultayFallback: saved.kurultayFallback } : {}),
     };
   }
 
@@ -159,6 +161,15 @@
     return store(prefs);
   }
 
+  function saveFavoriteOrder(routes) {
+    const prefs = preferences();
+    if (routes.length !== prefs.pins.length || new Set(routes).size !== prefs.pins.length || !routes.every(route => prefs.pins.includes(route))) {
+      return false;
+    }
+    const kurultayFallback = prefs.kurultayFallback ?? menuShortcutRoutes();
+    return store({ ...prefs, pins: routes, kurultayFallback });
+  }
+
   function art(key, loading = 'lazy') {
     if (key === 'otag') return `<span class="merkez-art merkez-art--tek" aria-hidden="true" data-art="otag">
       <img src="img/otag-v30/otag-diorama.webp" alt="" width="1152" height="768" loading="${loading}" decoding="async" draggable="false"></span>`;
@@ -188,6 +199,30 @@
     const pins = preferences().pins.map(favoriteDestination).filter(Boolean);
     if (!pins.length) return '<p class="merkez-bos">Bir alt başlığı favorilere eklemek için yıldızı seç.</p>';
     return pins.slice(0, limit).map(({ route, title, mod }) => `<button type="button" class="merkez-satir" data-go="${route}"><span class="merkez-ico">${routeArt(route)}</span><span><strong>${esc(title)}</strong>${route === mod[1] ? '' : `<small>${mod[0]}</small>`}</span><span class="merkez-ok" aria-hidden="true">›</span></button>`).join('');
+  }
+
+  function favoriteOrderEditor() {
+    return `<form class="otag30-favori-editor card" data-favorite-order-form>
+      <ol>${preferences().pins.map((route, index, pins) => {
+        const { title, mod } = favoriteDestination(route);
+        return `<li class="otag30-favori-satir" data-favorite-route="${esc(route)}" tabindex="-1">
+          <span><strong>${esc(title)}</strong><small>${esc(mod[0])}</small></span>
+          <button type="button" class="chip" data-favorite-move="-1" aria-label="${esc(title)} yukarı taşı"${index === 0 ? ' disabled' : ''}>↑</button>
+          <button type="button" class="chip" data-favorite-move="1" aria-label="${esc(title)} aşağı taşı"${index === pins.length - 1 ? ' disabled' : ''}>↓</button>
+        </li>`;
+      }).join('')}</ol>
+      <div class="inline"><button type="submit" class="btn">Sırayı kaydet</button>
+      <button type="button" class="btn ghost" data-favorite-order-cancel>Vazgeç</button></div>
+      <p class="small mute" role="status"></p>
+    </form>`;
+  }
+
+  function finishFavoriteOrder(container, saved = false) {
+    container.querySelector('[data-favorite-list]').innerHTML = favoriteRows();
+    const trigger = container.querySelector('[data-favorite-order]');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.focus();
+    container.querySelector('[data-favorite-order-status]').textContent = saved ? 'Favori sırası kaydedildi.' : '';
   }
 
   function directoryRows(query = '') {
@@ -352,7 +387,8 @@
   function menuShortcutRoutes() {
     let saved;
     try { saved = JSON.parse(root.localStorage.getItem(shortcutKey)); } catch { }
-    const routes = Array.isArray(saved) ? saved : preferences().pins;
+    const prefs = preferences();
+    const routes = Array.isArray(saved) ? saved : prefs.kurultayFallback ?? prefs.pins;
     const allowed = new Set(shortcutChoices().map(item => item.route));
     return [...new Set(routes.filter(route => allowed.has(route)))].slice(0, maxShortcuts);
   }
@@ -488,6 +524,31 @@
     }
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.hasAttribute('data-favorite-order')) {
+      const container = button.closest('.otag30-pins');
+      if (button.getAttribute('aria-expanded') === 'true') return finishFavoriteOrder(container);
+      container.querySelector('[data-favorite-order-status]').textContent = '';
+      container.querySelector('[data-favorite-list]').innerHTML = favoriteOrderEditor();
+      button.setAttribute('aria-expanded', 'true');
+      container.querySelector('[data-favorite-route]')?.focus();
+      return;
+    }
+    if (button.hasAttribute('data-favorite-order-cancel')) return finishFavoriteOrder(button.closest('.otag30-pins'));
+    if (button.hasAttribute('data-favorite-move')) {
+      const row = button.closest('[data-favorite-route]');
+      const list = row.parentElement;
+      const up = button.dataset.favoriteMove === '-1';
+      const neighbor = up ? row.previousElementSibling : row.nextElementSibling;
+      if (!neighbor) return;
+      if (up) neighbor.before(row);
+      else neighbor.after(row);
+      for (const item of list.children) {
+        item.querySelector('[data-favorite-move="-1"]').disabled = item === list.firstElementChild;
+        item.querySelector('[data-favorite-move="1"]').disabled = item === list.lastElementChild;
+      }
+      (button.disabled ? row.querySelector(`[data-favorite-move="${up ? 1 : -1}"]`) : button).focus();
+      return;
+    }
     if (button.hasAttribute('data-shortcut-edit')) {
       const dialog = button.closest('#merkez-menu');
       dialog.querySelector('.kabuk-menu-ara').hidden = true;
@@ -532,6 +593,13 @@
 
   root.document?.addEventListener('submit', event => {
     const form = event.target;
+    if (form.matches('[data-favorite-order-form]')) {
+      event.preventDefault();
+      const routes = [...form.querySelectorAll('[data-favorite-route]')].map(row => row.dataset.favoriteRoute);
+      if (saveFavoriteOrder(routes)) finishFavoriteOrder(form.closest('.otag30-pins'), true);
+      else form.querySelector('[role=status]').textContent = 'Favori sırası kaydedilemedi.';
+      return;
+    }
     if (!form.matches('[data-shortcut-form]')) return;
     event.preventDefault();
     const routes = [...form.querySelectorAll('select[name=shortcut]')].map(item => item.value).filter(Boolean);
@@ -548,7 +616,7 @@
   });
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, menuShortcutRoutes, saveMenuShortcuts, modules, preferences, routeArt, safeUrl, selectNavigation, settings, releaseNotes, shareView, togglePin };
+  root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, saveFavoriteOrder, filtered, findSharedUrl, icon, links, menuRows, menuShortcutRoutes, saveMenuShortcuts, modules, preferences, routeArt, safeUrl, selectNavigation, settings, releaseNotes, shareView, togglePin };
   root.bjkSharedTextReady = takeShare;
   root.document?.getElementById('merkez-menu')?.addEventListener('click', chooseMenuCard);
   root.document?.addEventListener('click', click);

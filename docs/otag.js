@@ -271,7 +271,10 @@
           </section>
           <section class="card fin-abonelik-agenda" data-subscription-agenda aria-label="Abonelikler"></section>
           <section class="otag30-pins" aria-labelledby="otag-favori"><div class="otag30-section-top"><h2 id="otag-favori">Favoriler</h2>
-            <button type="button" data-go="moduller">Düzenle <span aria-hidden="true">↗</span></button></div><div class="otag30-pin-list">${hub.favoriteRows()}</div>
+            <div class="otag30-section-actions">${hub.preferences().pins.length > 1 ? '<button type="button" data-favorite-order aria-expanded="false" aria-controls="otag-favori-listesi">Sırala</button>' : ''}
+            <button type="button" data-go="moduller">Düzenle <span aria-hidden="true">↗</span></button></div></div>
+            <div class="otag30-pin-list" id="otag-favori-listesi" data-favorite-list>${hub.favoriteRows()}</div>
+            <p class="small mute" role="status" data-favorite-order-status></p>
           </section>
         </div>
       </div>

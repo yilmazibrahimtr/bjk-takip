@@ -126,6 +126,26 @@ test('saves Kurultay shortcut selection and order separately from OTAĞ favorite
   assert.deepEqual(hub.menuShortcutRoutes(), []);
 });
 
+test('reorders existing OTAĞ favorites without changing the effective Kurultay order', () => {
+  const pins = ['arac/yol', 'arac/giderler', 'f-transfer'];
+  const memory = new Map([['tamga:merkez:v1', JSON.stringify({ pins, privatePreview: true })]]);
+  globalThis.localStorage = { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) };
+  assert.match(globalThis.TAMGA.otag(), /data-favorite-order aria-expanded="false"/);
+  assert.equal(hub.saveFavoriteOrder(['arac/yol', 'arac/yol', 'f-transfer']), false);
+  assert.equal(hub.saveFavoriteOrder(['finans/onay', 'arac/yol', 'f-transfer']), false);
+  assert.deepEqual(hub.preferences().pins, pins);
+  const reordered = ['f-transfer', 'arac/yol', 'arac/giderler'];
+  assert.equal(hub.saveFavoriteOrder(reordered), true);
+  assert.deepEqual(hub.preferences().pins, reordered);
+  assert.deepEqual([...hub.favoriteRows().matchAll(/data-go="([^"]+)"/g)].map(match => match[1]), reordered);
+  assert.deepEqual(hub.menuShortcutRoutes(), pins);
+  const custom = ['finans/onay', 'arac/yol'];
+  assert.equal(hub.saveMenuShortcuts(custom), true);
+  assert.equal(hub.saveFavoriteOrder(pins), true);
+  assert.deepEqual(hub.menuShortcutRoutes(), custom);
+  assert.equal(hub.preferences().privatePreview, true);
+});
+
 test('builds a life timeline with distinct visits and exports only selected dated metadata', () => {
   const { timelineRows, summaryHTML } = globalThis.TAMGA.akis;
   const rows = timelineRows([
