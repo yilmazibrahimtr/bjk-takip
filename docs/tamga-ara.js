@@ -204,14 +204,30 @@
 
   const sizeLabel = size => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }).format(size >= 1048576 ? size / 1048576 : size / 1024)
     + (size >= 1048576 ? ' MB' : ' KB');
-  function intakeView() {
+  async function intakeView() {
     const accept = 'image/*,application/pdf';
     const art = key => tamga.hub?.art(key) || '';
+    const appointment = new URLSearchParams(root.location.hash.split('?')[1]).get('islem') === 'randevu';
+    const canRead = Boolean(root.Android?.boruPickDocument);
+    const locked = canRead && !tamga.localArchive?.unlocked();
     return `<section class="divan20 divan30-ekle" aria-labelledby="divan20-intake-title">
       <header class="divan30-baslik"><h1 id="divan20-intake-title">Ekle</h1></header>
       <div aria-live="polite" class="divan20-status" data-divan20-status>${esc(statusMessage)}</div>
       <div data-divan20-review>${reviewArea()}</div>
-      <div class="divan20-intake">
+      <section data-boru-doc>
+        <div class="divan30-kayit-sec">
+          <button type="button" class="divan20-pick" ${canRead ? 'data-boru-pick="receipt"' : 'data-go="finans/fisler"'}>${art('fis')}<strong>Fiş okut</strong></button>
+          <button type="button" class="divan20-pick" data-go="ekle?islem=randevu" aria-expanded="${appointment}">${art('ajanda')}<strong>Randevu ekle</strong></button>
+          <button type="button" class="divan20-pick" data-go="ajanda/gorevler?yeni=1">${art('ajanda')}<strong>Görev ekle</strong></button>
+          <button type="button" class="divan20-pick" data-divan20-action="expense">${art('finans')}<strong>Harcama yaz</strong></button>
+        </div>
+        ${appointment ? `<div class="divan20-panel"><div class="inline">
+          <button type="button" class="btn" data-go="ajanda/takvim?yeni=1">Elle yaz</button>
+          ${canRead && !locked ? '<button type="button" class="btn ghost" data-boru-pick="appointment">Fotoğraf veya PDF okut</button>' : ''}
+          </div>${locked ? '<details><summary>Fotoğraf veya PDF okut</summary>' + await tamga.content.unlockCard() + '</details>' : ''}</div>` : ''}
+        <p class="small mute" data-boru-progress role="status"></p><div data-boru-preview></div>
+      </section>
+      <details><summary>Diğer ekleme seçenekleri</summary><div class="divan20-intake">
         <div class="divan30-dosya-sec">
           <label class="divan20-pick divan30-kaynak">${art('fis')}<strong>Fotoğraf veya dosya seç</strong><small>Seyahat fotoğrafı, fiş veya PDF</small>
             <input type="file" aria-label="Fotoğraf veya dosya seç" accept="${accept}" data-divan20-pick></label>
@@ -220,10 +236,9 @@
         </div>
         <div class="divan30-kayit-sec">
           <button type="button" class="divan20-pick" data-divan20-action="text">${art('gundem')}<span><strong>Bağlantı veya adres</strong><small>AHVAL ya da GARAJ</small></span></button>
-          <button type="button" class="divan20-pick" data-divan20-action="expense">${art('finans')}<span><strong>Harcama yaz</strong><small>DEFTERDAR</small></span></button>
           <button type="button" class="divan20-pick" data-go="seyahat/ziyaretler?yeni=1">${art('seyahat')}<span><strong>Ziyaret aç</strong><small>SEYİR</small></span></button>
         </div>
-      </div>
+      </div></details>
     </section>`;
   }
 

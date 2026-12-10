@@ -441,7 +441,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   root.document?.addEventListener('click', async e => {
     const documentButton = e.target.closest('[data-boru-pick]');
     if (documentButton) {
-      root.TAMGA.boruBelge?.begin(documentButton, AI.status === 'hazir' ? aiAsk : null);
+      root.TAMGA.boruBelge?.begin(documentButton, hasAi() && !['indirilebilir', 'iniyor', 'yok'].includes(AI.status) ? aiAsk : null);
       return;
     }
     if (e.target.closest('[data-ai-download]')) { AI.status = 'iniyor'; root.bjkAiStatus('iniyor'); try { root.Android.aiDownload(); } catch (err) { } return; }
@@ -502,10 +502,12 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     return `<section class="card"><h3>Spor fikstürü</h3>${rows.length ? `<ul class="vakan-fikstur">${rows.map(row => `<li><button type="button" class="btn ghost" data-go="${esc(row.route)}"><span><b>${esc(row.title)}</b><small>${esc(row.label)}</small></span><small>${esc(formatDate(row.due))} ${esc(row.time)}</small></button></li>`).join('')}</ul>` : '<p>Bu tarihlerde planlanmış maç yok.</p>'}</section>`;
   }
 
-  async function pregnancyAgenda() {
+  async function pregnancyAgenda(day) {
+    if (day && !archive.unlocked()) return '';
     if (!archive.unlocked()) return `<section class="card"><h3>Yerel randevular</h3>${button('saglik/gebelik', 'Gebelik randevularını aç')}</section>`;
-    const local = (await archive.list(true)).filter(row => row.scope === 'saglik/gebelik-randevu' && row.values.status === 'Planlandı')
+    const local = (await archive.list(true)).filter(row => row.scope === 'saglik/gebelik-randevu' && row.values.status === 'Planlandı' && (!day || row.values.date === day))
       .sort((a, b) => (a.values.date + a.values.time).localeCompare(b.values.date + b.values.time));
+    if (day && !local.length) return '';
     const rows = local.map(row => {
       const { date, time, title } = row.values;
       return `<li>${esc([formatDate(date), time, title].filter(Boolean).join(' · '))}</li>`;
@@ -824,7 +826,19 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     if (kind === 'finance') return root.BJKP.finans(id);
     if (kind === 'financeStats') return head + await root.BJKP.finans('analiz');
     if (kind === 'garage') return root.BJKP.arac(id);
-    if (kind === 'calendar') return await root.BJKP.ajanda() + await calendarFixtures() + await pregnancyAgenda();
+    if (kind === 'calendar') {
+      const params = new URLSearchParams(root.location.hash.split('?')[1]);
+      const calendar = await root.BJKP.ajanda();
+      if (['yeni', 'taslak', 'randevu'].some(key => params.has(key))) return calendar;
+      const day = params.get('gun');
+      const reminders = day ? (await homeReminders().catch(() => [])).filter(item => item.due === day) : [];
+      const tasks = day === today() ? root.BJKP.lifeTasks() : [];
+      return calendar + (reminders.length ? '<h3>Hatırlatmalar</h3>' + resultList(reminders, 'due') : '') +
+        (tasks.length ? '<h3>Açık görevler</h3><div class="list">' +
+          tasks.map(task => '<div class="card">' + esc(task.title) + '</div>').join('') +
+          button('ajanda/gorevler', 'Görevleri aç') + '</div>' : '') +
+        await calendarFixtures() + await pregnancyAgenda(day);
+    }
     if (kind === 'notes') return root.BJKP.notlar();
     if (kind === 'life') return root.TAMGA.life(spec || module);
     if (kind === 'drive') return root.BJKP.kasa();
@@ -1128,5 +1142,5 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
 
   root.document?.addEventListener('submit', submit);
   root.document?.addEventListener('click', click);
-  root.TAMGA.content = { definition, defaultSection, sectionLinks, navigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews, recordEntries, openRecord, agendaRegister };
+  root.TAMGA.content = { definition, defaultSection, sectionLinks, navigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews, recordEntries, openRecord, agendaRegister, unlockCard };
 })(globalThis);

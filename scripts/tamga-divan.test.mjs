@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const source = await readFile(new URL('../docs/tamga-ara.js', import.meta.url), 'utf8');
 const setup = (options = {}) => {
-  const root = { URLSearchParams, ...options };
+  const root = { URLSearchParams, location: { hash: '#ekle' }, ...options };
   runInNewContext(source, root);
   return { root, divan: root.TAMGA.divan20 };
 };
@@ -24,13 +24,25 @@ test('global search combines title and date, preserves exact visit route and exc
   assert.equal(divan.ranked([{ title: 'İstanbul', route: 'seyahat/ziyaretler', type: 'record' }], 'istanbul').length, 1);
 });
 
-test('shared text remains in an escaped draft and opens the Ekle route', () => {
+test('shared text remains in an escaped draft and opens the Ekle route', async () => {
   const visits = [];
   const { divan } = setup({ bjkNavigate: route => visits.push(route) });
   divan.receiveSharedText('  <img src=https://example.test/x>  ');
   assert.deepEqual(visits, ['ekle']);
-  assert.match(divan.intakeView(), /&lt;img src=https:\/\/example\.test\/x&gt;/);
-  assert.doesNotMatch(divan.intakeView(), /<img src=https:/);
+  assert.match(await divan.intakeView(), /&lt;img src=https:\/\/example\.test\/x&gt;/);
+  assert.doesNotMatch(await divan.intakeView(), /<img src=https:/);
+});
+
+test('Ekle opens the four everyday actions and keeps older intake options available', async () => {
+  const { divan, root } = setup({ Android: { boruPickDocument() {} }, TAMGA: { localArchive: { unlocked: () => true } } });
+  const main = await divan.intakeView();
+  assert.match(main, /data-boru-pick="receipt"[^>]*><strong>Fiş okut/);
+  assert.match(main, /data-go="ekle\?islem=randevu"/);
+  assert.match(main, /data-go="ajanda\/gorevler\?yeni=1"/);
+  assert.match(main, /data-divan20-action="expense"/);
+  assert.match(main, /<details><summary>Diğer ekleme seçenekleri/);
+  root.location.hash = '#ekle?islem=randevu';
+  assert.match(await divan.intakeView(), /data-boru-pick="appointment"/);
 });
 
 test('attachment detection checks bytes and excludes HTML and SVG', () => {

@@ -88,18 +88,29 @@
       '<p class="small mute" data-boru-progress role="status"></p><div data-boru-preview></div></section>';
   }
 
-  async function agendaPanel() {
+  async function agendaPanel(selected) {
     const archive = tamga.localArchive;
     if (!root.Android?.boruPickDocument || !archive) return '';
     if (!archive.unlocked()) return '<section class="card"><h3>BÖRÜ randevu taslakları</h3><p class="small mute">Taslakları görmek için BÖRÜ’de şifreli arşivi aç.</p><button class="btn ghost" type="button" data-go="bilge/arama">BÖRÜ’ye git</button></section>';
     const records = (await archive.list(true)).filter(item => item.scope === scope).sort((a, b) => b.updated - a.updated);
-    if (!records.length) return '';
+    const visible = selected ? records.filter(item => item.id === selected) : records;
+    if (!visible.length) return selected ? '<p class="card">Bu randevu taslağı artık beklemiyor.</p>' : '';
     return '<section class="card"><h3>BÖRÜ randevu taslakları</h3><p class="small mute">Onaylanan randevular takvime eklenir.</p>' +
-      records.map((record, index) => '<details class="card"' + (index === 0 ? ' open' : '') +
+      visible.map((record, index) => '<details class="card"' + (index === 0 ? ' open' : '') +
         '><summary>' + esc(record.values.title || 'Başlıksız randevu') + '</summary><form class="pform" data-boru-submit="approve" data-id="' +
         esc(record.id) + '">' + fields('appointment', record.values, true) +
         '<div class="inline"><button class="btn" type="submit">Onayla ve takvime ekle</button>' +
         '<button class="btn ghost" type="button" data-boru-discard>Taslağı sil</button></div>' + status + '</form></details>').join('') + '</section>';
+  }
+
+  async function pendingAppointments() {
+    const archive = tamga.localArchive;
+    if (!archive?.unlocked()) return [];
+    const records = (await archive.list(true)).filter(item => item.scope === scope).sort((a, b) => b.updated - a.updated);
+    return records.map(record => ({
+      title: record.values.title || 'Başlıksız randevu',
+      route: 'ajanda/takvim?taslak=' + encodeURIComponent(record.id),
+    }));
   }
 
   function begin(button, ai) {
@@ -232,6 +243,6 @@
     finally { button.disabled = approve.disabled = false; }
   });
 
-  tamga.boruBelge = { begin, panel, agendaPanel };
+  tamga.boruBelge = { begin, panel, agendaPanel, pendingAppointments };
   if (typeof module === 'object') module.exports = { extract, parseModel };
 })(typeof window === 'undefined' ? globalThis : window);

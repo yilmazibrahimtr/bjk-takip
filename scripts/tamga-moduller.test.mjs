@@ -136,13 +136,15 @@ test('BÖRÜ sends a receipt only to the approval queue and retries without a du
   assert.equal(requests.length, 1);
   assert.equal(requests[0].valueInputOption, 'RAW');
   assert.deepEqual(sheets[range][1].slice(2), ['Harcama', receipt.title, 24800, 'KRW', 'Onay bekliyor', 'BÖRÜ · Fiş']);
-  assert.equal((await api.otagOzet()).pending, 1);
+  const summary = await api.otagOzet(false, true);
+  assert.equal(summary.pending, 1);
+  assert.equal(summary.review[0].route, 'finans/onay?fis=boru-fixture');
 });
 
 test('OTAĞ sees a BÖRÜ appointment only after confirmation and the retry is idempotent', async () => {
   const range = 'Randevular!A1:O400';
   const sheets = { [range]: [['Tarih', 'Başlangıç', 'Bitiş', 'Başlık', 'Yer', 'Kaynak', 'Durum', 'Hatırlatma (dk önce)']] };
-  const { api, requests } = setup({ sheets, silentToken: 'fixture' });
+  const { api, requests, location } = setup({ sheets, silentToken: 'fixture' });
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const date = [tomorrow.getFullYear(), String(tomorrow.getMonth() + 1).padStart(2, '0'), String(tomorrow.getDate()).padStart(2, '0')].join('-');
@@ -155,6 +157,12 @@ test('OTAĞ sees a BÖRÜ appointment only after confirmation and the retry is i
   assert.equal(found.length, 1);
   assert.equal(found[0].due, date);
   assert.equal(found[0].time, '14:30');
+  const summary = await api.otagOzet(false, true);
+  assert.equal(summary.appointments[0].route, 'ajanda/takvim?gun=' + date + '&randevu=2');
+  location.hash = '#ajanda/takvim?gun=' + date;
+  assert.match(await api.ajanda(), /programı[\s\S]*Örnek randevu/);
+  location.hash = '#ajanda/takvim?gun=2000-01-01';
+  assert.doesNotMatch(await api.ajanda(), /Örnek randevu/);
 });
 
 test('AHVAL keeps source exchange rates and directional close changes without rendering the market bulletin', async () => {

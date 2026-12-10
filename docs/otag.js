@@ -109,6 +109,24 @@
       <strong>${esc(row.title)}</strong><small>${row.inProgress ? 'Canlı · ' : ''}${esc(row.detail)}</small></button></li>`;
   }
 
+  function nextAppointment(appointments, now = new Date()) {
+    const today = ymd.format(now), time = seoulTime.format(now);
+    return appointments.find(row => row.title && (row.due > today || (row.due === today && (!row.time || row.time >= time))));
+  }
+
+  function renderAttention(data, privatePreview) {
+    const next = nextAppointment(data.appointments || []);
+    const appointments = root.TAMGA.localArchive?.unlocked() ? (data.drafts || []) : [];
+    const receipts = data.review || [];
+    const button = (item, label, title) => `<button type="button" class="otag30-appointment" data-go="${esc(item.route)}"><span class="otag30-appointment-time" aria-hidden="true">${item.time || '·'}</span><span><small>${esc(label)}</small><strong>${esc(title)}</strong></span><span aria-hidden="true">↗</span></button>`;
+    const reviews = (rows, label) => rows.slice(0, 4).map(row => button(row, label, privatePreview ? label : row.title)).join('');
+    const more = (rows, route, label) => rows.length > 4 ? button({ route }, '', label) : '';
+    return (next ? button(next, 'Sıradaki randevu · ' + dueLabel(next.due, '', new Date()), privatePreview ? 'Takvim hatırlatması' : next.title) : '') +
+      (receipts.length || appointments.length ? '<h3>İnceleme bekleyenler</h3>' + reviews(receipts, 'Fiş / harcama onayı') +
+        more(receipts, 'finans/onay', 'Tüm onay kuyruğu') + reviews(appointments, 'Randevu taslağı') +
+        more(appointments, 'ajanda/takvim', 'Tüm randevu taslakları') : '');
+  }
+
   function renderSummary(rows, approvalUnknown) {
     if (!rows.length) return `<div class="otag30-clear"><strong>Planın açık.</strong><p>${approvalUnknown ? 'Yaklaşan hatırlatma yok.' : 'Yaklaşan veya bekleyen işlem yok.'}</p>
       <button type="button" data-go="ekle">Yeni kayıt <span aria-hidden="true">↗</span></button></div>`;
@@ -136,18 +154,19 @@
   async function loadAgenda(refresh = false, onDeferred = null) {
     const matches = Promise.resolve(root.TAMGA.matchFeed?.()).then(rows => rows || []).catch(() => []);
     const local = limited(root.TAMGA.content?.homeReminders(), []);
+    const drafts = limited(root.TAMGA.boruBelge?.pendingAppointments() || [], []);
     const fallback = { items: [], pending: null };
     const readRemote = async () => {
-      try { return (await root.BJKP?.otagOzet(refresh)) || fallback; }
+      try { return (await root.BJKP?.otagOzet(refresh, true)) || fallback; }
       catch {
-        const cached = refresh ? await limited(root.BJKP?.otagOzet(false), fallback) : fallback;
+        const cached = refresh ? await limited(root.BJKP?.otagOzet(false, true), fallback) : fallback;
         return { ...(cached || fallback), failed: true };
       }
     };
     const remote = readRemote();
-    const [first, reminders, games] = await Promise.all([refresh ? remote : limited(remote, null), local, limited(matches, null)]);
+    const [first, reminders, games, appointments] = await Promise.all([refresh ? remote : limited(remote, null), local, limited(matches, null), drafts]);
     const assemble = (result, fixtures) => ({
-      ...result, items: [...(reminders || []), ...(result.items || [])], matches: fixtures || [],
+      ...result, items: [...(reminders || []), ...(result.items || [])], matches: fixtures || [], drafts: appointments,
     });
     if (!first || !games) onDeferred?.(Promise.all([remote, matches]).then(([result, fixtures]) => assemble(result, fixtures)));
     return assemble(first || fallback, games);
@@ -180,7 +199,7 @@
       const now = new Date();
       const renderCurrent = () => {
         if (!node.isConnected || paints.get(node) !== paintId) return;
-        const html = renderSummary(summary(data.items, data.pending, data.matches, privatePreview), data.pending == null && Boolean(refreshButton));
+        const html = renderAttention(data, privatePreview) + renderSummary(summary(data.items, data.pending, data.matches, privatePreview), data.pending == null && Boolean(refreshButton));
         if (html !== renderedSummaries.get(node)) {
           node.innerHTML = html;
           renderedSummaries.set(node, html);
@@ -274,7 +293,7 @@
   root.TAMGA.otag = home;
   root.TAMGA.otagAfter = after;
   root.TAMGA.otagSummary = summary;
-  root.TAMGA.otagAgenda = { load: loadAgenda, rows: calendarRows, today: () => ymd.format() };
+  root.TAMGA.otagAgenda = { load: loadAgenda, rows: calendarRows, nextAppointment, today: () => ymd.format() };
   root.TAMGA.spor = async () => `<h1>SPOR</h1>${await root.TAMGA.sports.matchDay?.() || ''}
     <div class="merkez-karo-grid" aria-label="Spor dalları">${sports.map(mod => `<button type="button" class="merkez-karo" data-go="${mod[1]}">
       ${root.TAMGA.hub.icon(mod)}<span><strong>${mod[0]}</strong><small>${mod[4]}</small></span></button>`).join('')}</div>`;
@@ -288,9 +307,7 @@
     const dayButton = event.target.closest('[data-week-day]');
     const week = dayButton && weeks.get(dayButton.closest('[data-otag-week]'));
     if (week) {
-      const key = dayButton.dataset.weekDay;
-      renderWeek(week, key);
-      week.node.querySelector(`[data-week-day="${key}"]`)?.focus({ preventScroll: true });
+      root.bjkNavigate('ajanda/takvim?gun=' + dayButton.dataset.weekDay);
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -96,17 +96,27 @@
   }
   const mapUrl = (C, place) => 'https://map.naver.com/p/search/' + encodeURIComponent(C.places[place] || place);
   async function viewAjanda() {
-    const documentDrafts = await window.TAMGA.boruBelge?.agendaPanel() || '';
-    const subscriptions = await window.TAMGA.bankStatement?.agendaPanel();
+    const params = new URLSearchParams(location.hash.split('?')[1]);
+    const draft = params.get('taslak');
+    const documentDrafts = await window.TAMGA.boruBelge?.agendaPanel(draft) || '';
+    if (draft) return '<h1>VAKANÜVİS</h1>' + documentDrafts + '<button class="btn ghost" type="button" data-go="ajanda/takvim">Takvimi aç</button>';
+    const selectedDay = params.get('gun');
+    const openingForm = params.has('yeni');
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(selectedDay || '') ? new Date(selectedDay + 'T00:00:00') : null;
+    const dayHeading = date && Number.isFinite(+date) ? '<h2>' + esc(date.toLocaleDateString('tr-TR', { dateStyle: 'full' })) + ' programı</h2>' : '';
+    const subscriptions = !dayHeading && !openingForm && await window.TAMGA.bankStatement?.agendaPanel();
     const subscriptionPanel = subscriptions ? `<section class="card fin-abonelik-agenda" data-subscription-agenda>${subscriptions}</section>` : '';
     let C;
-    try { C = await loadCal(); } catch (e) { return `<h1>VAKANÜVİS</h1>${documentDrafts}${subscriptionPanel}${errCard(e)}`; }
-    const selectedDay = new URLSearchParams(location.hash.split('?')[1]).get('gun');
+    try { C = await loadCal(); } catch (e) { return `<h1>VAKANÜVİS</h1>${dayHeading || documentDrafts}${subscriptionPanel}${errCard(e)}`; }
     const t0 = today0(), tab = STATE.calTab;
+    const selectedRow = Number(params.get('randevu'));
+    const selectedEvent = selectedRow && C.ev.find(event => event.row === selectedRow && ymd(event.d) === selectedDay);
+    if (openingForm) return `<h1>VAKANÜVİS</h1>${calForm(C)}`;
     let list;
     if (/^\d{4}-\d{2}-\d{2}$/.test(selectedDay || '')) list = C.ev.filter(e => ymd(e.d) === selectedDay).slice(0, 80);
     else if (tab === 'gecmis') list = C.ev.filter(e => e.d < t0).reverse().slice(0, 60);
     else list = C.ev.filter(e => e.d >= t0).slice(0, 80);
+    if (selectedEvent) list = [selectedEvent];
     const todayN = C.ev.filter(e => +e.d === +t0 && e.status !== 'İptal').length;
     const next = C.ev.find(e => e.d >= t0 && e.status !== 'İptal');
     let html = `<h1>VAKANÜVİS</h1>
@@ -117,11 +127,17 @@
     ${subscriptionPanel}
     ${documentDrafts}
     <div class="chips"><button class="chip" data-p="caltab" data-v="yaklasan" aria-pressed="${tab !== 'gecmis'}">Yaklaşan</button><button class="chip" data-p="caltab" data-v="gecmis" aria-pressed="${tab === 'gecmis'}">Geçmiş</button></div>`;
+    if (dayHeading) {
+      html = '<h1>VAKANÜVİS</h1>' + dayHeading +
+        '<div class="inline"><button type="button" class="btn ghost" data-go="ajanda/takvim">Tüm takvim</button>' +
+        (selectedEvent ? '<button type="button" class="btn ghost" data-go="ajanda/takvim?gun=' + selectedDay + '">Günün tamamı</button>' : '') +
+        '</div><h3>Randevular</h3>';
+    }
     if (!list.length) return html + '<div class="empty">Gösterilecek randevu yok.</div>';
     let day = '';
     for (const e of list) {
       const k = ymd(e.d);
-      if (k !== day) { day = k; const isT = +e.d === +t0; html += `<h3 style="${isT ? 'color:var(--ink)' : ''}">${isT ? 'Bugün · ' : ''}${GUN[e.d.getDay()]}, ${e.d.getDate()} ${AY[e.d.getMonth()]} ${e.d.getFullYear()}</h3>`; }
+      if (!dayHeading && k !== day) { day = k; const isT = +e.d === +t0; html += `<h3 style="${isT ? 'color:var(--ink)' : ''}">${isT ? 'Bugün · ' : ''}${GUN[e.d.getDay()]}, ${e.d.getDate()} ${AY[e.d.getMonth()]} ${e.d.getFullYear()}</h3>`; }
       const cancelled = e.status === 'İptal';
       html += `<div class="ev ${e.clash ? 'clash' : ''} ${cancelled ? 'cancel' : ''}"><div class="tm">${esc(e.start)}${e.end ? '<small>' + esc(e.end) + '</small>' : ''}</div>
       <div class="bd"><b>${esc(e.title)}</b>${e.place ? `<a class="pl-link" href="${esc(mapUrl(C, e.place))}">📍 ${esc(e.place)}</a>` : ''}
@@ -146,6 +162,7 @@
     await write(IDS.cal, cellsFor('Randevular', C.h, row, v));
     STATE.cal = null; STATE.form = null;
     toast('Randevu takvime eklendi');
+    if (new URLSearchParams(location.hash.split('?')[1]).has('yeni')) window.bjkNavigate('ajanda/takvim?gun=' + f.date.value);
   }
 
   const boruDateSerial = iso => Date.parse(iso + 'T00:00:00Z') / 864e5 + 25569;
@@ -509,7 +526,7 @@
   }
 
   let otagCalendarRead;
-  async function otagOzet(refresh) {
+  async function otagOzet(refresh, includeReview = false) {
     let failed = false;
     let pending = approvalPreview?.pending ?? null;
     let approvalAwaitingSignIn = false, approvalUnavailable = false;
@@ -534,7 +551,13 @@
       await otagCalendarRead;
     }
     const tasks = lifeTasks().map(task => ({ title: task.title, due: ymd(today0()), route: 'ajanda/gorevler', source: 'VAKANÜVİS', kind: 'gorev' }));
-    return { items: [...await feed(7, true), ...tasks], pending, updated: STATE.otagUpdated, failed, approvalAwaitingSignIn, approvalUnavailable };
+    const result = { items: [...await feed(7, true), ...tasks], pending, updated: STATE.otagUpdated, failed, approvalAwaitingSignIn, approvalUnavailable };
+    if (includeReview) {
+      result.review = approvalPreview?.review || [];
+      result.appointments = (STATE.cal?.ev || []).filter(e => e.d >= today0() && !['İptal', 'Tamamlandı', 'Yapıldı'].includes(e.status))
+        .map(e => ({ title: e.title, due: ymd(e.d), time: e.start, route: 'ajanda/takvim?gun=' + ymd(e.d) + '&randevu=' + e.row }));
+    }
+    return result;
   }
   function lifeTasks() { try { const v = JSON.parse(localStorage.getItem('tamga:life:v1') || '{}'); return (v.gorevler || []).filter(x => !x.done && !x.starter); } catch (e) { return []; } }
 
@@ -835,8 +858,13 @@
   let approvalPreview;
   let approvalRead;
 
-  function rememberApprovalCount(pending, version) {
-    if (version === approvalVersion) approvalPreview = { pending, checkedAt: Date.now() };
+  function rememberApprovalCount(records, version) {
+    if (version !== approvalVersion) return;
+    const review = records.filter(row => (row['Tür'] || 'Harcama') === 'Harcama').map(row => ({
+      title: String(row['Açıklama'] || 'Harcama kaydı'),
+      route: 'finans/onay?fis=' + encodeURIComponent(String(row['ID'])),
+    }));
+    approvalPreview = { pending: records.length, review, checkedAt: Date.now() };
   }
 
   function expireApprovalQueue() {
@@ -849,7 +877,7 @@
     const timeout = request && setTimeout(() => request.abort(), 12000);
     try {
       const [rows] = await read(IDS.fin, [ONAY_RANGE], 'UNFORMATTED_VALUE', token, request?.signal);
-      return objs(rows || []).list.filter(onayBekliyor).length;
+      return objs(rows || []).list.filter(onayBekliyor);
     } catch {
       return null;
     } finally {
@@ -876,7 +904,7 @@
       }
       if (version !== approvalVersion) return { count: approvalPreview?.pending ?? null, attempted };
       if (count != null) rememberApprovalCount(count, version);
-      return { count, attempted };
+      return { count: count?.length ?? null, attempted };
     };
     const request = check().finally(() => { if (approvalRead === request) approvalRead = null; });
     approvalRead = request;
@@ -892,7 +920,7 @@
     const result = { Q, H, bekleyen: Q.list.filter(onayBekliyor).map(x => ({ ...x, d: dt(x['Tarih']) })),
       hareket: H.list.filter(x => typeof x['Tarih'] === 'number').map(x => ({ ...x, d: dt(x['Tarih']) })).sort((a, b) => b.d - a.d) };
     if (version === approvalVersion) STATE.onay = result;
-    rememberApprovalCount(result.bekleyen.length, version);
+    rememberApprovalCount(result.bekleyen, version);
     return result;
   }
   async function queueBoruReceipt(id, record) {
@@ -969,7 +997,7 @@
     if (el) { const fark = top - t; el.className = 'dag-top small ' + (Math.abs(fark) <= 1 ? 'pos' : 'neg'); el.textContent = Math.abs(fark) <= 1 ? 'Dağılım fiş toplamına eşit' : `Dağılım ${fmt(t)} · kalan ${fmt(fark)}`; }
   }
   document.addEventListener('input', e => { const fs = e.target.closest('fieldset.dag') || (e.target.name === 'amount' && e.target.form && e.target.form.querySelector('fieldset.dag')); if (fs) dagTopla(fs); });
-  function onayKalem(F, x) {
+  function onayKalem(F, x, expanded = STATE.onayAcik === x._row) {
     const yon = [x['Kaynak hesap'], x['Hedef hesap']].filter(Boolean).join(' → ');
     const uyar = /⚠/.test(x['Not'] || '');
     const es = x._es, parts = dagParse(x['Dağılım'], x['Kategori'], x['Tutar']);
@@ -979,7 +1007,7 @@
       <small>${esc([x.d && x.d.toLocaleDateString('tr-TR'), x['Saat'], yon, x['Kategori']].filter(Boolean).join(' · '))}</small>${x['Not'] ? `<small class="${uyar ? 'neg' : 'mute'}">${esc(x['Not'])}</small>` : ''}${esHtml}${dagHtml}</div>
       <b class="onay-tutar">${money(+x['Tutar'] || 0, x['Para birimi'])}</b></div>
       <div class="inline"><button class="btn" type="button" data-p="onay-hizli" data-v="${x._row}">${es ? 'Detayı işle' : 'Onayla'}</button><button class="btn ghost" type="button" data-p="onay-duzenle" data-v="${x._row}">Düzenle</button><button class="btn ghost" type="button" data-p="onay-red" data-v="${x._row}">Reddet</button></div>
-      <div class="onay-form" data-onay-form="${x._row}" ${STATE.onayAcik === x._row ? '' : 'hidden'}>${onayForm(F, x, 'onay')}</div></div>`;
+      <div class="onay-form" data-onay-form="${x._row}" ${expanded ? '' : 'hidden'}>${onayForm(F, x, 'onay')}</div></div>`;
   }
   async function viewOnay(F, heading, refresh) {
     let O; try { O = await loadOnay(); } catch (e) { return heading + '<h2>Onay ve hareketler</h2>' + errCard(e); }
@@ -995,6 +1023,14 @@
         <p class="small mute">Gerçek tutar farklıysa bugünkü bakiyeyi kaydet; hesaplama o tarihten başlar.</p>
         <div class="inline"><button class="btn ghost" type="button" data-p="form-bal">Bakiyeyi düzelt</button></div></div></details>`;
     };
+    const receipt = new URLSearchParams(location.hash.split('?')[1]).get('fis');
+    if (receipt) {
+      const selected = O.bekleyen.find(row => String(row['ID']) === receipt);
+      return heading + '<h2>Bekleyen kayıt</h2>' + (selected
+        ? onayKalem(F, { ...selected, _es: eslesme(F, O, selected) }, true)
+        : '<p class="small mute">Bu kayıt artık onay beklemiyor.</p>') +
+        '<button type="button" class="btn ghost" data-go="finans/onay">Tüm onay kuyruğu</button>';
+    }
     const son = O.hareket.filter(x => x['Durum'] === 'Onaylandı').slice(0, 25);
     return heading + `<h2>Onay ve hareketler</h2>
       <div class="kpis"><div class="kpi"><b>${O.bekleyen.length}</b><span>Onay bekleyen</span></div><div class="kpi"><b>${son.length}</b><span>Son onaylı hareket</span></div></div>
@@ -2413,7 +2449,7 @@
     else if (a === 'fis-refresh') { STATE.fin = null; rerender(); }
     else if (a === 'piy-refresh') { STATE.piyForce = true; rerender(); }
     else if (a === 'rap-sablon') { STATE.rapSablon = t.dataset.v; rerender(); }
-    else if (a === 'form-close') { STATE.form = null; rerender(); }
+    else if (a === 'form-close') { STATE.form = null; if (location.hash === '#ajanda/takvim?yeni=1') window.bjkNavigate('ajanda/takvim'); else rerender(); }
   });
   document.addEventListener('submit', async e => {
     const f = e.target.closest('form[data-form]'); if (!f) return;
