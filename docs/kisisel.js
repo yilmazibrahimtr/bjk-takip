@@ -1286,10 +1286,12 @@
   async function viewFinans(section) {
     let heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
     if (section === 'onay') section = 'hesaplar';
-    const statement = section === 'harcamalar' ? window.TAMGA.bankStatement?.panel() || '' : '';
-    if (statement && window.TAMGA.bankStatement.selectedSubscriptionRoute?.()) {
-      return heading + statement + '<button type="button" class="btn ghost" data-go="finans/harcamalar">Tüm harcamalar</button>';
+    const archive = window.TAMGA.bankStatement;
+    if (section === 'duzenli' || (section === 'harcamalar' && archive?.selectedSubscriptionRoute())) {
+      return heading + '<h2>Düzenli ödemeler</h2>' + (archive?.panel('payments') || '') + autoPaymentPanel(STATE.fin);
     }
+    const statement = section === 'harcamalar' ? archive?.panel() || '' : '';
+    const paymentsLink = '<button type="button" class="btn ghost" data-go="finans/duzenli">Düzenli ödemeleri aç</button>';
     const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
     const source = '<p class="note">Kaynak: Google Drive’daki Harcamalar tablosu.</p>';
     if (section !== 'hesaplar') STATE.kartAc = null;
@@ -1304,7 +1306,7 @@
     }
     let F;
     try { F = await loadFin(); }
-    catch (e) { return heading + (section === 'harcamalar' ? autoPaymentPanel() + statement : '') + errCard(e); }
+    catch (e) { return heading + (section === 'harcamalar' ? paymentsLink + statement : '') + errCard(e); }
     if (section === 'analiz') return spendCharts(F);
     if (section === 'odemeler' || section === 'buay') {
       const queue = await loadOnay().catch(() => null);
@@ -1330,7 +1332,7 @@
       const all = F.exp.filter(x => ymd(x.d).startsWith(month));
       const rest = all.slice(30);
       const ledger = (await loadOnay().catch(() => null))?.hareket.filter(x => x['Durum'] === 'Onaylandı' && ymd(x.d).startsWith(month)) || [];
-      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) + autoPaymentPanel(F) + statement + spendCharts(F, false) + magazaGrafik(F) +
+      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) + paymentsLink + statement + spendCharts(F, false) + magazaGrafik(F) +
         `<section class="mod20-expense-list"><h3>Hesap hareketleri <small>${monthLabel(date)}</small></h3>${merchantEditor([...all, ...ledger.map(x => ({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }))].map(magazaOf), 'movements')}${all.length ? `<div class="list">${all.slice(0, 30).map(expenseRow).join('')}</div>${rest.length ? `<details class="card"><summary>Diğer ${rest.length} harcama</summary><div class="list">${rest.map(expenseRow).join('')}</div></details>` : ''}` : '<div class="empty">Bu ay kayıtlı harcama yok.</div>'}</section>` +
         (ledger.length ? `<details class="card"><summary>Onaylı hesap işlemleri · ${ledger.length}</summary><div class="list">${ledger.slice(0, 30).map(x => `<div class="fcard noimg fin-hareket-logo">${merchantLogo(magazaOf({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }).k, prefs)}<div class="fb"><b>${esc(x['Açıklama'] || x['Tür'])}</b><small>${esc([trDate(ymd(x.d)), x['Tür']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(tradeAmount(x['Tutar']), x['Para birimi'])}</b></div></div>`).join('')}</div></details>` : '') +
         '<button type="button" class="btn ghost" data-go="finans/hesaplar">Hesaplar ve hareketleri aç</button>' + budgetBlock(F, rows, false) + source;
@@ -1553,7 +1555,7 @@
     const edited = payments.find(payment => payment.id === STATE.autoPaymentEdit);
     const aliases = F ? activeCards(F).map(card => card['Kart / hesap']).filter(name => typeof name === 'string' && name.replace(/\D/g, '').length <= 4) : [];
     return `<details class="card fin-merchant-edit fin-auto-payments"${STATE.autoPaymentOpen ? ' open' : ''}>
-      <summary>Otomatik ödemeler${payments.length ? ` · ${payments.length} kayıt` : ''}</summary>
+      <summary>Elle kaydedilen otomatik ödemeler${payments.length ? ` · ${payments.length} kayıt` : ''}</summary>
       <form data-form="auto-payment">
         <label>Uygulama veya hizmet <input name="service" maxlength="80" required value="${esc(edited?.service)}" placeholder="Ör. müzik aboneliği"></label>
         <label>Ödeme tarihi <input name="date" type="date" required max="${ymd(new Date())}" value="${esc(edited?.date || ymd(new Date()))}"></label>

@@ -25,14 +25,14 @@
 
   function sectionLinks(module) {
     if (!Object.hasOwn(modules, module)) return [];
-    const secondaryLinks = ['drive', 'bakim-drive', 'bulten-arsivi', 'onay', 'acikkaynak', 'baglantilar', 'kariyer', 'kronoloji', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik-randevu', 'gebelik-tarama', 'gebelik-odeme'];
+    const secondaryLinks = ['bugun', 'drive', 'bakim-drive', 'bulten-arsivi', 'onay', 'acikkaynak', 'baglantilar', 'kariyer', 'kronoloji', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik-randevu', 'gebelik-tarama', 'gebelik-odeme'];
     return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id) && !(module === 'ocak' && id === 'gebelik'))
       .map(([id, [title]]) => [route(module, id), title]);
   }
 
   function navigation(module, current) {
     return sectionLinks(module).map(([target, title]) =>
-      `<button type="button" class="chip" data-go="${target}" ${target === route(module, current) ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
+      `<button type="button" class="chip" data-go="${target}" ${target === (module === 'ajanda' && current === 'bugun' ? 'ajanda/uyarilar' : route(module, current)) ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
   }
 
   function context(value) {
@@ -87,14 +87,15 @@
   function recordList(spec, key, records) {
     if (!records.length) return empty('Henüz kayıt yok.');
     return `<div class="list content-list">${records.map(record => {
+      const target = key || record.scope;
       const detail = spec.fields.filter(field => field.key !== 'title' && field.type !== 'url' && record.values[field.key]);
       return `<details class="card content-record" data-content-record-id="${esc(record.id)}" tabindex="-1"><summary>${esc(record.values.title)}${record.values.date ? ` <small>${esc(formatDate(record.values.date))}</small>` : ''}</summary>
         ${detail.length ? `<dl>${detail.map(f => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.type === 'date' ? formatDate(record.values[f.key]) : record.values[f.key])}</dd></div>`).join('')}</dl>` : ''}
         ${record.values.url ? link(record.values.url, 'Kaynağı aç') : ''}
         <div class="inline">
-        ${record.attachment ? `<button type="button" class="btn ghost" data-content-action="attachment" data-key="${key}" data-id="${esc(record.id)}">Dosyayı çıkar · ${esc(record.attachment.name)}</button>` : ''}
-        <button type="button" class="btn ghost" data-content-action="edit" data-key="${key}" data-id="${esc(record.id)}">Düzenle</button>
-        <button type="button" class="btn ghost" data-content-action="remove" data-key="${key}" data-id="${esc(record.id)}">Sil</button></div>${status}</details>`;
+        ${record.attachment ? `<button type="button" class="btn ghost" data-content-action="attachment" data-key="${target}" data-id="${esc(record.id)}">Dosyayı çıkar · ${esc(record.attachment.name)}</button>` : ''}
+        <button type="button" class="btn ghost" data-content-action="edit" data-key="${target}" data-id="${esc(record.id)}">Düzenle</button>
+        <button type="button" class="btn ghost" data-content-action="remove" data-key="${target}" data-id="${esc(record.id)}">Sil</button></div>${status}</details>`;
     }).join('')}</div>`;
   }
 
@@ -337,12 +338,11 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   const kisiSec = () => { try { return root.localStorage.getItem(KISI_KEY) === 'Zeynep' ? 'Zeynep' : 'Ben'; } catch (e) { return 'Ben'; } };
   const kisiOf = r => (r.values && r.values.kisi) || 'Ben';
   const kisiBar = () => { const k = kisiSec(); return `<div class="kisi-bar" role="group" aria-label="Kişi">${['Ben', 'Zeynep'].map(x => `<button type="button" class="chip" data-content-action="kisi" data-id="${x}" aria-pressed="${k === x}">${x === 'Ben' ? 'Ben' : 'Zeynep'}</button>`).join('')}</div>`; };
-  function register(ctx, records) {
-    const spec = ctx.entry[2];
+  function register(ctx, records, { showList = true, spec = ctx.entry[2] } = {}) {
     const items = records.filter(row => row.scope === ctx.key).sort((a, b) => b.updated - a.updated);
     const edit = edits?.key === ctx.key ? items.find(item => item.id === edits.id) : null;
     const draft = ctx.key === 'gundem/arsiv' ? newsDraft : null;
-    return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${recordList(spec, ctx.key, items)}
+    return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${showList ? recordList(spec, ctx.key, items) : ''}
       <form class="card content-form" tabindex="-1" data-content-action="save" data-key="${ctx.key}" data-id="${esc(edit?.id)}" data-revision="${edit?.revision ?? 0}">
         <h3>${edit ? 'Kaydı düzenle' : 'Yeni kayıt'}</h3><div class="content-fields">
         ${spec.fields.map(f => input(f, (edit?.values || draft)?.[f.key] ?? (f.key === 'kisi' ? kisiSec() : undefined), ctx.fieldGroup)).join('')}
@@ -597,25 +597,52 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   }
 
   const agendaRegisters = new Set(['bugun', 'uyarilar', 'kronoloji']);
+  const reminderScope = 'ajanda/uyarilar';
+  const oldReminderScope = 'ajanda/bugun';
+  const isReminder = key => key === reminderScope || key === oldReminderScope;
+
+  async function reminderManager() {
+    const head = heading('ajanda', 'Hatırlatmalar');
+    if (!archive.unlocked()) return head + await unlockCard();
+    const records = await archive.list(true);
+    const reminders = records.filter(row => isReminder(row.scope)).sort((a, b) =>
+      (a.values.due || '').localeCompare(b.values.due || '') || (a.values.time || '').localeCompare(b.values.time || ''));
+    const completed = reminders.filter(row => row.values.status === 'Tamamlandı');
+    const open = reminders.filter(row => row.values.status !== 'Tamamlandı');
+    const current = reminders.some(row => row.scope === edits?.key && row.id === edits?.id) ? edits.key : reminderScope;
+    const spec = context(reminderScope).entry[2];
+    const linked = records.filter(row => !isReminder(row.scope)).map(itemFromRecord).filter(item => item?.due)
+      .sort((a, b) => a.due.localeCompare(b.due));
+    const subscriptions = await root.TAMGA.bankStatement?.agendaPanel();
+    return head + `<div class="inline content-lock">${lockButton()}</div>` +
+      register(context(current), records, { showList: false, spec }) +
+      '<h3>Açık hatırlatmalar</h3>' + recordList(spec, null, open) +
+      (completed.length ? '<details class="card"><summary>Tamamlananlar</summary>' + recordList(spec, null, completed) + '</details>' : '') +
+      (linked.length || subscriptions ? '<details class="card"><summary>Diğer modüllerden gelen hatırlatmalar</summary>' +
+        (linked.length ? resultList(linked, 'due') : '') + (subscriptions || '') + '</details>' : '');
+  }
+
   async function agendaRegister(section) {
+    if (section === 'bugun' || section === 'uyarilar') return reminderManager();
     if (!agendaRegisters.has(section)) return '';
     const entry = definition('ajanda', section);
     if (!entry) return '';
     const head = heading('ajanda', entry[0]);
-    const fixtures = section === 'bugun' ? await calendarFixtures() : '';
-    if (!archive.unlocked()) return head + fixtures + await unlockCard();
-    return head + fixtures + `<div class="inline content-lock">${lockButton()}</div>` + register({ entry, module: 'ajanda', id: section, key: `ajanda/${section}` }, await archive.list(true));
+    if (!archive.unlocked()) return head + await unlockCard();
+    return head + `<div class="inline content-lock">${lockButton()}</div>` + register({ entry, module: 'ajanda', id: section, key: `ajanda/${section}` }, await archive.list(true));
   }
 
   async function openRecord(id, scope) {
     if (!id || !scope || !context(scope)) return false;
-    const entry = (await archive.list(archive.unlocked())).find(record => record.id === id && record.scope === scope);
+    const entry = (await archive.list(archive.unlocked())).find(record => record.id === id && (record.scope === scope || (isReminder(scope) && isReminder(record.scope))));
     if (!entry) return false;
     const hash = root.location.hash.slice(1);
     const [base, query] = hash.split('?');
     const agenda = scope.startsWith('ajanda/') && agendaRegisters.has(scope.slice(7));
-    if (base !== scope || (agenda && new URLSearchParams(query).get('duzenle') !== '1')) {
-      root.bjkNavigate(`${scope}?kayit=${encodeURIComponent(id)}${agenda ? '&duzenle=1' : ''}`);
+    const target = isReminder(scope) ? reminderScope : scope;
+    const matchingRoute = base === target || (isReminder(base) && isReminder(scope));
+    if (!matchingRoute || (agenda && !isReminder(scope) && new URLSearchParams(query).get('duzenle') !== '1')) {
+      root.bjkNavigate(`${target}?kayit=${encodeURIComponent(id)}${agenda && !isReminder(scope) ? '&duzenle=1' : ''}`);
       return true;
     }
     if (scope.startsWith('saglik/') && entry.values.kisi && kisiOf(entry) !== kisiSec()) {
@@ -625,6 +652,8 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     }
     const detail = [...root.document.querySelectorAll('[data-content-record-id]')].find(el => el.dataset.contentRecordId === id);
     if (!detail) return false;
+    const group = detail.parentElement?.closest('details');
+    if (group) group.open = true;
     detail.open = true;
     detail.focus({ preventScroll: true });
     detail.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -833,11 +862,13 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       const day = params.get('gun');
       const reminders = day ? (await homeReminders().catch(() => [])).filter(item => item.due === day) : [];
       const tasks = day === today() ? root.BJKP.lifeTasks() : [];
+      const subscriptions = day ? await root.TAMGA.bankStatement?.agendaPanel({ day }) : '';
       return calendar + (reminders.length ? '<h3>Hatırlatmalar</h3>' + resultList(reminders, 'due') : '') +
         (tasks.length ? '<h3>Açık görevler</h3><div class="list">' +
           tasks.map(task => '<div class="card">' + esc(task.title) + '</div>').join('') +
           button('ajanda/gorevler', 'Görevleri aç') + '</div>' : '') +
-        await calendarFixtures() + await pregnancyAgenda(day);
+        await calendarFixtures() + await pregnancyAgenda(day) +
+        (subscriptions ? '<section class="card fin-abonelik-agenda" data-subscription-agenda>' + subscriptions + '</section>' : '');
     }
     if (kind === 'notes') return root.BJKP.notlar();
     if (kind === 'life') return root.TAMGA.life(spec || module);
@@ -928,7 +959,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
 
   async function save(form, fields) {
     const ctx = context(form.dataset.key);
-    const spec = ctx?.entry[2];
+    const spec = ctx?.key === oldReminderScope ? context(reminderScope).entry[2] : ctx?.entry[2];
     if (!spec?.fields) return;
     const values = validate(spec, fields);
     if (ctx.key === 'ocak/gebelik' && !values.lmp && !values.edd) throw Error('Son adet tarihini veya tahmini doğum tarihini gir.');

@@ -145,7 +145,7 @@ function route() {
   const [, module, section] = /^([a-z]+)\/([a-z-]+)$/.exec(h) || [];
   const content = window.TAMGA?.content;
   state.section = null;
-  if (module === 'ajanda' && ['bugun', 'uyarilar', 'kronoloji'].includes(section) && !params.has('duzenle') && !params.has('kayit')) {
+  if (module === 'ajanda' && ['bugun', 'kronoloji'].includes(section) && !params.has('duzenle') && !params.has('kayit')) {
     state.view = 'akis'; state.arg = section === 'kronoloji' ? 'yasam' : null;
   } else if (content?.definition(module, section)) { state.view = module; state.section = section; state.arg = null; }
   else if (PERSONAL.has(h)) { state.view = h; state.section = h === 'ajanda' ? 'takvim' : content?.defaultSection(h); state.arg = null; }
@@ -215,7 +215,7 @@ function shell() {
   const prevLeft = subnav.scrollLeft;
   subnav.innerHTML = window.TAMGA?.content?.navigation(state.view, state.section) || '';
   if (state.view === 'ajanda') {
-    subnav.querySelectorAll('[data-go="ajanda/bugun"],[data-go="ajanda/uyarilar"],[data-go="ajanda/kronoloji"]').forEach(button => button.remove());
+    subnav.querySelectorAll('[data-go="ajanda/kronoloji"]').forEach(button => button.remove());
     subnav.insertAdjacentHTML('afterbegin', '<button type="button" class="chip" data-go="akis">Divan</button>');
   }
   subnav.hidden = !subnav.innerHTML;
@@ -270,6 +270,7 @@ async function render() {
     if (state.view === 'otag' || state.view === 'ulak') window.TAMGA.ulak?.refresh();
     if (seyir) window.TAMGA?.seyir?.after?.();
     window.TAMGA.divan20?.afterRoute(state.view);
+    window.TAMGA.bankStatement?.afterRoute(state.view);
     const radar = ['transfer', 'radaroyuncu'].includes(state.view) ? el.querySelector?.('[data-radar-lookup]') : null;
     if (radar) window.TAMGA.radarSearch?.after(radar);
   }
@@ -1072,6 +1073,7 @@ function playerCompare() {
 
 // ---------- ayarlar ----------
 function viewAyarlar() {
+  if (new URLSearchParams(location.hash.split('?')[1]).get('bilgi') === 'guncellemeler') return window.TAMGA.hub.releaseNotes();
   const I = IDX.v;
   const sel = k => { const list = (I && I.seasons[SP[k]]) || []; const cur = (DATA[k] && DATA[k].season) || (list[0] && list[0].season); return `<div class="field"><label for="season-${k}">${k === 'f' ? 'Futbol' : 'Basketbol'} sezonu</label><select id="season-${k}">${list.map(x => `<option value="${esc(x.season)}" ${x.season === cur ? 'selected' : ''}>${esc(x.season)} · ${x.matches} maç</option>`).join('')}</select><span class="note">${list.map(x => `${esc(x.season)}: Excel güncellemesi ${esc(x.updated ? dLong(x.updated.slice(0, 10)) : '–')}`).join(' · ')}</span></div>`; };
   const apiLine = k => { const a = I && I.api && I.api[SP[k]]; return a ? `${k === 'f' ? 'Futbol' : 'Basketbol'} (${esc(a.source || '')}): ${a.error ? 'hata — ' + esc(a.error) : 'son kontrol ' + esc(ago(Date.parse(a.checked)))}` : ''; };

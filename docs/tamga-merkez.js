@@ -1,7 +1,25 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v4.29';
+  const RELEASES = [
+    ['4.30', '2026-12-11', [
+      'DEFTERDAR’da otomatik ödemeler ve abonelikler Düzenli ödemeler ekranında toplandı.',
+      'VAKANÜVİS’te hatırlatmalar tek ekrandan yönetiliyor.',
+      'OTAĞ haftalık takvimindeki günler doğrudan o tarihin programını açıyor.',
+      'Ayarlar’a sürüm geçmişi eklendi.',
+    ]],
+    ['4.29', '2026-12-11', [
+      'Ekle ekranında fiş, randevu, görev ve harcama girişleri öne çıkarıldı.',
+      'OTAĞ’dan bekleyen fiş ve randevu taslakları açılabiliyor. Sıradaki randevu ve gün programı eklendi.',
+    ]],
+    ['4.28', '2026-12-10', [
+      'BÖRÜ fiş fotoğrafını DEFTERDAR onay kuyruğuna, randevu belgesini VAKANÜVİS’e taslak olarak aktarabiliyor.',
+    ]],
+    ['4.27', '2026-12-10', [
+      'Abonelik ödemeleri ve erişim bitişleri OTAĞ ile VAKANÜVİS’te görünmeye başladı.',
+    ]],
+  ];
+  const VERSION = 'TAMGA update by CODEX v' + RELEASES[0][0];
   const KEY = 'tamga:merkez:v1';
   const MAX_PINS = 10;
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
@@ -199,6 +217,15 @@
       <button type="button" class="merkez-satir" data-go="saglik/aktivite"><span><strong>Health Connect</strong><small>SAĞLIK · Bağlantı ve izinler</small></span><span class="merkez-ok" aria-hidden="true">›</span></button></section>`;
   }
 
+  function releaseNotes() {
+    const format = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'UTC' });
+    return '<h1>Güncellemeler</h1>' + RELEASES.map(([version, day, changes], index) =>
+      `<section class="card"><h2>v${version}${index === 0 ? ' · Yüklü sürüm' : ''}</h2>
+      <time datetime="${day}">${format.format(new Date(day + 'T12:00:00Z'))}</time>
+      <ul>${changes.map(change => '<li>' + esc(change) + '</li>').join('')}</ul></section>`).join('') +
+      '<button type="button" class="btn ghost" data-go="ayarlar">Ayarlara dön</button>';
+  }
+
   function settings() {
     const appearance = root.TAMGA.theme.get();
     return `<section class="card merkez-ayar"><h2>Görünüm ve gizlilik</h2>
@@ -210,7 +237,7 @@
       </div></fieldset>
       <label class="merkez-secim"><input type="checkbox" id="merkez-ozel" ${preferences().privatePreview ? 'checked' : ''}>
       <span><strong>Kişisel ayrıntıları gizle</strong><small>OTAĞ ve telefon widget’larında sağlık, finans ve takvim ayrıntıları yerine kısa özet gösterir.</small></span></label>
-      <p data-merkez-status class="merkez-status" role="status"></p><p class="merkez-surum">${VERSION}</p></section>${root.BJKP?.financeSettings?.() || ''}`;
+      <p data-merkez-status class="merkez-status" role="status"></p><p class="merkez-surum">${VERSION}</p><button type="button" class="btn ghost" data-go="ayarlar?bilgi=guncellemeler">Güncellemeler</button></section>${root.BJKP?.financeSettings?.() || ''}`;
   }
 
   function findSharedUrl(text) {
@@ -406,7 +433,7 @@
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, routeArt, safeUrl, selectNavigation, settings, shareView, togglePin };
+  root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, routeArt, safeUrl, selectNavigation, settings, releaseNotes, shareView, togglePin };
   root.bjkSharedTextReady = takeShare;
   root.document?.getElementById('merkez-menu')?.addEventListener('click', chooseMenuCard);
   root.document?.addEventListener('click', click);

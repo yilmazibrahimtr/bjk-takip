@@ -165,6 +165,15 @@ test('OTAĞ sees a BÖRÜ appointment only after confirmation and the retry is i
   assert.doesNotMatch(await api.ajanda(), /Örnek randevu/);
 });
 
+test('Düzenli ödemeler keeps the same local records available without a Sheets login', async () => {
+  const { api, login, reads } = setup({ denied: true });
+  const html = await api.finans('duzenli');
+  assert.match(html, /Düzenli ödemeler[\s\S]*Elle kaydedilen otomatik ödemeler/);
+  assert.match(html, /data-form="auto-payment"/);
+  assert.equal(login.interactive, 0);
+  assert.deepEqual(reads, []);
+});
+
 test('AHVAL keeps source exchange rates and directional close changes without rendering the market bulletin', async () => {
   const { api } = setup({ sheets: {
     "'Gündem arşivi'!A1:G400": [['Tarih', 'Sayı', 'Manşet', 'Piyasa özeti', 'Başlıklar'], ['07.12.2026', 12, 'Deneme sayısı', 'Örnek piyasa içeriği', 'Örnek başlık']],

@@ -37,6 +37,7 @@
     finans: { title: 'DEFTERDAR', sections: {
       odemeler: ['Bu ay', 'finance'],
       harcamalar: ['Harcamalar', 'finance'],
+      duzenli: ['Düzenli ödemeler', 'finance'],
       hesaplar: ['Hesaplar ve hareketler', 'finance'],
       onay: ['Onay ve hareketler', 'finance'],
       iade: ['Geri ödemeler', 'finance'],
@@ -77,7 +78,7 @@
       ilaclar: ['İlaçlar', 'local', local([
         pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('İlaç adı'), field('instructions', 'Reçetedeki kullanım notu'),
         pick('repeat', 'Hatırlatma', ['Her sabah', 'Her öğlen', 'Her akşam', 'Her gün', 'Tek sefer (tarihli)']), due('Hatırlatma tarihi (yalnızca tek seferde)'), field('time', 'Hatırlatma saati (boşsa sabah 08:00, öğlen 12:30, akşam 20:00)', 'time'), note(),
-      ], { help: 'Her sabah, öğlen, akşam ve her gün seçenekleri her gün tekrarlanır; hatırlatmalar VAKANÜVİS içindeki Uyarı Merkezi’nde ve İlaç programında görünür.' })],
+      ], { help: 'Her sabah, öğlen, akşam ve her gün seçenekleri her gün tekrarlanır; hatırlatmalar VAKANÜVİS içindeki Hatırlatmalar ekranında ve İlaç programında görünür.' })],
       olcumler: ['Ölçümler', 'local', local([pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Ölçüm adı'), date(), field('value', 'Değer'), field('unit', 'Birim'), note()])],
       aktivite: ['Aktivite ve uyku', 'healthConnect'],
       program: ['İlaç programı', 'medSchedule'],
@@ -86,10 +87,10 @@
       belgeler: ['Sağlık belgeleri', 'local', { fields: [pick('kisi', 'Kişi', ['Ben', 'Zeynep']), name('Belge başlığı'), date(), field('category', 'Kategori'), note('Açıklama veya aranabilir metin')], files: true }],
     } },
     ajanda: { title: 'VAKANÜVİS', sections: {
-      bugun: ['Bugün', 'today', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true })])],
       takvim: ['Takvim ve randevular', 'calendar'],
+      bugun: ['Bugün', 'today', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true })])],
       gorevler: ['Görevler', 'life', 'gorevler'],
-      uyarilar: ['Uyarı merkezi', 'alerts', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true }), field('time', 'Saat', 'time'), pick('status', 'Durum', ['Açık', 'Tamamlandı']), note()])],
+      uyarilar: ['Hatırlatmalar', 'alerts', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true }), field('time', 'Saat', 'time'), pick('status', 'Durum', ['Açık', 'Tamamlandı']), note()])],
       kronoloji: ['Hayat kronolojisi', 'timeline', local([name('Olay'), date(), pick('kind', 'Alan', ['Kişisel', 'Kariyer', 'Aile', 'Garaj', 'Seyahat', 'Diğer']), note()])],
     } },
     kasa: { title: 'KASA', sections: {

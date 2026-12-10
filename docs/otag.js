@@ -178,7 +178,7 @@
   function renderWeek(week, selected = week.days[0]) {
     week.selected = selected;
     const panel = week.node;
-    panel.querySelector('[data-otag-week-days]').innerHTML = week.days.map(key => `<button type="button" data-week-day="${key}" aria-label="${day.format(utcNoon(key))}, ${week.rows.filter(row => row.due === key).length} kayıt" aria-pressed="${selected === key}">
+    panel.querySelector('[data-otag-week-days]').innerHTML = week.days.map(key => `<button type="button" data-go="ajanda/takvim?gun=${key}" aria-label="${day.format(utcNoon(key))} programını aç, ${week.rows.filter(row => row.due === key).length} kayıt" aria-pressed="${selected === key}">
         <small>${weekday.format(utcNoon(key))}</small><b>${Number(key.slice(-2))}</b><small class="otag30-month">${month.format(utcNoon(key))}</small><span class="otag30-day-dot${week.rows.some(row => row.due === key) ? ' otag30-day-has' : ''}" aria-hidden="true"></span></button>`).join('');
     const url = 'ajanda/takvim?gun=' + selected;
     panel.querySelector('[data-otag-week-link]').dataset.go = url;
@@ -304,10 +304,5 @@
   root.document?.addEventListener('click', event => {
     const button = event.target.closest('[data-otag-refresh]');
     if (button) paint(button.closest('.otag30-today').querySelector('[data-otag-today]'), true);
-    const dayButton = event.target.closest('[data-week-day]');
-    const week = dayButton && weeks.get(dayButton.closest('[data-otag-week]'));
-    if (week) {
-      root.bjkNavigate('ajanda/takvim?gun=' + dayButton.dataset.weekDay);
-    }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

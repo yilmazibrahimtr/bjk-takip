@@ -85,7 +85,7 @@
     const open = (root.BJKP?.lifeTasks?.() || []).slice(0, 8);
     return `<div class="akis30-gorunum">
       <aside class="akis30-kisayollar" aria-label="Takvim ve hatırlatmalar">
-        ${actionButton('ajanda/takvim', 'Takvimi aç', 'akis30-button akis30-primary')}${actionButton('ajanda/uyarilar?duzenle=1', 'Hatırlatmaları düzenle')}${actionButton('ajanda/bugun?duzenle=1', 'Günlük hatırlatmalar')}
+        ${actionButton('ajanda/takvim', 'Takvimi aç', 'akis30-button akis30-primary')}${actionButton('ajanda/uyarilar', 'Hatırlatmaları aç')}
       </aside>
       <div class="akis30-donemler">
         ${subscriptions ? `<section class="akis30-donem fin-abonelik-agenda" data-subscription-agenda>${subscriptions}</section>` : ''}

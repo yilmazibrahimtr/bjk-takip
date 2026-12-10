@@ -85,14 +85,31 @@ test('lists the 66 menu subsections without adding service routes to the menu', 
   });
   assert.equal(accessible.length, 66);
   assert.deepEqual(Array.from(content.sectionLinks('ulak'), ([route]) => route), ['ulak/gelen', 'ulak/aramalar', 'ulak/ayarlar']);
-  // DEFTERDAR: 4 başlık; varlıklar ve projeksiyon menüde ayrı görünmez ama rotaları korunur
-  assert.deepEqual(Object.entries(contentPlan.modules.finans.sections).filter(([s]) => content.navigation('finans', 'odemeler').includes(`data-go="finans/${s}"`)).map(([, v]) => v[0]), ['Bu ay', 'Harcamalar', 'Hesaplar ve hareketler', 'Geri ödemeler', 'Fiş ve ekstre', 'Vergi iadesi']);
+  // Varlıklar ve projeksiyon menüde ayrı görünmez ama rotaları korunur.
+  assert.deepEqual(Object.entries(contentPlan.modules.finans.sections).filter(([s]) => content.navigation('finans', 'odemeler').includes(`data-go="finans/${s}"`)).map(([, v]) => v[0]), ['Bu ay', 'Harcamalar', 'Düzenli ödemeler', 'Hesaplar ve hareketler', 'Geri ödemeler', 'Fiş ve ekstre', 'Vergi iadesi']);
   assert.equal(content.defaultSection('finans'), 'odemeler');
+  assert.deepEqual(Array.from(content.sectionLinks('ajanda'), ([route]) => route), ['ajanda/takvim', 'ajanda/gorevler', 'ajanda/uyarilar']);
   assert.ok(content.definition('finans', 'varliklar'));
   assert.equal(content.definition('arac', 'surusler')[0], 'Sürüşler');
   assert.equal(content.definition('bilge', 'dokumantasyon')[2].files, true);
   assert.equal(content.definition('__proto__', 'filter'), null);
   assert.equal(content.definition('finans', 'toString'), null);
+});
+
+test('manages both reminder scopes from one screen without rewriting old records', async () => {
+  const { localArchive, content } = setup();
+  await localArchive.unlock(pass, true);
+  const old = await localArchive.save({ scope: 'ajanda/bugun', values: { title: 'Eski hatırlatma', due: '2026-12-10' } }, null, { encrypted: true });
+  const recent = await localArchive.save({ scope: 'ajanda/uyarilar', values: { title: 'Yeni hatırlatma', due: '2026-12-11', status: 'Tamamlandı' } }, null, { encrypted: true });
+  const html = await content.agendaRegister('uyarilar');
+  assert.match(html, /Hatırlatmalar/);
+  assert.match(html, /Açık hatırlatmalar[\s\S]*Eski hatırlatma[\s\S]*Tamamlananlar[\s\S]*Yeni hatırlatma/);
+  assert.ok(html.includes('data-key="ajanda/bugun" data-id="' + old.id + '"'));
+  assert.ok(html.includes('data-key="ajanda/uyarilar" data-id="' + recent.id + '"'));
+  assert.equal(await content.agendaRegister('bugun'), html);
+  assert.equal((await localArchive.list(true)).find(row => row.id === old.id).revision, old.revision);
+  localArchive.lock();
+  assert.doesNotMatch(await content.agendaRegister('uyarilar'), /Eski hatırlatma|Yeni hatırlatma/);
 });
 
 test('keeps private content and document names encrypted, locks reads and rejects stale edits', async () => {
