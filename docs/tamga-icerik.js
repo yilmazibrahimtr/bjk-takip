@@ -268,9 +268,10 @@
     return kunye + giris + sema + `<h2>Dönüm noktaları</h2><div class="kc-akis">${akis}</div>`;
   }
   // KÜNYE · Hızlı giriş: satır satır yapıştır, önizle, şifreli arşive kaydet (aynı kayıt iki kez eklenmez)
-  const AKTAR_TUR = { 'öğrenim': 'ogrenim', 'ogrenim': 'ogrenim', 'rütbe': 'rutbe', 'rutbe': 'rutbe', 'görev': 'meslek', 'gorev': 'meslek', 'eğitim': 'egitimler', 'egitim': 'egitimler' };
+  const AKTAR_TUR = { 'öğrenim': 'ogrenim', 'ogrenim': 'ogrenim', 'rütbe': 'rutbe', 'rutbe': 'rutbe', 'görev': 'meslek', 'gorev': 'meslek', 'eğitim': 'egitimler', 'egitim': 'egitimler', 'program': 'gorevler' };
   function tarihOku(t) {
     t = String(t || '').trim().toLocaleLowerCase('tr'); if (!t || /devam|halen|bugün/.test(t)) return '';
+    if (/^\d{4}-\d\d-\d\d$/.test(t)) return dates().parse(t) ? t : null;
     let m = /^(\d{4})(?:[-./](\d{1,2}))?$/.exec(t); if (m) return m[2] ? `${m[1]}-${m[2].padStart(2, '0')}` : m[1];
     m = /^(\d{1,2})[./](\d{4})$/.exec(t); if (m) return `${m[2]}-${m[1].padStart(2, '0')}`;
     const ay = dates().MONTHS.findIndex(x => t.startsWith(x.toLocaleLowerCase('tr').slice(0, 3))); m = /(\d{4})/.exec(t);
@@ -289,7 +290,10 @@
       if (tur === 'rutbe') { v.title = p[2] || ''; v.note = p[3] || ''; }
       else if (tur === 'ogrenim') { Object.assign(v, { title: p[2] || '', level: p[3] || '', dept: p[4] || '', place: p[5] || '' }); if (end) v.end = end; }
       else if (tur === 'meslek') { Object.assign(v, { title: p[2] || '', institution: p[3] || '', unit: p[4] || '', place: p[5] || '', kind: p[6] || 'Asli görev' }); if (end) v.end = end; }
-      else { Object.assign(v, { title: p[2] || '', org: p[3] || '', place: p[4] || '' }); if (end) v.end = end; }
+      else {
+        Object.assign(v, { title: p[2] || '', org: p[3] || '', place: p[4] || '', kind: p[5] || '', note: p[6] || '' });
+        if (end) v.end = end;
+      }
       if (!v.title) return { hata: 'Başlık boş', l };
       return { tur, v, l };
     });
@@ -298,19 +302,29 @@
 # öğrenim | başlangıç - bitiş | okul | düzey | bölüm | şehir
 # rütbe | tarih | rütbe
 # görev | başlangıç - bitiş (boş = devam) | unvan | kurum | birim | şehir / ülke | Asli görev / Vekâlet / Yurt dışı görevlendirme
+# eğitim veya program | başlangıç - bitiş | başlık | kurum | yer | tür | not
 öğrenim | 2006 - 2010 | Örnek Lisesi | Lise | | Şehir
 rütbe | 2015 | Komiser Yardımcısı
 görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şehir, Ülke | Yurt dışı görevlendirme`;
   function kunyeImport(records) {
-    return `<form class="card kc-aktar" data-content-action="kunye-onizle"><p class="small mute">Öğrenim, rütbe ve görevlerini satır satır yapıştır; önce önizle, sonra kaydet. Kayıtlar yalnızca bu telefondaki şifreli arşive yazılır. Zaten var olan kayıt (aynı tür, başlık ve başlangıç) yeniden eklenmez.</p>
+    return `<form class="card kc-aktar" data-content-action="kunye-onizle"><p class="small mute">Eğitim ve program dosyanı seç veya kayıtlarını kutuya yapıştır. Önizlemeden sonra şifreli arşive kaydet.</p>
+      <label>Aktarım dosyası <input name="dosya" type="file" accept=".txt,text/plain,application/octet-stream"></label>
       <textarea name="metin" rows="12" class="ozet-metin" placeholder="${esc(AKTAR_ORNEK)}">${esc(aktarTaslak)}</textarea>
       <div class="inline"><button type="submit" class="btn">Önizle</button><button type="button" class="btn ghost" data-content-action="kunye-ornek">Örnek biçimi göster</button></div><p class="small" role="status"></p></form>${aktarOnizleme(records)}`;
   }
   let aktarTaslak = '', aktarListe = null;
-  const ayniKayit = (records, tur, v) => records.some(r => r.scope === 'kunye/' + tur && String(r.values.title).trim().toLocaleLowerCase('tr') === v.title.trim().toLocaleLowerCase('tr') && String(r.values.date || '').slice(0, 4) === String(v.date).slice(0, 4));
+  function ayniKayit(records, tur, v) {
+    return records.some(r => {
+      if (r.scope !== 'kunye/' + tur || String(r.values.title).trim().toLocaleLowerCase('tr') !== v.title.trim().toLocaleLowerCase('tr')) return false;
+      const oldDate = String(r.values.date || '');
+      if (tur !== 'egitimler' && tur !== 'gorevler') return oldDate.slice(0, 4) === v.date.slice(0, 4);
+      return oldDate && (oldDate.startsWith(v.date) || v.date.startsWith(oldDate)) &&
+        (!r.values.place || !v.place || r.values.place.toLocaleLowerCase('tr') === v.place.toLocaleLowerCase('tr'));
+    });
+  }
   function aktarOnizleme(records) {
     if (!aktarListe) return '';
-    const ad = { ogrenim: 'Öğrenim', rutbe: 'Rütbe', meslek: 'Görev', egitimler: 'Eğitim' };
+    const ad = { ogrenim: 'Öğrenim', rutbe: 'Rütbe', meslek: 'Görev', egitimler: 'Eğitim', gorevler: 'Program' };
     const satir = x => x.hata ? `<div class="kc-on hata"><b>⚠ ${esc(x.hata)}</b><small>${esc(x.l)}</small></div>`
       : `<div class="kc-on${ayniKayit(records, x.tur, x.v) ? ' var' : ''}"><span>${ad[x.tur]}</span><div><b>${esc(x.v.title)}</b><small>${esc([ayYil(x.v.date) + (x.tur === 'rutbe' ? '' : ' – ' + (x.v.end ? ayYil(x.v.end) : 'devam')), x.v.level, x.v.institution, x.v.unit, x.v.place, x.v.kind].filter(Boolean).join(' · '))}</small></div>${ayniKayit(records, x.tur, x.v) ? '<em>zaten var</em>' : ''}</div>`;
     const yeni = aktarListe.filter(x => !x.hata && !ayniKayit(records, x.tur, x.v)).length;
@@ -919,7 +933,16 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     event.preventDefault();
     const data = new FormData(form);
     if (form.dataset.contentAction === 'kunye-onizle') {
-      aktarTaslak = String(data.get('metin') || ''); aktarListe = aktarCoz(aktarTaslak);
+      const file = data.get('dosya');
+      const feedback = form.querySelector('[role="status"]');
+      try {
+        if (file?.size > 500_000) throw Error('KÜNYE aktarım dosyası en fazla 500 KB olabilir.');
+        aktarTaslak = file?.size ? await file.text() : String(data.get('metin') || '');
+        aktarListe = aktarCoz(aktarTaslak);
+      } catch (error) {
+        feedback.textContent = error.message || 'Dosya okunamadı.';
+        return;
+      }
       await root.bjkRender(); return;
     }
     if (form.dataset.contentAction === 'cv-ayar') {

@@ -818,6 +818,17 @@
   max-width: 105px;
   transform: translateX(-5%);
 }
+.kabuk-kart-gorsel {
+  display: block;
+  min-width: 0;
+  margin-inline: 4px 6px;
+  overflow: hidden;
+  border-radius: 9px;
+}
+.kabuk-kart-gorsel img { display:block; width:100%; height:auto; aspect-ratio:1; }
+.kabuk-kart-gorsel img:last-child,
+:root[data-theme="dark"] .kabuk-kart-gorsel img:first-child { display:none; }
+:root[data-theme="dark"] .kabuk-kart-gorsel img:last-child { display:block; }
 .kabuk-kart-metin {
   width: 100%;
   overflow-wrap: anywhere;

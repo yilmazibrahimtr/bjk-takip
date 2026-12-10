@@ -51,7 +51,8 @@ test('lists the thirteen Kurultay cards with bespoke artwork and the current sec
   assert.doesNotMatch(html, /data-go="otag"/);
   assert.equal([...html.matchAll(/aria-current="page"/g)].length, 1);
   assert.match(html, /data-go="spor"[^>]*aria-current="page"/);
-  assert.match(html, /data-go="bilge"[\s\S]*?data-art="bilge"[\s\S]*?img\/simge\/bilge.webp[\s\S]*?BÖRÜ AI/);
+  assert.match(html, /data-go="bilge"[\s\S]*?img\/kurultay\/bilge-acik\.webp[\s\S]*?img\/kurultay\/bilge-koyu\.webp[\s\S]*?BÖRÜ AI/);
+  assert.equal([...html.matchAll(/img\/kurultay\/[\w-]+\.webp/g)].length, 22);
   assert.match(html, /data-go="ulak"[\s\S]*?img\/simge\/ulak.webp[\s\S]*?ULAK/);
   assert.doesNotMatch(html, /img\/(?:ikon|otag-v11)\/|kabuk-kart-cip|kabuk-yon/);
   assert.match(hub.routeArt('sporxtakibi'), /simge\/x.webp/);

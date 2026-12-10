@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v4.23';
+  const VERSION = 'TAMGA update by CODEX v4.24';
   const KEY = 'tamga:merkez:v1';
   const MAX_PINS = 10;
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
@@ -32,6 +32,15 @@
     ocak: 'Aile ve yaşam', kasa: 'Belgeler ve süreler', notlar: 'Notlar ve rehber',
     kunye: 'Kariyer çizelgesi', bilge: 'Yapay zekâ asistanı',
   };
+  const illustratedCards = new Set(['ajanda', 'finans', 'arac', 'saglik', 'seyahat', 'gundem', 'spor', 'ocak', 'kasa', 'notlar', 'bilge']);
+  function menuCardArt(mod) {
+    const route = mod[1];
+    if (!illustratedCards.has(route)) return icon(mod);
+    return `<span class="kabuk-kart-gorsel" aria-hidden="true">
+      <img src="img/kurultay/${route}-acik.webp" alt="" loading="lazy" width="512" height="512">
+      <img src="img/kurultay/${route}-koyu.webp" alt="" loading="lazy" width="512" height="512">
+    </span>`;
+  }
   const views = { akis: 'Divan', ara: 'Ara', ekle: 'Ekle', ayarlar: 'Ayarlar', moduller: 'Favoriler', baglantilar: 'Bağlantılar', paylasim: 'Paylaşım' };
   const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
   const moduleByRoute = new Map([homeModule, ...modules].map(mod => [mod[1], mod]));
@@ -303,7 +312,7 @@
     const active = sport ? 'spor' : aliases[view] || view;
     const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
     const row = mod => `<li><button type="button" class="kabuk-bolum-kart" data-go="${mod[1]}" style="--kart-renk:${mod[3]}"${active === mod[1] ? ' aria-current="page"' : ''}>
-      ${icon(mod)}<span class="kabuk-kart-metin"><strong>${mod[0]}</strong><small>${cardDescriptions[mod[1]] || mod[4]}</small></span>${mod[1] === 'ulak' ? root.TAMGA.ulak?.badge() || '' : ''}
+      ${menuCardArt(mod)}<span class="kabuk-kart-metin"><strong>${mod[0]}</strong><small>${cardDescriptions[mod[1]] || mod[4]}</small></span>${mod[1] === 'ulak' ? root.TAMGA.ulak?.badge() || '' : ''}
     </button></li>`;
     const entries = moduleGroups.flatMap(([, routes]) => routes)
       .map(route => moduleByRoute.get(route))

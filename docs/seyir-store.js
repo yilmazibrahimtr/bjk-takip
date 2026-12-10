@@ -141,26 +141,38 @@
   function merge(archive) {
     return transact([TRIPS, PHOTOS], 'readwrite', async (trips, photos) => {
       const result = { trips: 0, photos: 0, kept: 0, skippedPhotos: 0, peopleAdded: 0 };
+      const destination = trip => JSON.stringify([trip.country.trim().toLocaleLowerCase('tr'),
+        trip.city.trim().toLocaleLowerCase('tr'), trip.start || '', trip.end || '']);
+      const listImport = archive.trips.some(trip => trip.id.startsWith('sinir-'));
+      const priorVisits = listImport ? new Map((await request(trips.getAll()))
+        .filter(trip => trip.dossier?.phase !== 'plan').map(trip => [destination(trip), trip])) : null;
+      const photoTrips = new Map();
       for (const trip of archive.trips) {
-        const existing = await request(trips.get(trip.id));
+        const existing = await request(trips.get(trip.id)) ||
+          (trip.id.startsWith('sinir-') ? priorVisits?.get(destination(trip)) : null);
         if (existing) {
           result.kept++;
+          if (existing.id !== trip.id) photoTrips.set(trip.id, existing.id);
           const format = root.TAMGA.seyirArchive;
           const merged = format.mergePeople(existing, trip);
           if (trip.dossier) merged.trip.dossier = format.mergeDossier(existing.dossier, trip.dossier);
-          if (merged.added || trip.dossier) {
+          const addNotes = trip.id.startsWith('sinir-') && !existing.notes && Boolean(trip.notes);
+          if (addNotes) merged.trip.notes = trip.notes;
+          if (merged.added || trip.dossier || addNotes) {
             await request(trips.put(merged.trip));
             result.peopleAdded += merged.added;
           }
         } else {
           await request(trips.add(trip));
+          priorVisits?.set(destination(trip), trip);
           result.trips++;
         }
       }
       for (const photo of archive.photos) {
         if (await request(photos.getKey(photo.id))) result.skippedPhotos++;
         else {
-          await request(photos.add(photo));
+          const target = photoTrips.get(photo.tripId);
+          await request(photos.add(target ? { ...photo, tripId: target } : photo));
           result.photos++;
         }
       }
