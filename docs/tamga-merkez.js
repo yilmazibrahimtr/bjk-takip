@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v4.24';
+  const VERSION = 'TAMGA update by CODEX v4.25';
   const KEY = 'tamga:merkez:v1';
   const MAX_PINS = 10;
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
@@ -32,7 +32,7 @@
     ocak: 'Aile ve yaşam', kasa: 'Belgeler ve süreler', notlar: 'Notlar ve rehber',
     kunye: 'Kariyer çizelgesi', bilge: 'Yapay zekâ asistanı',
   };
-  const illustratedCards = new Set(['ajanda', 'finans', 'arac', 'saglik', 'seyahat', 'gundem', 'spor', 'ocak', 'kasa', 'notlar', 'bilge']);
+  const illustratedCards = new Set(['ajanda', 'finans', 'arac', 'saglik', 'seyahat', 'gundem', 'spor', 'ocak', 'kasa', 'notlar', 'bilge', 'kunye']);
   function menuCardArt(mod) {
     const route = mod[1];
     if (!illustratedCards.has(route)) return icon(mod);
