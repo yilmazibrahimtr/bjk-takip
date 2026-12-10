@@ -435,9 +435,15 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     return `<p class="small mute" data-ai-status>${aiStatusText()}</p>
       <div class="ai-chat" data-ai-chat>${chatHtml() || '<p class="small mute">Örnek: “Pasaportum ne zaman doluyor?”, “Bu ay yakıta ne harcadım?”, “KNPA’da kimlerle görüştüm?”. “hatırla: …” diye yazarsan hafızasına ekler, “öneri: …” diye yazarsan uygulama için öneri kaydeder.</p>'}</div>
       <form class="card content-form" data-content-action="ask"><div class="field"><label for="ai-q">BÖRÜ’ye sor</label><textarea id="ai-q" name="q" rows="2" required maxlength="2000"></textarea></div><button type="submit" class="btn">Sor</button><p class="small mute" role="status"></p></form>
+      ${root.TAMGA.boruBelge?.panel() || ''}
       ${answers}`;
   }
   root.document?.addEventListener('click', async e => {
+    const documentButton = e.target.closest('[data-boru-pick]');
+    if (documentButton) {
+      root.TAMGA.boruBelge?.begin(documentButton, AI.status === 'hazir' ? aiAsk : null);
+      return;
+    }
     if (e.target.closest('[data-ai-download]')) { AI.status = 'iniyor'; root.bjkAiStatus('iniyor'); try { root.Android.aiDownload(); } catch (err) { } return; }
     const b = e.target.closest('[data-ai-claude]'); if (!b) return;
     const m = AI.log[+b.dataset.aiClaude], q = AI.log[+b.dataset.aiClaude - 1];

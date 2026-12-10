@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     private val RC_DOC = 4713
     private val RC_WEB_FILE = 4714
     private val RC_WEB_CAMERA = 4715
+    private val RC_BORU_DOCUMENT = 4716
+    private var boruDocument: Pair<String, Boolean>? = null
     private var cameraUri: Uri? = null
     private var webFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var seyirFiles: SeyirFiles
@@ -158,6 +160,23 @@ class MainActivity : Activity() {
                     val r = aiModel.generateContent(prompt)
                     aiJs("bjkAiResult", id, r.candidates.firstOrNull()?.text ?: "", "")
                 } catch (e: Throwable) { aiJs("bjkAiResult", id, "", e.message ?: "BÖRÜ yanıt veremedi") }
+            }
+        }
+
+        @JavascriptInterface
+        fun boruPickDocument(id: String, receipt: Boolean) {
+            runOnUiThread {
+                if (boruDocument != null) {
+                    aiJs("bjkBoruDocument", id, "", "Bir belge zaten okunuyor.")
+                    return@runOnUiThread
+                }
+                boruDocument = id to receipt
+                try {
+                    startActivityForResult(BoruDocument.picker(receipt), RC_BORU_DOCUMENT)
+                } catch (_: Exception) {
+                    boruDocument = null
+                    aiJs("bjkBoruDocument", id, "", "Dosya seçici açılamadı.")
+                }
             }
         }
 
@@ -383,6 +402,28 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == RC_BORU_DOCUMENT) {
+            val (id, receipt) = boruDocument ?: return
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) {
+                boruDocument = null
+                aiJs("bjkBoruDocument", id, "", "")
+                return
+            }
+            aiScope.launch {
+                try {
+                    val text = withContext(Dispatchers.IO) { BoruDocument.recognize(this@MainActivity, uri, receipt) }
+                    aiJs("bjkBoruDocument", id, text, if (text.isBlank()) "Belgede okunabilir metin bulunamadı." else "")
+                } catch (error: IllegalArgumentException) {
+                    aiJs("bjkBoruDocument", id, "", error.message.orEmpty().takeIf {
+                        it.startsWith("PDF en fazla") || it.startsWith("Randevu PDF") || it.startsWith("Fiş için")
+                    } ?: "Belge okunamadı.")
+                } catch (_: Exception) {
+                    aiJs("bjkBoruDocument", id, "", "Belge okunamadı. Daha net bir fotoğraf veya farklı bir PDF deneyebilirsin.")
+                } finally { boruDocument = null }
+            }
+            return
+        }
         if (requestCode == HealthBridge.RC_HEALTH) { aiJs("bjkHealthDondu"); Bridge().healthStatus(); return }
         if (requestCode == FisAlici.RC_CAM || requestCode == FisAlici.RC_FILE) {
             if (resultCode != RESULT_OK) { FisAlici.result(this, requestCode, resultCode, data); aiJs("bjkFisIptal"); return }

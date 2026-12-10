@@ -64,7 +64,7 @@
     const j = await gapi(`${SHEETS}${id}/values:batchGet?${q}&valueRenderOption=${render}&dateTimeRenderOption=SERIAL_NUMBER`, { signal }, true, readToken);
     return j.valueRanges.map(v => v.values || []);
   }
-  const write = (id, data) => gapi(`${SHEETS}${id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data }) });
+  const write = (id, data, valueInputOption = 'USER_ENTERED') => gapi(`${SHEETS}${id}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption, data }) });
   const objs = rows => { const h = (rows[0] || []).map(x => String(x).trim()); return { h, list: rows.slice(1).map((r, i) => { const o = { _row: i + 2 }; h.forEach((k, j) => o[k] = r[j] === undefined ? '' : r[j]); return o; }) }; };
   const firstEmpty = (list, key) => { const i = list.findIndex(o => o[key] === '' || o[key] == null); return i >= 0 ? list[i]._row : list.length + 2; };
   // yalnızca giriş sütunlarına yaz (formül sütunlarına dokunma)
@@ -96,10 +96,11 @@
   }
   const mapUrl = (C, place) => 'https://map.naver.com/p/search/' + encodeURIComponent(C.places[place] || place);
   async function viewAjanda() {
+    const documentDrafts = await window.TAMGA.boruBelge?.agendaPanel() || '';
     const subscriptions = await window.TAMGA.bankStatement?.agendaPanel();
     const subscriptionPanel = subscriptions ? `<section class="card fin-abonelik-agenda" data-subscription-agenda>${subscriptions}</section>` : '';
     let C;
-    try { C = await loadCal(); } catch (e) { return `<h1>VAKANÜVİS</h1>${subscriptionPanel}${errCard(e)}`; }
+    try { C = await loadCal(); } catch (e) { return `<h1>VAKANÜVİS</h1>${documentDrafts}${subscriptionPanel}${errCard(e)}`; }
     const selectedDay = new URLSearchParams(location.hash.split('?')[1]).get('gun');
     const t0 = today0(), tab = STATE.calTab;
     let list;
@@ -114,6 +115,7 @@
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-cal">+ Randevu ekle</button><button class="btn ghost" data-p="refresh-cal">Yenile</button>${gorevBtn('takvim', true)}</div>
     ${STATE.form === 'cal' ? calForm(C) : ''}
     ${subscriptionPanel}
+    ${documentDrafts}
     <div class="chips"><button class="chip" data-p="caltab" data-v="yaklasan" aria-pressed="${tab !== 'gecmis'}">Yaklaşan</button><button class="chip" data-p="caltab" data-v="gecmis" aria-pressed="${tab === 'gecmis'}">Geçmiş</button></div>`;
     if (!list.length) return html + '<div class="empty">Gösterilecek randevu yok.</div>';
     let day = '';
@@ -144,6 +146,30 @@
     await write(IDS.cal, cellsFor('Randevular', C.h, row, v));
     STATE.cal = null; STATE.form = null;
     toast('Randevu takvime eklendi');
+  }
+
+  const boruDateSerial = iso => Date.parse(iso + 'T00:00:00Z') / 864e5 + 25569;
+  const boruTimeSerial = time => {
+    if (!time) return '';
+    const [hour, minute] = time.split(':').map(Number);
+    return (hour * 60 + minute) / 1440;
+  };
+  async function approveBoruAppointment(id, record) {
+    const C = await loadCal(true);
+    const source = 'BÖRÜ ' + id;
+    if (!['Tarih', 'Başlangıç', 'Başlık', 'Kaynak', 'Durum'].every(key => C.h.includes(key))) {
+      throw Error('Takvim tablosunda zorunlu sütunlar bulunamadı.');
+    }
+    if (!C.list.some(line => line['Kaynak'] === source)) {
+      const row = firstEmpty(C.list, 'Tarih');
+      if (row > 400) throw Error('Takvimde yeni kayıt için boş satır yok.');
+      await write(IDS.cal, cellsFor('Randevular', C.h, row, {
+        'Tarih': boruDateSerial(record.date), 'Başlangıç': boruTimeSerial(record.start),
+        'Bitiş': boruTimeSerial(record.end), 'Başlık': record.title, 'Yer': record.place,
+        'Kaynak': source, 'Durum': 'Planlandı', 'Hatırlatma (dk önce)': 30,
+      }), 'RAW');
+    }
+    STATE.cal = null;
   }
 
   // ---------- FİNANS ----------
@@ -868,6 +894,27 @@
     if (version === approvalVersion) STATE.onay = result;
     rememberApprovalCount(result.bekleyen.length, version);
     return result;
+  }
+  async function queueBoruReceipt(id, record) {
+    const [rows] = await read(IDS.fin, [ONAY_RANGE]);
+    const queue = objs(rows);
+    const existing = queue.list.find(line => line['ID'] === id);
+    if (existing) {
+      if (existing['Durum'] === 'Reddedildi') throw Error('Bu fiş daha önce kuyrukta reddedildi.');
+      expireApprovalQueue();
+      return onayBekliyor(existing);
+    }
+    const values = {
+      'ID': id, 'Tarih': boruDateSerial(record.date), 'Tür': 'Harcama',
+      'Açıklama': record.title, 'Tutar': record.amount, 'Para birimi': record.currency,
+      'Durum': 'Onay bekliyor', 'Kaynak': 'BÖRÜ · Fiş',
+    };
+    if (!Object.keys(values).every(key => queue.h.includes(key))) throw Error('Onay kuyruğunda zorunlu sütunlar bulunamadı.');
+    const row = firstEmpty(queue.list, 'ID');
+    if (row > 500) throw Error('Onay kuyruğunda yeni kayıt için boş satır yok.');
+    await write(IDS.fin, cellsFor('Onay kuyruğu', queue.h, row, values), 'RAW');
+    expireApprovalQueue();
+    return true;
   }
   // Fiş dağılımı: "Market / gıda: 52000 (et, süt); Giyim: 38000 (mont)"
   function dagParse(str, cat, amount) {
@@ -2612,5 +2659,5 @@
     else location.hash = 'finans/harcamalar';
   }
 
-  window.BJKP = { financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones };
+  window.BJKP = { financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment };
 })();

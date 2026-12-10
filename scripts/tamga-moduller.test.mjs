@@ -29,6 +29,16 @@ function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
   const document = { addEventListener() {} };
   runInNewContext(source, { window, document, location, navigator: window.navigator, URL, URLSearchParams, Blob, setTimeout() {}, clearTimeout() {}, fetch: async (url, options) => {
     const path = new URL(url);
+    if (path.pathname.endsWith('/values:batchUpdate')) {
+      const body = JSON.parse(options.body);
+      requests.push(body);
+      for (const { range, values } of body.data) {
+        const [, sheet, column, row] = /^'([^']+)'!([A-Z])(\d+)$/.exec(range);
+        const key = Object.keys(sheets).find(key => key.startsWith(sheet + '!') || key.startsWith("'" + sheet + "'!"));
+        (sheets[key][Number(row) - 1] ||= [])[column.charCodeAt(0) - 65] = values[0][0];
+      }
+      return { ok: true, json: async () => ({}) };
+    }
     if (path.pathname.includes('/upload/')) {
       requests.push(options);
       return { ok: true, json: async () => ({ id: 'fixture' }) };
@@ -114,6 +124,37 @@ test('DEFTERDAR and OTAĞ reuse the same pending count and manual refresh picks 
   assert.notEqual(refreshed.updated, undefined);
   assert.match(await tabs.api.finans('onay'), /Onay bekleyenler <span class="sayi">1<\/span>/);
   assert.ok(tabs.sheetRequests.every(request => request.method === 'GET'));
+});
+
+test('BÖRÜ sends a receipt only to the approval queue and retries without a duplicate', async () => {
+  const range = "'Onay kuyruğu'!A1:R500";
+  const sheets = { [range]: [['ID', 'Tarih', 'Tür', 'Açıklama', 'Tutar', 'Para birimi', 'Durum', 'Kaynak']] };
+  const { api, requests } = setup({ sheets });
+  const receipt = { date: '2026-12-10', title: 'Örnek market', amount: 24800, currency: 'KRW' };
+  assert.equal(await api.queueBoruReceipt('boru-fixture', receipt), true);
+  assert.equal(await api.queueBoruReceipt('boru-fixture', receipt), true);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].valueInputOption, 'RAW');
+  assert.deepEqual(sheets[range][1].slice(2), ['Harcama', receipt.title, 24800, 'KRW', 'Onay bekliyor', 'BÖRÜ · Fiş']);
+  assert.equal((await api.otagOzet()).pending, 1);
+});
+
+test('OTAĞ sees a BÖRÜ appointment only after confirmation and the retry is idempotent', async () => {
+  const range = 'Randevular!A1:O400';
+  const sheets = { [range]: [['Tarih', 'Başlangıç', 'Bitiş', 'Başlık', 'Yer', 'Kaynak', 'Durum', 'Hatırlatma (dk önce)']] };
+  const { api, requests } = setup({ sheets, silentToken: 'fixture' });
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const date = [tomorrow.getFullYear(), String(tomorrow.getMonth() + 1).padStart(2, '0'), String(tomorrow.getDate()).padStart(2, '0')].join('-');
+  const event = { date, start: '14:30', end: '15:00', title: 'Örnek randevu', place: 'Örnek yer' };
+  assert.ok(!(await api.otagOzet()).items.some(item => item.title === event.title));
+  await api.approveBoruAppointment('event-fixture', event);
+  await api.approveBoruAppointment('event-fixture', event);
+  assert.equal(requests.length, 1);
+  const found = (await api.otagOzet()).items.filter(item => item.title === event.title);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].due, date);
+  assert.equal(found[0].time, '14:30');
 });
 
 test('AHVAL keeps source exchange rates and directional close changes without rendering the market bulletin', async () => {
