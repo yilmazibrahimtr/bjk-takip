@@ -2,6 +2,11 @@
   'use strict';
 
   const RELEASES = [
+    ['4.35', '2026-12-11', [
+      'Bugün widget’ı futbol, basketbol ve randevuları içeren aylık programa dönüştü.',
+      'Randevulara Kişisel ve Büyükelçilik kategorileri ve kategori simgeleri eklendi.',
+      'Widget verileri birbirini beklemeden güncelleniyor, boyut ve dokunma akışları Android üzerinde denetleniyor.',
+    ]],
     ['4.34', '2026-12-11', [
       'Bugün, Garaj ve sağlık ile Hızlı eylem widget’ları yenilendi.',
       'Defterdar, Maç günü ve Seul–İstanbul saatleri widget’ları eklendi.',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { nextAppointment, nextGames } from '../docs/widget-veri.js';
+import { nextAppointment, nextGames, monthAppointments, monthGames } from '../docs/widget-veri.js';
 
 const android = new URL('../android/app/src/main/', import.meta.url);
 const read = relative => readFile(new URL(relative, android), 'utf8');
@@ -30,6 +30,21 @@ test('the fixture widget selects both sports and ignores expired and finished fi
   assert.equal(result.futbol.date, '2026-12-11');
   assert.equal(result.basketbol.title, 'Yarın');
   assert.equal(result.basketbol.kickoff, 0);
+});
+
+test('month widget keeps categories and sports within the selected Seoul month', () => {
+  const rows = monthAppointments([
+    { title: 'Görüşme', category: 'BÜYÜKELÇİLİK', due: '2026-12-10' },
+    { title: 'Özel', category: 'Kişisel', due: '2026-12-12' },
+    { title: 'Sonraki ay', due: '2027-01-01' },
+  ], '2026-12-11');
+  assert.deepEqual(rows.map(row => row.kind), ['embassy', 'appointment']);
+  const matches = monthGames([
+    { sport: 'f', opp: 'İlk maç', date: '2026-11-30T15:00:00Z', timed: true },
+    { sport: 'b', opp: 'Son maç', date: '2026-12-31T15:00:00Z', timed: true },
+    { sport: 'b', opp: 'Basketbol', date: '2026-12-20', timed: false },
+  ], '2026-12-11');
+  assert.deepEqual(matches.map(row => [row.kind, row.date]), [['football', '2026-12-01'], ['basketball', '2026-12-20']]);
 });
 
 test('all six widget providers have home-screen previews and device-only cached data', async () => {

@@ -35,6 +35,28 @@
     return { futbol: rows.find(row => row.sport === 'f') || null, basketbol: rows.find(row => row.sport === 'b') || null };
   }
 
+  function monthAppointments(rows, today) {
+    return rows.filter(row => row.title && datePattern.test(row.due) && row.due.slice(0, 7) === today.slice(0, 7)).map(row => {
+      const category = String(row.category || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
+      return { title: short(row.title), date: row.due, time: row.time || '', route: row.route,
+        kind: category === 'buyukelcilik' ? 'embassy' : 'appointment' };
+    }).slice(0, 60);
+  }
+
+  function monthGames(fixtures, today) {
+    const month = today.slice(0, 7);
+    return fixtures.flatMap(match => {
+      if (!match.opp || !['f', 'b'].includes(match.sport)) return [];
+      const kickoff = Date.parse(match.date);
+      if (!Number.isFinite(kickoff)) return [];
+      const date = match.timed ? seoul.format(kickoff) : String(match.date).slice(0, 10);
+      if (!date.startsWith(month + '-')) return [];
+      return [{ title: short(tamga.sports?.clubDisplayName(match.opp) || match.opp),
+        date, time: match.timed ? clock.format(kickoff) : '', route: match.route || match.sport + '-fikstur',
+        kind: match.sport === 'f' ? 'football' : 'basketball' }];
+    }).slice(0, 60);
+  }
+
   async function medicationCount(today) {
     const archive = tamga.localArchive;
     if (!archive?.unlocked()) return { ilacAdet: 0, ilacKilitli: Boolean(await archive?.hasProfile()) };
@@ -69,23 +91,28 @@
     running = true;
     try {
       const now = new Date(), today = seoul.format(now);
+      const publish = async (read, project) => {
+        try {
+          const data = await read;
+          const fields = project(data);
+          if (fields) android.setWidgetData(JSON.stringify(fields));
+        } catch { /* Other sources update independently. */ }
+      };
       const summaryRead = Promise.resolve(root.BJKP?.otagOzet(false, true));
-      const [summary, medication, car, subscription, fixtures] = await Promise.allSettled([
-        summaryRead, medicationCount(today), summaryRead.catch(() => null).then(() => root.BJKP?.widgetArac(true)),
-        tamga.bankStatement?.widgetNext(), tamga.matchFeed?.(),
+      android.setWidgetData(JSON.stringify({ gun: today, saglik: health(today) }));
+      await Promise.all([
+        publish(summaryRead, result => result && {
+          onay: result.pending ?? null,
+          ...(result.calendarLoaded ? { ajanda: nextAppointment(result.appointments || [], now),
+            ayRandevu: monthAppointments(result.monthAppointments || [], today) } : {}),
+        }),
+        publish(medicationCount(today), data => tamga.localArchive?.unlocked() ? data : { ilacAdet: 0, ilacKilitli: data.ilacKilitli }),
+        publish(summaryRead.catch(() => null).then(() => root.BJKP?.widgetArac(true)), car => car && { arac: car }),
+        publish(tamga.bankStatement?.widgetNext(), item => ({ abonelik: tamga.localArchive?.unlocked() ? item ?? null : null })),
+        publish(tamga.matchFeed?.(), fixtures => fixtures && {
+          ...nextGames(fixtures, now), aySpor: monthGames(fixtures, today),
+        }),
       ]);
-      const snapshot = { gun: today, saglik: health(today), ...medication.value };
-      if (summary.status === 'fulfilled' && summary.value) {
-        const data = summary.value;
-        snapshot.ajanda = nextAppointment(data.appointments || [], now);
-        snapshot.onay = data.pending ?? null;
-      }
-      if (car.value) snapshot.arac = car.value;
-      if (fixtures.status === 'fulfilled' && fixtures.value) Object.assign(snapshot, nextGames(fixtures.value, now));
-      if (subscription.status === 'fulfilled') snapshot.abonelik = tamga.localArchive?.unlocked() ? subscription.value ?? null : null;
-      if (!tamga.localArchive?.unlocked()) snapshot.ilacAdet = 0;
-      snapshot.ilacKilitli = snapshot.ilacKilitli === true;
-      android.setWidgetData(JSON.stringify(snapshot));
       updated = Date.now();
     } catch { /* Existing widget data remains available if reading fails. */ }
     finally {
@@ -96,7 +123,7 @@
 
   root.bjkEylem = action => root.BJKP?.eylem(action);
   tamga.widget = { gonder };
-  if (typeof module === 'object') module.exports = { nextAppointment, nextGames };
+  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames };
   if (!root.document) return;
   setTimeout(() => gonder(true), 6000);
   root.addEventListener('hashchange', () => setTimeout(() => gonder(false), 3000));

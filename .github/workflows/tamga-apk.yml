@@ -56,6 +56,24 @@ jobs:
           fi
       - name: Ayrı paket kimliğiyle test APK'sı derle
         run: gradle -p android assembleDebug --no-daemon --stacktrace
+      - name: Altı widgetı Android emülatöründe doğrula
+        timeout-minutes: 12
+        run: |
+          sudo chmod 666 /dev/kvm
+          sdkmanager --install "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd --force --name tamga-widget --package "system-images;android-35;google_apis;x86_64"
+          emulator -avd tamga-widget -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/tamga-emulator.log" 2>&1 &
+          gradle -p android assembleDebugAndroidTest --no-daemon --stacktrace
+          timeout 180 adb wait-for-device
+          for attempt in $(seq 1 60); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then break; fi
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -r com.tamga.otag.test/com.bjk.takip.WidgetSmoke | tee "$RUNNER_TEMP/tamga-widget-smoke.log"
+          grep -F "WIDGET_SMOKE_OK" "$RUNNER_TEMP/tamga-widget-smoke.log"
       - name: APK dosyasını adlandır
         run: cp android/app/build/outputs/apk/debug/app-debug.apk TAMGA-Test.apk
       - name: APK imzasını doğrula

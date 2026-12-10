@@ -299,6 +299,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         ulak?.refresh()
+        if (packageName == "com.tamga.otag") TamgaWidgetData.updateAll(this)
         if (::web.isInitialized) web.evaluateJavascript("window.bjkTripStatusChanged && window.bjkTripStatusChanged()", null)
     }
 
@@ -595,7 +596,9 @@ class MainActivity : Activity() {
         if (intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
         widgetEylem(intent)
         val h = intent?.getStringExtra("hash") ?: return
-        web.evaluateJavascript("location.hash=" + JSONObject.quote(h), null)
+        val page = web.url
+        if (page == null || page == "about:blank") web.loadUrl(Config.SITE + "#" + h)
+        else aiJs("bjkNavigate", h)
     }
 
     private fun paylasim(incoming: Intent) {

@@ -101,19 +101,23 @@
     const documentDrafts = await window.TAMGA.boruBelge?.agendaPanel(draft) || '';
     if (draft) return '<h1>VAKANÜVİS</h1>' + documentDrafts + '<button class="btn ghost" type="button" data-go="ajanda/takvim">Takvimi aç</button>';
     const selectedDay = params.get('gun');
+    const month = params.get('ay');
+    const selectedMonth = /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month || '') ? month : '';
     const openingForm = params.has('yeni');
     const date = /^\d{4}-\d{2}-\d{2}$/.test(selectedDay || '') ? new Date(selectedDay + 'T00:00:00') : null;
     const dayHeading = date && Number.isFinite(+date) ? '<h2>' + esc(date.toLocaleDateString('tr-TR', { dateStyle: 'full' })) + ' programı</h2>' : '';
-    const subscriptions = !dayHeading && !openingForm && await window.TAMGA.bankStatement?.agendaPanel();
+    const monthHeading = selectedMonth ? '<h2>' + esc(new Date(selectedMonth + '-01T12:00:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })) + ' programı</h2>' : '';
+    const subscriptions = !dayHeading && !monthHeading && !openingForm && await window.TAMGA.bankStatement?.agendaPanel();
     const subscriptionPanel = subscriptions ? `<section class="card fin-abonelik-agenda" data-subscription-agenda>${subscriptions}</section>` : '';
     let C;
-    try { C = await loadCal(); } catch (e) { return `<h1>VAKANÜVİS</h1>${dayHeading || documentDrafts}${subscriptionPanel}${errCard(e)}`; }
+    try { C = await loadCal(); } catch (e) { return `<h1>VAKANÜVİS</h1>${dayHeading || monthHeading || documentDrafts}${subscriptionPanel}${errCard(e)}`; }
     const t0 = today0(), tab = STATE.calTab;
     const selectedRow = Number(params.get('randevu'));
     const selectedEvent = selectedRow && C.ev.find(event => event.row === selectedRow && ymd(event.d) === selectedDay);
     if (openingForm) return `<h1>VAKANÜVİS</h1>${calForm(C)}`;
     let list;
     if (/^\d{4}-\d{2}-\d{2}$/.test(selectedDay || '')) list = C.ev.filter(e => ymd(e.d) === selectedDay).slice(0, 80);
+    else if (selectedMonth) list = C.ev.filter(e => ymd(e.d).startsWith(selectedMonth + '-'));
     else if (tab === 'gecmis') list = C.ev.filter(e => e.d < t0).reverse().slice(0, 60);
     else list = C.ev.filter(e => e.d >= t0).slice(0, 80);
     if (selectedEvent) list = [selectedEvent];
@@ -127,8 +131,8 @@
     ${subscriptionPanel}
     ${documentDrafts}
     <div class="chips"><button class="chip" data-p="caltab" data-v="yaklasan" aria-pressed="${tab !== 'gecmis'}">Yaklaşan</button><button class="chip" data-p="caltab" data-v="gecmis" aria-pressed="${tab === 'gecmis'}">Geçmiş</button></div>`;
-    if (dayHeading) {
-      html = '<h1>VAKANÜVİS</h1>' + dayHeading +
+    if (dayHeading || monthHeading) {
+      html = '<h1>VAKANÜVİS</h1>' + (dayHeading || monthHeading) +
         '<div class="inline"><button type="button" class="btn ghost" data-go="ajanda/takvim">Tüm takvim</button>' +
         (selectedEvent ? '<button type="button" class="btn ghost" data-go="ajanda/takvim?gun=' + selectedDay + '">Günün tamamı</button>' : '') +
         '</div><h3>Randevular</h3>';
@@ -139,19 +143,54 @@
       const k = ymd(e.d);
       if (!dayHeading && k !== day) { day = k; const isT = +e.d === +t0; html += `<h3 style="${isT ? 'color:var(--ink)' : ''}">${isT ? 'Bugün · ' : ''}${GUN[e.d.getDay()]}, ${e.d.getDate()} ${AY[e.d.getMonth()]} ${e.d.getFullYear()}</h3>`; }
       const cancelled = e.status === 'İptal';
-      html += `<div class="ev ${e.clash ? 'clash' : ''} ${cancelled ? 'cancel' : ''}"><div class="tm">${esc(e.start)}${e.end ? '<small>' + esc(e.end) + '</small>' : ''}</div>
+      html += `<div class="ev ${e.clash ? 'clash' : ''} ${cancelled ? 'cancel' : ''}"><div class="tm">${calendarIcon(e.cat)}${esc(e.start)}${e.end ? '<small>' + esc(e.end) + '</small>' : ''}</div>
       <div class="bd"><b>${esc(e.title)}</b>${e.place ? `<a class="pl-link" href="${esc(mapUrl(C, e.place))}">📍 ${esc(e.place)}</a>` : ''}
-      <small>${[e.cat, e.who, e.status && e.status !== 'Planlandı' ? e.status : '', e.clash ? '⚠ çakışma' : ''].filter(Boolean).map(esc).join(' · ')}</small>${e.note ? `<small>${esc(e.note)}</small>` : ''}</div></div>`;
+      <small>${[e.cat, e.who, e.status && e.status !== 'Planlandı' ? e.status : '', e.clash ? '⚠ çakışma' : ''].filter(Boolean).map(esc).join(' · ')}</small>${e.note ? `<small>${esc(e.note)}</small>` : ''}
+      ${selectedEvent ? calendarCategoryForm(C, e) : `<button type="button" class="chip" data-go="ajanda/takvim?gun=${k}&amp;randevu=${e.row}">Aç</button>`}</div></div>`;
     }
     return html + '<p class="note">Kaynak: Google Drive’daki Takvim tablosu. Yer adına dokununca Naver Map açılır.</p>';
   }
+  const calCategories = ['Kişisel', 'Büyükelçilik'];
+  const categoryName = value => String(value || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
+  function calendarIcon(value) {
+    const embassy = categoryName(value) === 'buyukelcilik';
+    const asset = embassy ? 'img/x-takibi/tc_seulbe.webp' : 'img/simge/ajanda.webp';
+    return `<img src="${asset}" width="27" height="27" alt="${embassy ? 'T.C. Seul Büyükelçiliği' : ''}" style="display:block;object-fit:contain;margin-bottom:3px">`;
+  }
+
+  function categorySelect(C, selected = 'Kişisel') {
+    const categories = [...new Set([...calCategories, ...C.cats, selected].filter(Boolean))];
+    return '<select name="cat">' + categories.map(cat =>
+      `<option value="${esc(cat)}"${cat === selected ? ' selected' : ''}>${esc(cat)}</option>`).join('') + '</select>';
+  }
+
+  function calendarCategoryForm(C, event) {
+    return `<form class="pform" data-form="cal-category" data-row="${event.row}" data-date="${ymd(event.d)}" data-title="${esc(event.title)}">
+      ${field('Randevu kategorisi', categorySelect(C, event.cat || 'Kişisel'))}
+      <button class="btn ghost" type="submit">Kategoriyi kaydet</button></form>`;
+  }
+
+  async function saveCalendarCategory(form) {
+    const calendar = await loadCal(true);
+    const target = calendar.ev.find(event => event.row === Number(form.dataset.row) && ymd(event.d) === form.dataset.date && event.title === form.dataset.title);
+    if (!target) throw Error('Randevu değişmiş. Takvimi yeniden açıp tekrar dene.');
+    const category = form.elements.cat.value;
+    if (![...calCategories, ...calendar.cats, target.cat].includes(category) || !calendar.h.includes('Kategori')) {
+      throw Error('Kategori kaydedilemedi.');
+    }
+    await write(IDS.cal, cellsFor('Randevular', calendar.h, target.row, { 'Kategori': category }), 'RAW');
+    STATE.cal = null;
+    window.TAMGA.widget?.gonder(true);
+    toast('Randevu kategorisi kaydedildi');
+  }
+
   function calForm(C) {
     return `<form class="card pform" data-form="cal">
       ${field('Tarih', `<input type="date" name="date" required value="${ymd(new Date())}">`)}
       <div class="sel2">${field('Başlangıç', '<input type="time" name="start" required>')}${field('Bitiş', '<input type="time" name="end">')}</div>
       ${field('Başlık', '<input name="title" required placeholder="ör. Diş hekimi">')}
       ${field('Yer', `<input name="place" list="yerler" placeholder="ör. BE, Residence"><datalist id="yerler">${Object.keys(C.places).map(p => `<option value="${esc(p)}">`).join('')}</datalist>`)}
-      ${field('Kategori', `<select name="cat">${C.cats.map(c => `<option>${esc(c)}</option>`).join('')}</select>`)}
+      ${field('Kategori', categorySelect(C))}
       ${field('Not', '<input name="note">')}
       <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>`;
   }
@@ -184,6 +223,7 @@
       await write(IDS.cal, cellsFor('Randevular', C.h, row, {
         'Tarih': boruDateSerial(record.date), 'Başlangıç': boruTimeSerial(record.start),
         'Bitiş': boruTimeSerial(record.end), 'Başlık': record.title, 'Yer': record.place,
+        'Kategori': calCategories.includes(record.category) ? record.category : 'Kişisel',
         'Kaynak': source, 'Durum': 'Planlandı', 'Hatırlatma (dk önce)': 30,
       }), 'RAW');
     }
@@ -556,8 +596,13 @@
     const result = { items: [...await feed(7, true), ...tasks], pending, updated: STATE.otagUpdated, failed, approvalAwaitingSignIn, approvalUnavailable };
     if (includeReview) {
       result.review = approvalPreview?.review || [];
-      result.appointments = (STATE.cal?.ev || []).filter(e => e.d >= today0() && !['İptal', 'Tamamlandı', 'Yapıldı'].includes(e.status))
-        .map(e => ({ title: e.title, due: ymd(e.d), time: e.start, route: 'ajanda/takvim?gun=' + ymd(e.d) + '&randevu=' + e.row }));
+      const appointments = (STATE.cal?.ev || []).filter(e => e.status !== 'İptal').map(e => ({
+        title: e.title, due: ymd(e.d), time: e.start, status: e.status, category: e.cat,
+        route: 'ajanda/takvim?gun=' + ymd(e.d) + '&randevu=' + e.row,
+      }));
+      result.calendarLoaded = Boolean(STATE.cal);
+      result.monthAppointments = appointments;
+      result.appointments = appointments.filter(e => e.due >= ymd(today0()) && !['Tamamlandı', 'Yapıldı'].includes(e.status));
     }
     return result;
   }
@@ -2472,6 +2517,7 @@
         return;
       }
       if (f.dataset.form === 'cal') await saveCal(f);
+      else if (f.dataset.form === 'cal-category') await saveCalendarCategory(f);
       else if (f.dataset.form === 'exp') await saveExp(f);
       else if (f.dataset.form === 'bal') { await saveBal(f); expireApprovalQueue(); }
       else if (f.dataset.form === 'onay') await saveHareket(f, +f.dataset.row);

@@ -541,8 +541,9 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
 
   async function calendarFixtures() {
     const matches = await (root.TAMGA.matchFeed?.() || Promise.resolve([])).catch(() => []);
-    const day = new URLSearchParams(root.location?.hash.split('?')[1]).get('gun');
-    const rows = (root.TAMGA.otagAgenda?.rows([], matches, false) || []).filter(row => day ? row.due === day : row.due >= today()).slice(0, 30);
+    const params = new URLSearchParams(root.location?.hash.split('?')[1]);
+    const day = params.get('gun'), month = params.get('ay');
+    const rows = (root.TAMGA.otagAgenda?.rows([], matches, false) || []).filter(row => day ? row.due === day : month ? row.due.startsWith(month + '-') : row.due >= today()).slice(0, 30);
     return `<section class="card"><h3>Spor fikstürü</h3>${rows.length ? `<ul class="vakan-fikstur">${rows.map(row => `<li><button type="button" class="btn ghost" data-go="${esc(row.route)}"><span><b>${esc(row.title)}</b><small>${esc(row.label)}</small></span><small>${esc(formatDate(row.due))} ${esc(row.time)}</small></button></li>`).join('')}</ul>` : '<p>Bu tarihlerde planlanmış maç yok.</p>'}</section>`;
   }
 
@@ -911,7 +912,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
         (tasks.length ? '<h3>Açık görevler</h3><div class="list">' +
           tasks.map(task => '<div class="card">' + esc(task.title) + '</div>').join('') +
           button('ajanda/gorevler', 'Görevleri aç') + '</div>' : '') +
-        await calendarFixtures() + await pregnancyAgenda(day) +
+        await calendarFixtures() + (params.has('ay') ? '' : await pregnancyAgenda(day)) +
         (subscriptions ? '<section class="card fin-abonelik-agenda" data-subscription-agenda>' + subscriptions + '</section>' : '');
     }
     if (kind === 'notes') return root.BJKP.notlar();

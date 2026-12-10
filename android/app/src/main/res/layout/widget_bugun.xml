@@ -1,25 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tw_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:background="@drawable/tw_bg_bordo" android:padding="10dp">
-<LinearLayout android:id="@+id/b_header" android:layout_width="match_parent" android:layout_height="28dp" android:orientation="horizontal" android:gravity="center_vertical">
-  <ImageView android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="7dp" android:src="@drawable/tw_art_otag" android:importantForAccessibility="no" />
-  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="OTAĞ  /  BUGÜN" android:textSize="12sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-</LinearLayout>
-<TextView android:id="@+id/b_tarih" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Bugünün programı" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/b_ajanda_k" android:background="@drawable/tw_kart" android:padding="6dp">
-<TextView android:id="@+id/b_ajanda_s" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Sıradaki randevu" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/b_ajanda" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Takvimi aç" android:textSize="15sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-</LinearLayout>
-<LinearLayout android:id="@+id/b_ek" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
-<LinearLayout android:id="@+id/b_onay_k" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/tw_kart">
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ONAY KUYRUĞU" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/b_onay" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="DEFTERDAR" android:textSize="13sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-</LinearLayout>
-<TextView android:layout_width="5dp" android:layout_height="1dp" android:importantForAccessibility="no" />
-<LinearLayout android:id="@+id/b_ilac_k" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/tw_kart">
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="İLAÇ PROGRAMI" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/b_ilac" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SAĞLIK" android:textSize="13sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-</LinearLayout>
-</LinearLayout>
+    android:orientation="vertical" android:padding="8dp" android:background="@drawable/tw_bg_bordo">
+    <LinearLayout android:id="@+id/ay_header" android:layout_width="match_parent" android:layout_height="30dp"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="27dp" android:layout_height="27dp" android:src="@drawable/tw_art_otag"
+            android:importantForAccessibility="no" android:layout_marginEnd="6dp" />
+        <TextView android:id="@+id/ay_baslik" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="Aylık program" android:maxLines="1"
+            android:textColor="@color/tw_text" android:textSize="16sp" android:textStyle="bold" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="OTAĞ ›" android:textColor="@color/tw_accent" android:textSize="11sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/ay_gunler" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical" />
+    <TextView android:id="@+id/ay_ozet" android:layout_width="match_parent" android:layout_height="18dp"
+        android:gravity="center_vertical" android:text="Ayın randevuları ve maçları" android:textColor="@color/tw_accent"
+        android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+    <LinearLayout android:id="@+id/ay_etkinlikler" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical" />
 </LinearLayout>

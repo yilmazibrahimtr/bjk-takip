@@ -76,7 +76,9 @@
         '</select></label>';
     }
     return basic + '<div class="sel2">' + input('Başlangıç', 'start', 'time', data.start, need) +
-      input('Bitiş', 'end', 'time', data.end) + '</div>' + input('Yer', 'place', 'text', data.place, 'maxlength="120"');
+      input('Bitiş', 'end', 'time', data.end) + '</div>' + input('Yer', 'place', 'text', data.place, 'maxlength="120"') +
+      '<label class="field"><span>Kategori</span><select name="category">' + ['Kişisel', 'Büyükelçilik'].map(category =>
+        '<option' + (data.category === category ? ' selected' : '') + '>' + category + '</option>').join('') + '</select></label>';
   }
 
   const status = '<p class="small mute" role="status"></p>';
@@ -185,7 +187,7 @@
     const start = clock(data.get('start')), end = clock(data.get('end'));
     if (kind === 'approve' && (!title || !date || !start)) throw Error('Başlık, tarih ve başlangıç saati gerekli.');
     if (end && (!start || end <= start)) throw Error('Bitiş saati başlangıçtan sonra olmalı.');
-    return { title, date, start, end, place: label(data.get('place'), 120) };
+    return { title, date, start, end, place: label(data.get('place'), 120), category: data.get('category') === 'Büyükelçilik' ? 'Büyükelçilik' : 'Kişisel' };
   }
 
   root.document?.addEventListener('submit', async event => {
