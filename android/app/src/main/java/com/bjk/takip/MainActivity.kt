@@ -598,7 +598,7 @@ class MainActivity : Activity() {
         val h = intent?.getStringExtra("hash") ?: return
         val page = web.url
         if (page == null || page == "about:blank") web.loadUrl(Config.SITE + "#" + h)
-        else aiJs("bjkNavigate", h)
+        else web.evaluateJavascript("(window.bjkNavigate || function(route) { location.hash = route; })(" + JSONObject.quote(h) + ")", null)
     }
 
     private fun paylasim(incoming: Intent) {

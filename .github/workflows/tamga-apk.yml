@@ -59,8 +59,14 @@ jobs:
       - name: Altı widgetı Android emülatöründe doğrula
         timeout-minutes: 12
         run: |
+          set -o pipefail
           sudo chmod 666 /dev/kvm
-          sdkmanager --install "system-images;android-35;google_apis;x86_64"
+          sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          sdkmanager_path="$(find "$sdk_root/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)"
+          test -n "$sdkmanager_path"
+          export PATH="$(dirname "$sdkmanager_path"):$sdk_root/emulator:$sdk_root/platform-tools:$PATH"
+          sdkmanager --sdk_root="$sdk_root" --install emulator platform-tools "system-images;android-35;google_apis;x86_64"
+          trap 'status=$?; if [ "$status" -ne 0 ]; then tail -n 40 "$RUNNER_TEMP/tamga-emulator.log" 2>/dev/null || true; fi' EXIT
           echo no | avdmanager create avd --force --name tamga-widget --package "system-images;android-35;google_apis;x86_64"
           emulator -avd tamga-widget -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/tamga-emulator.log" 2>&1 &
           gradle -p android assembleDebugAndroidTest --no-daemon --stacktrace
