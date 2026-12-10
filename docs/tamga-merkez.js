@@ -2,6 +2,7 @@
   'use strict';
 
   const RELEASES = [
+    ['4.32', '2026-12-11', ['Kurultay’daki beş sık kullanılan kısayol seçilip sıralanabiliyor. OTAĞ favorileri kendi düzenini koruyor.']],
     ['4.31', '2026-12-11', [
       'Kurultay’da kayıt ekleme ve favori işlemler öne çıkarıldı.',
       'Modüllerde günlük sekmeler sadeleşti. Arşiv ve diğer işlemler doğrudan açılabiliyor.',
@@ -341,9 +342,61 @@
     }).join('')}</ul></section>`).join('');
   }
 
-  function menuShortcuts(entries, label) {
-    if (!entries.length) return '';
-    return `<section class="kabuk-menu-kisayol"><h2>${label}</h2><div class="inline">
+  const shortcutKey = 'tamga:kurultay-kisayollari:v1';
+  const maxShortcuts = 5;
+
+  function shortcutChoices() {
+    return [...destinations().values()].filter(item => item.route !== item.mod[1]);
+  }
+
+  function menuShortcutRoutes() {
+    let saved;
+    try { saved = JSON.parse(root.localStorage.getItem(shortcutKey)); } catch { }
+    const routes = Array.isArray(saved) ? saved : preferences().pins;
+    const allowed = new Set(shortcutChoices().map(item => item.route));
+    return [...new Set(routes.filter(route => allowed.has(route)))].slice(0, maxShortcuts);
+  }
+
+  function saveMenuShortcuts(routes) {
+    const allowed = new Set(shortcutChoices().map(item => item.route));
+    if (routes.length > maxShortcuts || new Set(routes).size !== routes.length || !routes.every(route => allowed.has(route))) return false;
+    try { root.localStorage.setItem(shortcutKey, JSON.stringify(routes)); return true; }
+    catch { return false; }
+  }
+
+  function shortcutEditor() {
+    const routes = menuShortcutRoutes();
+    const favorites = new Set(preferences().pins);
+    const groups = new Map();
+    for (const item of shortcutChoices()) {
+      const label = favorites.has(item.route) ? 'Favorilerim' : item.mod[0];
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(item);
+    }
+    const ordered = [...groups].sort(([first], [second]) => Number(second === 'Favorilerim') - Number(first === 'Favorilerim'));
+    const options = selected => ordered.map(([label, items]) => `<optgroup label="${esc(label)}">${items.map(item =>
+      `<option value="${esc(item.route)}"${selected === item.route ? ' selected' : ''}>${esc(label === 'Favorilerim' ? item.mod[0] + ' · ' + item.title : item.title)}</option>`).join('')}</optgroup>`).join('');
+    return `<form class="kabuk-kisayol-editor card" data-shortcut-form aria-labelledby="kurultay-kisayol-baslik">
+      <h2 id="kurultay-kisayol-baslik">Sık kullanılanları düzenle</h2>
+      <p class="small mute">Kısayolları yukarıdan aşağıya sırala. Boş bıraktığın satırlar görünmez.</p>
+      ${Array.from({ length: maxShortcuts }, (_, index) => `<div class="kabuk-kisayol-satir">
+        <label for="kurultay-kisayol-${index}">${index + 1}. kısayol</label>
+        <select id="kurultay-kisayol-${index}" name="shortcut"><option value="">Boş</option>${options(routes[index])}</select>
+        <button type="button" class="chip" data-shortcut-move="-1" aria-label="${index + 1}. kısayolu yukarı taşı"${index === 0 ? ' disabled' : ''}>↑</button>
+        <button type="button" class="chip" data-shortcut-move="1" aria-label="${index + 1}. kısayolu aşağı taşı"${index === maxShortcuts - 1 ? ' disabled' : ''}>↓</button>
+      </div>`).join('')}
+      <div class="inline"><button class="btn" type="submit">Kaydet</button>
+      <button class="btn ghost" type="button" data-shortcut-cancel>Vazgeç</button></div>
+      <p class="small mute" role="status"></p>
+    </form>`;
+  }
+
+  function menuShortcuts(entries, label, editable = false) {
+    if (!entries.length && !editable) return '';
+    return `<section class="kabuk-menu-kisayol"><h2>${label}</h2>
+      ${editable ? '<div class="inline"><button type="button" class="chip" data-go="ekle">Kayıt ekle</button>' +
+        '<button type="button" class="chip" data-shortcut-edit>Düzenle</button></div>' : ''}
+      <div class="inline">
       ${entries.map(({ route, title }) => `<button type="button" class="chip" data-go="${esc(route)}">${esc(title)}</button>`).join('')}
       </div></section>`;
   }
@@ -358,9 +411,9 @@
       .map(route => moduleByRoute.get(route))
       .filter(mod => terms.every(term => normalize(`${mod[0]} ${mod[4]} ${cardDescriptions[mod[1]] || ''}`).includes(term)));
     const matchingSections = query.trim() ? filtered(query).filter(item => item.route !== item.mod[1]) : [];
-    const favorites = query.trim() ? [] : preferences().pins.map(favoriteDestination).filter(Boolean).slice(0, 5);
+    const favorites = query.trim() ? [] : menuShortcutRoutes().map(favoriteDestination).filter(Boolean);
     const shortcuts = query.trim() ? menuShortcuts(matchingSections, 'Alt başlıklar') :
-      menuShortcuts([{ route: 'ekle', title: 'Kayıt ekle' }, ...favorites], 'Sık kullanılanlar');
+      menuShortcuts(favorites, 'Sık kullanılanlar', true);
     if (!entries.length && !matchingSections.length) return '<p class="kabuk-menu-bos" role="status">Kurultayda eşleşme bulunamadı.</p>';
     return shortcuts + (entries.length ? `<ul class="kabuk-menu-izgara">${entries.map(row).join('')}</ul>` : '');
   }
@@ -374,7 +427,9 @@
   function showMenu(trigger) {
     const dialog = root.document.getElementById('merkez-menu');
     if (dialog.open) return;
-    dialog.querySelector('[data-kabuk-filtre]').value = '';
+    const search = dialog.querySelector('[data-kabuk-filtre]');
+    search.value = '';
+    search.closest('.kabuk-menu-ara').hidden = false;
     filterMenu();
     root.TAMGA.ulak?.refresh();
     openDialog(dialog, trigger, 'moduller');
@@ -433,6 +488,26 @@
     }
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.hasAttribute('data-shortcut-edit')) {
+      const dialog = button.closest('#merkez-menu');
+      dialog.querySelector('.kabuk-menu-ara').hidden = true;
+      const target = dialog.querySelector('[data-merkez-menu-list]');
+      target.innerHTML = shortcutEditor();
+      target.querySelector('select').focus();
+      return;
+    }
+    if (button.hasAttribute('data-shortcut-cancel')) return finishShortcutEditor(button.closest('#merkez-menu'));
+    if (button.hasAttribute('data-shortcut-move')) {
+      const form = button.form;
+      const selects = [...form.querySelectorAll('select[name=shortcut]')];
+      const index = selects.indexOf(button.parentElement.querySelector('select'));
+      const next = index + Number(button.dataset.shortcutMove);
+      if (index >= 0 && selects[next]) {
+        [selects[index].value, selects[next].value] = [selects[next].value, selects[index].value];
+        selects[next].focus();
+      }
+      return;
+    }
     if (button.hasAttribute('data-merkez-menu')) return showMenu(button);
     if (button.hasAttribute('data-merkez-close')) return button.closest('dialog')?.close();
     if (button.dataset.go && button.closest('#merkez-menu')) return closeActions();
@@ -449,8 +524,31 @@
     if (favorites) favorites.innerHTML = favoriteRows();
   }
 
+  function finishShortcutEditor(dialog) {
+    dialog.querySelector('.kabuk-menu-ara').hidden = false;
+    filterMenu();
+    dialog.querySelector('[data-shortcut-edit]')?.focus();
+  }
+
+  root.document?.addEventListener('submit', event => {
+    const form = event.target;
+    if (!form.matches('[data-shortcut-form]')) return;
+    event.preventDefault();
+    const routes = [...form.querySelectorAll('select[name=shortcut]')].map(item => item.value).filter(Boolean);
+    const status = form.querySelector('[role=status]');
+    if (new Set(routes).size !== routes.length) {
+      status.textContent = 'Her kısayolu yalnızca bir kez seç.';
+      return;
+    }
+    if (!saveMenuShortcuts(routes)) {
+      status.textContent = 'Kısayollar kaydedilemedi.';
+      return;
+    }
+    finishShortcutEditor(form.closest('#merkez-menu'));
+  });
+
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, modules, preferences, routeArt, safeUrl, selectNavigation, settings, releaseNotes, shareView, togglePin };
+  root.TAMGA.hub = { afterRoute, art, closeActions, directory, favoriteRows, filtered, findSharedUrl, icon, links, menuRows, menuShortcutRoutes, saveMenuShortcuts, modules, preferences, routeArt, safeUrl, selectNavigation, settings, releaseNotes, shareView, togglePin };
   root.bjkSharedTextReady = takeShare;
   root.document?.getElementById('merkez-menu')?.addEventListener('click', chooseMenuCard);
   root.document?.addEventListener('click', click);

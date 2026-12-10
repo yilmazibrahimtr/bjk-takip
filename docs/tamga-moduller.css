@@ -779,6 +779,14 @@
 }
 .kabuk-menu-izgara li { min-width: 0; }
 .kabuk-menu-kisayol { margin-block: 4px 18px; }
+.kabuk-menu-kisayol > .inline + .inline { margin-top: 8px; }
+#merkez-menu .kabuk-menu-ara[hidden] { display: none; }
+.kabuk-kisayol-editor { display: grid; gap: 10px; }
+.kabuk-kisayol-satir { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 4px; align-items: center; }
+.kabuk-kisayol-satir label { grid-column: 1 / -1; font-weight: 650; }
+.kabuk-kisayol-satir :is(select,button) { min-height: 44px; }
+.kabuk-kisayol-satir select { width: 100%; min-width: 0; }
+.kabuk-kisayol-satir button { min-width: 44px; }
 .kabuk-menu-kisayol h2,.oda30-extra h2 { margin: 0 0 6px; font: 700 .9rem/1.4 var(--body); }
 .kabuk-menu-kisayol .inline,.oda30-extra .inline { flex-wrap: wrap; gap: 6px; }
 .kabuk-menu-kisayol .chip,.oda30-extra .chip { min-height: 40px; white-space: normal; text-align: start; }

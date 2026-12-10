@@ -107,6 +107,25 @@ test('limits OTAĞ favorites to ten subsection shortcuts', () => {
   } finally { globalThis.TAMGA.content.sectionLinks = sectionLinks; }
 });
 
+test('saves Kurultay shortcut selection and order separately from OTAĞ favorites', () => {
+  const favoritesKey = 'tamga:merkez:v1';
+  const original = JSON.stringify({ pins: ['arac/yol', 'arac/giderler', 'f-transfer'], privatePreview: true });
+  const storage = new Map([[favoritesKey, original]]);
+  globalThis.localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+  assert.deepEqual(hub.menuShortcutRoutes(), ['arac/yol', 'arac/giderler', 'f-transfer']);
+  assert.equal(hub.saveMenuShortcuts(['f-transfer', 'finans/onay', 'arac/yol']), true);
+  const shortcuts = hub.menuRows('arac', '').split('<ul class="kabuk-menu-izgara">')[0];
+  assert.deepEqual([...shortcuts.matchAll(/data-go="([^"]+)"/g)].map(match => match[1]), ['ekle', 'f-transfer', 'finans/onay', 'arac/yol']);
+  assert.equal(storage.get(favoritesKey), original);
+  assert.equal(hub.saveMenuShortcuts(['arac/yol', 'arac/yol']), false);
+  assert.equal(hub.saveMenuShortcuts(['https://example.test']), false);
+  assert.equal(hub.togglePin('arac/yol'), true);
+  assert.deepEqual(hub.menuShortcutRoutes(), ['f-transfer', 'finans/onay', 'arac/yol']);
+  assert.deepEqual(hub.preferences().pins, ['arac/giderler', 'f-transfer']);
+  assert.equal(hub.saveMenuShortcuts([]), true);
+  assert.deepEqual(hub.menuShortcutRoutes(), []);
+});
+
 test('builds a life timeline with distinct visits and exports only selected dated metadata', () => {
   const { timelineRows, summaryHTML } = globalThis.TAMGA.akis;
   const rows = timelineRows([
