@@ -75,6 +75,15 @@
       ${row.amount === null ? '' : '<b>' + money(row.amount) + '</b>'}</div>`).join('') + '</div>';
   }
 
+  async function widgetNext() {
+    if (!archive.unlocked()) return null;
+    const rows = (await existing())?.values?.subscriptions || [];
+    if (!archive.unlocked()) return null;
+    const today = seoulDate.format();
+    const next = rows.filter(row => row.on >= today).sort((a,b) => a.on.localeCompare(b.on))[0];
+    return next ? { id: next.id, title: next.name, date: next.on, status: next.status } : null;
+  }
+
   function agendaLocked() {
     return `<button type="button" class="btn ghost" data-go="${financeRoute}takvim">Abonelik takvimini aç</button>`;
   }
@@ -248,6 +257,7 @@
         await archive.save({ scope, values: { title: 'Banka ekstresi', transactions, subscriptions } }, old || { id: recordId, revision: 0 }, { encrypted: true });
         report(panel, `${fmt.format(merged.size - before)} yeni işlem eklendi. ${fmt.format(incoming.transactions.length - (merged.size - before))} işlem arşivde vardı.${incoming.subscriptions.length ? ' Abonelik takvimi güncellendi.' : ''}`);
       }
+      root.TAMGA.widget?.gonder(true);
       if (panel.open) await render(panel, undefined, undefined, true);
     } catch (error) {
       form.querySelector('input[type=password]')?.select();
@@ -269,5 +279,5 @@
     if (panel) open(panel);
   }
 
-  root.TAMGA.bankStatement = { panel, agendaPanel, selectedSubscriptionRoute, afterRoute };
+  root.TAMGA.bankStatement = { panel, agendaPanel, selectedSubscriptionRoute, afterRoute, widgetNext };
 })(window);

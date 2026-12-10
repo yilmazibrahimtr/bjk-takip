@@ -363,6 +363,13 @@
   }
 
   function afterRoute(view) {
+    if (view === 'ekle' && root.location?.hash === '#ekle?islem=fis') {
+      const receipt = doc.querySelector('[data-boru-pick="receipt"]');
+      if (receipt) {
+        root.history.replaceState(root.history.state, '', '#ekle');
+        receipt.click();
+      }
+    }
     if (view === 'ara') {
       const searchField = doc.querySelector('#divan20-query');
       if (searchField && root.matchMedia?.('(pointer: fine)').matches) searchField.focus({ preventScroll: true });

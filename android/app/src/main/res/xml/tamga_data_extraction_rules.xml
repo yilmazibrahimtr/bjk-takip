@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="no_backup/ulak" />
+        <exclude domain="sharedpref" path="tamga_widget.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="no_backup/ulak" />
+        <exclude domain="sharedpref" path="tamga_widget.xml" />
     </device-transfer>
 </data-extraction-rules>

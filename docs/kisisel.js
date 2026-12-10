@@ -162,6 +162,7 @@
     await write(IDS.cal, cellsFor('Randevular', C.h, row, v));
     STATE.cal = null; STATE.form = null;
     toast('Randevu takvime eklendi');
+    window.TAMGA.widget?.gonder(true);
     if (new URLSearchParams(location.hash.split('?')[1]).has('yeni')) window.bjkNavigate('ajanda/takvim?gun=' + f.date.value);
   }
 
@@ -187,6 +188,7 @@
       }), 'RAW');
     }
     STATE.cal = null;
+    window.TAMGA.widget?.gonder(true);
   }
 
   // ---------- FİNANS ----------
@@ -870,6 +872,7 @@
   function expireApprovalQueue() {
     STATE.onay = approvalPreview = approvalRead = null;
     approvalVersion++;
+    window.TAMGA.widget?.gonder(true);
   }
 
   async function getApprovalCount(token) {
@@ -1651,9 +1654,9 @@
     return scripts.get(src);
   }
   const loadCss = href => { if (!document.querySelector(`link[href="${href}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); } };
-  async function loadCar(force) {
+  async function loadCar(force, readToken = null) {
     if (STATE.car && !force) return STATE.car;
-    const [a, y, g, l, ea, as] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:M601', 'Giderler!A1:I401', 'Listeler!A1:A30', "'Eski araçlar'!A1:L30", "'Alım-satım'!A1:AA20"]);
+    const [a, y, g, l, ea, as] = await read(IDS.car, ['Araç!A1:C20', 'Yakıt!A1:M601', 'Giderler!A1:I401', 'Listeler!A1:A30', "'Eski araçlar'!A1:L30", "'Alım-satım'!A1:AA20"], 'UNFORMATTED_VALUE', readToken);
     const info = {}, infoRow = {}; a.slice(1).forEach((r, i) => { if (r[0]) { info[r[0]] = r[1] == null ? '' : r[1]; infoRow[r[0]] = i + 2; } });
     const Y = objs(y), G = objs(g);
     const fuel = Y.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({ ...o, d: serialDate(o['Tarih']) })).sort((p, q) => p.d - q.d || (+p['Km sayacı'] || 0) - (+q['Km sayacı'] || 0));
@@ -2680,8 +2683,11 @@
   }
 
   // Ana ekran widget'ı için araç özeti (km çapası: son gösterge ya da km'li yakıt kaydı; sonraki yolculuklar telefonda eklenir)
-  async function widgetArac() {
-    const C = await loadCar(); const I = C.info;
+  async function widgetArac(cachedOnly = false) {
+    const token = TOKEN || sheetsReadToken;
+    const C = cachedOnly && !token ? STATE.car : await loadCar(false, cachedOnly ? token : null);
+    if (!C) return null;
+    const I = C.info;
     const base = +String(I['Başlangıç kilometresi']).replace(',', '.') || 0, t0 = +serialDT(I['Kilometre kayıt zamanı']) || 0;
     const ok = [{ km: base, t: t0 }, ...C.fuel.filter(f => +f['Km sayacı']).map(f => ({ km: +f['Km sayacı'], t: +f.d + 12 * 3600e3 }))].filter(o => o.km).sort((a, b) => b.t - a.t)[0];
     const lf = C.fuel.filter(f => f.d).sort((a, b) => b.d - a.d)[0], p = lf ? fuelParts(lf) : null;

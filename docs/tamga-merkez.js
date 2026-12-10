@@ -2,6 +2,11 @@
   'use strict';
 
   const RELEASES = [
+    ['4.34', '2026-12-11', [
+      'Bugün, Garaj ve sağlık ile Hızlı eylem widget’ları yenilendi.',
+      'Defterdar, Maç günü ve Seul–İstanbul saatleri widget’ları eklendi.',
+      'Widget kısayolları fiş okutma, randevu, görev ve onay kuyruğuna bağlandı.',
+    ]],
     ['4.33', '2026-12-11', ['OTAĞ favorileri yukarı ve aşağı taşınarak sıralanabiliyor. Kurultay kısayolları kendi sırasını koruyor.']],
     ['4.32', '2026-12-11', ['Kurultay’daki beş sık kullanılan kısayol seçilip sıralanabiliyor. OTAĞ favorileri kendi düzenini koruyor.']],
     ['4.31', '2026-12-11', [

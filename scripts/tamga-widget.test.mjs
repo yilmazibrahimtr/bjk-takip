@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { nextAppointment, nextGames } from '../docs/widget-veri.js';
+
+const android = new URL('../android/app/src/main/', import.meta.url);
+const read = relative => readFile(new URL(relative, android), 'utf8');
+
+test('the daily widget keeps today’s next appointment in Seoul time and links to its record', () => {
+  const now = new Date('2026-12-11T01:00:00Z');
+  const route = 'ajanda/takvim?gun=2026-12-11&randevu=42';
+  const result = nextAppointment([
+    { title: 'Geçmiş', due: '2026-12-11', time: '09:30' },
+    { title: 'Sıradaki', due: '2026-12-11', time: '10:45', route },
+  ], now);
+  assert.equal(result.baslik, 'Sıradaki');
+  assert.equal(result.rota, route);
+  assert.equal(result.epoch, Date.parse('2026-12-11T01:45:59Z'));
+});
+
+test('the fixture widget selects both sports and ignores expired and finished fixtures', () => {
+  const now = new Date('2026-12-11T01:00:00Z');
+  const result = nextGames([
+    { sport: 'f', opp: 'Bitti', timed: true, date: '2026-12-11T03:00:00Z', state: 'final' },
+    { sport: 'b', opp: 'Başladı', timed: true, date: '2026-12-11T00:00:00Z', state: 'upcoming' },
+    { sport: 'b', opp: 'Yarın', timed: false, date: '2026-12-12', state: 'upcoming', route: 'b-fikstur' },
+    { sport: 'f', opp: 'Bu akşam', timed: true, date: '2026-12-11T10:00:00Z', state: 'upcoming' },
+  ], now);
+  assert.equal(result.futbol.title, 'Bu akşam');
+  assert.equal(result.futbol.date, '2026-12-11');
+  assert.equal(result.basketbol.title, 'Yarın');
+  assert.equal(result.basketbol.kickoff, 0);
+});
+
+test('all six widget providers have home-screen previews and device-only cached data', async () => {
+  const manifest = await read('AndroidManifest.xml');
+  const providers = [
+    ['BugunWidget', 'bugun'], ['GarajSaglikWidget', 'garaj'], ['HizliWidget', 'hizli'],
+    ['DefterdarWidget', 'defterdar'], ['MacGunuWidget', 'mac'], ['SaatlerWidget', 'saatler'],
+  ];
+  for (const [provider, key] of providers) {
+    assert.ok(manifest.includes('android:name=".' + provider + '" android:exported="false"'));
+    const xml = await read('res/xml/tw_' + key + '.xml');
+    assert.ok(xml.includes('android:previewLayout="@layout/widget_' + key + '"'));
+    assert.ok(xml.includes('android:widgetCategory="home_screen"'));
+    assert.match(await read('res/layout/widget_' + key + '.xml'), /@drawable\/tw_bg/);
+  }
+  assert.match(await read('res/xml/tamga_backup_rules.xml'), /domain="sharedpref" path="tamga_widget.xml"/);
+  const backup = await read('res/xml/tamga_data_extraction_rules.xml');
+  assert.equal((backup.match(/domain="sharedpref" path="tamga_widget.xml"/g) || []).length, 2);
+});

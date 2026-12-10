@@ -70,7 +70,11 @@
   }
 
   const unlocked = () => Boolean(session);
-  const lock = () => { session = null; };
+  const lock = () => {
+    if (!session) return;
+    session = null;
+    root.dispatchEvent?.(new Event('tamga:archive-locked'));
+  };
   const hasProfile = async () => Boolean(await get('profile', 'v1'));
 
   async function unlock(password, create = false) {

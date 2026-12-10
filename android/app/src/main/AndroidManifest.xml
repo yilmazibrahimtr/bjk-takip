@@ -115,6 +115,18 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_hizli" />
         </receiver>
+        <receiver android:name=".DefterdarWidget" android:exported="false" android:label="TAMGA · Defterdar">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_defterdar" />
+        </receiver>
+        <receiver android:name=".MacGunuWidget" android:exported="false" android:label="TAMGA · Maç günü">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_mac" />
+        </receiver>
+        <receiver android:name=".SaatlerWidget" android:exported="false" android:label="TAMGA · Seul ve İstanbul">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_saatler" />
+        </receiver>
         <activity android:name=".ConfigActivity" android:exported="true" android:theme="@style/ConfigTheme" android:label="Widget ayarı">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>

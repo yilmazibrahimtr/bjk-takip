@@ -1,15 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/tw_bg" android:orientation="horizontal" android:padding="10dp" android:gravity="center">
-    <LinearLayout android:id="@+id/h_fis" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center"
-        android:background="@drawable/tw_btn_altin" android:layout_marginEnd="5dp" android:padding="6dp">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="📷" android:textSize="20sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Fiş çek" android:textColor="#1B2029" android:textSize="13sp" android:textStyle="bold" />
-    </LinearLayout>
-    <LinearLayout android:id="@+id/h_harcama" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center"
-        android:background="@drawable/tw_btn_yesil" android:layout_marginStart="5dp" android:padding="6dp">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="＋" android:textColor="#11151B" android:textSize="22sp" android:textStyle="bold" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Harcama ekle" android:textColor="#11151B" android:textSize="13sp" android:textStyle="bold" />
-    </LinearLayout>
+    android:id="@+id/tw_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/tw_bg_bordo" android:padding="4dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+<LinearLayout android:id="@+id/h_fis" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/tw_kart">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="▤" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fiş okut" android:textSize="13sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>
+<TextView android:layout_width="5dp" android:layout_height="1dp" android:importantForAccessibility="no" />
+<LinearLayout android:id="@+id/h_harcama" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/tw_kart">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="＋" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Harcama" android:textSize="13sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>
+</LinearLayout>
+<LinearLayout android:id="@+id/h_ek" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal">
+<LinearLayout android:id="@+id/h_randevu" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/tw_kart">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="◷" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Randevu" android:textSize="13sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>
+<TextView android:layout_width="5dp" android:layout_height="1dp" android:importantForAccessibility="no" />
+<LinearLayout android:id="@+id/h_gorev" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/tw_kart">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="✓" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Görev" android:textSize="13sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>
+</LinearLayout>
 </LinearLayout>

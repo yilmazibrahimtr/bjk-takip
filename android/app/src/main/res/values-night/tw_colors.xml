@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tw_text">#FFF7EA</color>
+    <color name="tw_muted">#D3C1C8</color>
+    <color name="tw_accent">#F1CB88</color>
+    <color name="tw_ink_start">#242830</color>
+    <color name="tw_ink_end">#14151B</color>
+    <color name="tw_wine_start">#4F2535</color>
+    <color name="tw_wine_end">#241822</color>
+    <color name="tw_tile">#56160E16</color>
+    <color name="tw_border">#4DB99663</color>
+</resources>
