@@ -70,7 +70,9 @@
 
   async function upcomingView() {
     const agenda = root.TAMGA.otagAgenda;
-    const [data, extra] = await Promise.all([agenda.load(), root.BJKP?.feed?.(45, true).catch(() => [])]);
+    const [data, extra, subscriptions] = await Promise.all([
+      agenda.load(), root.BJKP?.feed?.(45, true).catch(() => []), root.TAMGA.bankStatement?.agendaPanel(),
+    ]);
     const today = agenda.today();
     const privatePreview = root.TAMGA.hub.preferences().privatePreview;
     const groups = new Map();
@@ -86,6 +88,7 @@
         ${actionButton('ajanda/takvim', 'Takvimi aç', 'akis30-button akis30-primary')}${actionButton('ajanda/uyarilar?duzenle=1', 'Hatırlatmaları düzenle')}${actionButton('ajanda/bugun?duzenle=1', 'Günlük hatırlatmalar')}
       </aside>
       <div class="akis30-donemler">
+        ${subscriptions ? `<section class="akis30-donem fin-abonelik-agenda" data-subscription-agenda>${subscriptions}</section>` : ''}
         ${data.pending > 0 ? `<section class="akis30-donem akis30-bekleyen"><h2>Onay kuyruğu</h2><div>${item({ title: `${data.pending} kayıt onay bekliyor`, label: 'DEFTERDAR · İncele', route: 'finans/onay' })}</div></section>` : ''}
         ${[...groups].map(([key, rows]) => `<section class="akis30-donem"><h2>${esc(validDate.test(key) ? shortDay.format(new Date(key + 'T12:00:00Z')) : key)}</h2><div>${rows.map(item).join('')}</div></section>`).join('')}
         ${open.length ? `<section class="akis30-donem"><h2>Açık görevler</h2><div>${open.map(task => item({ title: privatePreview ? 'Takvim görevi' : task.title, route: 'ajanda/gorevler' })).join('')}</div></section>` : ''}

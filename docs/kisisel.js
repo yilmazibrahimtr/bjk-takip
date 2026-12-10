@@ -96,8 +96,10 @@
   }
   const mapUrl = (C, place) => 'https://map.naver.com/p/search/' + encodeURIComponent(C.places[place] || place);
   async function viewAjanda() {
+    const subscriptions = await window.TAMGA.bankStatement?.agendaPanel();
+    const subscriptionPanel = subscriptions ? `<section class="card fin-abonelik-agenda" data-subscription-agenda>${subscriptions}</section>` : '';
     let C;
-    try { C = await loadCal(); } catch (e) { return `<h1>VAKANÜVİS</h1>${errCard(e)}`; }
+    try { C = await loadCal(); } catch (e) { return `<h1>VAKANÜVİS</h1>${subscriptionPanel}${errCard(e)}`; }
     const selectedDay = new URLSearchParams(location.hash.split('?')[1]).get('gun');
     const t0 = today0(), tab = STATE.calTab;
     let list;
@@ -111,6 +113,7 @@
     <div class="kpi"><b style="font-size:20px;white-space:normal;line-height:1.15">${next ? esc(next.start + ' ' + next.title) : '–'}</b><span>${next ? esc(GUN[next.d.getDay()] + ', ' + next.d.getDate() + ' ' + AY[next.d.getMonth()]) : 'Sıradaki randevu yok'}</span></div></div>
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-cal">+ Randevu ekle</button><button class="btn ghost" data-p="refresh-cal">Yenile</button>${gorevBtn('takvim', true)}</div>
     ${STATE.form === 'cal' ? calForm(C) : ''}
+    ${subscriptionPanel}
     <div class="chips"><button class="chip" data-p="caltab" data-v="yaklasan" aria-pressed="${tab !== 'gecmis'}">Yaklaşan</button><button class="chip" data-p="caltab" data-v="gecmis" aria-pressed="${tab === 'gecmis'}">Geçmiş</button></div>`;
     if (!list.length) return html + '<div class="empty">Gösterilecek randevu yok.</div>';
     let day = '';
@@ -1201,6 +1204,9 @@
     let heading = section === 'analiz' ? '' : '<h1>DEFTERDAR</h1>';
     if (section === 'onay') section = 'hesaplar';
     const statement = section === 'harcamalar' ? window.TAMGA.bankStatement?.panel() || '' : '';
+    if (statement && window.TAMGA.bankStatement.selectedSubscriptionRoute?.()) {
+      return heading + statement + '<button type="button" class="btn ghost" data-go="finans/harcamalar">Tüm harcamalar</button>';
+    }
     const refresh = '<button class="btn ghost" data-p="refresh-fin">Yenile</button>';
     const source = '<p class="note">Kaynak: Google Drive’daki Harcamalar tablosu.</p>';
     if (section !== 'hesaplar') STATE.kartAc = null;

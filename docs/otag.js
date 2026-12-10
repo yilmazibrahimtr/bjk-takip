@@ -250,6 +250,7 @@
             <div class="otag30-section-top"><h2 id="otag-hafta">Bu hafta</h2><button type="button" data-otag-week-link data-go="ajanda/takvim">Takvim <span aria-hidden="true">↗</span></button></div>
             <div class="otag30-week-ruler" role="group" aria-label="Haftanın günleri" data-otag-week-days></div>
           </section>
+          <section class="card fin-abonelik-agenda" data-subscription-agenda aria-label="Abonelikler"></section>
           <section class="otag30-pins" aria-labelledby="otag-favori"><div class="otag30-section-top"><h2 id="otag-favori">Favoriler</h2>
             <button type="button" data-go="moduller">Düzenle <span aria-hidden="true">↗</span></button></div><div class="otag30-pin-list">${hub.favoriteRows()}</div>
           </section>
@@ -262,6 +263,10 @@
     const node = root.document.querySelector('[data-otag-today]');
     if (!node) return;
     paint(node);
+    const subscriptions = root.document.querySelector('[data-subscription-agenda]');
+    root.TAMGA.bankStatement?.agendaPanel({ compact: true }).then(html => {
+      if (subscriptions?.isConnected) subscriptions.innerHTML = html;
+    });
     startClocks();
   }
 

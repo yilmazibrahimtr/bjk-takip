@@ -1769,6 +1769,17 @@ form.divan30-kisi-ara [role="status"]:empty { display: none; }
 .fin-ekstre-row { gap:12px; }
 .fin-ekstre-row small { display:block; color:var(--subtle); }
 .fin-ekstre-row b { white-space:nowrap; }
+.fin-abonelik-agenda:empty { display:none; }
+.fin-abonelik-agenda h3 { margin:8px 0 4px; font-size:1rem; }
+.fin-abonelik-list { margin:0; padding:0; list-style:none; }
+.fin-abonelik-list button {
+  display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%;
+  min-height:44px; padding:8px 4px; text-align:start; color:inherit;
+  background:none; border:0; border-bottom:1px solid var(--edge); cursor:pointer;
+}
+.fin-abonelik-list small { display:block; color:var(--subtle); }
+.fin-abonelik-list b { white-space:nowrap; }
+.fin-ekstre-row[data-abonelik]:focus { outline:2px solid var(--active); outline-offset:2px; }
 .fin-auto-payments .sel2 label { display: grid; gap: 4px; min-width: 0; }
 .fin-auto-payments input:not([type="checkbox"]), .fin-auto-payments select { width: 100%; min-width: 0; }
 .fin-auto-payments > .list { margin-block-start: 12px; }

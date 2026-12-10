@@ -11,6 +11,8 @@
   const paymentName = { automatic: 'Otomatik tahsilat', card: 'Kart borcu ödemesi', recurring: 'Düzenli ödeme adayı' };
   const kinds = { bank: 'Banka hareketi', card: 'Kart hareketi', bill: 'Fatura alt kalemi' };
   const scheduleStatus = { upcoming: 'Bir sonraki ödeme', ending: 'İptal edildi · erişim bitişi' };
+  const financeRoute = 'finans/harcamalar?abonelik=';
+  const seoulDate = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Seoul' });
   const text = value => typeof value === 'string' && value.length <= 120 && !/(?:\d[\s*.-]*){8}|[\x00-\x1f]/.test(value);
   const amount = value => Number.isSafeInteger(value) && Math.abs(value) <= 1e12;
   const idValid = id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id);
@@ -67,14 +69,46 @@
       <b>${row.debit ? '−' + money(row.debit) : row.credit ? '+' + money(row.credit) : money(0)}</b></div>`).join('') + '</div>';
   }
 
-  function subscriptionList(rows) {
-    return '<div class="list">' + rows.map(row => `<div class="crow fin-ekstre-row"><span><strong>${esc(row.name)}</strong>
+  function subscriptionList(rows, selected) {
+    return '<div class="list">' + rows.map(row => `<div class="crow fin-ekstre-row" data-abonelik="${esc(row.id)}"${row.id === selected ? ' tabindex="-1"' : ''}><span><strong>${esc(row.name)}</strong>
       <small>${date(row.on)} · ${esc(scheduleStatus[row.status])} · ${esc(row.source)}</small></span>
       ${row.amount === null ? '' : '<b>' + money(row.amount) + '</b>'}</div>`).join('') + '</div>';
   }
 
-  async function render(panel, month, source) {
+  function agendaLocked() {
+    return `<button type="button" class="btn ghost" data-go="${financeRoute}takvim">Abonelik takvimini aç</button>`;
+  }
+
+  async function agendaPanel({ compact = false } = {}) {
+    if (!archive.available()) return '';
+    let rows;
+    try {
+      if (!archive.unlocked()) return await archive.hasProfile() ? agendaLocked() : '';
+      rows = (await existing())?.values?.subscriptions || [];
+    } catch { return ''; }
+    if (!archive.unlocked()) return agendaLocked();
+    const today = seoulDate.format();
+    const upcoming = rows.filter(row => row.on >= today).sort((a, b) => a.on.localeCompare(b.on));
+    if (!upcoming.length) return '';
+    const masked = root.TAMGA.hub?.preferences().privatePreview === true;
+    const groups = [
+      ['Yaklaşan abonelik ödemeleri', 'upcoming', 4, 'Abonelik ödemesi'],
+      ['Yaklaşan erişim bitişleri', 'ending', 2, 'Erişim bitişi'],
+    ];
+    return groups.map(([label, status, limit, privateLabel]) => {
+      const group = upcoming.filter(row => row.status === status);
+      if (!group.length) return '';
+      const items = (compact ? group.slice(0, limit) : group).map(row => `<li><button type="button" data-go="${financeRoute}${esc(row.id)}">
+        <span><strong>${esc(masked ? 'Finans hatırlatması' : row.name)}</strong><small>${date(row.on)} · ${privateLabel}</small></span>
+        ${!masked && row.amount !== null ? `<b>${money(row.amount)}</b>` : '<span aria-hidden="true">↗</span>'}
+      </button></li>`).join('');
+      return `<div><h3>${label}</h3><ul class="fin-abonelik-list">${items}</ul></div>`;
+    }).join('');
+  }
+
+  async function render(panel, month, source, focus = false) {
     const output = panel.querySelector('[data-ekstre-view]');
+    const selected = panel.dataset.ekstreSelection;
     if (!archive.available()) {
       output.textContent = 'Banka ekstresi için şifreli yerel arşiv gerekir.';
       return;
@@ -85,6 +119,7 @@
         <label>Yerel arşiv parolası <input type="password" name="password" required autocomplete="${create ? 'new-password' : 'current-password'}"></label>
         ${create ? '<label>Parolayı tekrar gir <input type="password" name="confirmation" required autocomplete="new-password"></label>' : ''}
         <button class="btn" type="submit">${create ? 'Şifreli arşiv oluştur' : 'Arşivin kilidini aç'}</button></form>`;
+      if (selected && focus) output.querySelector('[name=password]')?.focus();
       return;
     }
     const saved = await existing();
@@ -105,14 +140,26 @@
       ${sources.length > 1 ? `<label>Kaynak <select data-ekstre-source><option value="">Tüm kaynaklar</option>${sources.map(value => `<option ${value === source ? 'selected' : ''}>${esc(value)}</option>`).join('')}</select></label>` : ''}
       <details><summary>Banka ve kart hareketleri · ${movements.length}</summary>${rowList(movements, false)}</details>` : '<p class="small mute">Henüz ekstre aktarılmadı.</p>'}
       ${rows.length || subscriptions.length ? `<details open><summary>Düzenli ödemeler ve abonelikler</summary>
-        ${subscriptions.length ? `<h4>Abonelik takvimi · ${subscriptions.length}</h4>${subscriptionList(subscriptions)}` : ''}
+        ${subscriptions.length ? `<h4 data-abonelik-takvim tabindex="-1">Abonelik takvimi · ${subscriptions.length}</h4>${subscriptionList(subscriptions, selected)}` : ''}
         ${rows.length ? `<h4>Seçilen dönemin ekstre ödemeleri · ${payments.length}</h4>${rowList(payments, true)}` : ''}
         ${bills.length ? `<h4>Seçilen dönemin operatör fatura ayrıntıları · ${bills.length}</h4>${rowList(bills, false)}` : ''}
       </details>` : ''}`;
+    if (selected && focus) {
+      const target = idValid(selected) ? output.querySelector(`[data-abonelik="${selected}"]`) : output.querySelector('[data-abonelik-takvim]');
+      if (target) target.focus();
+      else if (idValid(selected)) report(panel, 'Seçilen abonelik kaydı bu arşivde bulunamadı.');
+    }
+  }
+
+  function selectedSubscriptionRoute() {
+    const selection = new URLSearchParams(root.location.hash.split('?')[1]).get('abonelik');
+    return selection === 'takvim' || idValid(selection) ? selection : '';
   }
 
   function panel() {
-    return `<details class="card fin-ekstre" data-ekstre><summary>Banka ekstresi ve düzenli ödemeler</summary>
+    const selection = selectedSubscriptionRoute();
+    const target = selection ? ` open data-ekstre-selection="${selection}"` : '';
+    return `<details class="card fin-ekstre" data-ekstre${target}><summary>Banka ekstresi ve düzenli ödemeler</summary>
       <p class="small mute">İşlemler bu cihazın şifreli arşivine kaydedilir. Harcama ve gelir toplamların ekstre aktarımından etkilenmez.</p>
       <div data-ekstre-view></div><p class="small" role="status" data-ekstre-status></p></details>`;
   }
@@ -124,7 +171,7 @@
   root.document.addEventListener('toggle', event => {
     const panel = event.target;
     if (!panel.matches?.('[data-ekstre]')) return;
-    if (panel.open) render(panel).catch(() => report(panel, 'Şifreli ekstre okunamadı.'));
+    if (panel.open) render(panel, undefined, undefined, true).catch(() => report(panel, 'Şifreli ekstre okunamadı.'));
     else panel.querySelector('[data-ekstre-view]').replaceChildren();
   }, true);
 
@@ -183,7 +230,7 @@
         await archive.save({ scope, values: { title: 'Banka ekstresi', transactions, subscriptions } }, old || { id: recordId, revision: 0 }, { encrypted: true });
         report(panel, `${fmt.format(merged.size - before)} yeni işlem eklendi. ${fmt.format(incoming.transactions.length - (merged.size - before))} işlem arşivde vardı.${incoming.subscriptions.length ? ' Abonelik takvimi güncellendi.' : ''}`);
       }
-      if (panel.open) await render(panel);
+      if (panel.open) await render(panel, undefined, undefined, true);
     } catch (error) {
       form.querySelector('input[type=password]')?.select();
       report(panel, error.message || 'Ekstre işlemi tamamlanamadı.');
@@ -192,6 +239,11 @@
     }
   });
 
-  root.addEventListener('pagehide', () => root.document.querySelectorAll('[data-ekstre][open]').forEach(panel => { panel.open = false; }));
-  root.TAMGA.bankStatement = { panel };
+  root.addEventListener('pagehide', () => {
+    root.document.querySelectorAll('[data-ekstre][open]').forEach(panel => { panel.open = false; });
+    root.document.querySelectorAll('[data-subscription-agenda]').forEach(panel => {
+      if (panel.firstElementChild) panel.innerHTML = agendaLocked();
+    });
+  });
+  root.TAMGA.bankStatement = { panel, agendaPanel, selectedSubscriptionRoute };
 })(window);
