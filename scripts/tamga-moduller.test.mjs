@@ -16,6 +16,7 @@ function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
     [45659, 'İkinci kayıt', 'Giyim', 900, 'TRY'],
   ];
   const requests = [], reads = [], sheetRequests = [], login = { interactive: 0, silent: 0 }, location = { hash: '' };
+  const renders = [];
   const window = {
     TAMGA: {}, crypto: { randomUUID }, navigator: { onLine: true },
     Android: {
@@ -23,6 +24,7 @@ function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
       requestTokenSilently: id => { login.silent++; window.bjkOnSilentToken(id, silentToken); },
     },
     bjkNavigate(route) { location.hash = `#${route}`; },
+    bjkRender() { renders.push(location.hash); },
   };
   const document = { addEventListener() {} };
   runInNewContext(source, { window, document, location, navigator: window.navigator, URL, URLSearchParams, Blob, setTimeout() {}, clearTimeout() {}, fetch: async (url, options) => {
@@ -39,8 +41,20 @@ function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
     const valueRanges = ranges.map(range => ({ values: sheets[range] ?? (range.startsWith('Harcamalar!') ? expenses : []) }));
     return { ok: true, json: async () => ({ valueRanges }) };
   } });
-  return { api: window.BJKP, login, reads, sheetRequests, requests, location };
+  return { api: window.BJKP, login, reads, sheetRequests, requests, location, renders, tripStatusChanged: window.bjkTripStatusChanged };
 }
+
+test('keeps the GARAJ photo chooser mounted on Android resume and available without Sheets', async () => {
+  const garage = setup({ denied: true });
+  garage.location.hash = '#arac/gecmis';
+  garage.tripStatusChanged();
+  assert.equal(garage.renders.length, 0);
+  const html = await garage.api.arac('gecmis');
+  assert.match(html, /accept="\.tamgagaraj,\.json,application\/octet-stream,application\/json"/);
+  garage.location.hash = '#arac/surusler';
+  garage.tripStatusChanged();
+  assert.deepEqual(garage.renders, ['#arac/surusler']);
+});
 
 test('OTAĞ reads current receipt and movement approvals silently on a fresh session', async () => {
   const range = "'Onay kuyruğu'!A1:R500";

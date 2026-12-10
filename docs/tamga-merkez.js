@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'TAMGA update by CODEX v4.25';
+  const VERSION = 'TAMGA update by CODEX v4.26';
   const KEY = 'tamga:merkez:v1';
   const MAX_PINS = 10;
   const DEFAULT_PINS = ['finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];

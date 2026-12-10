@@ -1581,7 +1581,10 @@
   }
   function trips() { try { return inApp() && window.Android.getTrips ? JSON.parse(window.Android.getTrips()) : []; } catch (e) { return []; } }
   function tripStatus() { try { return inApp() && window.Android.getTripStatus ? JSON.parse(window.Android.getTripStatus()) : null; } catch (e) { return null; } }
-  window.bjkTripStatusChanged = () => { if (/^#arac(?:\/|$)/.test(location.hash)) rerender(); };
+  window.bjkTripStatusChanged = () => {
+    // Android dosya seçiciden dönünce de bu olay gelir. Araç geçmişi sürüş durumunu kullanmaz.
+    if (/^#arac(?:\/|$)/.test(location.hash) && !/^#arac\/gecmis(?:[/?]|$)/.test(location.hash)) rerender();
+  };
   const periodStart = p => { const d = today0(); if (p === 'hafta') { const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); } else if (p === 'ay') d.setDate(1); return d; };
   function driveHistory(T, st, per) {
     const from = +periodStart(per), TP = T.filter(t => t.start >= from).sort((a, b) => b.start - a.start);
@@ -1611,7 +1614,8 @@
     const heading = '<h1>GARAJ</h1>', T = trips();
     if (section === 'surusler') return heading + driveHistory(T, tripStatus(), STATE.tripPer || 'hafta');
     let C;
-    try { C = await loadCar(); } catch (e) { return heading + errCard(e); }
+    try { C = await loadCar(); }
+    catch (e) { return heading + (section === 'gecmis' ? garagePhotoEditor() : '') + errCard(e); }
     const I = C.info;
     const refresh = '<button class="btn ghost" data-p="refresh-car">Yenile</button>';
     if (section === 'gecmis') {
@@ -1668,15 +1672,18 @@
   }
   function garagePhotoEditor() {
     const count = garagePhotos().length;
-    return `<details class="card fin-merchant-edit"><summary>Özel araç fotoğrafları${count ? ` · ${count} fotoğraf` : ''}</summary>
+    const keepOpen = STATE.garagePhotosOpen;
+    STATE.garagePhotosOpen = false;
+    return `<details class="card fin-merchant-edit"${keepOpen ? ' open' : ''}><summary>Özel araç fotoğrafları${count ? ` · ${count} fotoğraf` : ''}</summary>
       <form data-form="garage-photos">
-        <label>GARAJ fotoğraf paketi <input type="file" name="photos" accept=".json,application/json" required></label>
+        <label>GARAJ fotoğraf paketi <input type="file" name="photos" accept=".tamgagaraj,.json,application/octet-stream,application/json" required></label>
         <button type="submit" class="btn">Fotoğrafları aktar</button>
         ${count ? '<button type="submit" name="remove" formnovalidate class="btn ghost">Paketi bu cihazdan kaldır</button>' : ''}
       </form>
       <small>Fotoğraflar bu cihazda saklanır. Yeni bir paket önceki paketin yerini alır.</small></details>`;
   }
   async function saveGaragePhotos(form, remove) {
+    STATE.garagePhotosOpen = true;
     if (remove) {
       if (confirm('Aktarılan araç fotoğrafları bu cihazdan kaldırılsın mı?')) localStorage.removeItem(garagePhotoKey);
       return;
