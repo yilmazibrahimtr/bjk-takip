@@ -45,6 +45,8 @@ test('month widget keeps categories and sports within the selected Seoul month',
     { sport: 'b', opp: 'Basketbol', date: '2026-12-20', timed: false },
   ], '2026-12-11');
   assert.deepEqual(matches.map(row => [row.kind, row.date]), [['football', '2026-12-01'], ['basketball', '2026-12-20']]);
+  assert.deepEqual(monthAppointments([{ title: 'Önceki', due: '2026-11-02' }, { title: 'Sonraki', due: '2027-01-02' }]).map(row => row.date), ['2026-11-02', '2027-01-02']);
+  assert.equal(monthGames([{ sport: 'f', opp: 'Sonraki', date: '2027-01-02', timed: false }])[0].date, '2027-01-02');
 });
 
 test('all six widget providers have home-screen previews and device-only cached data', async () => {

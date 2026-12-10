@@ -7,9 +7,11 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.RemoteViews
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.YearMonth
 
 /** Inflate and measure real RemoteViews on Android without requiring a Samsung launcher. */
 class WidgetSmoke : Instrumentation() {
@@ -28,7 +30,10 @@ class WidgetSmoke : Instrumentation() {
     }
 
     private fun verifyWidgets() {
-        val day = LocalDate.now(ZoneId.of("Asia/Seoul")).toString()
+        val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
+        val day = today.toString()
+        val previous = today.withDayOfMonth(1).minusMonths(1).toString()
+        val following = today.withDayOfMonth(1).plusMonths(1).toString()
         val data = JSONObject("""
             {
               "gun":"$day", "onay":3,
@@ -39,7 +44,9 @@ class WidgetSmoke : Instrumentation() {
               "basketbol":{"title":"Basketbol rakibi","date":"$day"},
               "ayRandevu":[
                 {"date":"$day","kind":"embassy","title":"Deneme randevusu"},
-                {"date":"$day","kind":"appointment","title":"Kişisel görüşme"}
+                {"date":"$day","kind":"appointment","title":"Kişisel görüşme"},
+                {"date":"$previous","kind":"appointment","title":"Önceki ay"},
+                {"date":"$following","kind":"appointment","title":"Sonraki ay"}
               ],
               "aySpor":[
                 {"date":"$day","kind":"football","title":"Futbol maçı"},
@@ -51,6 +58,8 @@ class WidgetSmoke : Instrumentation() {
         check(month.findViewById<LinearLayout>(R.id.ay_gunler).childCount >= 5)
         val large = month.findViewById<LinearLayout>(R.id.ay_etkinlikler)
         check(large.childCount == 4)
+        clickable(month, R.id.ay_onceki, R.id.ay_sonraki, R.id.ay_kisisel, R.id.ay_buyukelcilik, R.id.ay_spor)
+        verifyMonthControls(data, YearMonth.from(today))
         check(large.getChildAt(0).findViewById<View>(R.id.ay_kayit).hasOnClickListeners())
         val smallMonth = widget(BugunWidget(), data, 220, 120)
         check(smallMonth.findViewById<LinearLayout>(R.id.ay_etkinlikler).childCount < large.childCount)
@@ -72,9 +81,42 @@ class WidgetSmoke : Instrumentation() {
         clickable(widget(SaatlerWidget(), data, 180, 112), R.id.tw_root)
     }
 
-    private fun widget(provider: TamgaHomeWidget, data: JSONObject, w: Int, h: Int, hidden: Boolean = false): View {
+    private fun verifyMonthControls(data: JSONObject, current: YearMonth) {
+        val provider = BugunWidget()
+        val initial = MonthWidgetState()
+        val prev = initial.after("prev", current)
+        val next = initial.after("next", current)
+        check(prev.month == current.minusMonths(1))
+        check(next.month == current.plusMonths(1))
+        check(prev.after("next", current) == initial)
+        val onlySports = initial.after("personal", current).after("embassy", current)
+        val onlyEmbassy = initial.after("personal", current).after("sports", current)
+        val onlyPersonal = initial.after("embassy", current).after("sports", current)
+        val states = listOf(prev to "Önceki ay", next to "Sonraki ay", onlyEmbassy to "Deneme randevusu", onlyPersonal to "Kişisel görüşme")
+        for ((state, expected) in states) {
+            val view = mount(provider.monthViews(targetContext, data, false, 440, 74, state), 280, 440)
+            check(view.findViewById<TextView>(R.id.ay_ad).text.toString() == expected)
+            check(view.findViewById<LinearLayout>(R.id.ay_etkinlikler).childCount == 1)
+        }
+        val sports = mount(provider.monthViews(targetContext, data, false, 440, 74, onlySports), 280, 440)
+        check(sports.findViewById<LinearLayout>(R.id.ay_etkinlikler).childCount == 2)
+        val none = mount(provider.monthViews(targetContext, data, false, 440, 74, onlySports.after("sports", current)), 280, 440)
+        check(none.findViewById<TextView>(R.id.ay_ozet).text.toString() == "Tüm filtreler kapalı")
+
+        TamgaWidgetData.saveMonthState(targetContext, 74, prev)
+        TamgaWidgetData.saveMonthState(targetContext, 75, onlySports)
+        check(TamgaWidgetData.monthState(targetContext, 74) == prev)
+        check(TamgaWidgetData.monthState(targetContext, 75) == onlySports)
+        TamgaWidgetData.deleteMonthStates(targetContext, intArrayOf(74, 75))
+        check(TamgaWidgetData.monthState(targetContext, 74) == initial)
+    }
+
+    private fun widget(provider: TamgaHomeWidget, data: JSONObject, w: Int, h: Int, hidden: Boolean = false): View =
+        mount(provider.buildViews(targetContext, data, hidden, h), w, h)
+
+    private fun mount(views: RemoteViews, w: Int, h: Int): View {
         val frame = FrameLayout(targetContext)
-        val view = provider.buildViews(targetContext, data, hidden, h).apply(targetContext, frame)
+        val view = views.apply(targetContext, frame)
         frame.addView(view)
         val density = targetContext.resources.displayMetrics.density
         val width = (w * density).toInt()

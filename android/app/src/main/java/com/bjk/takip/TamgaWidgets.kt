@@ -15,6 +15,7 @@ import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -45,7 +46,7 @@ object TamgaWidgetData {
 
     @Synchronized
     fun put(context: Context, json: String) {
-        if (json.length > 32_768) return
+        if (json.length > 160_000) return
         val update = runCatching { JSONObject(json) }.getOrNull() ?: return
         val snapshot = get(context)
         for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor")) {
@@ -56,6 +57,22 @@ object TamgaWidgetData {
         snapshot.put("upd", System.currentTimeMillis())
         preferences(context).edit().putString("snap", snapshot.toString()).apply()
         updateAll(context)
+    }
+
+    internal fun monthState(context: Context, id: Int): MonthWidgetState {
+        val prefs = preferences(context)
+        val month = runCatching { YearMonth.parse(prefs.getString("month:$id", null)) }.getOrNull()
+        return MonthWidgetState(month, prefs.getInt("filters:$id", MonthWidgetState.ALL))
+    }
+
+    internal fun saveMonthState(context: Context, id: Int, state: MonthWidgetState) {
+        preferences(context).edit().putString("month:$id", state.month?.toString()).putInt("filters:$id", state.filters).apply()
+    }
+
+    internal fun deleteMonthStates(context: Context, ids: IntArray) {
+        val edit = preferences(context).edit()
+        for (id in ids) edit.remove("month:$id").remove("filters:$id")
+        edit.apply()
     }
 
     internal fun providers(): List<TamgaHomeWidget> = listOf(
@@ -78,13 +95,16 @@ abstract class TamgaHomeWidget : AppWidgetProvider() {
         for (id in ids) {
             val options = manager.getAppWidgetOptions(id)
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).takeIf { it > 0 } ?: 145
-            manager.updateAppWidget(id, buildViews(context, data, hidden, height))
+            manager.updateAppWidget(id, viewsForId(context, data, hidden, height, id))
         }
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
         onUpdate(context, manager, intArrayOf(id))
     }
+
+    internal open fun viewsForId(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int) =
+        buildViews(context, data, hidden, height)
 
     internal abstract fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews
 
@@ -129,24 +149,101 @@ private fun eventTime(event: JSONObject?, today: LocalDate): String {
     return if (time.isEmpty()) label else "$label · $time"
 }
 
+internal data class MonthWidgetState(val month: YearMonth? = null, val filters: Int = ALL) {
+    fun shows(kind: String): Boolean = filters and when (kind) {
+        "embassy" -> EMBASSY
+        "football", "basketball" -> SPORTS
+        else -> PERSONAL
+    } != 0
+
+    fun after(action: String, current: YearMonth): MonthWidgetState = when (action) {
+        "prev", "next" -> {
+            val next = (month ?: current).plusMonths(if (action == "prev") -1 else 1)
+            if (next.year in 1900..2200) copy(month = next.takeUnless { it == current }) else this
+        }
+        "personal" -> copy(filters = filters xor PERSONAL)
+        "embassy" -> copy(filters = filters xor EMBASSY)
+        "sports" -> copy(filters = filters xor SPORTS)
+        else -> this
+    }
+
+    companion object {
+        const val PERSONAL = 1
+        const val EMBASSY = 2
+        const val SPORTS = 4
+        const val ALL = PERSONAL or EMBASSY or SPORTS
+    }
+}
+
 class BugunWidget : TamgaHomeWidget() {
-    override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews {
+    private val actionName = "com.tamga.otag.action.MONTH_WIDGET"
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != actionName) {
+            super.onReceive(context, intent)
+            return
+        }
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val manager = AppWidgetManager.getInstance(context)
+        if (id !in manager.getAppWidgetIds(ComponentName(context, BugunWidget::class.java))) return
+        val current = YearMonth.now(seoul)
+        val old = TamgaWidgetData.monthState(context, id)
+        val next = old.after(intent.getStringExtra("command").orEmpty(), current)
+        if (next != old) {
+            TamgaWidgetData.saveMonthState(context, id, next)
+            onUpdate(context, manager, intArrayOf(id))
+        }
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        TamgaWidgetData.deleteMonthStates(context, ids)
+    }
+
+    override fun viewsForId(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int) =
+        monthViews(context, data, hidden, height, id, TamgaWidgetData.monthState(context, id))
+
+    override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int) =
+        monthViews(context, data, hidden, height, AppWidgetManager.INVALID_APPWIDGET_ID, MonthWidgetState())
+
+    private fun RemoteViews.command(context: Context, viewId: Int, id: Int, command: String) {
+        val intent = Intent(context, BugunWidget::class.java).setAction(actionName)
+            .setData(Uri.Builder().scheme("tamga-widget").authority("month").appendPath(id.toString()).appendPath(command).build())
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            .putExtra("command", command)
+        val pending = PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        setOnClickPendingIntent(viewId, pending)
+    }
+
+    private fun RemoteViews.filter(context: Context, view: Int, widget: Int, action: String, title: String, active: Boolean) {
+        text(view, if (active) "✓ $title" else title)
+        setInt(view, "setBackgroundResource", if (active) R.drawable.tw_kart else android.R.color.transparent)
+        setContentDescription(view, "$title, " + if (active) "açık" else "kapalı")
+        command(context, view, widget, action)
+    }
+
+    internal fun monthViews(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int, state: MonthWidgetState): RemoteViews {
         val today = LocalDate.now(seoul)
-        val first = today.withDayOfMonth(1)
+        val selected = state.month ?: YearMonth.from(today)
+        val first = selected.atDay(1)
         val rows = listOf("ayRandevu", "aySpor").flatMap { key ->
             val array = data.optJSONArray(key)
             (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it) }
-        }.filter { day(it.line("date"))?.let { date -> date.month == today.month && date.year == today.year } == true }
+        }.filter { state.shows(it.line("kind")) && day(it.line("date"))?.let { date -> YearMonth.from(date) == selected } == true }
             .sortedWith(compareBy({ it.line("date") < today.toString() }, { it.line("date") }, { it.line("time") }))
         return RemoteViews(context.packageName, R.layout.widget_bugun).apply {
             text(R.id.ay_baslik, first.format(DateTimeFormatter.ofPattern("MMMM yyyy", turkish)).replaceFirstChar { it.titlecase(turkish) })
             link(context, R.id.tw_root, 7100, "ajanda/takvim?ay=" + first.toString().take(7))
-            link(context, R.id.ay_header, 7101, "ajanda/takvim?ay=" + first.toString().take(7))
+            link(context, R.id.ay_baslik, 7101, "ajanda/takvim?ay=$selected")
+            command(context, R.id.ay_onceki, id, "prev")
+            command(context, R.id.ay_sonraki, id, "next")
+            filter(context, R.id.ay_kisisel, id, "personal", "Kişisel", state.shows("appointment"))
+            filter(context, R.id.ay_buyukelcilik, id, "embassy", "Büyükelçilik", state.shows("embassy"))
+            filter(context, R.id.ay_spor, id, "sports", "Spor", state.shows("football"))
             removeAllViews(R.id.ay_gunler)
             removeAllViews(R.id.ay_etkinlikler)
             val offset = first.dayOfWeek.value - 1
-            val weeks = (offset + today.lengthOfMonth() + 6) / 7
-            val showCalendar = height >= 76 + (weeks + 1) * 20
+            val weeks = (offset + selected.lengthOfMonth() + 6) / 7
+            val showCalendar = height >= 106 + (weeks + 1) * 20
             visible(R.id.ay_gunler, showCalendar)
             if (showCalendar) {
                 val days = rows.map { it.line("date") }.toSet()
@@ -155,7 +252,7 @@ class BugunWidget : TamgaHomeWidget() {
                     val line = RemoteViews(context.packageName, R.layout.widget_ay_hafta)
                     for (column in 0..6) {
                         val date = first.plusDays((week * 7 + column - offset).toLong())
-                        val inMonth = date.month == first.month
+                        val inMonth = YearMonth.from(date) == selected
                         val cell = RemoteViews(context.packageName, R.layout.widget_ay_gun)
                         cell.text(R.id.ay_gun, when {
                             week == -1 -> weekdays[column]
@@ -173,11 +270,12 @@ class BugunWidget : TamgaHomeWidget() {
                     addView(R.id.ay_gunler, line)
                 }
             }
-            val space = height - 68 - if (showCalendar) (weeks + 1) * 20 else 0
+            val space = height - 100 - if (showCalendar) (weeks + 1) * 20 else 0
             val limit = (space / 38).coerceIn(1, 10)
             text(R.id.ay_ozet, when {
                 rows.isNotEmpty() -> "${rows.size} etkinlik · ${minOf(limit, rows.size)} gösteriliyor"
-                data.has("ayRandevu") || data.has("aySpor") -> "Bu ay için gösterilecek kayıt yok"
+                state.filters == 0 -> "Tüm filtreler kapalı"
+                data.has("ayRandevu") || data.has("aySpor") -> "Bu ay seçilen filtrelerde kayıt yok"
                 else -> "Programı almak için TAMGA’yı aç"
             })
             for ((index, event) in rows.take(limit).withIndex()) {

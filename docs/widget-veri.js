@@ -36,25 +36,26 @@
   }
 
   function monthAppointments(rows, today) {
-    return rows.filter(row => row.title && datePattern.test(row.due) && row.due.slice(0, 7) === today.slice(0, 7)).map(row => {
+    const month = today?.slice(0, 7);
+    return rows.filter(row => row.title && datePattern.test(row.due) && (!month || row.due.startsWith(month + '-'))).map(row => {
       const category = String(row.category || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
       return { title: short(row.title), date: row.due, time: row.time || '', route: row.route,
         kind: category === 'buyukelcilik' ? 'embassy' : 'appointment' };
-    }).slice(0, 60);
+    }).slice(0, 400);
   }
 
   function monthGames(fixtures, today) {
-    const month = today.slice(0, 7);
+    const month = today?.slice(0, 7);
     return fixtures.flatMap(match => {
       if (!match.opp || !['f', 'b'].includes(match.sport)) return [];
       const kickoff = Date.parse(match.date);
       if (!Number.isFinite(kickoff)) return [];
       const date = match.timed ? seoul.format(kickoff) : String(match.date).slice(0, 10);
-      if (!date.startsWith(month + '-')) return [];
+      if (!datePattern.test(date) || (month && !date.startsWith(month + '-'))) return [];
       return [{ title: short(tamga.sports?.clubDisplayName(match.opp) || match.opp),
         date, time: match.timed ? clock.format(kickoff) : '', route: match.route || match.sport + '-fikstur',
         kind: match.sport === 'f' ? 'football' : 'basketball' }];
-    }).slice(0, 60);
+    }).slice(0, 500);
   }
 
   async function medicationCount(today) {
@@ -104,13 +105,13 @@
         publish(summaryRead, result => result && {
           onay: result.pending ?? null,
           ...(result.calendarLoaded ? { ajanda: nextAppointment(result.appointments || [], now),
-            ayRandevu: monthAppointments(result.monthAppointments || [], today) } : {}),
+            ayRandevu: monthAppointments(result.monthAppointments || []) } : {}),
         }),
         publish(medicationCount(today), data => tamga.localArchive?.unlocked() ? data : { ilacAdet: 0, ilacKilitli: data.ilacKilitli }),
         publish(summaryRead.catch(() => null).then(() => root.BJKP?.widgetArac(true)), car => car && { arac: car }),
         publish(tamga.bankStatement?.widgetNext(), item => ({ abonelik: tamga.localArchive?.unlocked() ? item ?? null : null })),
         publish(tamga.matchFeed?.(), fixtures => fixtures && {
-          ...nextGames(fixtures, now), aySpor: monthGames(fixtures, today),
+          ...nextGames(fixtures, now), aySpor: monthGames(fixtures),
         }),
       ]);
       updated = Date.now();

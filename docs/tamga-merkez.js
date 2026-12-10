@@ -2,6 +2,10 @@
   'use strict';
 
   const RELEASES = [
+    ['4.36', '2026-12-11', [
+      'Aylık program widget’ında önceki ve sonraki aya geçiş eklendi.',
+      'Kişisel, Büyükelçilik ve Spor filtreleri her widget için ayrı kaydediliyor.',
+    ]],
     ['4.35', '2026-12-11', [
       'Bugün widget’ı futbol, basketbol ve randevuları içeren aylık programa dönüştü.',
       'Randevulara Kişisel ve Büyükelçilik kategorileri ve kategori simgeleri eklendi.',
