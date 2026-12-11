@@ -350,7 +350,7 @@ class GarajSaglikWidget : TamgaHomeWidget() {
 
 class HizliWidget : TamgaHomeWidget() {
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews {
-        val expanded = height >= 96
+        val expanded = height >= 110
         return RemoteViews(context.packageName, if (expanded) R.layout.widget_hizli else R.layout.widget_hizli_kisa).apply {
             link(context, R.id.h_fis, 7301, "ekle?islem=fis")
             link(context, R.id.h_harcama, 7302, "finans/harcamalar", "form-exp")
