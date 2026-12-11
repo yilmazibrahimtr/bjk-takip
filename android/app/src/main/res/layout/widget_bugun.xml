@@ -22,13 +22,13 @@
         android:orientation="horizontal">
         <TextView android:id="@+id/ay_kisisel" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="match_parent" android:gravity="center" android:text="Kişisel"
-            android:textColor="@color/tw_text" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+            android:background="@drawable/tw_filter_chip" android:textColor="@color/tw_text" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
         <TextView android:id="@+id/ay_buyukelcilik" android:layout_width="0dp" android:layout_weight="1.65"
             android:layout_height="match_parent" android:layout_marginHorizontal="3dp" android:gravity="center"
-            android:text="Büyükelçilik" android:textColor="@color/tw_text" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+            android:text="Büyükelçilik" android:background="@drawable/tw_filter_chip" android:textColor="@color/tw_text" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
         <TextView android:id="@+id/ay_spor" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="match_parent" android:gravity="center" android:text="Spor"
-            android:textColor="@color/tw_text" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+            android:background="@drawable/tw_filter_chip" android:textColor="@color/tw_text" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
     <LinearLayout android:id="@+id/ay_gunler" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:orientation="vertical" />

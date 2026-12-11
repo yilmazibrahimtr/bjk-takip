@@ -6,19 +6,19 @@
     <TextView android:layout_width="match_parent" android:layout_height="2dp"
         android:background="@drawable/tw_signature" android:importantForAccessibility="no"
         android:layout_marginBottom="3dp" />
-<LinearLayout android:layout_width="match_parent" android:layout_height="28dp" android:orientation="horizontal" android:gravity="center_vertical">
-  <ImageView android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="7dp" android:src="@drawable/tw_art_otag" android:importantForAccessibility="no" />
-  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="TAMGA  /  İKİ ŞEHİR" android:textSize="12sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="26dp" android:orientation="horizontal" android:gravity="center_vertical">
+  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="8dp" android:src="@drawable/tw_art_otag" android:importantForAccessibility="no" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="TAMGA  /  ÇİFT SAAT" android:textSize="12sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
 </LinearLayout>
-<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="5dp" android:orientation="horizontal">
-<LinearLayout android:id="@+id/s_seul" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/tw_kart">
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:orientation="horizontal">
+<LinearLayout android:id="@+id/s_seul" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="7dp" android:background="@drawable/tw_kart_focus">
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SEUL" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:timeZone="Asia/Seoul" android:format24Hour="HH:mm" android:format12Hour="HH:mm" android:textColor="@color/tw_text" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:textSize="26sp" />
+<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:timeZone="Asia/Seoul" android:format24Hour="HH:mm" android:format12Hour="HH:mm" android:textColor="@color/tw_text" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:textSize="25sp" />
 </LinearLayout>
 <TextView android:layout_width="5dp" android:layout_height="1dp" android:importantForAccessibility="no" />
-<LinearLayout android:id="@+id/s_istanbul" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="8dp" android:background="@drawable/tw_kart">
+<LinearLayout android:id="@+id/s_istanbul" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="7dp" android:background="@drawable/tw_kart">
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="İSTANBUL" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:timeZone="Europe/Istanbul" android:format24Hour="HH:mm" android:format12Hour="HH:mm" android:textColor="@color/tw_text" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:textSize="26sp" />
+<TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:timeZone="Europe/Istanbul" android:format24Hour="HH:mm" android:format12Hour="HH:mm" android:textColor="@color/tw_text" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:textSize="25sp" />
 </LinearLayout>
 </LinearLayout>
 </LinearLayout>
