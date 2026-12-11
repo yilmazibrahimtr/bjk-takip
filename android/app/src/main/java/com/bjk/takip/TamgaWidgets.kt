@@ -244,8 +244,16 @@ class BugunWidget : TamgaHomeWidget() {
             removeAllViews(R.id.ay_etkinlikler)
             val offset = first.dayOfWeek.value - 1
             val weeks = (offset + selected.lengthOfMonth() + 6) / 7
-            val showCalendar = height >= 106 + (weeks + 1) * 20
+            // Compact (2-row) widgets keep month navigation and the next appointment readable.
+            // Taller variants reveal category filters, then the full calendar when it fits.
+            val showFilters = height >= 135
+            visible(R.id.ay_filters, showFilters)
+            val chrome = 16 + 5 + 36 + (if (showFilters) 30 else 0)
+            val calendarSize = (weeks + 1) * 20
+            val showCalendar = height >= chrome + calendarSize + 6
             visible(R.id.ay_gunler, showCalendar)
+            val showSummary = height >= chrome + (if (showCalendar) calendarSize else 0) + 18 + 8
+            visible(R.id.ay_ozet, showSummary)
             if (showCalendar) {
                 val days = rows.map { it.line("date") }.toSet()
                 val weekdays = listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa")
@@ -271,8 +279,8 @@ class BugunWidget : TamgaHomeWidget() {
                     addView(R.id.ay_gunler, line)
                 }
             }
-            val space = height - 100 - if (showCalendar) (weeks + 1) * 20 else 0
-            val limit = (space / 38).coerceIn(1, 10)
+            val space = height - chrome - (if (showCalendar) calendarSize else 0) - (if (showSummary) 18 else 0)
+            val limit = (space / 38).coerceIn(0, 10)
             text(R.id.ay_ozet, when {
                 rows.isNotEmpty() -> "${rows.size} etkinlik · ${minOf(limit, rows.size)} gösteriliyor"
                 state.filters == 0 -> "Tüm filtreler kapalı"
@@ -325,6 +333,7 @@ class GarajSaglikWidget : TamgaHomeWidget() {
         } else "— km"
         val steps = health?.optInt("adim", -1)?.takeIf { it >= 0 && health.line("date") == LocalDate.now(seoul).toString() }
         return RemoteViews(context.packageName, R.layout.widget_garaj).apply {
+            visible(R.id.tw_header, height >= 125)
             text(R.id.g_ad, if (hidden) "Araç" else car.line("ad", "Araç kilometresi"))
             text(R.id.g_km, if (hidden) "Garajı aç" else odometer)
             text(R.id.g_yakit, if (hidden) "Araç ayrıntıları gizli" else car.line("yakit", "Son yakıt kaydı yok"))
@@ -357,6 +366,7 @@ class DefterdarWidget : TamgaHomeWidget() {
         val next = data.optJSONObject("abonelik").takeIf { isCurrent(it, Instant.now(), today) }
         val pending = data.optInt("onay", -1)
         return RemoteViews(context.packageName, R.layout.widget_defterdar).apply {
+            visible(R.id.tw_header, height >= 125)
             text(R.id.d_count, if (pending < 0) "—" else number(pending))
             text(R.id.d_label, "Onay bekleyen")
             text(R.id.d_next, if (hidden) "Düzenli ödemeler" else next.line("title", "Düzenli ödemeler"))
@@ -375,6 +385,7 @@ class MacGunuWidget : TamgaHomeWidget() {
         val now = Instant.now()
         val today = LocalDate.now(seoul)
         return RemoteViews(context.packageName, R.layout.widget_mac).apply {
+            visible(R.id.tw_header, height >= 125)
             fun match(key: String, sport: String, panel: Int, name: Int, stamp: Int, request: Int) {
                 val event = data.optJSONObject(key).takeIf { isCurrent(it, now, today) }
                 val kickoff = event?.optLong("kickoff") ?: 0
@@ -399,6 +410,7 @@ class MacGunuWidget : TamgaHomeWidget() {
 class SaatlerWidget : TamgaHomeWidget() {
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int) =
         RemoteViews(context.packageName, R.layout.widget_saatler).apply {
+            visible(R.id.tw_header, height >= 125)
             link(context, R.id.tw_root, 7601, "otag")
         }
 }

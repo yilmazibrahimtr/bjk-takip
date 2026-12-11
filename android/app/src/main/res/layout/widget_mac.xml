@@ -6,7 +6,7 @@
     <TextView android:layout_width="match_parent" android:layout_height="2dp"
         android:background="@drawable/tw_signature" android:importantForAccessibility="no"
         android:layout_marginBottom="3dp" />
-<LinearLayout android:layout_width="match_parent" android:layout_height="26dp" android:orientation="horizontal" android:gravity="center_vertical">
+<LinearLayout android:id="@+id/tw_header" android:layout_width="match_parent" android:layout_height="26dp" android:orientation="horizontal" android:gravity="center_vertical">
   <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="8dp" android:src="@drawable/tw_art_spor" android:importantForAccessibility="no" />
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="BEŞİKTAŞ  /  MAÇ GÜNÜ" android:textSize="12sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
 </LinearLayout>
