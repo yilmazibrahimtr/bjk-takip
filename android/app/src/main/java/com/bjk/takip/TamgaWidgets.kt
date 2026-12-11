@@ -252,7 +252,9 @@ class BugunWidget : TamgaHomeWidget() {
             val calendarSize = (weeks + 1) * 20
             val showCalendar = height >= chrome + calendarSize + 6
             visible(R.id.ay_gunler, showCalendar)
-            val showSummary = height >= chrome + (if (showCalendar) calendarSize else 0) + 18 + 8
+            val used = chrome + (if (showCalendar) calendarSize else 0)
+            val summaryFits = height >= used + 18 + 4
+            val showSummary = summaryFits && (rows.isEmpty() || showCalendar || height >= used + 18 + 38 + 4)
             visible(R.id.ay_ozet, showSummary)
             if (showCalendar) {
                 val days = rows.map { it.line("date") }.toSet()
