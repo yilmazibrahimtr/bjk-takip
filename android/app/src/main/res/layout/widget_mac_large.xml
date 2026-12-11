@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tw_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/tw_bg" android:padding="9dp">
+    <!-- Titanium signature: restrained champagne-metal separator. -->
+    <TextView android:layout_width="match_parent" android:layout_height="2dp"
+        android:background="@drawable/tw_signature" android:importantForAccessibility="no"
+        android:layout_marginBottom="3dp" />
+<LinearLayout android:id="@+id/tw_header" android:layout_width="match_parent" android:layout_height="26dp" android:orientation="horizontal" android:gravity="center_vertical">
+  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="8dp" android:src="@drawable/tw_art_spor" android:importantForAccessibility="no" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="BEŞİKTAŞ   /   SIRADAKİ MAÇLAR" android:textSize="12sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>
+<LinearLayout android:id="@+id/tw_hero" android:layout_width="match_parent" android:layout_height="62dp" android:layout_marginTop="6dp" android:layout_marginBottom="7dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/tw_kart_focus" android:padding="8dp">
+  <ImageView android:layout_width="68dp" android:layout_height="52dp" android:src="@drawable/tw_art_spor" android:scaleType="fitCenter" android:layout_marginEnd="10dp" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MAÇ GÜNÜ" android:textColor="@color/tw_accent" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="BEŞİKTAŞ · FUTBOL VE BASKETBOL" android:textColor="@color/tw_muted" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
+  </LinearLayout>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="2dp" android:orientation="vertical">
+<LinearLayout android:id="@+id/m_f" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:padding="7dp" android:background="@drawable/tw_kart_focus">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:layout_width="17dp" android:layout_height="17dp" android:src="@drawable/tw_art_football" android:layout_marginEnd="4dp" android:importantForAccessibility="no" />
+<TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="FUTBOL" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>
+<TextView android:id="@+id/m_f_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fikstürü aç" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<TextView android:id="@+id/m_f_saat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>
+<TextView android:layout_width="1dp" android:layout_height="6dp" android:importantForAccessibility="no" />
+<LinearLayout android:id="@+id/m_b" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:padding="7dp" android:background="@drawable/tw_kart">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:layout_width="17dp" android:layout_height="17dp" android:src="@drawable/tw_art_basketball" android:layout_marginEnd="4dp" android:importantForAccessibility="no" />
+<TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="BASKETBOL" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>
+<TextView android:id="@+id/m_b_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fikstürü aç" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<TextView android:id="@+id/m_b_saat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>
+</LinearLayout>
+</LinearLayout>

@@ -334,7 +334,7 @@ class GarajSaglikWidget : TamgaHomeWidget() {
             number(base + distance) + " km"
         } else "— km"
         val steps = health?.optInt("adim", -1)?.takeIf { it >= 0 && health.line("date") == LocalDate.now(seoul).toString() }
-        return RemoteViews(context.packageName, R.layout.widget_garaj).apply {
+        return RemoteViews(context.packageName, if (height >= 190) R.layout.widget_garaj_large else R.layout.widget_garaj).apply {
             visible(R.id.tw_header, height >= 125)
             text(R.id.g_ad, if (hidden) "Araç" else car.line("ad", "Araç kilometresi"))
             text(R.id.g_km, if (hidden) "Garajı aç" else odometer)
@@ -367,7 +367,7 @@ class DefterdarWidget : TamgaHomeWidget() {
         val today = LocalDate.now(seoul)
         val next = data.optJSONObject("abonelik").takeIf { isCurrent(it, Instant.now(), today) }
         val pending = data.optInt("onay", -1)
-        return RemoteViews(context.packageName, R.layout.widget_defterdar).apply {
+        return RemoteViews(context.packageName, if (height >= 190) R.layout.widget_defterdar_large else R.layout.widget_defterdar).apply {
             visible(R.id.tw_header, height >= 125)
             text(R.id.d_count, if (pending < 0) "—" else number(pending))
             text(R.id.d_label, "Onay bekleyen")
@@ -393,7 +393,7 @@ class MacGunuWidget : TamgaHomeWidget() {
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews {
         val now = Instant.now()
         val today = LocalDate.now(seoul)
-        return RemoteViews(context.packageName, R.layout.widget_mac).apply {
+        return RemoteViews(context.packageName, if (height >= 190) R.layout.widget_mac_large else R.layout.widget_mac).apply {
             visible(R.id.tw_header, height >= 125)
             fun match(key: String, sport: String, panel: Int, name: Int, stamp: Int, request: Int) {
                 val event = data.optJSONObject(key).takeIf { isCurrent(it, now, today) }
