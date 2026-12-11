@@ -10,11 +10,11 @@
   <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="8dp" android:src="@drawable/tw_art_arac" android:importantForAccessibility="no" />
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="GARAJ  /  SAĞLIK" android:textSize="12sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
 </LinearLayout>
-<LinearLayout android:id="@+id/tw_hero" android:layout_width="match_parent" android:layout_height="62dp" android:layout_marginTop="6dp" android:layout_marginBottom="7dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/tw_kart_focus" android:padding="8dp">
-  <ImageView android:layout_width="68dp" android:layout_height="52dp" android:src="@drawable/tw_art_arac" android:scaleType="fitCenter" android:layout_marginEnd="10dp" android:importantForAccessibility="no" />
+<LinearLayout android:id="@+id/tw_hero" android:layout_width="match_parent" android:layout_height="77dp" android:layout_marginTop="6dp" android:layout_marginBottom="7dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/tw_kart_focus" android:padding="8dp">
+  <ImageView android:id="@+id/g_hero_art" android:layout_width="108dp" android:layout_height="58dp" android:src="@drawable/tw_torres_suv" android:scaleType="fitCenter" android:layout_marginEnd="10dp" android:importantForAccessibility="no" />
   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="GARAJ" android:textColor="@color/tw_accent" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ARACIN · KİLOMETRE · AKTİVİTE" android:textColor="@color/tw_muted" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/g_hero_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="KGM Torres" android:textColor="@color/tw_accent" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
+    <TextView android:id="@+id/g_hero_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="2027 · 1.5 GASOLINE" android:textColor="@color/tw_muted" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
   </LinearLayout>
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="2dp" android:orientation="vertical">

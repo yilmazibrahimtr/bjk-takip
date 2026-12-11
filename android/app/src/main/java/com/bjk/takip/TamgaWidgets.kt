@@ -336,6 +336,22 @@ class GarajSaglikWidget : TamgaHomeWidget() {
         val steps = health?.optInt("adim", -1)?.takeIf { it >= 0 && health.line("date") == LocalDate.now(seoul).toString() }
         return RemoteViews(context.packageName, if (height >= 190) R.layout.widget_garaj_large else R.layout.widget_garaj).apply {
             visible(R.id.tw_header, height >= 125)
+            if (height >= 190) {
+                val model = car.line("ad", "Araç").trim()
+                val isTorres = model.contains("torres", ignoreCase = true)
+                val vehicleName = when {
+                    hidden -> "GARAJ"
+                    model.length > 0 && model != "Araç" -> model
+                    else -> "KGM New Torres"
+                }
+                text(R.id.g_hero_name, vehicleName)
+                text(R.id.g_hero_sub, when {
+                    hidden -> "Araç ayrıntıları gizli"
+                    isTorres -> "2027  /  1.5 GASOLINE"
+                    else -> "KİLOMETRE  ·  YAKIT  ·  AKTİVİTE"
+                })
+                setImageViewResource(R.id.g_hero_art, if (isTorres && !hidden) R.drawable.tw_torres_suv else R.drawable.tw_art_arac)
+            }
             // Protect key figures from clipping in a two-row launcher cell.
             if (height < 125) {
                 setTextViewTextSize(R.id.g_km, android.util.TypedValue.COMPLEX_UNIT_SP, 17f)

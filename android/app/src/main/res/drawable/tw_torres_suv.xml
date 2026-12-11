@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stylized angular KGM Torres SUV silhouette: scalable Android vector, no external network image. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="146dp"
+    android:viewportWidth="320" android:viewportHeight="146">
+    <path android:fillColor="#16202A" android:pathData="M21,127 C59,133 272,133 307,126 L303,135 L18,135 Z"/>
+    <path android:fillColor="#080D12" android:pathData="M58,104 a27,27 0,1 0,54 0 a27,27 0,1 0,-54 0"/>
+    <path android:fillColor="#080D12" android:pathData="M239,104 a27,27 0,1 0,54 0 a27,27 0,1 0,-54 0"/>
+    <path android:fillColor="#55616D" android:pathData="M67,104 a18,18 0,1 0,36 0 a18,18 0,1 0,-36 0"/>
+    <path android:fillColor="#55616D" android:pathData="M248,104 a18,18 0,1 0,36 0 a18,18 0,1 0,-36 0"/>
+    <path android:fillColor="#171E25" android:pathData="M74,104 a11,11 0,1 0,22 0 a11,11 0,1 0,-22 0"/>
+    <path android:fillColor="#171E25" android:pathData="M255,104 a11,11 0,1 0,22 0 a11,11 0,1 0,-22 0"/>
+    <path android:fillColor="#B7C0C8" android:pathData="M83,93 L87,94 L87,114 L83,115 Z M260,94 L264,93 L269,113 L265,114 Z"/>
+    <path android:fillColor="#4D5B69" android:pathData="M10,87 L21,69 L59,56 L100,28 L213,23 L253,42 L289,59 L306,84 L307,108 L293,114 L292,97 Q289,78 267,77 Q242,76 236,103 L231,118 L116,119 L112,99 Q109,79 86,77 Q62,75 56,103 L53,119 L17,117 Q9,112 10,87 Z"/>
+    <path android:fillColor="#73808D" android:pathData="M14,85 L39,72 L85,61 L113,34 L212,30 L245,46 L290,64 L300,78 L245,73 L92,70 L17,93 Z"/>
+    <path android:fillColor="#303C47" android:pathData="M88,62 L117,36 L208,33 L241,46 L257,68 Z"/>
+    <path android:fillColor="#101820" android:pathData="M103,59 L125,40 L169,37 L169,63 Z M176,37 L208,36 L232,48 L245,66 L176,63 Z"/>
+    <path android:fillColor="#A5B0BA" android:pathData="M121,33 L216,28 L250,42 L246,44 L213,33 L121,37 Z"/>
+    <path android:fillColor="#E4EAF0" android:pathData="M17,84 L51,78 L69,82 L72,87 L44,90 L28,95 L15,95 Z"/>
+    <path android:fillColor="#A8B9C7" android:pathData="M16,97 L28,96 L25,113 L13,109 Z"/>
+    <path android:fillColor="#1A222C" android:pathData="M12,95 L43,92 L60,99 L56,116 L15,115 Z"/>
+    <path android:fillColor="#080D11" android:pathData="M20,97 L51,96 L48,111 L17,111 Z"/>
+    <path android:fillColor="#C0CBD5" android:pathData="M22,98 L45,97 L45,99 L22,101 Z M23,104 L44,103 L43,105 L22,107 Z"/>
+    <path android:fillColor="#D9E2EB" android:pathData="M30,75 L67,68 L72,72 L49,78 L17,83 Z"/>
+    <path android:fillColor="#282F39" android:pathData="M74,78 L109,73 L234,75 L236,82 L116,81 L104,86 L75,85 Z"/>
+    <path android:fillColor="#151A20" android:pathData="M240,71 L289,70 L300,84 L295,91 L279,79 L239,78 Z"/>
+    <path android:fillColor="#C6A46B" android:pathData="M302,86 L308,86 L308,101 L302,101 Z"/>
+    <path android:fillColor="#27343F" android:pathData="M118,84 L233,84 L229,92 L118,92 Z"/>
+    <path android:fillColor="#A8B5C2" android:pathData="M120,91 L226,91 L223,94 L120,94 Z"/>
+    <path android:fillColor="#141A20" android:pathData="M240,64 L262,62 L270,65 L272,71 L245,71 Z"/>
+    <path android:fillColor="#9AA5B0" android:pathData="M247,64 L263,65 L265,67 L247,67 Z"/>
+    <path android:strokeColor="#7F8C97" android:strokeWidth="1.8" android:fillColor="#00000000" android:pathData="M169,40 L171,73 M232,48 L237,77 M138,81 L138,99 M199,81 L199,100"/>
+    <path android:fillColor="#D7DEE6" android:pathData="M146,83 L156,83 L156,86 L146,86 Z M206,81 L217,81 L217,84 L206,84 Z"/>
+    <path android:fillColor="#B6C0CB" android:pathData="M49,118 L58,121 L229,121 L239,116 L239,120 L53,126 Z"/>
+</vector>

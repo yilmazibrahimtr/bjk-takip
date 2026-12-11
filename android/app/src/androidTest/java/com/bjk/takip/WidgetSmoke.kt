@@ -84,6 +84,8 @@ class WidgetSmoke : Instrumentation() {
         val largeGarage = widget(GarajSaglikWidget(), data, 280, 245)
         check(largeGarage.findViewById<View>(R.id.tw_hero).height > 0)
         check(largeGarage.findViewById<TextView>(R.id.g_km).text.endsWith(" km"))
+        check(largeGarage.findViewById<TextView>(R.id.g_hero_name).text.toString() == "Deneme aracı")
+        check(largeGarage.findViewById<android.widget.ImageView>(R.id.g_hero_art).drawable != null)
         clickable(largeGarage, R.id.tw_hero, R.id.g_arac, R.id.g_saglik)
 
         val largeFinance = widget(DefterdarWidget(), data, 280, 245)
@@ -119,6 +121,7 @@ class WidgetSmoke : Instrumentation() {
         // Privacy mode must not reveal odometer or next-payment names.
         val privateGarage = widget(GarajSaglikWidget(), data, 280, 245, true)
         check(privateGarage.findViewById<TextView>(R.id.g_km).text.toString() == "Garajı aç")
+        check(privateGarage.findViewById<TextView>(R.id.g_hero_name).text.toString() == "GARAJ")
         val privateFinance = widget(DefterdarWidget(), data, 280, 245, true)
         check(privateFinance.findViewById<TextView>(R.id.d_next).text.toString() == "Düzenli ödemeler")
 
