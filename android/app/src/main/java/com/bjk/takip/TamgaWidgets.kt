@@ -336,6 +336,11 @@ class GarajSaglikWidget : TamgaHomeWidget() {
         val steps = health?.optInt("adim", -1)?.takeIf { it >= 0 && health.line("date") == LocalDate.now(seoul).toString() }
         return RemoteViews(context.packageName, if (height >= 190) R.layout.widget_garaj_large else R.layout.widget_garaj).apply {
             visible(R.id.tw_header, height >= 125)
+            // Protect key figures from clipping in a two-row launcher cell.
+            if (height < 125) {
+                setTextViewTextSize(R.id.g_km, android.util.TypedValue.COMPLEX_UNIT_SP, 17f)
+                setTextViewTextSize(R.id.g_adim, android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+            }
             text(R.id.g_ad, if (hidden) "Araç" else car.line("ad", "Araç kilometresi"))
             text(R.id.g_km, if (hidden) "Garajı aç" else odometer)
             text(R.id.g_yakit, if (hidden) "Araç ayrıntıları gizli" else car.line("yakit", "Son yakıt kaydı yok"))
@@ -370,6 +375,10 @@ class DefterdarWidget : TamgaHomeWidget() {
         val pending = data.optInt("onay", -1)
         return RemoteViews(context.packageName, if (height >= 190) R.layout.widget_defterdar_large else R.layout.widget_defterdar).apply {
             visible(R.id.tw_header, height >= 125)
+            if (height < 125) {
+                setTextViewTextSize(R.id.d_count, android.util.TypedValue.COMPLEX_UNIT_SP, 21f)
+                setTextViewTextSize(R.id.d_next, android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
+            }
             text(R.id.d_count, if (pending < 0) "—" else number(pending))
             text(R.id.d_label, "Onay bekleyen")
             text(R.id.d_status, when {
@@ -397,6 +406,12 @@ class MacGunuWidget : TamgaHomeWidget() {
         val today = LocalDate.now(seoul)
         return RemoteViews(context.packageName, if (height >= 190) R.layout.widget_mac_large else R.layout.widget_mac).apply {
             visible(R.id.tw_header, height >= 125)
+            if (height < 125) {
+                setTextViewTextSize(R.id.m_f_ad, android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextViewTextSize(R.id.m_b_ad, android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextViewTextSize(R.id.m_f_saat, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
+                setTextViewTextSize(R.id.m_b_saat, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
+            }
             fun match(key: String, sport: String, panel: Int, name: Int, stamp: Int, request: Int) {
                 val event = data.optJSONObject(key).takeIf { isCurrent(it, now, today) }
                 val kickoff = event?.optLong("kickoff") ?: 0
