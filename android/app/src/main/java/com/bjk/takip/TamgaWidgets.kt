@@ -216,7 +216,8 @@ class BugunWidget : TamgaHomeWidget() {
 
     private fun RemoteViews.filter(context: Context, view: Int, widget: Int, action: String, title: String, active: Boolean) {
         text(view, if (active) "✓ $title" else title)
-        setInt(view, "setBackgroundResource", if (active) R.drawable.tw_kart else android.R.color.transparent)
+        setInt(view, "setBackgroundResource", if (active) R.drawable.tw_kart_focus else R.drawable.tw_filter_chip)
+        setTextColor(view, if (active) 0xFFD8BA86.toInt() else 0xFFC5CDD6.toInt())
         setContentDescription(view, "$title, " + if (active) "açık" else "kapalı")
         command(context, view, widget, action)
     }
