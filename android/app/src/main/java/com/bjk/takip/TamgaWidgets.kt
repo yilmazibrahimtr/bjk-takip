@@ -342,6 +342,7 @@ class GarajSaglikWidget : TamgaHomeWidget() {
             text(R.id.g_adim, if (hidden) "Aktiviteyi aç" else steps?.let { number(it) + " adım" } ?: "— adım")
             text(R.id.g_uyku, if (hidden) "Sağlık ayrıntıları gizli" else health.line("uyku", "Uyku kaydı yok"))
             link(context, R.id.tw_root, 7200, "arac/guncel")
+            if (height >= 190) link(context, R.id.tw_hero, 7203, "arac/guncel")
             link(context, R.id.g_arac, 7201, "arac/guncel")
             link(context, R.id.g_saglik, 7202, "saglik/aktivite")
         }
@@ -382,6 +383,7 @@ class DefterdarWidget : TamgaHomeWidget() {
             text(R.id.d_date, if (next != null) eventTime(next, today) + " · " +
                 (if (next.line("status") == "ending") "Erişim bitişi" else "Ödeme") else "Takvimi aç")
             link(context, R.id.tw_root, 7400, "finans/duzenli")
+            if (height >= 190) link(context, R.id.tw_hero, 7403, "finans/duzenli")
             link(context, R.id.d_onay, 7401, "finans/onay")
             val id = next.line("id").takeIf { !hidden && it.matches(Regex("[a-f0-9]{64}")) }
             link(context, R.id.d_duzenli, 7402, if (id != null) "finans/duzenli?abonelik=$id" else "finans/duzenli")
@@ -418,6 +420,7 @@ class MacGunuWidget : TamgaHomeWidget() {
                 link(context, panel, request, route)
             }
             link(context, R.id.tw_root, 7500, "spor")
+            if (height >= 190) link(context, R.id.tw_hero, 7503, "spor")
             match("futbol", "f", R.id.m_f, R.id.m_f_ad, R.id.m_f_saat, 7501)
             match("basketbol", "b", R.id.m_b, R.id.m_b_ad, R.id.m_b_saat, 7502)
         }

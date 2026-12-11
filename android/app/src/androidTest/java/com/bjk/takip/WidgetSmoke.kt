@@ -84,17 +84,43 @@ class WidgetSmoke : Instrumentation() {
         val largeGarage = widget(GarajSaglikWidget(), data, 280, 245)
         check(largeGarage.findViewById<View>(R.id.tw_hero).height > 0)
         check(largeGarage.findViewById<TextView>(R.id.g_km).text.endsWith(" km"))
-        clickable(largeGarage, R.id.g_arac, R.id.g_saglik)
+        clickable(largeGarage, R.id.tw_hero, R.id.g_arac, R.id.g_saglik)
 
         val largeFinance = widget(DefterdarWidget(), data, 280, 245)
         check(largeFinance.findViewById<View>(R.id.tw_hero).height > 0)
         check(largeFinance.findViewById<TextView>(R.id.d_count).text.toString() == "3")
-        clickable(largeFinance, R.id.d_onay, R.id.d_duzenli)
+        clickable(largeFinance, R.id.tw_hero, R.id.d_onay, R.id.d_duzenli)
 
         val largeMatch = widget(MacGunuWidget(), data, 280, 245)
         check(largeMatch.findViewById<View>(R.id.tw_hero).height > 0)
         check(largeMatch.findViewById<TextView>(R.id.m_f_ad).text.toString() == "Deneme takımı")
-        clickable(largeMatch, R.id.m_f, R.id.m_b)
+        clickable(largeMatch, R.id.tw_hero, R.id.m_f, R.id.m_b)
+
+        // Validate 2x2 / 4x2 / 4x4 heights across narrow and wide launchers.
+        for (height in listOf(100, 110, 125, 188, 190, 245, 320)) {
+            for (width in listOf(165, 240, 320)) {
+                val car = widget(GarajSaglikWidget(), data, width, height)
+                val money = widget(DefterdarWidget(), data, width, height)
+                val sport = widget(MacGunuWidget(), data, width, height)
+                val largeMode = height >= 190
+                check((car.findViewById<View>(R.id.tw_hero) != null) == largeMode)
+                check((money.findViewById<View>(R.id.tw_hero) != null) == largeMode)
+                check((sport.findViewById<View>(R.id.tw_hero) != null) == largeMode)
+                clickable(car, R.id.g_arac, R.id.g_saglik)
+                clickable(money, R.id.d_onay, R.id.d_duzenli)
+                clickable(sport, R.id.m_f, R.id.m_b)
+                if (largeMode) {
+                    clickable(car, R.id.tw_hero)
+                    clickable(money, R.id.tw_hero)
+                    clickable(sport, R.id.tw_hero)
+                }
+            }
+        }
+        // Privacy mode must not reveal odometer or next-payment names.
+        val privateGarage = widget(GarajSaglikWidget(), data, 280, 245, true)
+        check(privateGarage.findViewById<TextView>(R.id.g_km).text.toString() == "Garajı aç")
+        val privateFinance = widget(DefterdarWidget(), data, 280, 245, true)
+        check(privateFinance.findViewById<TextView>(R.id.d_next).text.toString() == "Düzenli ödemeler")
 
         // Compact widgets must not unexpectedly inflate the large-only hero.
         check(garage.findViewById<View>(R.id.tw_hero) == null)
