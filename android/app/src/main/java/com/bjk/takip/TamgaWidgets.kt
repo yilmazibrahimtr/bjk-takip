@@ -402,7 +402,7 @@ class MacGunuWidget : TamgaHomeWidget() {
                     event == null -> "Fikstürü aç"
                     kickoff > 0 && kickoff <= now.toEpochMilli() -> "Maç saati geçti"
                     kickoff > 0 -> {
-                        val days = java.time.Duration.between(now, Instant.ofEpochMilli(kickoff)).toDays()
+                        val days = java.time.temporal.ChronoUnit.DAYS.between(today, Instant.ofEpochMilli(kickoff).atZone(seoul).toLocalDate())
                         val countdown = when {
                             days >= 2 -> "$days gün kaldı"
                             days == 1L -> "Yarın"
