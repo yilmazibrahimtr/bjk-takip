@@ -350,7 +350,7 @@ class GarajSaglikWidget : TamgaHomeWidget() {
                     isTorres -> "2027  /  1.5 GASOLINE"
                     else -> "KİLOMETRE  ·  YAKIT  ·  AKTİVİTE"
                 })
-                setImageViewResource(R.id.g_hero_art, if (isTorres && !hidden) R.drawable.tw_torres_suv else R.drawable.tw_art_arac)
+                setImageViewResource(R.id.g_hero_art, if (isTorres && !hidden) R.drawable.tw_torres_render else R.drawable.tw_art_arac)
             }
             // Protect key figures from clipping in a two-row launcher cell.
             if (height < 125) {
