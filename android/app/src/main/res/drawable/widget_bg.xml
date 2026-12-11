@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Legacy sports providers share the same Titanium finish as TAMGA widgets. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#F20B0B0B" />
-    <corners android:radius="20dp" />
-    <stroke android:width="1dp" android:color="#33FFFFFF" />
+    <gradient android:angle="315" android:startColor="#222A33" android:centerColor="#19212A" android:endColor="#10151B" />
+    <corners android:radius="23dp" />
+    <stroke android:width="1dp" android:color="#65717D" />
 </shape>

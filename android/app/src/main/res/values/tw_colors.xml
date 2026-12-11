@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- TAMGA Titanium | unified high-contrast palette for RemoteViews and legacy widgets. -->
 <resources>
-    <color name="tw_text">#24171D</color>
-    <color name="tw_muted">#654A54</color>
-    <color name="tw_accent">#76263D</color>
-    <color name="tw_ink_start">#FBF4EC</color>
-    <color name="tw_ink_end">#EAE3E5</color>
-    <color name="tw_wine_start">#FCEDEB</color>
-    <color name="tw_wine_end">#F2DCDF</color>
-    <color name="tw_tile">#AAFFFFFF</color>
-    <color name="tw_border">#35A0776A</color>
+    <color name="tw_text">#F0F1F2</color>
+    <color name="tw_muted">#A5AEB8</color>
+    <color name="tw_accent">#D8BA86</color>
+    <color name="tw_ink_start">#222A33</color>
+    <color name="tw_ink_end">#10151B</color>
+    <color name="tw_wine_start">#2A3039</color>
+    <color name="tw_wine_end">#131920</color>
+    <color name="tw_tile">#26303A</color>
+    <color name="tw_border">#65717D</color>
 </resources>

@@ -8,8 +8,8 @@
             android:gravity="center" android:text="‹" android:textColor="@color/tw_accent" android:textSize="26sp"
             android:contentDescription="Önceki ay" />
         <TextView android:id="@+id/ay_baslik" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="match_parent" android:gravity="center" android:text="Aylık program" android:maxLines="1" android:ellipsize="end"
-            android:textColor="@color/tw_text" android:textSize="16sp" android:textStyle="bold" />
+            android:layout_height="match_parent" android:gravity="center" android:text="VAKANÜVİS  /  AYLIK PROGRAM" android:maxLines="1" android:ellipsize="end"
+            android:textColor="@color/tw_text" android:textSize="13sp" android:textStyle="bold" />
         <TextView android:id="@+id/ay_sonraki" android:layout_width="36dp" android:layout_height="match_parent"
             android:gravity="center" android:text="›" android:textColor="@color/tw_accent" android:textSize="26sp"
             android:contentDescription="Sonraki ay" />

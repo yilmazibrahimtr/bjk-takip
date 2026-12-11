@@ -13,9 +13,9 @@
         android:layout_marginTop="1dp"
         android:maxLines="1"
         android:ellipsize="end"
-        android:text="Kafkas Kartalı"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
+        android:text="TAMGA  /  SPOR"
+        android:textColor="#D8BA86"
+        android:textSize="15sp"
         android:textStyle="bold" />
     <TextView
         android:id="@+id/f_head"
@@ -24,8 +24,8 @@
         android:layout_marginTop="4dp"
         android:maxLines="1"
         android:ellipsize="end"
-        android:text="Futbol"
-        android:textColor="#FFFFFF"
+        android:text="FUTBOL"
+        android:textColor="#F0F1F2"
         android:textSize="13sp"
         android:textStyle="bold" />
     <TextView
@@ -36,7 +36,7 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:text="—"
-        android:textColor="#E6E6E6"
+        android:textColor="#D7DEE4"
         android:textSize="12sp"
         android:textStyle="normal" />
     <TextView
@@ -47,7 +47,7 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:text="—"
-        android:textColor="#E6E6E6"
+        android:textColor="#D7DEE4"
         android:textSize="12sp"
         android:textStyle="normal" />
     <TextView
@@ -58,7 +58,7 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:text="—"
-        android:textColor="#BDBDB7"
+        android:textColor="#ADB7C0"
         android:textSize="12sp"
         android:textStyle="normal" />
     <TextView
@@ -68,8 +68,8 @@
         android:layout_marginTop="8dp"
         android:maxLines="1"
         android:ellipsize="end"
-        android:text="Basketbol"
-        android:textColor="#FFFFFF"
+        android:text="BASKETBOL"
+        android:textColor="#F0F1F2"
         android:textSize="13sp"
         android:textStyle="bold" />
     <TextView
@@ -80,7 +80,7 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:text="—"
-        android:textColor="#E6E6E6"
+        android:textColor="#D7DEE4"
         android:textSize="12sp"
         android:textStyle="normal" />
     <TextView
@@ -91,7 +91,7 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:text="—"
-        android:textColor="#E6E6E6"
+        android:textColor="#D7DEE4"
         android:textSize="12sp"
         android:textStyle="normal" />
     <TextView
@@ -102,7 +102,7 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:text="—"
-        android:textColor="#BDBDB7"
+        android:textColor="#ADB7C0"
         android:textSize="12sp"
         android:textStyle="normal" />
     <TextView
@@ -113,7 +113,7 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:text=""
-        android:textColor="#8F8F88"
+        android:textColor="#A5AEB8"
         android:textSize="10sp"
         android:textStyle="normal" />
 </LinearLayout>
