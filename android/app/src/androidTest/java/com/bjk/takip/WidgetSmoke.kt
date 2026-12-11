@@ -79,6 +79,27 @@ class WidgetSmoke : Instrumentation() {
         check(matches.findViewById<TextView>(R.id.m_f_ad).text.toString() == "Deneme takımı")
         clickable(matches, R.id.m_f, R.id.m_b)
         clickable(widget(SaatlerWidget(), data, 180, 112), R.id.tw_root)
+
+        // Large 4x4-sized variants must inflate and keep independent tap targets.
+        val largeGarage = widget(GarajSaglikWidget(), data, 280, 245)
+        check(largeGarage.findViewById<View>(R.id.tw_hero).height > 0)
+        check(largeGarage.findViewById<TextView>(R.id.g_km).text.endsWith(" km"))
+        clickable(largeGarage, R.id.g_arac, R.id.g_saglik)
+
+        val largeFinance = widget(DefterdarWidget(), data, 280, 245)
+        check(largeFinance.findViewById<View>(R.id.tw_hero).height > 0)
+        check(largeFinance.findViewById<TextView>(R.id.d_count).text.toString() == "3")
+        clickable(largeFinance, R.id.d_onay, R.id.d_duzenli)
+
+        val largeMatch = widget(MacGunuWidget(), data, 280, 245)
+        check(largeMatch.findViewById<View>(R.id.tw_hero).height > 0)
+        check(largeMatch.findViewById<TextView>(R.id.m_f_ad).text.toString() == "Deneme takımı")
+        clickable(largeMatch, R.id.m_f, R.id.m_b)
+
+        // Compact widgets must not unexpectedly inflate the large-only hero.
+        check(garage.findViewById<View>(R.id.tw_hero) == null)
+        check(finance.findViewById<View>(R.id.tw_hero) == null)
+        check(matches.findViewById<View>(R.id.tw_hero) == null)
     }
 
     private fun verifyMonthControls(data: JSONObject, current: YearMonth) {
