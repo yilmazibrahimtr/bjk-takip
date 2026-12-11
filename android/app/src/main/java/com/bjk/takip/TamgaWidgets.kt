@@ -371,6 +371,13 @@ class DefterdarWidget : TamgaHomeWidget() {
             visible(R.id.tw_header, height >= 125)
             text(R.id.d_count, if (pending < 0) "—" else number(pending))
             text(R.id.d_label, "Onay bekleyen")
+            text(R.id.d_status, when {
+                pending < 0 -> "VERİ BEKLENİYOR"
+                pending == 0 -> "✓ İŞLEMLER TAMAM"
+                else -> "● İŞLEM GEREKİYOR"
+            })
+            setTextColor(R.id.d_status, if (pending > 0) 0xFFD8BA86.toInt() else 0xFFA5AEB8.toInt())
+            visible(R.id.d_status, height >= 118)
             text(R.id.d_next, if (hidden) "Düzenli ödemeler" else next.line("title", "Düzenli ödemeler"))
             text(R.id.d_date, if (next != null) eventTime(next, today) + " · " +
                 (if (next.line("status") == "ending") "Erişim bitişi" else "Ödeme") else "Takvimi aç")
@@ -394,7 +401,15 @@ class MacGunuWidget : TamgaHomeWidget() {
                 val label = when {
                     event == null -> "Fikstürü aç"
                     kickoff > 0 && kickoff <= now.toEpochMilli() -> "Maç saati geçti"
-                    kickoff > 0 -> dateTimeSmall.format(Instant.ofEpochMilli(kickoff))
+                    kickoff > 0 -> {
+                        val days = java.time.Duration.between(now, Instant.ofEpochMilli(kickoff)).toDays()
+                        val countdown = when {
+                            days >= 2 -> "$days gün kaldı"
+                            days == 1L -> "Yarın"
+                            else -> "Bugün"
+                        }
+                        dateTimeSmall.format(Instant.ofEpochMilli(kickoff)) + " · " + countdown
+                    }
                     else -> eventTime(event, today) + " · Saat belirsiz"
                 }
                 text(name, event.line("title", "Sıradaki maç"))
