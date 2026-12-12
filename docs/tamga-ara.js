@@ -215,12 +215,16 @@
 
   const sizeLabel = size => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }).format(size >= 1048576 ? size / 1048576 : size / 1024)
     + (size >= 1048576 ? ' MB' : ' KB');
+  let sonIslem = '';
   async function intakeView() {
+    const islem = new URLSearchParams(root.location.hash.split('?')[1]).get('islem') || '';
+    if (islem && islem + root.location.hash !== sonIslem && tamga.boruMotor) {
+      sonIslem = islem + root.location.hash;
+      if (islem === 'randevu') tamga.boruMotor.bos('randevu');
+      else if (islem === 'fis') tamga.boruMotor.eylem(root.Android?.boruCamera ? 'boru-kamera' : 'form-exp');
+    }
     const accept = 'image/*,application/pdf';
     const art = key => tamga.hub?.art(key) || '';
-    const appointment = new URLSearchParams(root.location.hash.split('?')[1]).get('islem') === 'randevu';
-    const canRead = Boolean(root.Android?.boruPickDocument);
-    const locked = canRead && !tamga.localArchive?.unlocked();
     return `<section class="divan20 divan30-ekle" aria-labelledby="divan20-intake-title">
       <header class="divan30-baslik"><h1 id="divan20-intake-title">BÖRÜ</h1></header>
       <p class="small mute">Fiş, tahlil, randevu, sertifika, Excel ya da yazı ver; BÖRÜ okur, türünü tanır, sen onaylayınca ilgili yere işler.</p>
@@ -231,15 +235,15 @@
       <section data-boru-doc class="boru-elle">
         <h2 class="boru-elle-baslik">Elle ekle</h2>
         <div class="inline">
-          <button type="button" class="chip" data-go="ekle?islem=randevu" aria-expanded="${appointment}">Randevu</button>
+          ${tamga.boruMotor ? `<button type="button" class="chip" data-boru-m-bos="fis">Harcama</button>
+          <button type="button" class="chip" data-boru-m-bos="randevu">Randevu</button>
+          <button type="button" class="chip" data-boru-m-bos="yakit">Yakıt</button>
+          <button type="button" class="chip" data-boru-m-bos="tahlil">Tahlil</button>
+          <button type="button" class="chip" data-boru-m-bos="gebelik">Gebelik kontrolü</button>
+          <button type="button" class="chip" data-boru-m-bos="not">Not</button>` : `<button type="button" class="chip" data-go="ajanda/takvim?yeni=1">Randevu</button>
+          <button type="button" class="chip" data-divan20-action="expense">Harcama</button>`}
           <button type="button" class="chip" data-go="ajanda/gorevler?yeni=1">Görev</button>
-          <button type="button" class="chip" data-divan20-action="expense">Harcama</button>
-          <button type="button" class="chip" data-go="notlar">Not</button>
         </div>
-        ${appointment ? `<div class="divan20-panel"><div class="inline">
-          <button type="button" class="btn" data-go="ajanda/takvim?yeni=1">Elle yaz</button>
-          ${canRead && !locked ? '<button type="button" class="btn ghost" data-boru-pick="appointment">Fotoğraf veya PDF okut</button>' : ''}
-          </div>${locked ? '<details><summary>Fotoğraf veya PDF okut</summary>' + await tamga.content.unlockCard() + '</details>' : ''}</div>` : ''}
         <p class="small mute" data-boru-progress role="status"></p><div data-boru-preview></div>
       </section>
       <details><summary>Diğer ekleme seçenekleri</summary><div class="divan20-intake">

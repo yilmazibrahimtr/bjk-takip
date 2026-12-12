@@ -70,6 +70,8 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
 - Paylaş menüsü ("TAMGA’ya ekle"): yazı → doğrudan BÖRÜ (yalnız bağlantıysa eski AHVAL/GARAJ paneli); fotoğraf/PDF → `Android.boruOcrShared` ya da "olduğu gibi ekle" (SEYİR/KASA/Fiş Gelen); .xlsx/.csv/.txt → BÖRÜ tablo okuma. Paylaşılan dosya iş bitince `discardSharedFile` ile bırakılır.
 - Satıcıdan öğrenme: `BJKP.boruSecenekler().ogren` Harcamalar'daki işyeri → son kategori/kart; fiş önizlemesinde önerilir.
 - Toplu onay (`topluUygun`): Harcama, KRW, ≤150.000 ₩, kartı ve kategorisi belli, Sağlık/OCAK değil, tek kalem, uyarısız. Diğerleri tek tek onaylanır. Onayda `TAMGA.muhur()` (mühür + `Android.haptic`).
+- Yeni kayıt eklemenin tek kapısı BÖRÜ: modüllerdeki harcama/randevu/yakıt/not düğmeleri (`form-exp`, `form-cal`, `form-fuel`, `note-new`), `ajanda/takvim?yeni=1`, `ekle?islem=…` ve `BORU_EKLE` bölümleri (ocak/kontroller, saglik/tahliller, kunye/egitimler·verdigim·koordinator) `TAMGA.boruMotor.bos(tur)` ile BÖRÜ formunu açar. Düzenleme/silme modülde kalır. Rütbe, görev/atama, öğrenim ve BÖRÜ'nün tanımadığı türler kendi formunu korur.
+- Hızlı giriş (`hizliCoz`): kısa tek satır → harcama (tutar, kart, dün/bugün) ya da randevu (gün adı, "14 Aralık", saat). BÖRÜ widget'ı (`HizliWidget`, eski kimlikler korunur): `boru-kamera`, `boru-dosya`, `boru-yazi` eylemleri `bjkEylem` → `boruMotor.eylem`.
 - OTAĞ'da tek "Onay bekleyenler" kartı (onay kuyruğu + randevu taslakları + ULAK okunmamış).
 - Yazıcılar `kisisel.js` içinde `BJKP.boru*`; hepsi mükerrer kaydı atlar. Tarih hücreleri USER_ENTERED, diğerleri RAW yazılır. Ham dosya ve okunan metin saklanmaz.
 

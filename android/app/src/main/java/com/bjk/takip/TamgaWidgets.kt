@@ -374,12 +374,15 @@ class HizliWidget : TamgaHomeWidget() {
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews {
         val expanded = height >= 110
         return RemoteViews(context.packageName, if (expanded) R.layout.widget_hizli else R.layout.widget_hizli_kisa).apply {
-            link(context, R.id.h_fis, 7301, "ekle?islem=fis")
-            link(context, R.id.h_harcama, 7302, "finans/harcamalar", "form-exp")
+            // BÖRÜ widget'ı: fotoğraf, dosya ve yazı doğrudan BÖRÜ'ye; dördüncü kutu bekleyen onaylar
+            link(context, R.id.h_fis, 7301, "ekle", "boru-kamera")
             if (expanded) {
-                link(context, R.id.h_randevu, 7303, "ekle?islem=randevu")
-                link(context, R.id.h_gorev, 7304, "ajanda/gorevler?yeni=1")
-            }
+                link(context, R.id.h_harcama, 7302, "ekle", "boru-dosya")
+                link(context, R.id.h_randevu, 7303, "ekle", "boru-yazi")
+                val pending = data.optInt("onay", -1)
+                text(R.id.h_onay_sayi, if (pending < 0) "—" else number(pending))
+                link(context, R.id.h_gorev, 7304, "finans/onay")
+            } else link(context, R.id.h_harcama, 7302, "ekle", "boru-yazi")
         }
     }
 }

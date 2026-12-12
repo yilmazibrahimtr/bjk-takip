@@ -122,7 +122,7 @@
     }
   }
 
-  root.bjkEylem = action => root.BJKP?.eylem(action);
+  root.bjkEylem = action => String(action).startsWith('boru-') && tamga.boruMotor ? tamga.boruMotor.eylem(action) : root.BJKP?.eylem(action);
   tamga.widget = { gonder };
   if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames };
   if (!root.document) return;

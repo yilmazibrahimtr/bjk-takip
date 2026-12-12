@@ -114,7 +114,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_garaj" />
         </receiver>
-        <receiver android:name=".HizliWidget" android:exported="false" android:label="TAMGA · Hızlı eylem">
+        <receiver android:name=".HizliWidget" android:exported="false" android:label="TAMGA · BÖRÜ">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_hizli" />
         </receiver>

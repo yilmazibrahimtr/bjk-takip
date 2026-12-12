@@ -3,6 +3,12 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.4', '2026-12-12', [
+      'Yeni kayıt eklemenin tek kapısı BÖRÜ: DEFTERDAR’daki harcama, VAKANÜVİS’teki randevu, GARAJ’daki yakıt, Notlar, tahlil, gebelik kontrolü ve KÜNYE eğitim düğmeleri BÖRÜ’yü türü seçili açar. Mevcut kayıtları düzenleme ve silme modüllerde kalır.',
+      'Tek kutuluk hızlı giriş: “Paul Bassett 15.900 Hyundai” harcama, “Pazartesi 10:30 산부인과 kontrol” randevu olarak anlaşılır; tarih, saat, tutar ve kart kendiliğinden doldurulur.',
+      'BÖRÜ’de Elle ekle: Harcama, Randevu, Yakıt, Tahlil, Gebelik kontrolü ve Not için boş form.',
+      'Hızlı eylem widget’ı BÖRÜ widget’ı oldu: Fotoğraf çek, Dosya seç, Yazı / elle ve bekleyen onay sayısı.',
+    ]],
     ['2.3', '2026-12-12', [
       'KÜNYE’de tekrar eden rütbe, görev ve eğitim kayıtları tek kayıtta gösteriliyor; istersen arşivde de tek kayda indirilebiliyor (ekli belgeler korunur).',
       'Yurt dışı görev ve eğitimler, aynı tarih ve yerdeki SEYİR ziyaretiyle Yaşam akışında tek satırda; satır SEYİR ziyaretini açıyor.',

@@ -71,7 +71,7 @@
     kunye: [/sertifika|certificate|katılım belgesi|수료증|attendance|başarı belgesi/i, /eğitim|training|course|seminer|seminar|workshop|kurs|program|과정|교육/i, /eğitmen|trainer|instructor|koordinat|coordinator|katılımcı|participant/i],
   };
   const TURLER = {
-    fis: 'Fiş', yakit: 'Yakıt fişi', tahlil: 'Tahlil sonucu', gebelik: 'Gebelik kontrolü', randevu: 'Randevu', kunye: 'KÜNYE kaydı', not: 'Not',
+    fis: 'Fiş / harcama', yakit: 'Yakıt', tahlil: 'Tahlil sonucu', gebelik: 'Gebelik kontrolü', randevu: 'Randevu', kunye: 'KÜNYE kaydı', not: 'Not',
   };
   const HEDEF = {
     fis: 'DEFTERDAR · Onay kuyruğu', yakit: 'GARAJ · Yakıt ve DEFTERDAR', tahlil: 'SAĞLIK · Tahliller', gebelik: 'OCAK · Gebelik ve kontroller',
@@ -218,6 +218,70 @@
     const adaylar = Object.entries(puan).sort((a, b) => b[1] - a[1]);
     const [tur, enYuksek] = adaylar[0];
     return { tur: enYuksek >= 2 ? tur : 'not', puan, guven: enYuksek >= 4 ? 'yüksek' : enYuksek >= 2 ? 'orta' : 'düşük' };
+  }
+
+  // ---------- Tek kutuluk hızlı giriş ----------
+  // "Paul Bassett 15.900 Hyundai" → harcama · "Pazartesi 10:30 산부인과 kontrol" → randevu
+  const GUNLER = ['pazar', 'pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi'];
+  const AYLAR = ['ocak', 'subat', 'mart', 'nisan', 'mayis', 'haziran', 'temmuz', 'agustos', 'eylul', 'ekim', 'kasim', 'aralik'];
+  const isoGun = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function hizliCoz(text, kartlar = [], bugun = new Date()) {
+    const ham = String(text || '').trim();
+    if (!ham || ham.length > 160 || /\n/.test(ham)) return null;
+    let kalan = ' ' + ham + ' ';
+    const n = norm(ham);
+    const gun = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate());
+    let tarih = '';
+    const sil = re => { kalan = kalan.replace(re, ' '); };
+    if (/\bbugun\b/.test(n)) { tarih = isoGun(gun); sil(/\sbugün\s/i); }
+    else if (/\byarin\b/.test(n)) { tarih = isoGun(new Date(+gun + 864e5)); sil(/\syarın\s/i); }
+    else if (/\bobur gun\b/.test(n)) { tarih = isoGun(new Date(+gun + 2 * 864e5)); sil(/\söbür gün\s/i); }
+    else if (/\bdun\b/.test(n)) { tarih = isoGun(new Date(+gun - 864e5)); sil(/\sdün\s/i); }
+    else {
+      const g = GUNLER.findIndex(x => new RegExp('\\b' + x + '\\b').test(n) && !(x === 'pazar' && /pazartesi/.test(n) && !/\bpazar\b/.test(n.replace(/pazartesi/g, ''))));
+      if (g >= 0) {
+        let fark = (g - gun.getDay() + 7) % 7;
+        if (fark === 0) fark = 7;
+        tarih = isoGun(new Date(+gun + fark * 864e5));
+        kalan = kalan.replace(new RegExp('\\s(' + ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi'][g] + ')\\s', 'i'), ' ');
+      }
+      const ay = /(?<!\d)(\d{1,2})\s+(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)(?:\s+(\d{4}))?/i.exec(kalan);
+      if (ay) {
+        const ai = AYLAR.indexOf(norm(ay[2]));
+        let y = +ay[3] || gun.getFullYear();
+        let d = new Date(y, ai, +ay[1]);
+        if (!ay[3] && d < gun) d = new Date(y + 1, ai, +ay[1]);
+        tarih = isoGun(d); kalan = kalan.replace(ay[0], ' ');
+      } else {
+        const t = tarihler(kalan)[0] || (/(?<![\d.:])(\d{1,2})[./](\d{1,2})(?![\d.:])/.test(kalan) ? (() => {
+          const m = /(?<![\d.:])(\d{1,2})[./](\d{1,2})(?![\d.:])/.exec(kalan);
+          let d = new Date(gun.getFullYear(), +m[2] - 1, +m[1]);
+          if (d < gun) d = new Date(gun.getFullYear() + 1, +m[2] - 1, +m[1]);
+          kalan = kalan.replace(m[0], ' ');
+          return d.getMonth() === +m[2] - 1 ? isoGun(d) : '';
+        })() : '');
+        if (t) { tarih = t; kalan = kalan.replace(/\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./]\d{1,2}[./]\d{4}/, ' '); }
+      }
+    }
+    const saatM = /(?<![\d.])(?:saat\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.,])/i.exec(kalan) || /\bsaat\s*([01]?\d|2[0-3])\b/i.exec(kalan);
+    const saat = saatM ? saatM[1].padStart(2, '0') + ':' + (saatM[2] || '00') : '';
+    if (saatM) kalan = kalan.replace(saatM[0], ' ');
+    const temiz = v => v.replace(/\s+/g, ' ').trim().replace(/^[-–:,·]+|[-–:,·]+$/g, '').trim();
+    if (saat || (tarih && !/\d{3}/.test(kalan))) {
+      return { tur: 'randevu', alanlar: { baslik: temiz(kalan).slice(0, 100) || 'Randevu', tarih: tarih || isoGun(gun), baslangic: saat, bitis: '', yer: '', kategori: /elçilik|elcilik|embassy|büyükelçi/i.test(ham) ? 'Büyükelçilik' : 'Kişisel' } };
+    }
+    const tm = /(?:₩\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{3,9})(?:\s*(bin))?\s*(?:₩|won|원|krw)?/i.exec(kalan);
+    if (tm) {
+      let tutar = sayi(tm[1]);
+      if (tm[2]) tutar *= 1000;
+      if (Number.isFinite(tutar) && tutar >= 100) {
+        kalan = kalan.replace(tm[0], ' ');
+        const kart = kartlar.find(k => { const ilk = norm(k).split(' ')[0]; return ilk.length > 2 && new RegExp('\\b' + ilk + '\\b').test(norm(kalan)); }) || '';
+        if (kart) kalan = kalan.replace(new RegExp(norm(kart).split(' ')[0] + '(\\s*card|\\s*kart\\w*)?', 'i'), ' ');
+        return { tur: 'fis', alanlar: { satici: temiz(kalan).slice(0, 100) || 'Harcama', tarih: tarih || isoGun(gun), toplam: tutar, paraBirimi: 'KRW', kart, kdv: '', kayitNo: '', saat: '' } };
+      }
+    }
+    return null;
   }
 
   // ---------- Cihaz içi model + doğrulama ----------
@@ -492,7 +556,7 @@
         : `<label class="boru-kaynak">${art('kasa') || art('fis')}<strong>Excel veya CSV seç</strong><small>Fotoğraf ve PDF okuma Android uygulamasında</small><input type="file" hidden accept=".xlsx,.csv,.tsv,.txt,text/plain,text/csv" data-boru-m-dosya></label>`}
         <button type="button" class="boru-kaynak" data-boru-m="yazi" aria-expanded="${S.yazi}">${art('notlar') || art('gundem')}<strong>Yazı yapıştır</strong><small>Mesaj, e-posta, liste</small></button>
       </div>
-      ${S.yazi ? `<form class="boru-yazi" data-boru-m-form="yazi"><label class="field"><span>Metin</span><textarea name="metin" rows="6" maxlength="12000" required placeholder="Fiş metni, randevu mesajı, tahlil satırları ya da not…"></textarea></label><button class="btn" type="submit">BÖRÜ okusun</button></form>` : ''}
+      ${S.yazi ? `<form class="boru-yazi" data-boru-m-form="yazi"><label class="field"><span>Metin</span><textarea name="metin" rows="6" maxlength="12000" required placeholder="Örn. Paul Bassett 15.900 Hyundai · Pazartesi 10:30 산부인과 kontrol · ya da fiş, randevu mesajı, tahlil satırları…"></textarea></label><button class="btn" type="submit">BÖRÜ okusun</button></form>` : ''}
       ${S.mesaj ? `<p class="boru-mesaj" role="status">${esc(S.mesaj)}</p>` : ''}`;
   }
 
@@ -573,7 +637,7 @@
     const turSec = tablo ? `<b>${esc({ 'tablo-harcama': 'Harcama tablosu', 'tablo-tahlil': 'Tahlil tablosu', 'tablo-yakit': 'Yakıt tablosu', 'tablo-kunye': 'Künye tablosu' }[t.tur])}</b> · ${t.alanlar.satirlar.length} satır`
       : `<select name="tur" data-boru-m-tur aria-label="Belge türü">${Object.entries(TURLER).map(([k, v]) => `<option value="${k}"${k === t.tur ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
     return `<form class="boru-onizleme" data-boru-m-form="kaydet">
-      <header><span class="small mute">BÖRÜ bunu tanıdı${t.guven && !tablo ? ` · güven ${esc(t.guven)}` : ''}</span><div class="boru-tur">${turSec}</div><span class="boru-hedef">→ ${esc(HEDEF[t.tur])}</span></header>
+      <header><span class="small mute">${t.elle ? 'Yeni kayıt · tür' : 'BÖRÜ bunu tanıdı' + (t.guven && !tablo ? ` · güven ${esc(t.guven)}` : '')}</span><div class="boru-tur">${turSec}</div><span class="boru-hedef">→ ${esc(HEDEF[t.tur])}</span></header>
       ${t.uyarilar?.length ? `<ul class="boru-uyari">${t.uyarilar.map(u => `<li>${esc(u)}</li>`).join('')}</ul>` : ''}
       ${t.kilit ? `<div class="boru-uyari"><p>Bu kayıt şifreli arşive yazılır; önce arşivin kilidini aç.</p>${t.kilit}</div>` : ''}
       ${alanlar(t)}
@@ -617,6 +681,11 @@
     if (!metin) throw Error('Okunabilir metin bulunamadı.');
     const anahtar = await ozet(metin);
     const kural = siniflandir(metin);
+    if (kural.guven !== 'yüksek') {
+      await secenekleriYukle('fis');
+      const h = hizliCoz(metin, S.secenek?.kartlar || []);
+      if (h) return bosAc(h.tur, h.alanlar, metin, anahtar, 'Yazdığından anlaşıldı; alanları kontrol et.');
+    }
     let model = {};
     const ai = tamga.boruAi;
     if (ai?.hazir()) {
@@ -671,6 +740,40 @@
     durum('Tablo okunuyor…');
     try { dosyaIsle(String(ad || ''), Uint8Array.from(atob(b64), c => c.charCodeAt(0))).catch(hata); } catch (e) { hata(e); }
   };
+  // Boş ya da hızlı girişle doldurulmuş form (modüllerdeki "yeni kayıt" düğmeleri de buraya gelir)
+  const BOS_ETIKET = { fis: 'Harcama', yakit: 'Yakıt', tahlil: 'Tahlil', gebelik: 'Gebelik kontrolü', randevu: 'Randevu', kunye: 'KÜNYE kaydı', not: 'Not' };
+  async function bosAc(tur, dolu = {}, metin = '', anahtar = '', not = '') {
+    const [ana, alt] = String(tur).split(':');
+    if (!COZ[ana]) return;
+    S.yazi = false; S.sonuc = null; S.mesaj = '';
+    await secenekleriYukle(ana);
+    const bugun = isoGun(new Date());
+    const alanlar = { ...COZ[ana](''), ...(['fis', 'yakit', 'gebelik', 'randevu', 'tahlil'].includes(ana) ? { tarih: bugun } : {}), ...dolu };
+    if (ana === 'kunye' && alt) alanlar.kayitTur = alt;
+    if (ana === 'fis' && alanlar.satici) {
+      const o = saticiOgren(alanlar.satici, S.secenek?.ogren);
+      if (o?.kategori && !alanlar.kategori) alanlar.kategori = o.kategori;
+      if (o?.kart && !alanlar.kart && (S.secenek.kartlar || []).includes(o.kart)) alanlar.kart = o.kart;
+    }
+    if (ana === 'not' && metin) alanlar.icerik = metin;
+    S.taslak = { tur: ana, metin: '', elle: true, anahtar: anahtar || ('elle-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)), alanlar, kaynak: {}, uyarilar: not ? [not] : [], kilit: await kilitKontrol(ana) };
+    S.asama = 'onizleme';
+    ciz();
+  }
+  function bos(tur) {
+    S.asama = 'okunuyor'; S.mesaj = 'Form hazırlanıyor…'; S.taslak = null; S.sonuc = null;
+    if (!/^#ekle\b/.test(root.location?.hash || '')) root.bjkNavigate?.('ekle');
+    ciz();
+    bosAc(tur).catch(hata);
+  }
+  // Widget ve kısayollardan gelen eylemler
+  function eylem(ad) {
+    if (!/^#ekle\b/.test(root.location?.hash || '')) root.bjkNavigate?.('ekle');
+    if (ad === 'boru-kamera' || ad === 'boru-dosya') return setTimeout(() => baslat(ad === 'boru-kamera' ? 'kamera' : 'dosya'), 300);
+    if (ad === 'boru-yazi') { S.asama = 'bos'; S.taslak = null; S.yazi = true; setTimeout(() => { ciz(); root.document?.querySelector('[data-boru-m-form="yazi"] textarea')?.focus(); }, 300); return; }
+    const tur = { 'form-exp': 'fis', 'form-cal': 'randevu', 'form-fuel': 'yakit', 'note-new': 'not' }[ad];
+    if (tur) bos(tur);
+  }
   function paylasimiBirak() {
     if (S.paylasim) { try { root.Android?.discardSharedFile?.(S.paylasim); } catch { /* yok */ } S.paylasim = ''; }
   }
@@ -860,6 +963,8 @@
   // ---------- Olaylar ----------
   const doc = root.document;
   doc?.addEventListener('click', e => {
+    const bosDugme = e.target.closest('[data-boru-m-bos]');
+    if (bosDugme) { bos(bosDugme.dataset.boruMBos); return; }
     const b = e.target.closest('[data-boru-m]');
     if (!b) return;
     const m = b.dataset.boruM;
@@ -871,8 +976,8 @@
     if (e.target.matches?.('[data-boru-m-tur]') && S.taslak) {
       const sel = e.target.value;
       if (!TURLER[sel]) return;
-      S.taslak = await taslakKur(sel, S.taslak.metin, S.taslak.model, S.taslak.anahtar);
-      ciz();
+      if (S.taslak.elle) await bosAc(sel, {}, '', S.taslak.anahtar);
+      else { S.taslak = await taslakKur(sel, S.taslak.metin, S.taslak.model, S.taslak.anahtar); ciz(); }
     } else if (e.target.matches?.('[data-boru-m-dosya]')) {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -908,6 +1013,6 @@
     }
   });
 
-  tamga.boruMotor = { panel, metin, paylasilan };
-  if (typeof module === 'object') module.exports = { saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
+  tamga.boruMotor = { panel, metin, paylasilan, bos, eylem };
+  if (typeof module === 'object') module.exports = { hizliCoz, saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
 })(typeof window === 'undefined' ? globalThis : window);

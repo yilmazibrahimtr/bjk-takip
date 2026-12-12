@@ -402,10 +402,17 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   const kisiSec = () => { try { return root.localStorage.getItem(KISI_KEY) === 'Zeynep' ? 'Zeynep' : 'Ben'; } catch (e) { return 'Ben'; } };
   const kisiOf = r => (r.values && r.values.kisi) || 'Ben';
   const kisiBar = () => { const k = kisiSec(); return `<div class="kisi-bar" role="group" aria-label="Kişi">${['Ben', 'Zeynep'].map(x => `<button type="button" class="chip" data-content-action="kisi" data-id="${x}" aria-pressed="${k === x}">${x === 'Ben' ? 'Ben' : 'Zeynep'}</button>`).join('')}</div>`; };
+  // Yeni kayıt eklemenin tek kapısı BÖRÜ: bu bölümlerde "Yeni kayıt" formu yerine BÖRÜ açılır; düzenleme burada kalır.
+  const BORU_EKLE = { 'ocak/kontroller': ['gebelik', 'Gebelik kontrolü'], 'saglik/tahliller': ['tahlil', 'Tahlil sonucu'],
+    'kunye/egitimler': ['kunye:egitimler', 'Aldığım eğitim'], 'kunye/verdigim': ['kunye:verdigim', 'Verdiğim eğitim'], 'kunye/koordinator': ['kunye:koordinator', 'Koordinatörlük'] };
   function register(ctx, records, { showList = true, spec = ctx.entry[2] } = {}) {
     const items = records.filter(row => row.scope === ctx.key).sort((a, b) => b.updated - a.updated);
     const edit = edits?.key === ctx.key ? items.find(item => item.id === edits.id) : null;
     const draft = ctx.key === 'gundem/arsiv' ? newsDraft : null;
+    const boru = !edit && root.TAMGA.boruMotor && BORU_EKLE[ctx.key];
+    if (boru) return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${showList ? recordList(spec, ctx.key, items) : ''}
+      <div class="card boru-ekle-yonlendir"><b>Yeni ${esc(boru[1].toLocaleLowerCase('tr'))}</b><p class="small mute">Belgenin fotoğrafını çek, dosyasını seç ya da elle yaz; BÖRÜ okur ve buraya işler. Mevcut kayıtları yukarıdan düzenleyebilirsin.</p>
+      <button type="button" class="btn" data-boru-m-bos="${esc(boru[0])}">BÖRÜ ile ekle</button></div>`;
     return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${showList ? recordList(spec, ctx.key, items) : ''}
       <form class="card content-form" tabindex="-1" data-content-action="save" data-key="${ctx.key}" data-id="${esc(edit?.id)}" data-revision="${edit?.revision ?? 0}">
         <h3>${edit ? 'Kaydı düzenle' : 'Yeni kayıt'}</h3><div class="content-fields">

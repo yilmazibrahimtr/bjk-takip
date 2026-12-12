@@ -3,9 +3,9 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="horizontal" android:padding="6dp" android:background="@drawable/tw_bg_bordo">
     <TextView android:id="@+id/h_fis" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-        android:gravity="center" android:text="Fiş okut" android:textColor="@color/tw_text"
+        android:gravity="center" android:text="◉ Fotoğraf" android:textColor="@color/tw_text"
         android:textSize="12sp" android:background="@drawable/tw_kart_focus" />
     <TextView android:id="@+id/h_harcama" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-        android:layout_marginStart="4dp" android:gravity="center" android:text="Harcama" android:textColor="@color/tw_text"
+        android:layout_marginStart="4dp" android:gravity="center" android:text="✎ Yazı" android:textColor="@color/tw_text"
         android:textSize="12sp" android:background="@drawable/tw_kart" />
 </LinearLayout>

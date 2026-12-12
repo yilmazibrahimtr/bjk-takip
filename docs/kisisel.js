@@ -103,6 +103,7 @@
     const selectedDay = params.get('gun');
     const month = params.get('ay');
     const selectedMonth = /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month || '') ? month : '';
+    if (params.has('yeni') && window.TAMGA?.boruMotor) { window.TAMGA.boruMotor.bos('randevu'); return '<p class="small mute">BÖRÜ’de randevu formu açılıyor…</p>'; }
     const openingForm = params.has('yeni');
     const date = /^\d{4}-\d{2}-\d{2}$/.test(selectedDay || '') ? new Date(selectedDay + 'T00:00:00') : null;
     const dayHeading = date && Number.isFinite(+date) ? '<h2>' + esc(date.toLocaleDateString('tr-TR', { dateStyle: 'full' })) + ' programı</h2>' : '';
@@ -126,7 +127,7 @@
     let html = `<h1>VAKANÜVİS</h1>
     <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="kpi"><b>${todayN}</b><span>Bugünkü randevu</span></div>
     <div class="kpi"><b style="font-size:20px;white-space:normal;line-height:1.15">${next ? esc(next.start + ' ' + next.title) : '–'}</b><span>${next ? esc(GUN[next.d.getDay()] + ', ' + next.d.getDate() + ' ' + AY[next.d.getMonth()]) : 'Sıradaki randevu yok'}</span></div></div>
-    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-cal">+ Randevu ekle</button><button class="btn ghost" data-p="refresh-cal">Yenile</button>${gorevBtn('takvim', true)}</div>
+    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-cal">+ Randevu (BÖRÜ)</button><button class="btn ghost" data-p="refresh-cal">Yenile</button>${gorevBtn('takvim', true)}</div>
     ${STATE.form === 'cal' ? calForm(C) : ''}
     ${subscriptionPanel}
     ${documentDrafts}
@@ -1501,7 +1502,7 @@
       const all = F.exp.filter(x => ymd(x.d).startsWith(month));
       const rest = all.slice(30);
       const ledger = (await loadOnay().catch(() => null))?.hareket.filter(x => x['Durum'] === 'Onaylandı' && ymd(x.d).startsWith(month)) || [];
-      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) + paymentsLink + statement + spendCharts(F, false) + magazaGrafik(F) +
+      return heading + '<h2>Harcamalar</h2>' + `<div class="inline" style="margin:12px 0"><button class="btn" data-p="form-exp">+ Harcama (BÖRÜ)</button>${refresh}</div>${STATE.form === 'exp' ? expForm(F) : ''}` + focus + monthPicker(sel) + paymentsLink + statement + spendCharts(F, false) + magazaGrafik(F) +
         `<section class="mod20-expense-list"><h3>Hesap hareketleri <small>${monthLabel(date)}</small></h3>${merchantEditor([...all, ...ledger.map(x => ({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }))].map(magazaOf), 'movements')}${all.length ? `<div class="list">${all.slice(0, 30).map(expenseRow).join('')}</div>${rest.length ? `<details class="card"><summary>Diğer ${rest.length} harcama</summary><div class="list">${rest.map(expenseRow).join('')}</div></details>` : ''}` : '<div class="empty">Bu ay kayıtlı harcama yok.</div>'}</section>` +
         (ledger.length ? `<details class="card"><summary>Onaylı hesap işlemleri · ${ledger.length}</summary><div class="list">${ledger.slice(0, 30).map(x => `<div class="fcard noimg fin-hareket-logo">${merchantLogo(magazaOf({ 'Açıklama / işyeri': x['Açıklama'] || x['Tür'] }).k, prefs)}<div class="fb"><b>${esc(x['Açıklama'] || x['Tür'])}</b><small>${esc([trDate(ymd(x.d)), x['Tür']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${money(tradeAmount(x['Tutar']), x['Para birimi'])}</b></div></div>`).join('')}</div></details>` : '') +
         '<button type="button" class="btn ghost" data-go="finans/hesaplar">Hesaplar ve hareketleri aç</button>' + budgetBlock(F, rows, false) + source;
@@ -1906,7 +1907,7 @@
       return heading + carHero(I, ks, C.fuel.at(-1)) + garageOverview(C, T, today0(), m0, fuelM) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh;
     }
     return `${heading}${summary}
-    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
+    <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt (BÖRÜ)</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
     ${STATE.form === 'fuel' ? fuelForm(C, STATE.fuelEdit ? C.fuel.find(o => o._row === STATE.fuelEdit) : null) : STATE.form === 'cexp' ? cexpForm(C) : ''}
     <h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', (p => p.dsc ? `pompa ${fmt(p.g)} ₩${p.L ? ` (${fmt(p.gL)} ₩/L, litre başı −${fmt(p.dL)})` : ''}` : '')(fuelParts(f)), f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv yakit-fv">${(p => `<b>${money(p.e, 'KRW')}</b>${p.dsc ? `<small class="pos">−${fmt(p.dsc)} ₩ indirim</small>` : ''}${p.L ? `<small>${fmt(p.eL)} ₩/L</small>` : ''}`)(fuelParts(f))}<button class="chip" data-p="fuel-duzenle" data-v="${f._row}" style="margin-top:4px">Düzenle</button></div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}${fuelReport(C)}
     <h2>Giderler</h2>${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz gider kaydı yok.</div>'}
@@ -2449,7 +2450,7 @@
       <small>${esc([o['Etiket'], o['Güncelleme'] || o['Oluşturma']].filter(Boolean).join(' · '))}</small></button>`; };
     setTimeout(() => { const i = document.getElementById('noteq'); if (i) i.oninput = () => { STATE.noteQ = i.value; clearTimeout(STATE._nq); STATE._nq = setTimeout(() => { rerender(); setTimeout(() => { const j = document.getElementById('noteq'); if (j) { j.focus(); j.setSelectionRange(j.value.length, j.value.length); } }, 30); }, 300); }; }, 30);
     return `<h1>NOTLAR</h1>
-      <div class="inline" style="margin-bottom:10px"><button class="btn" data-p="note-new">+ Yeni not</button><button class="btn ghost" data-go="notlar/baglantilar">+ Şifreli not</button><button class="btn ghost" data-p="note-refresh">Yenile</button></div>
+      <div class="inline" style="margin-bottom:10px"><button class="btn" data-p="note-new">+ Not (BÖRÜ)</button><button class="btn ghost" data-go="notlar/baglantilar">+ Şifreli not</button><button class="btn ghost" data-p="note-refresh">Yenile</button></div>
       ${acik ? '' : '<p class="small mute">Şifreli (bağlantılı) notların da burada görünmesi için yerel arşivi aç.</p>'}
       <input class="search" id="noteq" placeholder="Notlarda ara" value="${esc(STATE.noteQ || '')}">
       ${tags.length > 1 ? `<div class="chips">${tags.map(t => `<button class="chip" data-p="note-tag" data-v="${esc(t)}" aria-pressed="${t === tag}">${esc(t)}</button>`).join('')}</div>` : ''}
@@ -2518,7 +2519,7 @@
       } catch { toast('Kayıt bu cihazdan silinemedi'); }
     }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
-    else if (a === 'note-new') { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); }
+    else if (a === 'note-new') { if (window.TAMGA?.boruMotor) window.TAMGA.boruMotor.bos('not'); else { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); } }
     else if (a === 'note-open') { STATE.noteEdit = t.dataset.id; STATE.noteEditing = false; STATE.noteDel = false; rerender(); window.scrollTo(0, 0); }
     else if (a === 'note-back') { STATE.noteEdit = null; STATE.noteEditing = false; rerender(); }
     else if (a === 'note-editmode') { STATE.noteEditing = true; rerender(); }
@@ -2549,7 +2550,7 @@
       STATE.delArm = null; window.Android.deleteCarPhoto(img.dataset.id); toast('Fotoğraf silindi'); rerender();
     }
     else if (a === 'refresh-car') { STATE.car = null; rerender(); }
-    else if (a === 'form-fuel') { STATE.form = 'fuel'; STATE.fuelEdit = null; rerender(); }
+    else if (a === 'form-fuel') { if (window.TAMGA?.boruMotor) window.TAMGA.boruMotor.bos('yakit'); else { STATE.form = 'fuel'; STATE.fuelEdit = null; rerender(); } }
     else if (a === 'form-odo') { STATE.form = 'odo'; rerender(); }
     else if (a === 'fuel-duzenle') { STATE.form = 'fuel'; STATE.fuelEdit = +t.dataset.v; STATE.silOnay = null; rerender(); setTimeout(() => document.querySelector('form[data-form=fuel]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80); }
     else if (a === 'fuel-sil') {
@@ -2583,8 +2584,8 @@
     else if (a === 'spend-open') { STATE.spendMonth = +t.dataset.v; window.bjkNavigate?.('finans/harcamalar'); }
     else if (a === 'refresh-news') { STATE.news = null; rerender(); }
     else if (a === 'news-old') { STATE.newsIdx = +t.dataset.v; rerender(); window.scrollTo(0, 0); }
-    else if (a === 'form-cal') { STATE.form = 'cal'; rerender(); }
-    else if (a === 'form-exp') { STATE.form = 'exp'; rerender(); }
+    else if (a === 'form-cal') { if (window.TAMGA?.boruMotor) window.TAMGA.boruMotor.bos('randevu'); else { STATE.form = 'cal'; rerender(); } }
+    else if (a === 'form-exp') { if (window.TAMGA?.boruMotor) window.TAMGA.boruMotor.bos('fis'); else { STATE.form = 'exp'; rerender(); } }
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
     else if (a === 'form-hareket') { STATE.form = 'hareket'; rerender(); }
     else if (a === 'fis-al') fisAl(t.dataset.m, t.dataset.satir);
@@ -2867,6 +2868,7 @@
   }
   function eylem(action) {
     if (action === 'fis-camera') return fisAl('camera', '');
+    if (window.TAMGA?.boruMotor && (action === 'form-exp' || String(action).startsWith('boru-'))) return window.TAMGA.boruMotor.eylem(action);
     if (action !== 'form-exp') return;
     STATE.form = 'exp';
     STATE.expFocus = true;

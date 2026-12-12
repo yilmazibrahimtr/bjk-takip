@@ -33,17 +33,18 @@ test('shared text remains in an escaped draft and opens the Ekle route', async (
   assert.doesNotMatch(await divan.intakeView(), /<img src=https:/);
 });
 
-test('BÖRÜ shows the processing engine, quick manual actions and older intake options', async () => {
-  const { divan, root } = setup({ Android: { boruPickDocument() {} }, TAMGA: { localArchive: { unlocked: () => true }, boruMotor: { panel: () => '<section data-boru-motor></section>' } } });
+test('BÖRÜ shows the processing engine, manual entry chips and older intake options', async () => {
+  const opened = [];
+  const { divan, root } = setup({ Android: { boruPickDocument() {} }, TAMGA: { localArchive: { unlocked: () => true }, boruMotor: { panel: () => '<section data-boru-motor></section>', bos: tur => opened.push(tur), eylem() {} } } });
   const main = await divan.intakeView();
   assert.match(main, /<h1 id="divan20-intake-title">BÖRÜ<\/h1>/);
   assert.match(main, /data-boru-motor/);
-  assert.match(main, /data-go="ekle\?islem=randevu"/);
+  for (const tur of ['fis', 'randevu', 'yakit', 'tahlil', 'gebelik', 'not']) assert.match(main, new RegExp(`data-boru-m-bos="${tur}"`));
   assert.match(main, /data-go="ajanda\/gorevler\?yeni=1"/);
-  assert.match(main, /data-divan20-action="expense"/);
   assert.match(main, /<details><summary>Diğer ekleme seçenekleri/);
   root.location.hash = '#ekle?islem=randevu';
-  assert.match(await divan.intakeView(), /data-boru-pick="appointment"/);
+  await divan.intakeView();
+  assert.deepEqual(opened, ['randevu']);
 });
 
 test('attachment detection checks bytes and excludes HTML and SVG', () => {

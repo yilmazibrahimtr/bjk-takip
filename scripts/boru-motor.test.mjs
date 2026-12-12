@@ -101,3 +101,13 @@ test('satıcıdan öğrenme şirket eklerini ve şubeyi tolere eder', () => {
   assert.deepEqual(motor.saticiOgren('(주)코스트코 코리아 양재점', liste), { kategori: 'Market / gıda', kart: 'Hyundai Card' });
   assert.equal(motor.saticiOgren('예제카페', liste), null);
 });
+
+test('tek kutuluk hızlı giriş harcamayı ve randevuyu ayırır', () => {
+  const gun = new Date(2026, 11, 12), kartlar = ['Hyundai Card', 'Samsung Card'];
+  assert.deepEqual(motor.hizliCoz('Paul Bassett 15.900 Hyundai', kartlar, gun).alanlar, { satici: 'Paul Bassett', tarih: '2026-12-12', toplam: 15900, paraBirimi: 'KRW', kart: 'Hyundai Card', kdv: '', kayitNo: '', saat: '' });
+  assert.deepEqual(motor.hizliCoz('Pazartesi 10:30 산부인과 kontrol', kartlar, gun), { tur: 'randevu', alanlar: { baslik: '산부인과 kontrol', tarih: '2026-12-14', baslangic: '10:30', bitis: '', yer: '', kategori: 'Kişisel' } });
+  assert.equal(motor.hizliCoz('Costco 120 bin Samsung', kartlar, gun).alanlar.toplam, 120000);
+  assert.equal(motor.hizliCoz('dün taksi 12,300', kartlar, gun).alanlar.tarih, '2026-12-11');
+  assert.equal(motor.hizliCoz('14 Aralık 09:00 büyükelçilik toplantısı', kartlar, gun).alanlar.kategori, 'Büyükelçilik');
+  assert.equal(motor.hizliCoz('Eşime çiçek al', kartlar, gun), null);
+});
