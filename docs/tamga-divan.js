@@ -34,12 +34,15 @@
     const birlesik = root.TAMGA?.kunyeBirlesik;
     if (birlesik) entries = birlesik.tekillestir(entries).kayitlar;
     const esle = birlesik ? birlesik.seyirEsle(entries, visits) : { kayitTrip: new Map(), tripKayit: new Map() };
+    const kg = root.TAMGA?.kunyeGorunum, rutbeler = entries.filter(r => r.scope === 'kunye/rutbe').map(r => r.values || {});
     const local = entries.flatMap(({ id, scope, values }) => {
       if (!Object.hasOwn(archiveSources, scope) || !values?.title || !validDate.test(values.date ?? '')) return [];
       const route = scope === 'ajanda/kronoloji' ? scope + '?duzenle=1' : scope;
       const kind = (scope === 'kunye/gorevler' && programKind(values)) || archiveSources[scope];
       const donem = validDate.test(values.end ?? '') && values.end ? `${formatDate(values.date)} – ${formatDate(values.end)}` : '';
-      const detail = [values.institution, values.unit, values.org, values.place, values.level, values.dept].filter(Boolean).join(' · ');
+      // Kariyer kayıtlarında rütbe · görev yeri, kimden / kime · nerede · kapsam (kunye-gorunum.js)
+      const detail = (kg && scope.startsWith('kunye/') && kg.akisAyrinti(scope, values, { rutbe: rutbeler }))
+        || [values.institution, values.unit, values.org, values.place, values.level, values.dept].filter(Boolean).join(' · ');
       const ziyaret = esle.kayitTrip.get(id);
       return [{ key: 'arsiv:' + id, recordId: id, title: values.title, date: values.date,
         route: ziyaret ? 'seyahat/ziyaretler?ziyaret=' + encodeURIComponent(ziyaret[0].id) : route, seyir: ziyaret ? birlesik.seyirEtiketi(ziyaret) : '',

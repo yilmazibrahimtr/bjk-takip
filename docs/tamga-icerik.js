@@ -128,12 +128,16 @@
     return `<div class="field${type === 'textarea' ? ' content-wide' : ''}"><label for="${id}">${esc(label)}</label>${html}</div>`;
   }
 
-  function recordList(spec, key, records) {
+  function recordList(spec, key, records, kunyeD) {
     if (!records.length) return empty('Henüz kayıt yok.');
-    return `<div class="list content-list">${records.map(record => {
+    const kg = kunyeD && root.TAMGA.kunyeGorunum, kid = String(key || '').replace('kunye/', '');
+    return `<div class="list content-list${kg ? ' kg-liste kg-' + kid : ''}">${records.map(record => {
       const target = key || record.scope;
       const detail = spec.fields.filter(field => field.key !== 'title' && field.type !== 'url' && record.values[field.key]);
-      return `<details class="card content-record" data-content-record-id="${esc(record.id)}" tabindex="-1"><summary>${esc(record.values.title)}${record.values.date ? ` <small>${esc(formatDate(record.values.date))}</small>` : ''}</summary>
+      const oz = kg ? kg.ozet(kid, record.values, kunyeD) : null;
+      const baslik = oz ? `<span class="kg-kart">${oz.gorsel || ''}<span class="kg-metin"><b>${esc(oz.b || record.values.title)}</b>${oz.alt ? `<span class="kg-alt">${oz.alt}</span>` : ''}</span></span>`
+        : `${esc(record.values.title)}${record.values.date ? ` <small>${esc(formatDate(record.values.date))}</small>` : ''}`;
+      return `<details class="card content-record${oz ? ' kg-kayit' : ''}" data-content-record-id="${esc(record.id)}" tabindex="-1"><summary>${baslik}</summary>
         ${detail.length ? `<dl>${detail.map(f => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.type === 'date' ? formatDate(record.values[f.key]) : record.values[f.key])}</dd></div>`).join('')}</dl>` : ''}
         ${record.values.url ? link(record.values.url, 'Kaynağı aç') : ''}
         <div class="inline">
@@ -405,15 +409,27 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   // Yeni kayıt eklemenin tek kapısı BÖRÜ: bu bölümlerde "Yeni kayıt" formu yerine BÖRÜ açılır; düzenleme burada kalır.
   const BORU_EKLE = { 'ocak/kontroller': ['gebelik', 'Gebelik kontrolü'], 'saglik/tahliller': ['tahlil', 'Tahlil sonucu'],
     'kunye/egitimler': ['kunye:egitimler', 'Aldığım eğitim'], 'kunye/verdigim': ['kunye:verdigim', 'Verdiğim eğitim'], 'kunye/koordinator': ['kunye:koordinator', 'Koordinatörlük'] };
+  function kunyeUst(id, records) {
+    const ust = root.TAMGA.kunyeGorunum.ust(id, kunyeData(records));
+    const ad = { rutbe: 'Rütbe basamakları', yerler: 'Görev yaptığım yerler', gorevler: 'Yurt dışı görevler, eğitimler ve toplantılar' }[id];
+    const giris = id === 'meslek' ? `<div class="inline kg-araclar">${button('kunye/aktar', 'Hızlı giriş')}${button('kunye/cv', 'Özgeçmiş oluştur')}${button('kunye/cizelge', 'Kariyer çizelgesi')}</div>` : '';
+    return giris + (ust ? `<h3>${esc(ad)}</h3>${ust}<h3>${id === 'rutbe' ? 'Rütbe kayıtları' : 'Kayıtlar'}</h3>` : '');
+  }
   function register(ctx, records, { showList = true, spec = ctx.entry[2] } = {}) {
-    const items = records.filter(row => row.scope === ctx.key).sort((a, b) => b.updated - a.updated);
+    const items = records.filter(row => row.scope === ctx.key).sort((a, b) => ctx.module === 'kunye' ? kunyeSk(b) - kunyeSk(a) || b.updated - a.updated : b.updated - a.updated);
+    const kunyeD = ctx.module === 'kunye' && root.TAMGA.kunyeGorunum ? kunyeData(records) : null;
+    if (kunyeD) return registerIc(ctx, records, items, { showList, spec, kunyeD });
+    return registerIc(ctx, records, items, { showList, spec });
+  }
+  const kunyeSk = r => root.TAMGA.kunyeGorunum ? root.TAMGA.kunyeGorunum.sk(r.values?.date) : 0;
+  function registerIc(ctx, records, items, { showList, spec, kunyeD }) {
     const edit = edits?.key === ctx.key ? items.find(item => item.id === edits.id) : null;
     const draft = ctx.key === 'gundem/arsiv' ? newsDraft : null;
     const boru = !edit && root.TAMGA.boruMotor && BORU_EKLE[ctx.key];
-    if (boru) return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${showList ? recordList(spec, ctx.key, items) : ''}
+    if (boru) return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${showList ? recordList(spec, ctx.key, items, kunyeD) : ''}
       <div class="card boru-ekle-yonlendir"><b>Yeni ${esc(boru[1].toLocaleLowerCase('tr'))}</b><p class="small mute">Belgenin fotoğrafını çek, dosyasını seç ya da elle yaz; BÖRÜ okur ve buraya işler. Mevcut kayıtları yukarıdan düzenleyebilirsin.</p>
       <button type="button" class="btn" data-boru-m-bos="${esc(boru[0])}">BÖRÜ ile ekle</button></div>`;
-    return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${showList ? recordList(spec, ctx.key, items) : ''}
+    return `${spec.help ? `<p class="small mute">${esc(spec.help)}</p>` : ''}${showList ? recordList(spec, ctx.key, items, kunyeD) : ''}
       <form class="card content-form" tabindex="-1" data-content-action="save" data-key="${ctx.key}" data-id="${esc(edit?.id)}" data-revision="${edit?.revision ?? 0}">
         <h3>${edit ? 'Kaydı düzenle' : 'Yeni kayıt'}</h3><div class="content-fields">
         ${spec.fields.map(f => input(f, (edit?.values || draft)?.[f.key] ?? (f.key === 'kisi' ? kisiSec() : undefined), ctx.fieldGroup)).join('')}
@@ -643,6 +659,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   const ilacTekrar = v => v && v.repeat && !/tek sefer/i.test(v.repeat);
   const ilacSaat = v => v.time || ILAC_SAAT[v.repeat] || '';
   const bugunYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  let rutbeCache = [];
   function itemFromRecord(entry) {
     const ctx = context(entry.scope);
     if (!ctx) return null;
@@ -651,7 +668,8 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     return { id: entry.id, title: entry.values.title, source: `${modules[ctx.module].title} · ${ctx.entry[0]}`, route: entry.scope,
       timeline: ['ajanda/kronoloji', 'bilge/kariyer', 'ocak/anilar', 'ocak/tarihler', 'arac/bakim'].includes(entry.scope) || entry.scope.startsWith('kunye/'),
       date: entry.values.date, end: entry.values.end, time: entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? ilacSaat(entry.values) : entry.values.time,
-      due: closed ? '' : entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? bugunYmd() : entry.values.due, body: values.join(' · '), excerpt: entry.values.note };
+      due: closed ? '' : entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? bugunYmd() : entry.values.due,
+      body: entry.scope.startsWith('kunye/') && root.TAMGA.kunyeGorunum ? root.TAMGA.kunyeGorunum.akisAyrinti(entry.scope, entry.values, { rutbe: rutbeCache }) : values.join(' · '), excerpt: entry.values.note };
   }
 
   async function homeReminders() {
@@ -1010,6 +1028,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     }
 
     let records = await archive.list(!spec?.public);
+    rutbeCache = records.filter(r => r.scope === 'kunye/rutbe').map(r => r.values);
     let tekrarKarti = '';
     if (ctx.module === 'kunye' || kind === 'timeline') {
       records = await kunyeGoc(records);
@@ -1050,6 +1069,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       if (kind === 'alerts') content += alerts(await withFeed(await relatedItems(records)));
       if (kind === 'today') return head + `<div class="inline content-lock">${lockButton()}</div>` + await todayView(await withFeed(await relatedItems(records)));
       if (kind === 'timeline') content += hayatAkisi(chronology(await relatedItems(records)));
+      if (ctx.module === 'kunye' && root.TAMGA.kunyeGorunum) content += kunyeUst(id, records);
       if (ctx.module === 'saglik' && ['tahliller', 'olcumler'].includes(id)) content += measurementHistory(records, ctx.key);
       if (kind === 'career') content += '<div class="inline"><button type="button" class="btn ghost" data-content-action="cv">Özgeçmişi hazırla</button></div><textarea rows="12" aria-label="Düzenlenebilir özgeçmiş" data-content-output hidden></textarea><button type="button" class="btn ghost" data-content-action="export-text" data-name="TAMGA-Ozgecmis.txt" hidden>Metin dosyasını kaydet</button>';
       content += register(ctx, records);

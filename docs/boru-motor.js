@@ -71,12 +71,12 @@
     kunye: [/sertifika|certificate|katılım belgesi|수료증|attendance|başarı belgesi/i, /eğitim|training|course|seminer|seminar|workshop|kurs|program|과정|교육/i, /eğitmen|trainer|instructor|koordinat|coordinator|katılımcı|participant/i],
   };
   const TURLER = {
-    fis: 'Fiş / harcama', yakit: 'Yakıt', tahlil: 'Tahlil sonucu', gebelik: 'Gebelik kontrolü', randevu: 'Randevu', kunye: 'KÜNYE kaydı', not: 'Not',
+    fis: 'Fiş / harcama', yakit: 'Yakıt', tahlil: 'Tahlil sonucu', gebelik: 'Gebelik kontrolü', randevu: 'Randevu', kunye: 'Kariyer kaydı', not: 'Not',
   };
   const HEDEF = {
     fis: 'DEFTERDAR · Onay kuyruğu', yakit: 'GARAJ · Yakıt ve DEFTERDAR', tahlil: 'SAĞLIK · Tahliller', gebelik: 'OCAK · Gebelik ve kontroller',
-    randevu: 'VAKANÜVİS · Takvim', kunye: 'YURT · Künye', not: 'YURT · Notlar',
-    'tablo-harcama': 'DEFTERDAR · Onay kuyruğu', 'tablo-tahlil': 'SAĞLIK · Tahliller', 'tablo-yakit': 'GARAJ · Yakıt', 'tablo-kunye': 'YURT · Künye',
+    randevu: 'VAKANÜVİS · Takvim', kunye: 'YURT · Kariyer', not: 'YURT · Notlar',
+    'tablo-harcama': 'DEFTERDAR · Onay kuyruğu', 'tablo-tahlil': 'SAĞLIK · Tahliller', 'tablo-yakit': 'GARAJ · Yakıt', 'tablo-kunye': 'YURT · Kariyer',
   };
 
   // ---------- Alan çıkarıcılar (kurallı, modelden bağımsız) ----------
@@ -611,7 +611,8 @@
       case 'kunye':
         return `${sec('Kayıt', 'kayitTur', [['egitimler', 'Aldığım eğitim'], ['verdigim', 'Verdiğim eğitim'], ['koordinator', 'Koordinatörlüğünü yaptığım program']], a.kayitTur)}
           ${inp('Başlık', 'baslik', 'text', a.baslik, 'maxlength="120" required', k.baslik)}
-          <div class="sel2">${inp('Kurum', 'kurum', 'text', a.kurum, 'maxlength="120"', k.kurum)}${inp('Yer', 'yer', 'text', a.yer, 'maxlength="80"')}</div>
+          <div class="sel2">${inp('Kurum (kimden / düzenleyen)', 'kurum', 'text', a.kurum, 'maxlength="120"', k.kurum)}${inp('Yer', 'yer', 'text', a.yer, 'maxlength="80"')}</div>
+          <div class="sel2">${inp('Kapsam (program, proje)', 'kapsam', 'text', a.kapsam, 'maxlength="120"')}${inp('Kime (verdiğim eğitimde)', 'kime', 'text', a.kime, 'maxlength="120"')}</div>
           <div class="sel2">${inp('Başlangıç', 'tarih', 'date', a.tarih, 'required', k.tarih)}${inp('Bitiş', 'bitis', 'date', a.bitis, '', k.bitis)}</div>
           ${inp('Not', 'not', 'text', a.not, 'maxlength="200"')}`;
       case 'not':
@@ -643,7 +644,7 @@
   }
   function onizleme(t) {
     const tablo = t.tur.startsWith('tablo-');
-    const turSec = tablo ? `<b>${esc({ 'tablo-harcama': 'Harcama tablosu', 'tablo-tahlil': 'Tahlil tablosu', 'tablo-yakit': 'Yakıt tablosu', 'tablo-kunye': 'Künye tablosu' }[t.tur])}</b> · ${t.alanlar.satirlar.length} satır`
+    const turSec = tablo ? `<b>${esc({ 'tablo-harcama': 'Harcama tablosu', 'tablo-tahlil': 'Tahlil tablosu', 'tablo-yakit': 'Yakıt tablosu', 'tablo-kunye': 'Kariyer tablosu' }[t.tur])}</b> · ${t.alanlar.satirlar.length} satır`
       : `<select name="tur" data-boru-m-tur aria-label="Belge türü">${Object.entries(TURLER).map(([k, v]) => `<option value="${k}"${k === t.tur ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
     return `<form class="boru-onizleme" data-boru-m-form="kaydet">
       <header><span class="small mute">${t.elle ? 'Yeni kayıt · tür' : 'BÖRÜ bunu tanıdı' + (t.guven && !tablo ? ` · güven ${esc(t.guven)}` : '')}</span><div class="boru-tur">${turSec}</div><span class="boru-hedef">→ ${esc(HEDEF[t.tur])}</span></header>
@@ -751,7 +752,7 @@
     try { dosyaIsle(String(ad || ''), Uint8Array.from(atob(b64), c => c.charCodeAt(0))).catch(hata); } catch (e) { hata(e); }
   };
   // Boş ya da hızlı girişle doldurulmuş form (modüllerdeki "yeni kayıt" düğmeleri de buraya gelir)
-  const BOS_ETIKET = { fis: 'Harcama', yakit: 'Yakıt', tahlil: 'Tahlil', gebelik: 'Gebelik kontrolü', randevu: 'Randevu', kunye: 'KÜNYE kaydı', not: 'Not' };
+  const BOS_ETIKET = { fis: 'Harcama', yakit: 'Yakıt', tahlil: 'Tahlil', gebelik: 'Gebelik kontrolü', randevu: 'Randevu', kunye: 'Kariyer kaydı', not: 'Not' };
   async function bosAc(tur, dolu = {}, metin = '', anahtar = '', not = '') {
     const [ana, alt] = String(tur).split(':');
     if (!COZ[ana]) return;
@@ -936,10 +937,10 @@
         break;
       }
       case 'kunye': {
-        const tur = deger(f, 'kayitTur'), v = { title: deger(f, 'baslik'), org: deger(f, 'kurum'), place: deger(f, 'yer'), date: deger(f, 'tarih'), end: deger(f, 'bitis'), note: deger(f, 'not') };
+        const tur = deger(f, 'kayitTur'), v = { title: deger(f, 'baslik'), org: deger(f, 'kurum'), place: deger(f, 'yer'), kapsam: deger(f, 'kapsam'), audience: tur === 'egitimler' ? '' : deger(f, 'kime'), date: deger(f, 'tarih'), end: deger(f, 'bitis'), note: deger(f, 'not') };
         if (!['egitimler', 'verdigim', 'koordinator'].includes(tur) || !v.title || !isoMu(v.date)) throw Error('Kayıt türü, başlık ve başlangıç tarihi gerekli.');
         const values = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
-        out.push([await arsiveYaz('kunye/' + tur, values, t.anahtar) ? 'KÜNYE’ye eklendi; Yaşam akışında da görünür.' : 'Bu kayıt KÜNYE’de zaten var.', 'kunye/' + tur]);
+        out.push([await arsiveYaz('kunye/' + tur, values, t.anahtar) ? 'YURT’a eklendi; Yaşam akışında da görünür.' : 'Bu kayıt YURT’ta zaten var.', 'kunye/' + tur]);
         break;
       }
       case 'not': {
@@ -989,7 +990,7 @@
           if (list.some(r => r.scope === 'kunye/' + x.tur && r.values?.title === values.title && r.values?.date === values.date)) continue;
           await archive.save({ scope: 'kunye/' + x.tur, values }, null, { encrypted: true }); n++;
         }
-        out.push([`${n} KÜNYE kaydı eklendi.`, 'kunye']);
+        out.push([`${n} kariyer kaydı eklendi.`, 'kunye']);
         break;
       }
       default: throw Error('Bilinmeyen tür.');

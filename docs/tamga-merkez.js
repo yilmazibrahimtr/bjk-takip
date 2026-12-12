@@ -3,6 +3,14 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.7', '2026-12-12', [
+      'Alt menü kalktı: sol üstteki TAMGA amblemine basınca (ya da ekranın sol kenarından kaydırınca) soldan menü açılır; her bölümün alt başlıkları içeriden girintili sıralanır.',
+      'KÜNYE adı kalktı; Öğrenim, Rütbeler, Görev ve atamalar, Görev yerleri, Yurt dışı ve özel görevler, Aldığım ve Verdiğim eğitimler doğrudan YURT altında.',
+      'Rütbelerde apolet görselleri ve rütbe basamakları; Görev ve atamalarda o tarihteki rütbe, görev yeri ve unvan birlikte.',
+      'Görev yerleri tek kart (dönem, süre, unvanlar); yurt dışı görevler, eğitim verilen ve toplantıya gidilen yerler tek listede.',
+      'Aldığım eğitimlerde kimden / kapsam / nerede, verdiğim eğitimlerde kime / nerede / kapsam; aynı ayrıntılar Yaşam akışında.',
+      'DEFTERDAR’ın alt başlığı Hazine oldu.',
+    ]],
     ['2.6', '2026-12-12', [
       'OTAĞ’ın üst barında takvim simgesi: dokununca VAKANÜVİS aylık takvimle açılır.',
       'VAKANÜVİS’te aylık takvim ızgarası (kategori renginde noktalar), kategoriye göre süzme ve renkli randevu çizgisi; yeni kategoriler (Gebelik / bebek, Aile, Resmî işlem, Araç, Eğitim / kurs, Spor / maç, Özel gün) ve “Kategoriler” bölümünden elle kategori ekleme.',
@@ -94,7 +102,7 @@
     ['AİLE', 'ocak', 'ocak', '#dcb3d7', 'Aile ve yaşam'],
     ['KASA', 'kasa', 'kasa', '#83c7b5', 'Belgeler ve süreler'],
     ['NOTLAR', 'notlar', 'notlar', '#b5c878', 'Notlar ve rehber'],
-    ['KÜNYE', 'kunye', 'kunye', '#9db4c8', 'Kariyer ve zaman çizelgesi'],
+    ['YURT', 'kunye', 'kunye', '#9db4c8', 'Kariyer ve zaman çizelgesi'],
     ['BÖRÜ AI', 'bilge', 'bilge', '#c8b1eb', 'Asistan ve mesleki araçlar'],
     ['ULAK', 'ulak', 'ulak', '#c9869f', 'Mesajlar ve aramalar'],
   ];
@@ -526,6 +534,7 @@
   }
 
   function closeActions() {
+    if (root.TAMGA.cekmece?.kapat()) return true;
     const dialog = root.document.querySelector('#merkez-menu[open]');
     if (!dialog) return false;
     cancelCardExit(dialog);

@@ -634,58 +634,17 @@
 .kabuk-ayar::before { inset: 5px 2px auto; height: 1.6px; background: currentColor; box-shadow: 0 8px 0 currentColor; }
 .kabuk-ayar::after { inset: 3px auto auto 5px; width: 5px; height: 6px; border-radius: 2px; background: currentColor; box-shadow: 5px 8px 0 currentColor; }
 
-.tamam-30 #merkez-nav.kabuk-dok {
-  position: fixed;
-  inset: auto max(11px, env(safe-area-inset-right)) var(--kabuk-dok-alt) max(11px, env(safe-area-inset-left));
-  width: min(490px, calc(100% - 22px));
-  z-index: 26;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: center;
-  gap: 1px;
-  margin-inline: auto;
-  padding: 5px;
-  border: 1px solid var(--edge, #353d60);
-  border-radius: 24px;
-  background: var(--kabuk-koyu);
-  color: var(--kabuk-koyu-yazi);
-  box-shadow: 0 11px 28px #0a103c31;
-}
-.tamam-30 #merkez-nav.kabuk-dok button {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 51px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 18px;
-  font: 700 .68rem/1 var(--merkez-font, system-ui);
-  color: var(--kabuk-koyu-soluk);
-  background: transparent;
-}
-.tamam-30 #merkez-nav.kabuk-dok button[aria-current="page"] { background: #253164; color: #f2f4ff; }
-.tamam-30 #merkez-nav.kabuk-dok button[data-bolum] { position: relative; justify-content: center; align-items: center; gap: 4px; min-height: 56px; padding: 6px 2px 5px; font-size: .62rem; letter-spacing: .02em; }
-.tamam-30 #merkez-nav.kabuk-dok button[data-bolum] span { font: 750 .62rem/1.25 var(--merkez-font, system-ui); letter-spacing: .03em; white-space: nowrap; max-width: 100%; padding-top: 1px; overflow: visible; }
-.tamam-30 #merkez-nav.kabuk-dok button[data-bolum][aria-current="page"] { background: var(--gece-bordo-koyu, #3a1420); color: var(--altin, #e1d0a6); }
-.tamam-30 #merkez-nav.kabuk-dok button[data-bolum][aria-current="page"]::before { content: ""; position: absolute; top: 3px; left: 30%; right: 30%; height: 2px; border-radius: 2px; background: var(--active, #c9a24d); }
-.tamam-30 #merkez-nav.kabuk-dok button[data-bolum] img { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 2px 3px #0006); transition: transform .18s; }
-.tamam-30 #merkez-nav.kabuk-dok button[data-bolum][aria-current="page"] img { transform: translateY(-2px) scale(1.08); }
-.bolum-sekme { display: flex; gap: 6px; overflow-x: auto; padding: 6px max(14px, env(safe-area-inset-left)) 6px; scrollbar-width: none; }
-.bolum-sekme[hidden] { display: none; }
-.bolum-sekme::-webkit-scrollbar { display: none; }
-.bolum-sekme button { flex: none; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--edge, #353d60); background: transparent; color: var(--subtle, #bdc5e1); font: 650 .78rem/1 var(--merkez-font, system-ui); }
-.bolum-sekme button[aria-current="page"] { background: var(--gece-bordo-koyu, #3a1420); border-color: var(--active, #c9a24d); color: var(--fg, #f4efe4); }
-.kabuk-kenar .kabuk-ana button[data-bolum] { display: flex; align-items: center; gap: 10px; }
-.kabuk-kenar .kabuk-ana button[data-bolum] img { width: 24px; height: 24px; object-fit: contain; }
+/* 2.7: alt menü yok; gezinme soldan çekmece (tamga-bolum.js) */
+.tamam-30 #merkez-nav.kabuk-dok { display: none; }
 .tamam-30 .kabuk-dizin { display: none; }
 
 .tamam-30 .kabuk-sayfa #main {
   max-width: var(--kabuk-sayfa-genislik);
   margin-inline: auto;
   padding-inline: var(--kabuk-sayfa-bosluk);
-  padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  padding-bottom: calc(40px + env(safe-area-inset-bottom));
 }
-.tamam-30 .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+.tamam-30 .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
 
 .kabuk-bolumler {
   max-width: var(--kabuk-sayfa-genislik);

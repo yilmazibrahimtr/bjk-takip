@@ -188,17 +188,6 @@
     const l = (liste || []).slice(0, 3);
     return l.length ? `<div class="otag5-gostergeler" role="list" aria-label="Dikkat isteyenler">${l.map(g => `<button type="button" role="listitem" class="otag5-gosterge otag5-g-${esc(g.seviye || 'uyari')}" data-go="${esc(g.rota)}"><small>${esc(g.baslik)}</small><b>${esc(g.deger)}</b><small>${esc(g.alt || '')}</small></button>`).join('')}</div>` : '';
   }
-  // Ana ekranın en altı: dört bölümün bütün alt başlıkları (Garaj, Ulak, Seyir, Kasa …) tek bakışta
-  const BASLIK_SIMGE = { otag: 'otag', ajanda: 'ajanda', gundem: 'gundem', ulak: 'ulak', spor: 'spor', finans: 'finans', arac: 'arac', saglik: 'saglik', ocak: 'ocak',
-    kunye: 'kunye', 'akis?gorunum=yasam': 'kunye', seyahat: 'seyahat', kasa: 'kasa', notlar: 'notlar' };
-  function tumBasliklar() {
-    const bolumler = root.TAMGA.bolum?.BOLUMLER || [];
-    if (!bolumler.length) return '';
-    const art = key => root.TAMGA.hub?.art?.(key) || '';
-    return `<nav class="otag5-basliklar" aria-label="Tüm bölümler">${bolumler.map(b => `<section><h2>${esc(b.ad)}</h2><div>${(b.sekme.length ? b.sekme : [[b.git, b.ad]]).filter(([r]) => r !== 'otag')
-      .map(([rota, ad]) => `<button type="button" data-go="${esc(rota)}"><span class="otag5-baslik-simge" aria-hidden="true">${art(BASLIK_SIMGE[rota] || rota.split(/[/?]/)[0])}</span><span>${esc(ad)}</span></button>`).join('')}</div></section>`).join('')}
-      <section><h2>BÖRÜ</h2><div><button type="button" data-go="ekle"><span class="otag5-baslik-simge" aria-hidden="true">${art('bilge')}</span><span>Belge ver</span></button><button type="button" data-go="bilge/arama"><span class="otag5-baslik-simge" aria-hidden="true">${art('bilge')}</span><span>BÖRÜ’ye sor</span></button></div></section></nav>`;
-  }
   function renderAhval(a) {
     const kur = (a?.kurlar || []).slice(0, 2).map(k => `<span>${esc(k.ad)} <b>${esc(new Intl.NumberFormat('tr-TR', { maximumFractionDigits: k.v < 100 ? 2 : 0 }).format(k.v))}</b>${Number.isFinite(k.ch) && k.ch ? `<i class="${k.ch > 0 ? 'pos' : 'neg'}">${k.ch > 0 ? '▲' : '▼'}</i>` : ''}</span>`).join('');
     return `<button type="button" class="otag5-ahval" data-go="gundem"><small>AHVAL</small><span class="otag5-kur">${kur || 'Kurlar'}</span><strong>${esc(a?.manset || 'Günün bülteni')}</strong><i aria-hidden="true">›</i></button>`;
@@ -322,7 +311,6 @@
       </section>
       <div data-otag-gosterge></div>
       <div data-otag-ahval>${renderAhval(null)}</div>
-      ${tumBasliklar()}
     </section>`;
   }
 
