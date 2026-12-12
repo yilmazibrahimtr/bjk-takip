@@ -32,3 +32,12 @@ test('eski kategori adları yenisine çevrilir, kullanıcınınki korunur', () =
   assert.equal(K.guncelle('Kişisel', { title: 'Diş', source: 'BÖRÜ elle-1' }), 'Doktor randevusu');
   assert.equal(K.guncelle('Konsolosluk', {}), 'Konsolosluk');
 });
+
+test('maç organizasyonu logosu', () => {
+  assert.equal(K.orgLogo('Süper Lig', 'f'), 'img/lig/superlig.png');
+  assert.equal(K.orgLogo('UEFA Europa League', 'f'), 'img/lig/uel.png');
+  assert.equal(K.orgLogo('Avrupa Ligi', 'f'), 'img/lig/uel.png');
+  assert.equal(K.orgLogo('EuroLeague', 'b'), 'img/lig/euroleague.png');
+  assert.equal(K.orgLogo('BSL', 'b'), 'img/lig/tbf.png');
+  assert.equal(K.orgLogo('Türkiye Kupası', 'f'), '');
+});

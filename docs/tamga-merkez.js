@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.9', '2026-12-12', [
+      'Takvimdeki ve OTAĞ’daki maçlarda organizasyonun logosu: Trendyol Süper Lig, UEFA Avrupa Ligi, Basketbol Süper Ligi (TBF) ve EuroLeague; fikstürde yanında rakibin arması.',
+      'Takvim simgeleri daha büyük ve gölgeli 3B çizimlerle yenilendi.',
+      'VAKANÜVİS › Kategoriler › Simgeleri değiştir: her takvim kategorisine ve her organizasyona kendi 3B / şeffaf PNG simgeni atayabilirsin (şifreli arşivde saklanır).',
+    ]],
     ['2.8', '2026-12-12', [
       'Randevular büyükelçi programı mantığıyla yedi kategoride: Büyükelçi · dış program, Büyükelçiyle birlikte, Elçiliğe ziyaretçi, Ataşelik görevi, Şahsi plan, Doktor randevusu, Gebelik · doktor. Eski randevular yeni kategorilere dağıtıldı, eski liste kaldırıldı.',
       'Kâğıt programdan (fotoğraf) gelen randevular büyükelçinin programı sayılır; elçilikte olanlar “Elçiliğe ziyaretçi”. “Ben de katılıyorum” düğmesi tek dokunuşla “Büyükelçiyle birlikte”ye alır.',

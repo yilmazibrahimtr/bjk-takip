@@ -56,15 +56,34 @@
     const n = norm(cat); return n ? `hsl(${hash(n)} 62% 58%)` : '#8d99a6';
   }
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  // 3B simge; maç için kulüp logosu ya da top
+  // Maçın organizasyonu → lig logosu (img/lig/*.png, şeffaf). Kullanıcı kendi logosunu atadıysa o.
+  const ORGLAR = [
+    { ad: 'Trendyol Süper Lig', spor: 'f', logo: 'img/lig/superlig.png' },
+    { ad: 'UEFA Avrupa Ligi', spor: 'f', logo: 'img/lig/uel.png' },
+    { ad: 'Türkiye Sigorta Basketbol Süper Ligi', spor: 'b', logo: 'img/lig/tbf.png' },
+    { ad: 'EuroLeague', spor: 'b', logo: 'img/lig/euroleague.png' },
+  ];
+  function orgBul(org, sport) {
+    const o = norm(org);
+    if (/avrupa ligi|europa/.test(o)) return ORGLAR[1];
+    if (/euroleague|euro league/.test(o)) return ORGLAR[3];
+    if (sport === 'b' && (/super|bsl|sigorta|lig/.test(o) || !o)) return ORGLAR[2];
+    if (/super ?lig|trendyol/.test(o)) return ORGLAR[0];
+    return null;
+  }
+  function orgLogo(org, sport) {
+    const k = orgBul(org, sport);
+    return (k && root.TAMGA?.logoSecim?.al(k.ad, 'o')) || k?.logo || '';
+  }
+  // 3B simge; kullanıcı kategoriye kendi simgesini atadıysa o
   function simge(cat, { boyut = 30, sinif = 'takvim-simge', logo = '' } = {}) {
     const k = bul(cat);
-    const src = logo || (k ? `img/takvim/${k.simge}.png` : '');
+    const src = logo || root.TAMGA?.logoSecim?.al(cat, 'k') || (k ? `img/takvim/${k.simge}.png` : '');
     if (!src) return `<span class="takvim-kat-nokta" style="--kat:${renk(cat)}" aria-hidden="true"></span>`;
     return `<img class="${sinif}" src="${esc(src)}" width="${boyut}" height="${boyut}" alt="" loading="lazy" decoding="async" title="${esc(cat)}">`;
   }
 
-  const api = { KATEGORILER, ADLAR, sinifla, kagitKaynak, guncelle, renk, simge, bul, norm };
+  const api = { orgLogo, orgBul, ORGLAR, KATEGORILER, ADLAR, sinifla, kagitKaynak, guncelle, renk, simge, bul, norm };
   root.TAMGA ||= {};
   root.TAMGA.takvimKat = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

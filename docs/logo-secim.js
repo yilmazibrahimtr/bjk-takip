@@ -6,7 +6,7 @@
   'use strict';
   const LS = 'tamga:logo:onbellek:v1', SCOPE = 'spor/logolar', BOYUT = 160;
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const anahtar = (name, sport) => (['b', 'p'].includes(sport) ? sport : 'f') + ':' + (root.TAMGA?.sports?.clubKey?.(name) || String(name || '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, ''));
+  const anahtar = (name, sport) => (['b', 'p', 'k', 'o'].includes(sport) ? sport : 'f') + ':' + (root.TAMGA?.sports?.clubKey?.(name) || String(name || '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, ''));
   const oku = () => { try { return JSON.parse(root.localStorage.getItem(LS) || '{}'); } catch (e) { return {}; } };
   const yaz = o => { try { root.localStorage.setItem(LS, JSON.stringify(o)); } catch (e) { } };
   const gecerli = v => typeof v === 'string' && /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 400000;
@@ -50,7 +50,7 @@
     if (!A?.unlocked?.()) throw Error('Logoyu saklamak için önce şifreli arşivi aç (YURT ya da OCAK’tan).');
     const logo = await kucult(file), k = anahtar(name, sport);
     const onceki = (await A.list(true)).find(r => r.scope === SCOPE && r.values?.anahtar === k);
-    await A.save({ scope: SCOPE, values: { title: name, anahtar: k, spor: sport === 'p' ? 'Oyuncu' : sport === 'b' ? 'Basketbol' : 'Futbol', logo } }, onceki || null, { encrypted: true });
+    await A.save({ scope: SCOPE, values: { title: name, anahtar: k, spor: { p: 'Oyuncu', b: 'Basketbol', k: 'Takvim simgesi', o: 'Organizasyon' }[sport] || 'Futbol', logo } }, onceki || null, { encrypted: true });
     const o = oku(); o[k] = logo; yaz(o);
   }
   async function kaldir(name, sport) {
@@ -68,11 +68,18 @@
     const baslik = oyuncu ? 'Oyuncu fotoğrafı' : 'Maç logosu';
     const metin = oyuncu ? (var_ ? 'Bu fotoğraf kadro ve maç sayfalarında görünür.' : 'Kaynakta bu oyuncunun fotoğrafı yok; kendi seçtiğin fotoğrafı ekleyebilirsin.')
       : (var_ ? 'Bu takım için seçtiğin logo maçlarda, OTAĞ’da ve takvimde görünür.' : 'Bu takıma kendi (ör. 3B, şeffaf PNG) logonu ata; maçlarda ve OTAĞ’da onu görürsün.');
-    return `<section class="card logo-sec" data-logo-takim="${esc(name)}" data-logo-spor="${['b', 'p'].includes(sport) ? sport : 'f'}">
+    return `<section class="card logo-sec" data-logo-takim="${esc(name)}" data-logo-spor="${['b', 'p', 'k', 'o'].includes(sport) ? sport : 'f'}">
       <div class="logo-sec-ic">${var_ ? `<img src="${var_}" alt="" width="56" height="56">` : '<span class="logo-sec-bos" aria-hidden="true">?</span>'}
       <div><b>${baslik}</b><p class="small mute">${metin}</p></div></div>
       <div class="inline"><label class="btn ghost">${var_ ? 'Değiştir' : oyuncu ? 'Fotoğraf ekle' : 'Logo seç'}<input type="file" accept="image/png,image/webp,image/jpeg" data-logo-dosya hidden></label>${var_ ? '<button type="button" class="btn ghost" data-logo-kaldir>Kaldır</button>' : ''}</div>
       <p class="small" role="status"></p></section>`;
+  }
+
+  // Küçük satır: takvim kategorisi ('k') ya da organizasyon ('o') simgesini değiştir
+  function satir(name, sport, varsayilan) {
+    const var_ = al(name, sport);
+    return `<div class="logo-satir" data-logo-takim="${esc(name)}" data-logo-spor="${sport}"><img src="${esc(var_ || varsayilan)}" alt="" width="36" height="36">
+      <span>${esc(name)}</span><label class="chip">${var_ ? 'Değiştir' : 'Kendi simgen'}<input type="file" accept="image/png,image/webp" data-logo-dosya hidden></label>${var_ ? '<button type="button" class="chip" data-logo-kaldir>Varsayılan</button>' : ''}<small role="status"></small></div>`;
   }
 
   if (root.document) {
@@ -90,5 +97,5 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.logoSecim = { al, kaydet, kaldir, esitle, kart, anahtar, gecerli };
+  root.TAMGA.logoSecim = { al, kaydet, kaldir, esitle, kart, satir, anahtar, gecerli };
 })(typeof window !== 'undefined' ? window : globalThis);

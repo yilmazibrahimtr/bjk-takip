@@ -152,7 +152,8 @@
 .fin-dengesi-satir b[data-unit].neg { color:var(--danger); }
 .vakan-fikstur { list-style:none; padding:0; display:grid; gap:6px; }
 .vakan-fikstur button { width:100%; display:flex; justify-content:space-between; gap:8px; text-align:start; }
-.vakan-fikstur button span { display:grid; }
+.vakan-fikstur button > span:not(.vakan-logolar) { display:grid; flex:1; }
+.vakan-fikstur .vakan-logolar { display:flex; align-items:center; gap:4px; flex:none; }
 .vakan-fikstur small { color:var(--subtle); }
 .fin-dengesi-satir span, .fin-dengesi-satir small { color: var(--muted); font-size: .75rem; }
 .fin-dengesi-satir b { font-size: clamp(.8rem, 3.4vw, 1.15rem); }

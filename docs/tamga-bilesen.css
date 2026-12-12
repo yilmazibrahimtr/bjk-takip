@@ -2058,3 +2058,13 @@ i.otag5-ikon img { width: 26px; height: 26px; object-fit: contain; }
 .logo-sec-bos { width: 56px; height: 56px; display: grid; place-items: center; border: 1px dashed var(--merkez-line, #3a4260); border-radius: 50%; color: var(--merkez-dim, #aab); font-size: 1.4rem; }
 .logo-sec p { margin: 2px 0 0; }
 .otag5-ikon-k { width: 30px; height: 30px; display: grid; place-items: center; }
+/* 2.9 · Organizasyon logoları ve simge değiştirme */
+.vakan-org { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 2px 3px #0008); }
+.vakan-arma { width: 24px; height: 24px; }
+.vakan-arma img { width: 24px; height: 24px; object-fit: contain; }
+.takvim-simge-ayar { margin: 8px 0; }
+.takvim-simge-ayar h4 { margin: 12px 0 4px; }
+.logo-satir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--merkez-line, #2c3450); }
+.logo-satir img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 2px 3px #0007); }
+.logo-satir span { flex: 1; min-width: 120px; font-weight: 600; }
+.logo-satir small { flex-basis: 100%; }

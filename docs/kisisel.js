@@ -190,6 +190,9 @@
   function kategoriYonetimi(C) {
     return `<details class="card takvim-kategoriler"><summary>Kategoriler (${kategoriListesi(C).length})</summary>
       <div class="chips">${kategoriListesi(C).map(k => `<span class="chip">${TK() ? TK().simge(k, { boyut: 20, sinif: 'takvim-simge-k' }) : ''}${esc(k)}</span>`).join('')}</div>
+      ${TK() && window.TAMGA.logoSecim ? `<details class="takvim-simge-ayar"><summary>Simgeleri değiştir</summary><p class="small mute">Kendi 3B / şeffaf PNG simgeni ata; takvimde, OTAĞ’da ve süzgeçlerde o görünür. Simgeler şifreli arşivde saklanır.</p>
+        ${kategoriListesi(C).map(k => window.TAMGA.logoSecim.satir(k, 'k', TK().bul(k) ? 'img/takvim/' + TK().bul(k).simge + '.png' : '')).join('')}
+        <h4>Maç organizasyonları</h4>${TK().ORGLAR.map(o => window.TAMGA.logoSecim.satir(o.ad, 'o', o.logo)).join('')}</details>` : ''}
       <form class="pform inline" data-form="cal-kategori"><input name="ad" required maxlength="40" placeholder="Yeni kategori, ör. Konsolosluk"><button class="btn" type="submit">Ekle</button></form>
       <p class="small mute">Yeni kategori takvim tablosunun Listeler sayfasına yazılır; randevu formlarında ve BÖRÜ’de hemen seçilebilir.</p></details>`;
   }

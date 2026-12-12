@@ -167,6 +167,9 @@
   // 2.8: satır simgesi — randevuda kategori 3B simgesi, maçta kullanıcının atadığı logo (yoksa kulüp arması)
   function satirSimge(r) {
     if (r.kind === 'mac' && r.match) {
+      // Önce maçın organizasyonunun logosu (Süper Lig, Avrupa Ligi, BSL, EuroLeague); bulunamazsa rakibin logosu
+      const org = root.TAMGA.takvimKat?.orgLogo(r.match.org, r.match.sport);
+      if (org) return `<img class="otag5-ikon" src="${esc(org)}" alt="${esc(r.match.org || '')}" width="28" height="28">`;
       const ozel = root.TAMGA.logoSecim?.al(r.match.opp, r.match.sport);
       if (ozel) return `<img class="otag5-ikon" src="${ozel}" alt="" width="28" height="28">`;
       return root.TAMGA.sports?.teamBadge?.({ name: r.match.opp, logo: r.match.oppLogo }, r.match.sport, 'otag5-ikon otag5-arma') || '';

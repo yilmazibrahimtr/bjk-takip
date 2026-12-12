@@ -582,12 +582,18 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       }).join('');
   }
 
+  // 2.8: fikstür satırında organizasyon logosu + rakip arması
+  function fiksturLogo(row) {
+    const m = row.match || {}, org = root.TAMGA.takvimKat?.orgLogo(m.org, m.sport);
+    const rakip = m.opp ? root.TAMGA.sports?.teamBadge?.({ name: m.opp }, m.sport, 'vakan-arma') || '' : '';
+    return `<span class="vakan-logolar">${org ? `<img class="vakan-org" src="${esc(org)}" alt="${esc(m.org || '')}" width="34" height="34">` : ''}${rakip}</span>`;
+  }
   async function calendarFixtures() {
     const matches = await (root.TAMGA.matchFeed?.() || Promise.resolve([])).catch(() => []);
     const params = new URLSearchParams(root.location?.hash.split('?')[1]);
     const day = params.get('gun'), month = params.get('ay');
     const rows = (root.TAMGA.otagAgenda?.rows([], matches, false) || []).filter(row => day ? row.due === day : month ? row.due.startsWith(month + '-') : row.due >= today()).slice(0, 30);
-    return `<section class="card"><h3>Spor fikstürü</h3>${rows.length ? `<ul class="vakan-fikstur">${rows.map(row => `<li><button type="button" class="btn ghost" data-go="${esc(row.route)}"><span><b>${esc(row.title)}</b><small>${esc(row.label)}</small></span><small>${esc(formatDate(row.due))} ${esc(row.time)}</small></button></li>`).join('')}</ul>` : '<p>Bu tarihlerde planlanmış maç yok.</p>'}</section>`;
+    return `<section class="card"><h3>Spor fikstürü</h3>${rows.length ? `<ul class="vakan-fikstur">${rows.map(row => `<li><button type="button" class="btn ghost" data-go="${esc(row.route)}">${fiksturLogo(row)}<span><b>${esc(row.title)}</b><small>${esc(row.label)}</small></span><small>${esc(formatDate(row.due))} ${esc(row.time)}</small></button></li>`).join('')}</ul>` : '<p>Bu tarihlerde planlanmış maç yok.</p>'}</section>`;
   }
 
   async function pregnancyAgenda(day) {
