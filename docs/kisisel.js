@@ -2749,5 +2749,5 @@
     else location.hash = 'finans/harcamalar';
   }
 
-  window.BJKP = { financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment };
+  window.BJKP = { driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment };
 })();

@@ -100,7 +100,7 @@ jobs:
           cp TAMGA-Test.apk TAMGA.apk
           gh release view tamga-guncel >/dev/null 2>&1 || gh release create tamga-guncel --target tamga-development --prerelease --title "TAMGA güncel" --notes "Telefondaki TAMGA'nın üzerine kurulur (aynı imza). Her TAMGA güncellemesinde yenilenir."
           gh release upload tamga-guncel TAMGA.apk --clobber
-          gh release edit tamga-guncel --notes "Telefondaki TAMGA'nın üzerine kurulur (aynı imza). Son derleme: $(date -u +%Y-%m-%dT%H:%MZ) · $(git log -1 --format=%s | head -c 120)"
+          gh release edit tamga-guncel --notes "Telefondaki TAMGA'nın üzerine kurulur (aynı imza). Kurarken GÜNCELLE seçin; uygulamayı KALDIRMAYIN, telefondaki veriler silinir. Kurulum hata verirse önce hata metnini sorun. Son derleme: $(date -u +%Y-%m-%dT%H:%MZ) · $(git log -1 --format=%s | head -c 120)"
       - name: APK'yı Actions çıktısı olarak yükle
         uses: actions/upload-artifact@v4
         with:

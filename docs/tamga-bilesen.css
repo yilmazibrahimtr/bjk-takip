@@ -1742,3 +1742,9 @@ body:has(#merkez-menu[open]) { overflow: hidden; }
 .akis30-satir[data-alan="Aile"]{border-left:3px solid #ff7aa8}.akis30-satir[data-alan="Aile"] small{color:color-mix(in srgb,#ff7aa8 70%,#cfd6de)}
 .akis30-satir[data-alan="Kişisel"]{border-left:3px solid #ff7aa8}.akis30-satir[data-alan="Kişisel"] small{color:color-mix(in srgb,#ff7aa8 70%,#cfd6de)}
 .akis30-donem h2 small{font-size:12px;font-weight:600;opacity:.6;margin-left:6px}
+
+/* KASA · Drive yedeği */
+.yedek-drive h4{margin:12px 0 6px;font-size:13px;color:var(--altin,#e1d0a6)}
+.yedek-satir{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;margin:4px 0;border-radius:10px;border:1px solid rgba(255,255,255,.08);cursor:pointer}
+.yedek-satir input{margin-top:3px}.yedek-satir b{display:block;font-size:14px}.yedek-satir small{display:block;font-size:11.5px;opacity:.7}
+.yedek-satir:has(input:checked){border-color:var(--altin,#c9b183);background:color-mix(in srgb,var(--altin,#c9b183) 10%,transparent)}

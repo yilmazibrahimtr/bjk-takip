@@ -13,6 +13,8 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
 7. Drive'da "Gizli" / "Hizmete Özel" belgeler okunmaz, işlenmez. "3 - İşleme alma" klasörüne dokunulmaz.
 8. Her istekte önce ilgili modülün depodaki **mevcut durumunu** incele, değişikliği mevcut yapının üzerine kur. Teslimde: ne değişti, hangi testler geçti, telefonda neyin denenmesi gerektiği açıkça yazılır.
 
+9. Kullanıcıya hiçbir durumda uygulamayı kaldırmasını önerme. Kurulum hatası olursa önce hata metnini iste. Telefondaki şifreli arşiv ve SEYİR, `docs/yerel-yedek.js` ile günde bir kez kullanıcının Drive'ındaki "TAMGA Yedek" klasörüne yedeklenir (arşiv yedeği parolayla şifreli, son 7 kopya). Bu akışı bozma; yeni bir yerel veri deposu eklersen yedeğe dahil et.
+
 ## 2. Mimari
 
 - **Android kabuğu** `android/` — Kotlin, tek `MainActivity` içinde WebView. Paket kimliği `com.tamga.otag` (namespace `com.bjk.takip`). Web dosyaları derlemede `docs/` klasöründen APK'ya kopyalanır ve `https://appassets.androidplatform.net/assets/index.html` adresinden yerel sunulur (`Config.SITE`).

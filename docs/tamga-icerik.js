@@ -111,7 +111,7 @@
       <p class="small mute">${create ? 'Bu parola bu cihazdaki şifreli kayıtları korur. En az 12 karakter kullan ve parolanı sakla.' : 'Şifreli kayıtlar bu cihazda saklanır.'}</p>
       <div class="field"><label for="content-password">Arşiv parolası</label><input id="content-password" name="password" type="password" autocomplete="${create ? 'new-password' : 'current-password'}" required></div>
       ${create ? '<div class="field"><label for="content-confirm">Parolayı tekrar gir</label><input id="content-confirm" name="confirmation" type="password" autocomplete="new-password" required></div>' : ''}
-      <button type="submit" class="btn">${create ? 'Arşivi oluştur' : 'Kilidi aç'}</button>${status}</form>`;
+      <button type="submit" class="btn">${create ? 'Arşivi oluştur' : 'Kilidi aç'}</button>${status}</form>${create && root.TAMGA.yedek ? root.TAMGA.yedek.geriYukleKarti() : ''}`;
   }
 
   const lockButton = () => '<button type="button" class="btn ghost" data-content-action="lock">Arşivi kilitle</button>';
@@ -919,7 +919,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   }
 
   function backupCard() {
-    return `<div class="card content-backup"><h3>Şifreli yerel arşiv</h3>
+    return `${root.TAMGA.yedek ? root.TAMGA.yedek.durumKarti() : ''}<div class="card content-backup"><h3>Şifreli yerel arşiv</h3>
       <p class="small mute">Yerel şifreli kayıtları ve eklerini yedekle. Aynı arşivden geri yüklemede cihazdaki kayıtlar korunur.</p>
       <button type="button" class="btn ghost" data-content-action="backup">Şifreli yedeği dışa aktar</button>${status}
       <form class="content-form" data-content-action="restore">
