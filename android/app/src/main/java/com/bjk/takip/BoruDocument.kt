@@ -9,6 +9,8 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.Build
+import android.provider.OpenableColumns
+import android.util.Base64
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -18,7 +20,13 @@ import kotlin.math.roundToInt
 
 internal object BoruDocument {
     private const val MAX_BYTES = 20 * 1024 * 1024
-    private const val MAX_PAGES = 5
+    private const val MAX_PAGES = 8
+    private const val MAX_RAW = 4 * 1024 * 1024
+    private val TABLE_TYPES = arrayOf(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/comma-separated-values",
+        "application/csv", "text/tab-separated-values", "text/plain"
+    )
+    private val TABLE_EXT = Regex("\\.(xlsx|csv|tsv|txt)$", RegexOption.IGNORE_CASE)
     private const val MAX_SIDE = 2200
 
     fun picker(receipt: Boolean) = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -27,9 +35,43 @@ internal object BoruDocument {
         putExtra(Intent.EXTRA_MIME_TYPES, if (receipt) arrayOf("image/*") else arrayOf("image/*", "application/pdf"))
     }
 
-    fun recognize(context: Context, uri: Uri, receipt: Boolean): String {
+    /** BÖRÜ işleme motoru: fotoğraf, PDF, Excel, CSV ve metin dosyası. */
+    fun pickerAny() = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "*/*"
+        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "application/pdf", *TABLE_TYPES))
+    }
+
+    fun mimeOf(context: Context, uri: Uri) = context.contentResolver.getType(uri).orEmpty()
+    fun needsOcr(mime: String) = mime.startsWith("image/") || mime == "application/pdf"
+
+    fun displayName(context: Context, uri: Uri): String = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0).orEmpty() else ""
+        }.orEmpty()
+    } catch (_: Exception) { "" }
+
+    /** Tablo veya metin dosyasını ham olarak (base64) döndürür; çözümleme web tarafında yapılır. */
+    fun readRaw(context: Context, uri: Uri, mime: String): String {
+        val name = displayName(context, uri)
+        require(mime in TABLE_TYPES || TABLE_EXT.containsMatchIn(name)) { "Fotoğraf, PDF, Excel (.xlsx), CSV veya metin dosyası seç." }
+        val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val size = input.read(buffer)
+                if (size < 0) break
+                require(out.size() + size <= MAX_RAW) { "Tablo dosyası en fazla 4 MB olabilir." }
+                out.write(buffer, 0, size)
+            }
+            out.toByteArray()
+        }
+        return Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+
+    fun recognize(context: Context, uri: Uri, receipt: Boolean, mimeOverride: String? = null): String {
         val resolver = context.contentResolver
-        val mime = resolver.getType(uri).orEmpty()
+        val mime = mimeOverride ?: resolver.getType(uri).orEmpty()
         require(mime.startsWith("image/") || (!receipt && mime == "application/pdf")) {
             "Fiş için fotoğraf, randevu için fotoğraf veya PDF seç."
         }
@@ -73,7 +115,7 @@ internal object BoruDocument {
                 // The renderer keeps an open descriptor after unlinking the temporary copy.
                 file.delete()
                 return renderer.use { pdf ->
-                    require(pdf.pageCount in 1..MAX_PAGES) { "Randevu PDF’si en fazla 5 sayfa olabilir." }
+                    require(pdf.pageCount in 1..MAX_PAGES) { "PDF en fazla 8 sayfa olabilir." }
                     (0 until pdf.pageCount).joinToString("\n\n") { index ->
                         pdf.openPage(index).use { page ->
                             val scale = MAX_SIDE.toDouble() / maxOf(page.width, page.height)

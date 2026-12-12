@@ -61,6 +61,13 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
 - GARAJ km'si: son gösterge ya da km'li yakıt okuması (çapa) + çapadan sonraki yolculuklar. `max()` kullanılmaz.
 - DEFTERDAR "Detay bekleyen": transfer olmayan ve fiş/detay işareti olmayan tüm harcamalar.
 
+### BÖRÜ işleme motoru (`docs/boru-motor.js`)
+
+- Girdiler: kamera (`Android.boruCamera`), dosya (`Android.boruPickAny`: fotoğraf/PDF telefonda ML Kit Korece OCR ile okunur, .xlsx/.csv/.txt ham olarak `bjkBoruDosya` ile döner), yapıştırılan yazı. Tarayıcıda yalnız Excel/CSV.
+- Akış: gizlilik ibaresi → reddet; hassas numaralar silinir → kurallı tür tanıma (`siniflandir`) ve alan çıkarma → varsa Gemini Nano (`TAMGA.boruAi`) → **doğrulama**: modelin sayısı/tarihi belgede geçmiyorsa kabul edilmez → önizleme (tür değiştirilebilir, ✓ belgede bulundu, "kontrol et" tahmin) → kullanıcı onaylar → yazılır.
+- Hedefler: Fiş → Onay kuyruğu (+ uygunsa Vergi iadesi, kurallar §5) · Yakıt → GARAJ `saveFuel` (Harcamalar dahil) · Tahlil → Tahlil "Sonuçlar" · Gebelik → arşiv `ocak/kontroller` (+ ödeme onay kuyruğuna) · Randevu → takvim · KÜNYE → arşiv `kunye/*` · Not → Notlar · Excel/CSV: harcama, tahlil, yakıt ve künye tabloları toplu.
+- Yazıcılar `kisisel.js` içinde `BJKP.boru*`; hepsi mükerrer kaydı atlar. Tarih hücreleri USER_ENTERED, diğerleri RAW yazılır. Ham dosya ve okunan metin saklanmaz.
+
 ## 5. Düğmeyle çalışan işleme görevleri
 
 Uygulamadaki `gorevBtn(k)` düğmeleri (`GOREV` nesnesi) Claude'daki zamanlanmış görevleri tetiklemek için bir mesaj hazırlar. Başka bir asistanla çalışılıyorsa bu işler elle, aşağıdaki kurallarla yapılır:

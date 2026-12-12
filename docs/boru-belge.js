@@ -245,6 +245,6 @@
     finally { button.disabled = approve.disabled = false; }
   });
 
-  tamga.boruBelge = { begin, panel, agendaPanel, pendingAppointments };
+  tamga.boruBelge = { begin, panel, agendaPanel, pendingAppointments, extract };
   if (typeof module === 'object') module.exports = { extract, parseModel };
 })(typeof window === 'undefined' ? globalThis : window);

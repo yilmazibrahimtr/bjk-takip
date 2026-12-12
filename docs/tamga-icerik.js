@@ -1270,5 +1270,14 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
 
   root.document?.addEventListener('submit', submit);
   root.document?.addEventListener('click', click);
+  // BÖRÜ işleme motoru cihaz içi modeli buradan kullanır.
+  root.TAMGA.boruAi = {
+    hazir() {
+      if (!hasAi()) return false;
+      if (!AI.status) { try { root.Android.aiStatus(); } catch (e) { AI.status = 'yok'; } }
+      return !['indirilebilir', 'iniyor', 'yok'].includes(AI.status);
+    },
+    sor: aiAsk,
+  };
   root.TAMGA.content = { aktarCoz, kunyeData, definition, defaultSection, sectionLinks, moduleSections, navigation, secondaryNavigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews, recordEntries, openRecord, agendaRegister, unlockCard };
 })(globalThis);

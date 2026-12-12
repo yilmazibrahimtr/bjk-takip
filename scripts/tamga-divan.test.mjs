@@ -33,10 +33,11 @@ test('shared text remains in an escaped draft and opens the Ekle route', async (
   assert.doesNotMatch(await divan.intakeView(), /<img src=https:/);
 });
 
-test('Ekle opens the four everyday actions and keeps older intake options available', async () => {
-  const { divan, root } = setup({ Android: { boruPickDocument() {} }, TAMGA: { localArchive: { unlocked: () => true } } });
+test('BÖRÜ shows the processing engine, quick manual actions and older intake options', async () => {
+  const { divan, root } = setup({ Android: { boruPickDocument() {} }, TAMGA: { localArchive: { unlocked: () => true }, boruMotor: { panel: () => '<section data-boru-motor></section>' } } });
   const main = await divan.intakeView();
-  assert.match(main, /data-boru-pick="receipt"[^>]*><strong>Fiş okut/);
+  assert.match(main, /<h1 id="divan20-intake-title">BÖRÜ<\/h1>/);
+  assert.match(main, /data-boru-motor/);
   assert.match(main, /data-go="ekle\?islem=randevu"/);
   assert.match(main, /data-go="ajanda\/gorevler\?yeni=1"/);
   assert.match(main, /data-divan20-action="expense"/);

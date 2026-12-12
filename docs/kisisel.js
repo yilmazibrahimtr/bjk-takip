@@ -983,13 +983,100 @@
     const values = {
       'ID': id, 'Tarih': boruDateSerial(record.date), 'Tür': 'Harcama',
       'Açıklama': record.title, 'Tutar': record.amount, 'Para birimi': record.currency,
-      'Durum': 'Onay bekliyor', 'Kaynak': 'BÖRÜ · Fiş',
+      'Durum': 'Onay bekliyor', 'Kaynak': record.source || 'BÖRÜ · Fiş',
     };
     if (!Object.keys(values).every(key => queue.h.includes(key))) throw Error('Onay kuyruğunda zorunlu sütunlar bulunamadı.');
+    // BÖRÜ motorunun ek alanları (yoksa eski davranış aynen sürer)
+    Object.entries({ 'Saat': record.time, 'Kategori': record.category, 'Kaynak hesap': record.card, 'Not': record.note })
+      .forEach(([key, value]) => { if (value && queue.h.includes(key)) values[key] = value; });
     const row = firstEmpty(queue.list, 'ID');
     if (row > 500) throw Error('Onay kuyruğunda yeni kayıt için boş satır yok.');
     await write(IDS.fin, cellsFor('Onay kuyruğu', queue.h, row, values), 'RAW');
     expireApprovalQueue();
+    return true;
+  }
+  // ---------- BÖRÜ işleme motoru: onaylanan taslakları ilgili tablolara yazar ----------
+  // Tarih sütunları TR yerel ayarıyla (USER_ENTERED), diğer her şey olduğu gibi (RAW) yazılır: "13.5" tarihe dönüşmez.
+  async function writeMixed(id, sheet, h, row, rawValues, userValues) {
+    const raw = cellsFor(sheet, h, row, rawValues), user = cellsFor(sheet, h, row, userValues);
+    if (raw.length) await write(id, raw, 'RAW');
+    if (user.length) await write(id, user);
+  }
+  const boruKey = v => String(v ?? '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, '');
+  const boruIso = v => typeof v === 'number' ? ymd(serialDate(v)) : (/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String(v).trim()) || []).slice(1).reverse().join('-') || String(v || '').slice(0, 10);
+  function rowsAfter(list, key, count) {
+    const empty = list.filter(o => o[key] === '' || o[key] == null).map(o => o._row);
+    let next = list.length + 2;
+    while (empty.length < count) empty.push(next++);
+    return empty.slice(0, count);
+  }
+  async function boruSecenekler() {
+    const F = await loadFin();
+    return { kartlar: F.cards.map(c => c['Kart / hesap']).filter(Boolean), kategoriler: (F.cats || []).filter(Boolean) };
+  }
+  async function boruOnayToplu(items) {
+    const [rows] = await read(IDS.fin, [ONAY_RANGE]);
+    const queue = objs(rows), ids = new Set(queue.list.map(o => String(o['ID'])));
+    const yeni = items.filter(x => !ids.has(x.id));
+    if (!['ID', 'Tarih', 'Tür', 'Açıklama', 'Tutar', 'Para birimi', 'Durum', 'Kaynak'].every(k => queue.h.includes(k))) throw Error('Onay kuyruğunda zorunlu sütunlar bulunamadı.');
+    const targets = rowsAfter(queue.list, 'ID', yeni.length);
+    if (targets.some(r => r > 500)) throw Error('Onay kuyruğunda bu kadar satır için yer yok; önce bekleyenleri onayla.');
+    const raw = [], user = [];
+    yeni.forEach((x, i) => {
+      raw.push(...cellsFor('Onay kuyruğu', queue.h, targets[i], { 'ID': x.id, 'Tür': 'Harcama', 'Açıklama': x.title, 'Tutar': x.amount, 'Para birimi': x.currency || 'KRW',
+        'Durum': 'Onay bekliyor', 'Kaynak': x.source || 'BÖRÜ · Tablo', 'Kaynak hesap': x.card || '', 'Kategori': x.category || '', 'Not': x.note || '', 'Saat': x.time || '' }));
+      user.push(...cellsFor('Onay kuyruğu', queue.h, targets[i], { 'Tarih': trDate(x.date) }));
+    });
+    if (raw.length) await write(IDS.fin, raw, 'RAW');
+    if (user.length) await write(IDS.fin, user);
+    expireApprovalQueue();
+    return { eklenen: yeni.length, zaten: items.length - yeni.length };
+  }
+  async function boruVergi(r) {
+    const [rows] = await read(IDS.fin, ["'Vergi iadesi'!A1:M2000"]);
+    const V = objs(rows);
+    if (!['Dönem', 'Tarih', 'Satıcı Adı', 'Fiyat (KDV Dahil)', 'KDV', 'Durum'].every(k => V.h.includes(k))) throw Error('Vergi iadesi sayfasında zorunlu sütunlar bulunamadı.');
+    const ayni = V.list.find(o => boruIso(o['Tarih']) === r.date && Math.abs((+String(o['Fiyat (KDV Dahil)']).replace(',', '.') || 0) - r.total) < 1 &&
+      (!r.regNo || !o['Kayıt No.'] || boruKey(o['Kayıt No.']) === boruKey(r.regNo)));
+    if (ayni) return false;
+    const row = firstEmpty(V.list, 'Tarih');
+    await writeMixed(IDS.fin, 'Vergi iadesi', V.h, row, { 'Dönem': r.period, 'Satıcı Adı': r.seller, 'Kayıt No.': r.regNo || '', 'Açıklama': r.desc || '',
+      'Fiyat (KDV Dahil)': r.total, 'KDV': r.vat, 'Uygun': 'Evet', 'Neden': '', 'Durum': r.status, 'Not': 'BÖRÜ' }, { 'Tarih': trDate(r.date) });
+    return true;
+  }
+  async function boruTahlilKisiler() {
+    try { const T = await loadTahlil(); return [...new Set(T.list.map(x => String(x['Kişi'] || '').trim()).filter(Boolean))]; } catch (e) { return []; }
+  }
+  async function boruTahlil(d) {
+    const [rows] = await read(IDS.tahlilTablo, ['Sonuçlar!A1:N3000']);
+    const T = objs(rows);
+    if (!['Kişi', 'Tarih', 'Test', 'Değer'].every(k => T.h.includes(k))) throw Error('Tahlil tablosunda zorunlu sütunlar bulunamadı.');
+    const var_ = new Set(T.list.filter(x => x['Test']).map(x => boruKey(x['Kişi']) + '|' + boruIso(x['Tarih']) + '|' + boruKey(x['Test'])));
+    const yeni = d.rows.filter(x => !var_.has(boruKey(d.kisi) + '|' + d.tarih + '|' + boruKey(x.test)));
+    const targets = rowsAfter(T.list, 'Test', yeni.length);
+    const raw = [], user = [];
+    yeni.forEach((x, i) => {
+      raw.push(...cellsFor('Sonuçlar', T.h, targets[i], { 'Kişi': d.kisi, 'Kurum': d.kurum || '', 'Grup': x.grup || '', 'Test': x.test, 'Orijinal ad': x.orijinal || x.test,
+        'Değer': x.deger, 'Birim': x.birim || '', 'Referans alt': x.alt ?? '', 'Referans üst': x.ust ?? '', 'Referans metni': x.metin || '', 'Durum': x.durum || '', 'Dosya': d.dosya || '', 'Not': 'BÖRÜ' }));
+      user.push(...cellsFor('Sonuçlar', T.h, targets[i], { 'Tarih': trDate(d.tarih) }));
+    });
+    if (raw.length) await write(IDS.tahlilTablo, raw, 'RAW');
+    if (user.length) await write(IDS.tahlilTablo, user);
+    STATE.tahlil = null;
+    return { eklenen: yeni.length, zaten: d.rows.length - yeni.length };
+  }
+  async function boruYakit(d) {
+    const C = await loadCar(true);
+    if (C.fuel.some(f => f.d && ymd(f.d) === d.date && Math.abs((+f['Tutar (₩)'] || 0) - d.amount) < 1)) return false;
+    const v = value => ({ value: value == null ? '' : String(value) });
+    await saveFuel({ amount: v(d.amount), date: v(d.date), full: v(d.full === 'Evet' ? 'Evet' : 'Hayır'), station: v(d.station), card: v(C.info['Yakıt kartı'] || ''),
+      km: v(d.km || ''), lit: v(d.litre || ''), ekstre: v(''), dip: { checked: d.dip !== false }, toexp: { checked: true } });
+    return true;
+  }
+  async function boruNot(d) {
+    const N = await loadNotes(true), row = firstEmpty(N.list, 'ID'), now = nowTr();
+    await write(IDS.notes, cellsFor('Notlar', N.h, row, { 'ID': txt(String(Date.now())), 'Başlık': txt(d.title), 'İçerik': txt(d.body), 'Etiket': txt(d.tag || 'BÖRÜ'), 'Sabit': 'Hayır', 'Renk': 'Yok', 'Oluşturma': txt(now), 'Güncelleme': txt(now) }));
+    STATE.notes = null;
     return true;
   }
   // Fiş dağılımı: "Market / gıda: 52000 (et, süt); Giyim: 38000 (mont)"
@@ -2749,5 +2836,5 @@
     else location.hash = 'finans/harcamalar';
   }
 
-  window.BJKP = { driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment };
+  window.BJKP = { driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
 })();

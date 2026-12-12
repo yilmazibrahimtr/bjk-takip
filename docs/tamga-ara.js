@@ -13,7 +13,7 @@
   const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' };
   const extraCommands = [
     ['Divan', 'Bugün ve bu hafta', 'akis'], ['Yaşam Akışı', 'Yıla göre kişisel arşiv', 'akis?gorunum=yasam'],
-    ['Ekle', 'Fotoğraf, fiş, belge veya bağlantı ekle', 'ekle'], ['Ayarlar', 'Tema ve gizlilik', 'ayarlar'],
+    ['BÖRÜ', 'Fiş, belge, fotoğraf, Excel veya yazı oku ve işle', 'ekle'], ['Ayarlar', 'Tema ve gizlilik', 'ayarlar'],
   ];
   const nav = route => root.bjkNavigate?.(route);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
@@ -212,16 +212,18 @@
     const locked = canRead && !tamga.localArchive?.unlocked();
     return `<section class="divan20 divan30-ekle" aria-labelledby="divan20-intake-title">
       <header class="divan30-baslik"><h1 id="divan20-intake-title">BÖRÜ</h1></header>
-      <p class="small mute">Fiş, belge, fotoğraf ya da not ver; BÖRÜ okur ve ilgili yere işler.</p>
+      <p class="small mute">Fiş, tahlil, randevu, sertifika, Excel ya da yazı ver; BÖRÜ okur, türünü tanır, sen onaylayınca ilgili yere işler.</p>
       <div class="inline"><button type="button" class="btn ghost" data-go="bilge/arama">BÖRÜ'ye sor</button><button type="button" class="btn ghost" data-go="bilge/dokumantasyon">Raporlar ve belgeler</button></div>
       <div aria-live="polite" class="divan20-status" data-divan20-status>${esc(statusMessage)}</div>
       <div data-divan20-review>${reviewArea()}</div>
-      <section data-boru-doc>
-        <div class="divan30-kayit-sec">
-          <button type="button" class="divan20-pick" ${canRead ? 'data-boru-pick="receipt"' : 'data-go="finans/fisler"'}>${art('fis')}<strong>Fiş okut</strong></button>
-          <button type="button" class="divan20-pick" data-go="ekle?islem=randevu" aria-expanded="${appointment}">${art('ajanda')}<strong>Randevu ekle</strong></button>
-          <button type="button" class="divan20-pick" data-go="ajanda/gorevler?yeni=1">${art('ajanda')}<strong>Görev ekle</strong></button>
-          <button type="button" class="divan20-pick" data-divan20-action="expense">${art('finans')}<strong>Harcama yaz</strong></button>
+      ${tamga.boruMotor ? tamga.boruMotor.panel() : ''}
+      <section data-boru-doc class="boru-elle">
+        <h2 class="boru-elle-baslik">Elle ekle</h2>
+        <div class="inline">
+          <button type="button" class="chip" data-go="ekle?islem=randevu" aria-expanded="${appointment}">Randevu</button>
+          <button type="button" class="chip" data-go="ajanda/gorevler?yeni=1">Görev</button>
+          <button type="button" class="chip" data-divan20-action="expense">Harcama</button>
+          <button type="button" class="chip" data-go="notlar">Not</button>
         </div>
         ${appointment ? `<div class="divan20-panel"><div class="inline">
           <button type="button" class="btn" data-go="ajanda/takvim?yeni=1">Elle yaz</button>

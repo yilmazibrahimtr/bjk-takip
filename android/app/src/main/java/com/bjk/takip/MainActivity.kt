@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
+import java.io.File
+import androidx.core.content.FileProvider
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -45,7 +47,9 @@ class MainActivity : Activity() {
     private val RC_WEB_FILE = 4714
     private val RC_WEB_CAMERA = 4715
     private val RC_BORU_DOCUMENT = 4716
-    private var boruDocument: Pair<String, Boolean>? = null
+    private val RC_BORU_CAMERA = 4717
+    private var boruDocument: Pair<String, String>? = null
+    private var boruCamFile: File? = null
     private var cameraUri: Uri? = null
     private var webFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var seyirFiles: SeyirFiles
@@ -170,12 +174,45 @@ class MainActivity : Activity() {
                     aiJs("bjkBoruDocument", id, "", "Bir belge zaten okunuyor.")
                     return@runOnUiThread
                 }
-                boruDocument = id to receipt
+                boruDocument = id to (if (receipt) "receipt" else "document")
                 try {
                     startActivityForResult(BoruDocument.picker(receipt), RC_BORU_DOCUMENT)
                 } catch (_: Exception) {
                     boruDocument = null
                     aiJs("bjkBoruDocument", id, "", "Dosya seçici açılamadı.")
+                }
+            }
+        }
+
+        /** BÖRÜ motoru: fotoğraf/PDF cihazda okunur, Excel/CSV/metin ham olarak web tarafına verilir. */
+        @JavascriptInterface
+        fun boruPickAny(id: String) {
+            runOnUiThread {
+                if (boruDocument != null) { aiJs("bjkBoruDocument", id, "", "Bir belge zaten okunuyor."); return@runOnUiThread }
+                boruDocument = id to "any"
+                try { startActivityForResult(BoruDocument.pickerAny(), RC_BORU_DOCUMENT) }
+                catch (_: Exception) { boruDocument = null; aiJs("bjkBoruDocument", id, "", "Dosya seçici açılamadı.") }
+            }
+        }
+
+        @JavascriptInterface
+        fun boruCamera(id: String) {
+            runOnUiThread {
+                if (boruDocument != null) { aiJs("bjkBoruDocument", id, "", "Bir belge zaten okunuyor."); return@runOnUiThread }
+                try {
+                    val dir = File(cacheDir, "fis").apply { mkdirs() }
+                    val file = File(dir, "boru-" + System.currentTimeMillis() + ".jpg")
+                    val uri = FileProvider.getUriForFile(this@MainActivity, packageName + ".files", file)
+                    val cam = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                        putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    boruDocument = id to "camera"
+                    boruCamFile = file
+                    startActivityForResult(cam, RC_BORU_CAMERA)
+                } catch (_: Exception) {
+                    boruDocument = null; boruCamFile = null
+                    aiJs("bjkBoruDocument", id, "", "Kamera açılamadı.")
                 }
             }
         }
@@ -403,8 +440,29 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == RC_BORU_CAMERA) {
+            val (id, _) = boruDocument ?: return
+            val file = boruCamFile
+            boruCamFile = null
+            if (resultCode != RESULT_OK || file == null || !file.exists() || file.length() == 0L) {
+                boruDocument = null
+                file?.delete()
+                aiJs("bjkBoruDocument", id, "", "")
+                return
+            }
+            aiScope.launch {
+                try {
+                    val text = withContext(Dispatchers.IO) { BoruDocument.recognize(this@MainActivity, Uri.fromFile(file), false, "image/jpeg") }
+                    aiJs("bjkBoruDocument", id, text, if (text.isBlank()) "Fotoğrafta okunabilir metin bulunamadı." else "")
+                } catch (_: Exception) {
+                    aiJs("bjkBoruDocument", id, "", "Fotoğraf okunamadı. Belgeyi düz ve aydınlık bir yerde yeniden çek.")
+                } finally { boruDocument = null; file.delete() }
+            }
+            return
+        }
         if (requestCode == RC_BORU_DOCUMENT) {
-            val (id, receipt) = boruDocument ?: return
+            val (id, mode) = boruDocument ?: return
+            val receipt = mode == "receipt"
             val uri = data?.data
             if (resultCode != RESULT_OK || uri == null) {
                 boruDocument = null
@@ -413,14 +471,21 @@ class MainActivity : Activity() {
             }
             aiScope.launch {
                 try {
+                    val mime = BoruDocument.mimeOf(this@MainActivity, uri)
+                    if (mode == "any" && !BoruDocument.needsOcr(mime)) {
+                        val name = BoruDocument.displayName(this@MainActivity, uri)
+                        val raw = withContext(Dispatchers.IO) { BoruDocument.readRaw(this@MainActivity, uri, mime) }
+                        aiJs("bjkBoruDosya", id, name, mime, raw, "")
+                        return@launch
+                    }
                     val text = withContext(Dispatchers.IO) { BoruDocument.recognize(this@MainActivity, uri, receipt) }
                     aiJs("bjkBoruDocument", id, text, if (text.isBlank()) "Belgede okunabilir metin bulunamadı." else "")
                 } catch (error: IllegalArgumentException) {
                     aiJs("bjkBoruDocument", id, "", error.message.orEmpty().takeIf {
-                        it.startsWith("PDF en fazla") || it.startsWith("Randevu PDF") || it.startsWith("Fiş için")
+                        it.startsWith("PDF en fazla") || it.startsWith("Fiş için") || it.startsWith("Fotoğraf, PDF") || it.startsWith("Tablo dosyası")
                     } ?: "Belge okunamadı.")
                 } catch (_: Exception) {
-                    aiJs("bjkBoruDocument", id, "", "Belge okunamadı. Daha net bir fotoğraf veya farklı bir PDF deneyebilirsin.")
+                    aiJs("bjkBoruDocument", id, "", "Belge okunamadı. Daha net bir fotoğraf veya farklı bir dosya deneyebilirsin.")
                 } finally { boruDocument = null }
             }
             return
