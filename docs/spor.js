@@ -256,7 +256,9 @@
     const name = typeof team === 'string' ? team : team?.name;
     if (!name) return '';
     const supplied = typeof team === 'object' && team.logo;
-    const urls = root.TAMGA.teamLogos?.(name, sport, supplied) ?? teamLogoCandidates(name, [], supplied);
+    // 2.8: kullanıcının bu takıma atadığı logo (logo-secim.js) her şeyin önünde
+    const ozel = root.TAMGA.logoSecim?.al(name, sport);
+    const urls = ozel ? [ozel] : root.TAMGA.teamLogos?.(name, sport, supplied) ?? teamLogoCandidates(name, [], supplied);
     const [src, ...fallback] = urls;
     const initials = name.match(/[\p{L}\p{N}]+/gu)?.slice(0, 2)
       .map(word => Array.from(word)[0]).join('').toLocaleUpperCase('tr-TR') || '?';
@@ -283,8 +285,10 @@
     if (!words?.length) return '';
     const initials = [words[0], ...(words.length > 1 ? [words.at(-1)] : [])]
       .map(word => Array.from(word)[0]).join('').toLocaleUpperCase('tr');
+    const ozel = root.TAMGA.logoSecim?.al(name, 'p');
     const portrait = /^(?:img\/oyuncu\/[a-f0-9]{24}\.webp|img\/[a-f0-9]{14}-160\.png)$/i.test(photo || '')
-      ? `<img src="${escape(photo)}?paket=1" alt="" loading="lazy" decoding="async" data-image-error="remove">` : '';
+      ? `<img src="${escape(photo)}?paket=1" alt="" loading="lazy" decoding="async" data-image-error="remove">`
+      : ozel ? `<img src="${escape(ozel)}" alt="" loading="lazy" decoding="async">` : '';
     const layout = ['roster', 'profile', 'radar'].includes(size) ? ` sport-portrait-${size}` : '';
     return `<span class="sport-portrait${layout}" aria-hidden="true"><span>${escape(initials)}</span>${portrait}</span>`;
   }

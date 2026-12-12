@@ -105,16 +105,18 @@ test('satıcıdan öğrenme şirket eklerini ve şubeyi tolere eder', () => {
 test('tek kutuluk hızlı giriş harcamayı ve randevuyu ayırır', () => {
   const gun = new Date(2026, 11, 12), kartlar = ['Hyundai Card', 'Samsung Card'];
   assert.deepEqual(motor.hizliCoz('Paul Bassett 15.900 Hyundai', kartlar, gun).alanlar, { satici: 'Paul Bassett', tarih: '2026-12-12', toplam: 15900, paraBirimi: 'KRW', kart: 'Hyundai Card', kdv: '', kayitNo: '', saat: '' });
-  assert.deepEqual(motor.hizliCoz('Pazartesi 10:30 산부인과 kontrol', kartlar, gun), { tur: 'randevu', alanlar: { baslik: '산부인과 kontrol', tarih: '2026-12-14', baslangic: '10:30', bitis: '', yer: '', kategori: 'Gebelik / bebek' } });
+  assert.deepEqual(motor.hizliCoz('Pazartesi 10:30 산부인과 kontrol', kartlar, gun), { tur: 'randevu', alanlar: { baslik: '산부인과 kontrol', tarih: '2026-12-14', baslangic: '10:30', bitis: '', yer: '', kategori: 'Gebelik · doktor' } });
   assert.equal(motor.hizliCoz('Costco 120 bin Samsung', kartlar, gun).alanlar.toplam, 120000);
   assert.equal(motor.hizliCoz('dün taksi 12,300', kartlar, gun).alanlar.tarih, '2026-12-11');
-  assert.equal(motor.hizliCoz('14 Aralık 09:00 büyükelçilik toplantısı', kartlar, gun).alanlar.kategori, 'Büyükelçilik');
+  assert.equal(motor.hizliCoz('14 Aralık 09:00 büyükelçilik toplantısı', kartlar, gun).alanlar.kategori, 'Ataşelik görevi');
   assert.equal(motor.hizliCoz('Eşime çiçek al', kartlar, gun), null);
 });
 
 test('randevu kategorisi metinden çıkarılır', () => {
-  assert.equal(motor.randevuKategori('Yonsei kadın doğum ultrason'), 'Gebelik / bebek');
-  assert.equal(motor.randevuKategori('Diş hekimi kontrol'), 'Sağlık');
-  assert.equal(motor.randevuKategori('Büyükelçilik toplantısı'), 'Büyükelçilik');
-  assert.equal(motor.randevuKategori('Akşam yemeği'), 'Kişisel');
+  assert.equal(motor.randevuKategori('Yonsei kadın doğum ultrason'), 'Gebelik · doktor');
+  assert.equal(motor.randevuKategori('Diş hekimi kontrol'), 'Doktor randevusu');
+  assert.equal(motor.randevuKategori('Büyükelçilik toplantısı'), 'Ataşelik görevi');
+  assert.equal(motor.randevuKategori('Akşam yemeği'), 'Şahsi plan');
+  // Kâğıt program (fotoğraf) büyükelçinin programıdır
+  assert.equal(motor.randevuKategori('Pakistan BE Welcome Dinner Pakistan House', true), 'Büyükelçi · dış program');
 });

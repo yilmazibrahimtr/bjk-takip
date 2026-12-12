@@ -89,7 +89,8 @@
     const places = {}; Y.list.forEach(p => { if (p['Yer']) places[p['Yer']] = p['Harita arama metni'] || p['Yer']; });
     const ev = R.list.filter(o => typeof o['Tarih'] === 'number').map(o => ({
       row: o._row, d: serialDate(o['Tarih']), start: serialTime(o['Başlangıç']), end: serialTime(o['Bitiş']), title: o['Başlık'], place: o['Yer'],
-      cat: o['Kategori'], who: o['Kişi / kurum'], status: o['Durum'], note: o['Not'], clash: o['Çakışma'] === 'Çakışma'
+      cat: TK() ? TK().guncelle(o['Kategori'], { title: o['Başlık'], place: o['Yer'], who: o['Kişi / kurum'], note: o['Not'], source: o['Kaynak'] }) : o['Kategori'],
+      who: o['Kişi / kurum'], status: o['Durum'], note: o['Not'], clash: o['Çakışma'] === 'Çakışma', source: o['Kaynak']
     })).sort((a, b) => a.d - b.d || (a.start < b.start ? -1 : 1));
     STATE.cal = { h: R.h, list: R.list, ev, cats, places };
     return STATE.cal;
@@ -151,30 +152,18 @@
       html += `<div class="ev ${e.clash ? 'clash' : ''} ${cancelled ? 'cancel' : ''}" style="--kat:${kategoriRenk(e.cat)}"><div class="tm">${calendarIcon(e.cat)}${esc(e.start)}${e.end ? '<small>' + esc(e.end) + '</small>' : ''}</div>
       <div class="bd"><b>${esc(e.title)}</b>${e.place ? `<a class="pl-link" href="${esc(mapUrl(C, e.place))}">📍 ${esc(e.place)}</a>` : ''}
       <small>${[e.cat, e.who, e.status && e.status !== 'Planlandı' ? e.status : '', e.clash ? '⚠ çakışma' : ''].filter(Boolean).map(esc).join(' · ')}</small>${e.note ? `<small>${esc(e.note)}</small>` : ''}
-      ${selectedEvent ? calendarCategoryForm(C, e) : `<button type="button" class="chip" data-go="ajanda/takvim?gun=${k}&amp;randevu=${e.row}">Aç</button>`}</div></div>`;
+      <div class="inline takvim-ev-eylem">${katilimDugmesi(e)}${selectedEvent ? '' : `<button type="button" class="chip" data-go="ajanda/takvim?gun=${k}&amp;randevu=${e.row}">Aç</button>`}</div>
+      ${selectedEvent ? calendarCategoryForm(C, e) : ''}</div></div>`;
     }
     return html + (dayHeading || monthHeading ? '' : kategoriYonetimi(C)) + '<p class="note">Kaynak: Google Drive’daki Takvim tablosu. Yer adına dokununca Naver Map açılır.</p>';
   }
-  const calCategories = ['Kişisel', 'Büyükelçilik'];
+  // 2.8: büyükelçi programı mantığıyla yedi kategori (docs/takvim-kategori.js); kullanıcının eklediği kategoriler korunur
+  const TK = () => window.TAMGA?.takvimKat;
+  const calCategories = TK()?.ADLAR || ['Şahsi plan'];
   const categoryName = value => String(value || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
-  // Takvim kategorilerinin renkleri; kullanıcının eklediği kategoriler adından türetilen sabit bir renk alır
-  const KATEGORI_RENK = {
-    'buyukelcilik': '#c9a24d', 'makam ziyareti': '#c2703d', 'gorusme / toplanti': '#5c7cfa', 'resepsiyon / ulusal gun': '#9c5de0', 'yemek': '#e8590c',
-    'toren / etkinlik': '#f0a202', 'saglik': '#2f9e44', 'gebelik / bebek': '#e64980', 'aile': '#f783ac', 'ev / ozel': '#8d99a6', 'kisisel': '#339af0',
-    'seyahat': '#15aabf', 'resmi islem': '#845ef7', 'arac': '#74b816', 'egitim / kurs': '#e6b800', 'spor / mac': '#e03131', 'ozel gun': '#ff6b9a', 'diger': '#adb5bd',
-  };
-  function kategoriRenk(value) {
-    const k = categoryName(value);
-    if (KATEGORI_RENK[k]) return KATEGORI_RENK[k];
-    let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) % 360;
-    return k ? `hsl(${h} 62% 58%)` : '#8d99a6';
-  }
-  function calendarIcon(value) {
-    const embassy = categoryName(value) === 'buyukelcilik';
-    if (embassy) return '<img src="img/x-takibi/tc_seulbe.webp" width="27" height="27" alt="T.C. Seul Büyükelçiliği" style="display:block;object-fit:contain;margin-bottom:3px">';
-    return `<span class="takvim-kat-nokta" style="--kat:${kategoriRenk(value)}" aria-hidden="true"></span>`;
-  }
-  const kategoriListesi = C => [...new Set([...C.cats, ...calCategories])];
+  const kategoriRenk = value => TK() ? TK().renk(value) : '#8d99a6';
+  const calendarIcon = (value, logo) => TK() ? TK().simge(value, { logo }) : `<span class="takvim-kat-nokta" style="--kat:${kategoriRenk(value)}" aria-hidden="true"></span>`;
+  const kategoriListesi = C => [...new Set([...calCategories, ...C.cats.map(c => TK() ? TK().guncelle(c) : c)])];
   // Aylık takvim ızgarası: her günde kategori renginde noktalar; güne dokununca o günün programı
   function ayIzgara(C, ay) {
     const [y, m] = ay.split('-').map(Number), ilk = new Date(y, m - 1, 1), gunSayisi = new Date(y, m, 0).getDate();
@@ -196,11 +185,11 @@
     const var_ = [...new Set(list.map(e => e.cat).filter(Boolean))];
     if (var_.length < 2) return '';
     const secili = STATE.calCat || '';
-    return `<div class="chips takvim-kat-filtre"><button class="chip" data-p="calcat" data-v="" aria-pressed="${!secili}">Tümü</button>${var_.map(k => `<button class="chip" data-p="calcat" data-v="${esc(k)}" aria-pressed="${secili === k}"><span class="takvim-kat-nokta" style="--kat:${kategoriRenk(k)}" aria-hidden="true"></span>${esc(k)}</button>`).join('')}</div>`;
+    return `<div class="chips takvim-kat-filtre"><button class="chip" data-p="calcat" data-v="" aria-pressed="${!secili}">Tümü</button>${var_.map(k => `<button class="chip" data-p="calcat" data-v="${esc(k)}" aria-pressed="${secili === k}">${TK() ? TK().simge(k, { boyut: 20, sinif: 'takvim-simge-k' }) : ''}${esc(k)}</button>`).join('')}</div>`;
   }
   function kategoriYonetimi(C) {
     return `<details class="card takvim-kategoriler"><summary>Kategoriler (${kategoriListesi(C).length})</summary>
-      <div class="chips">${kategoriListesi(C).map(k => `<span class="chip"><span class="takvim-kat-nokta" style="--kat:${kategoriRenk(k)}" aria-hidden="true"></span>${esc(k)}</span>`).join('')}</div>
+      <div class="chips">${kategoriListesi(C).map(k => `<span class="chip">${TK() ? TK().simge(k, { boyut: 20, sinif: 'takvim-simge-k' }) : ''}${esc(k)}</span>`).join('')}</div>
       <form class="pform inline" data-form="cal-kategori"><input name="ad" required maxlength="40" placeholder="Yeni kategori, ör. Konsolosluk"><button class="btn" type="submit">Ekle</button></form>
       <p class="small mute">Yeni kategori takvim tablosunun Listeler sayfasına yazılır; randevu formlarında ve BÖRÜ’de hemen seçilebilir.</p></details>`;
   }
@@ -217,15 +206,31 @@
     toast('Kategori eklendi: ' + ad);
   }
 
-  function categorySelect(C, selected = 'Kişisel') {
+  function categorySelect(C, selected = 'Şahsi plan') {
     const categories = [...new Set([...kategoriListesi(C), selected].filter(Boolean))];
     return '<select name="cat">' + categories.map(cat =>
       `<option value="${esc(cat)}"${cat === selected ? ' selected' : ''}>${esc(cat)}</option>`).join('') + '</select>';
   }
 
+  // Büyükelçinin dış programına "Ben de katılıyorum" → Büyükelçiyle birlikte (ve geri)
+  function katilimDugmesi(e) {
+    if (e.cat === 'Büyükelçi · dış program') return `<button type="button" class="chip takvim-katil" data-p="cal-katil" data-row="${e.row}" data-date="${ymd(e.d)}" data-v="Büyükelçiyle birlikte">＋ Ben de katılıyorum</button>`;
+    if (e.cat === 'Büyükelçiyle birlikte') return `<button type="button" class="chip takvim-katil" data-p="cal-katil" data-row="${e.row}" data-date="${ymd(e.d)}" data-v="Büyükelçi · dış program" aria-pressed="true">✓ Katılıyorum</button>`;
+    return '';
+  }
+  async function katilimKaydet(t) {
+    const calendar = await loadCal(true);
+    const target = calendar.ev.find(event => event.row === Number(t.dataset.row) && ymd(event.d) === t.dataset.date);
+    if (!target || !calendar.h.includes('Kategori')) throw Error('Randevu değişmiş. Takvimi yenile.');
+    await write(IDS.cal, cellsFor('Randevular', calendar.h, target.row, { 'Kategori': t.dataset.v }), 'RAW');
+    STATE.cal = null;
+    window.TAMGA.widget?.gonder(true);
+    toast(t.dataset.v === 'Büyükelçiyle birlikte' ? 'Büyükelçiyle birlikte katılacağın programlara eklendi' : 'Büyükelçinin dış programına geri alındı');
+    rerender();
+  }
   function calendarCategoryForm(C, event) {
     return `<form class="pform" data-form="cal-category" data-row="${event.row}" data-date="${ymd(event.d)}" data-title="${esc(event.title)}">
-      ${field('Randevu kategorisi', categorySelect(C, event.cat || 'Kişisel'))}
+      ${field('Randevu kategorisi', categorySelect(C, event.cat || 'Şahsi plan'))}
       <button class="btn ghost" type="submit">Kategoriyi kaydet</button></form>`;
   }
 
@@ -282,7 +287,8 @@
       await write(IDS.cal, cellsFor('Randevular', C.h, row, {
         'Tarih': boruDateSerial(record.date), 'Başlangıç': boruTimeSerial(record.start),
         'Bitiş': boruTimeSerial(record.end), 'Başlık': record.title, 'Yer': record.place,
-        'Kategori': kategoriListesi(C).includes(record.category) ? record.category : (categoryName(record.category).includes('gebelik') && kategoriListesi(C).includes('Sağlık') ? 'Sağlık' : 'Kişisel'),
+        'Kategori': kategoriListesi(C).includes(record.category) ? record.category
+          : TK() ? TK().guncelle(record.category, { title: record.title, place: record.place, note: record.note, source: record.kagit ? 'Program fotoğrafı' : 'Elle' }) : 'Şahsi plan',
         ...(record.note ? { 'Not': record.note } : {}),
         'Kaynak': source, 'Durum': 'Planlandı', 'Hatırlatma (dk önce)': 30,
       }), 'RAW');
@@ -2583,6 +2589,7 @@
     }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
     else if (a === 'calcat') { STATE.calCat = t.dataset.v || ''; rerender(); }
+    else if (a === 'cal-katil') { if (STATE.busy) return; STATE.busy = true; t.disabled = true; katilimKaydet(t).catch(err => toast(err.message)).finally(() => { STATE.busy = false; }); }
     else if (a === 'note-new') { if (window.TAMGA?.boruMotor) window.TAMGA.boruMotor.bos('not'); else { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); } }
     else if (a === 'note-open') { STATE.noteEdit = t.dataset.id; STATE.noteEditing = false; STATE.noteDel = false; rerender(); window.scrollTo(0, 0); }
     else if (a === 'note-back') { STATE.noteEdit = null; STATE.noteEditing = false; rerender(); }

@@ -1913,7 +1913,7 @@ div.boru-uyari{padding-left:12px}
 .otag5-yarin { opacity: .92; }
 
 .otag5-akis ol { list-style: none; margin: 0; padding: 0; display: grid; }
-.otag5-akis li button { width: 100%; display: grid; grid-template-columns: 62px 1fr auto; align-items: center; gap: 10px; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--merkez-line); background: none; color: var(--merkez-ink); font: inherit; text-align: start; }
+.otag5-akis li button { width: 100%; display: grid; grid-template-columns: 56px 30px 1fr auto; align-items: center; gap: 10px; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--merkez-line); background: none; color: var(--merkez-ink); font: inherit; text-align: start; }
 .otag5-akis time { font: 650 .84rem/1 var(--merkez-font, system-ui); font-variant-numeric: tabular-nums; color: var(--merkez-gold); }
 .otag5-akis strong { display: block; font-weight: 600; font-size: .92rem; }
 .otag5-akis small { display: block; font-size: .7rem; color: var(--merkez-dim); }
@@ -2042,3 +2042,19 @@ body.cekmece-acik { overflow: hidden; }
 .kg-tur { justify-self: start; padding: 2px 8px; border-radius: 99px; font: 700 .64rem/1.4 var(--merkez-font, system-ui); letter-spacing: .04em; background: color-mix(in srgb, var(--kg, #38b6ff) 22%, transparent); color: var(--kg, #38b6ff); }
 .kg-gorev { --kg: #38b6ff; } .kg-toplanti { --kg: #f0a33a; } .kg-egitim { --kg: #ff8a4c; } .kg-koord { --kg: #d6b56d; } .kg-ozel { --kg: #9b7bff; }
 .kg-araclar { margin-bottom: 10px; }
+
+/* 2.8 · Randevu kategorileri 3B simgeleri, katılım düğmesi, maç logosu */
+.takvim-simge { width: 30px; height: 30px; object-fit: contain; display: block; margin: 0 auto 3px; filter: drop-shadow(0 2px 3px #0007); }
+.takvim-simge-k { width: 20px; height: 20px; object-fit: contain; vertical-align: -5px; margin-right: 4px; }
+.takvim-ev-eylem { margin-top: 6px; gap: 6px; }
+.takvim-katil { border-color: color-mix(in srgb, var(--kat, #c9a24d) 55%, transparent); }
+.takvim-katil[aria-pressed="true"] { background: color-mix(in srgb, var(--kat, #e8590c) 22%, transparent); color: var(--fg, #f4efe4); }
+.otag5-ikon { width: 28px; height: 28px; flex: none; object-fit: contain; filter: drop-shadow(0 2px 3px #0007); }
+i.otag5-ikon { display: inline-grid; place-items: center; }
+i.otag5-ikon img { width: 26px; height: 26px; object-fit: contain; }
+.logo-sec { display: grid; gap: 8px; margin: 10px 0; }
+.logo-sec-ic { display: flex; align-items: center; gap: 12px; }
+.logo-sec-ic img { width: 56px; height: 56px; object-fit: contain; filter: drop-shadow(0 3px 5px #0008); }
+.logo-sec-bos { width: 56px; height: 56px; display: grid; place-items: center; border: 1px dashed var(--merkez-line, #3a4260); border-radius: 50%; color: var(--merkez-dim, #aab); font-size: 1.4rem; }
+.logo-sec p { margin: 2px 0 0; }
+.otag5-ikon-k { width: 30px; height: 30px; display: grid; place-items: center; }

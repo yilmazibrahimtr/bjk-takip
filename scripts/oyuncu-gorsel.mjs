@@ -119,7 +119,14 @@ export function matchFootballPlayer(player, members) {
       && full.slice(-surname.length).join(' ') === surname.join(' ')
       && number === Number(row.number);
   });
-  return abbreviated.length === 1 ? abbreviated[0] : null;
+  if (abbreviated.length === 1) return abbreviated[0];
+  // Kaynakta forma numarası boşsa (farklıysa değil): baş harf + soyadı kadroda tek oyuncuya çıkıyorsa kabul et
+  const soyad = full.slice(-1)[0];
+  const tekSoyad = members.filter(row => {
+    const w = words(row.name);
+    return w.length > 1 && w[w.length - 1] === soyad && w[0][0] === full[0][0] && !(Number(row.number) > 0);
+  });
+  return tekSoyad.length === 1 && members.filter(row => words(row.name).slice(-1)[0] === soyad).length === 1 ? tekSoyad[0] : null;
 }
 
 function writePhoto(root, convert) {

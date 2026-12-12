@@ -164,11 +164,20 @@
     const today = ymd.format(now), saat = hm(seoulTime.format(now));
     return rows.filter(r => r.due === today).sort((a, b) => (a.time || '').localeCompare(b.time || '')).map(r => ({ ...r, bitti: Boolean(r.time) && (hm(r.end || r.time) ?? 1e9) < saat }));
   }
+  // 2.8: satır simgesi — randevuda kategori 3B simgesi, maçta kullanıcının atadığı logo (yoksa kulüp arması)
+  function satirSimge(r) {
+    if (r.kind === 'mac' && r.match) {
+      const ozel = root.TAMGA.logoSecim?.al(r.match.opp, r.match.sport);
+      if (ozel) return `<img class="otag5-ikon" src="${ozel}" alt="" width="28" height="28">`;
+      return root.TAMGA.sports?.teamBadge?.({ name: r.match.opp, logo: r.match.oppLogo }, r.match.sport, 'otag5-ikon otag5-arma') || '';
+    }
+    return r.category && root.TAMGA.takvimKat ? root.TAMGA.takvimKat.simge(r.category, { boyut: 28, sinif: 'otag5-ikon' }) : '';
+  }
   function renderAkis(rows, privatePreview, now = new Date()) {
     const [kod, ad] = donem(now), today = ymd.format(now), yarin = offsetDay(today, 1);
     const liste = gunAkisi(rows, now), gorunen = liste.slice(0, 5);
     const renk = r => r.category && root.BJKP?.kategoriRenk ? ` style="--kat:${esc(root.BJKP.kategoriRenk(r.category))}"` : '';
-    const satir = r => `<li class="${r.bitti ? 'otag5-bitti' : ''}${r.kind === 'mac' ? ' otag5-mac' : ''}${r.category ? ' otag5-kat' : ''}"${renk(r)}><button type="button" data-go="${esc(r.route)}"><time>${esc(r.time || 'Gün boyu')}</time>
+    const satir = r => `<li class="${r.bitti ? 'otag5-bitti' : ''}${r.kind === 'mac' ? ' otag5-mac' : ''}${r.category ? ' otag5-kat' : ''}"${renk(r)}><button type="button" data-go="${esc(r.route)}"><time>${esc(r.time || 'Gün boyu')}</time><span class="otag5-ikon-k" aria-hidden="true">${satirSimge(r)}</span>
       <span><strong>${esc(r.title)}</strong>${r.category || r.label ? `<small>${esc(r.category || r.label)}</small>` : ''}</span><i aria-hidden="true">${r.bitti ? '✓' : '›'}</i></button></li>`;
     const yarinListe = kod === 'aksam' ? rows.filter(r => r.due === yarin && r.kind !== 'tatil').slice(0, 3) : [];
     return `<div class="otag5-akis"><ol>${gorunen.map(satir).join('') || '<li class="otag5-bos">Bugün için takvimde iş yok.</li>'}</ol>
@@ -178,7 +187,7 @@
   }
   function renderBaglam(rows, trips, privatePreview, now = new Date()) {
     const today = ymd.format(now), kartlar = [];
-    for (const m of rows.filter(r => r.due === today && r.kind === 'mac').slice(0, 2)) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-spor" data-go="${esc(m.route)}"><img src="img/simge/spor.webp" alt="" width="40" height="40"><span><small>SERENCEBEY · maç günü</small><strong>${esc(m.title)}</strong><small>${esc([m.time, m.label].filter(Boolean).join(' · '))}</small></span></button>`);
+    for (const m of rows.filter(r => r.due === today && r.kind === 'mac').slice(0, 2)) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-spor" data-go="${esc(m.route)}">${root.TAMGA.logoSecim?.al(m.match?.opp, m.match?.sport) ? `<img src="${root.TAMGA.logoSecim.al(m.match.opp, m.match.sport)}" alt="" width="40" height="40">` : '<img src="img/simge/spor.webp" alt="" width="40" height="40">'}<span><small>SERENCEBEY · maç günü</small><strong>${esc(m.title)}</strong><small>${esc([m.time, m.label].filter(Boolean).join(' · '))}</small></span></button>`);
     const kontrol = rows.find(r => r.due === today && r.health);
     if (kontrol) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-ocak" data-go="ocak/kontroller"><img src="img/simge/saglik.webp" alt="" width="40" height="40"><span><small>OCAK · kontrol günü</small><strong>${esc(privatePreview ? 'Sağlık kontrolü' : kontrol.title)}</strong><small>${esc(kontrol.time || 'Bugün')}</small></span></button>`);
     for (const t of (trips || []).filter(t => t.start && t.start <= today && (t.end || t.start) >= today).slice(0, 1)) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-seyir" data-go="seyahat/ziyaretler?ziyaret=${encodeURIComponent(t.id)}"><img src="img/simge/seyahat.webp" alt="" width="40" height="40"><span><small>SEYİR · yoldasın</small><strong>${esc([t.city, t.country].filter(Boolean).join(', '))}</strong><small>${esc(t.end && t.end !== t.start ? 'dönüş ' + t.end.split('-').reverse().slice(0, 2).join('.') : 'bugün')}</small></span></button>`);
@@ -260,6 +269,7 @@
         .filter(r => r.health && r.due > ymd.format(now) && r.due <= offsetDay(ymd.format(now), 3))
         .map(r => ({ baslik: 'Yaklaşan kontrol', deger: dueLabel(r.due, r.time, now), alt: privatePreview ? 'Sağlık' : r.title, rota: r.route, seviye: 'bilgi' }));
       root.TAMGA.boruMotor?.takvimEsitle?.().then(n => { if (n > 0 && node.isConnected) paint(node); });
+      root.TAMGA.logoSecim?.esitle?.().then(y => { if (y && node.isConnected) paint(node); }).catch(() => {});
       limited(root.BJKP?.otagGostergeler?.() || Promise.resolve([]), []).then(list => {
         const yer = kok?.querySelector('[data-otag-gosterge]');
         if (yer?.isConnected) yer.innerHTML = renderGosterge([...(list || []), ...yakinKontrol]);

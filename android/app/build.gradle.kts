@@ -14,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "2.7"
+        versionName = "2.8"
         testInstrumentationRunner = "com.bjk.takip.WidgetSmoke"
         manifestPlaceholders["tamgaShareEnabled"] = !seyirPreview
     }

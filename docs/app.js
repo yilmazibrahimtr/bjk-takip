@@ -457,6 +457,7 @@ function viewOyuncuF() {
   return `${backBtn('f-kadro', 'Kadro')}
   <div class="hero phero">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'profile')}<div class="meta"><span>#${esc(p.no)} · ${esc(p.pos)}</span></div><div class="nm" style="font-size:34px;margin:6px 0">${esc(p.name)}</div>
   <div class="meta"><span>${p.comp.all.m} maç</span><span>${n0(p.comp.all.dk)} dk</span><span>${p.comp.all.g} gol</span><span>${p.comp.all.a} asist</span>${p.comp.all.ort ? `<span>ort. ${n1(p.comp.all.ort, 2)}</span>` : ''}</div></div>
+  ${p.photo ? '' : window.TAMGA.logoSecim?.kart(p.name, 'p') || ''}
   <h2>Künye</h2><div class="facts">${facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${k === 'Önceki takım' ? teamName(v, 'f') : esc(v)}</b></div>`).join('')}</div>
   ${b.teams ? `<p class="note">Oynadığı takımlar: ${esc(b.teams)}</p>` : ''}
   <!--RANKS-->
@@ -544,6 +545,7 @@ function viewOyuncuB() {
   return `${backBtn('b-kadro', 'Kadro')}
   <div class="hero phero">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'profile')}<div class="meta"><span>#${esc(p.no)} · ${esc(p.pos)}</span></div><div class="nm" style="font-size:34px;margin:6px 0">${esc(p.name)}</div>
   <div class="meta"><span>${a.n} maç</span><span>${n1(a.avg('Sayı'))} sayı</span><span>${n1(a.avg('Total'))} ribaund</span><span>${n1(a.avg('AST'))} asist</span><span>${n1(a.avg('PIR'))} PIR</span></div></div>
+  ${p.photo ? '' : window.TAMGA.logoSecim?.kart(p.name, 'p') || ''}
   <h2>Künye</h2><div class="facts">${[['Mevki', p.pos], ['Ülke', p.country], ['Boy', p.height], ['Doğum', p.born], ['Gerçek şut %', pct(ts)], ['Efektif şut %', pct(efg)]].filter(f => f[1]).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
   <!--RANKS-->
   <h2>Sezon ortalamaları</h2><div class="tbl"><table><thead><tr><th>Kulvar</th><th>Maç</th><th>İlk 5</th><th>Dk</th><th>Sayı</th><th>Rib</th><th>Ast</th><th>Top ç.</th><th>Top k.</th><th>PIR</th><th>2S %</th><th>3S %</th><th>SA %</th></tr></thead><tbody>
@@ -745,6 +747,7 @@ async function viewRakip() {
   <div class="hero"><div class="nm" style="font-size:32px;display:flex;align-items:center;gap:12px">${tlogo(name, 'hlogo big')}${esc(clubDisplayName(name))}</div>
   <div class="meta" style="margin-top:6px">${pos.map(x => `<span>${teamName(x.t.name)}: ${x.r.pos}.${x.r.pts != null ? ' · ' + x.r.pts + ' P' : ' · ' + x.r.w + 'G ' + x.r.l + 'M'}</span>`).join('')}</div>
   ${form.length ? `<div style="margin-top:10px">${formPills(form)}</div>` : ''}</div>
+  ${window.TAMGA.logoSecim?.kart(name, state.s) || ''}
   ${isBJK(name) ? '' : `<div class="inline" style="margin:10px 0"><button class="btn" data-go="${state.s}-karsilastir-${slug}">${teamName('Beşiktaş')} ile kıyasla</button></div>`}
   ${h2h.length ? `<h2>Bu sezon ${teamName('Beşiktaş')} ile</h2><div class="list">${h2h.map(m => state.s === 'f'
     ? `<button class="row" data-go="f-mac-${m.date}"><span class="d"><b>${dParts(m.date).d}</b>${dParts(m.date).m}</span><span class="t">${teamName('Beşiktaş', 'f')} ${m['Saha'] === 'İç saha' ? '(İç saha)' : '(Dep.)'}<small>${esc(m['Tur'] || m['Organizasyon'])}</small></span><span class="score">${esc(m['Atılan'])}-${esc(m['Yenilen'])} <span class="r ${esc(m['Sonuç'])}">${esc(m['Sonuç'])}</span></span></button>`

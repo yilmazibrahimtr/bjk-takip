@@ -189,7 +189,7 @@
   function randevuCoz(text) {
     const e = tamga.boruBelge?.extract ? tamga.boruBelge.extract(text, 'appointment') : {};
     const L = satirlar(text);
-    return { baslik: e.title || (L[0] || '').slice(0, 100), tarih: e.date || tarihler(text)[0] || '', baslangic: e.start || '', bitis: e.end || '', yer: e.place || kurumBul(text), kategori: 'Kişisel' };
+    return { baslik: e.title || (L[0] || '').slice(0, 100), tarih: e.date || tarihler(text)[0] || '', baslangic: e.start || '', bitis: e.end || '', yer: e.place || kurumBul(text), kategori: randevuKategori([e.title, e.place, text.slice(0, 600)].join(' '), true) };
   }
   function kunyeCoz(text) {
     const L = satirlar(text), d = tarihler(text);
@@ -226,12 +226,10 @@
   const AYLAR = ['ocak', 'subat', 'mart', 'nisan', 'mayis', 'haziran', 'temmuz', 'agustos', 'eylul', 'ekim', 'kasim', 'aralik'];
   const isoGun = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   // Randevu kategorisi metinden: gebelik → Gebelik / bebek, sağlık → Sağlık, elçilik → Büyükelçilik
-  function randevuKategori(metin) {
-    const n = String(metin || '');
-    if (/산부인과|임신|초음파|gebelik|hamile|kadın doğum|kadin dogum|ultrason|NIPT|bebek|prenatal/i.test(n)) return 'Gebelik / bebek';
-    if (/병원|의원|치과|약국|hastane|doktor|diş|dis hekim|klinik|clinic|muayene|kontrol|tahlil/i.test(n)) return 'Sağlık';
-    if (/elçilik|elcilik|embassy|büyükelçi/i.test(n)) return 'Büyükelçilik';
-    return 'Kişisel';
+  // 2.8: elle girilen randevu kişinin kendi işi; kağıt program (fotoğraf/belge) büyükelçinin programı
+  function randevuKategori(metin, kagit = false) {
+    const K = (typeof window !== 'undefined' ? window : globalThis).TAMGA?.takvimKat || (typeof require === 'function' ? require('./takvim-kategori.js') : null);
+    return K ? K.sinifla({ title: String(metin || ''), kagit }) : 'Şahsi plan';
   }
   function hizliCoz(text, kartlar = [], bugun = new Date()) {
     const ham = String(text || '').trim();
@@ -607,7 +605,7 @@
         return `${inp('Başlık', 'baslik', 'text', a.baslik, 'maxlength="100" required', k.baslik)}
           <div class="sel2">${inp('Tarih', 'tarih', 'date', a.tarih, 'required', k.tarih)}${inp('Yer', 'yer', 'text', a.yer, 'maxlength="120"', k.yer)}</div>
           <div class="sel2">${inp('Başlangıç', 'baslangic', 'time', a.baslangic, 'required', k.baslangic)}${inp('Bitiş', 'bitis', 'time', a.bitis, '', k.bitis)}</div>
-          ${sec('Kategori', 'kategori', [...new Set([...(S.takvimKat || ['Kişisel', 'Büyükelçilik', 'Sağlık', 'Gebelik / bebek']), a.kategori].filter(Boolean))], a.kategori)}`;
+          ${sec('Kategori', 'kategori', [...new Set([...(S.takvimKat || (typeof window !== 'undefined' && window.TAMGA?.takvimKat?.ADLAR) || ['Şahsi plan']), a.kategori].filter(Boolean))], a.kategori)}`;
       case 'kunye':
         return `${sec('Kayıt', 'kayitTur', [['egitimler', 'Aldığım eğitim'], ['verdigim', 'Verdiğim eğitim'], ['koordinator', 'Koordinatörlüğünü yaptığım program']], a.kayitTur)}
           ${inp('Başlık', 'baslik', 'text', a.baslik, 'maxlength="120" required', k.baslik)}

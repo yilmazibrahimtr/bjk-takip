@@ -64,6 +64,10 @@
       '" value="' + esc(value) + '" ' + options + '></label>';
   }
 
+  // 2.8: kâğıt program fotoğrafı büyükelçinin programıdır (docs/takvim-kategori.js)
+  const kategoriler = () => root.TAMGA?.takvimKat?.ADLAR || ['Büyükelçi · dış program', 'Şahsi plan'];
+  const varsayilan = data => kategoriler().includes(data.category) ? data.category
+    : root.TAMGA?.takvimKat?.sinifla({ title: data.title, place: data.place, kagit: true }) || 'Büyükelçi · dış program';
   function fields(kind, data, required) {
     const need = required ? ' required' : '';
     const basic = input(kind === 'receipt' ? 'İşletme' : 'Randevu başlığı', 'title', 'text', data.title, 'maxlength="100"' + need) +
@@ -77,8 +81,8 @@
     }
     return basic + '<div class="sel2">' + input('Başlangıç', 'start', 'time', data.start, need) +
       input('Bitiş', 'end', 'time', data.end) + '</div>' + input('Yer', 'place', 'text', data.place, 'maxlength="120"') +
-      '<label class="field"><span>Kategori</span><select name="category">' + ['Kişisel', 'Büyükelçilik'].map(category =>
-        '<option' + (data.category === category ? ' selected' : '') + '>' + category + '</option>').join('') + '</select></label>';
+      '<label class="field"><span>Kategori</span><select name="category">' + kategoriler().map(category =>
+        '<option' + (varsayilan(data) === category ? ' selected' : '') + '>' + esc(category) + '</option>').join('') + '</select></label>';
   }
 
   const status = '<p class="small mute" role="status"></p>';
@@ -187,7 +191,7 @@
     const start = clock(data.get('start')), end = clock(data.get('end'));
     if (kind === 'approve' && (!title || !date || !start)) throw Error('Başlık, tarih ve başlangıç saati gerekli.');
     if (end && (!start || end <= start)) throw Error('Bitiş saati başlangıçtan sonra olmalı.');
-    return { title, date, start, end, place: label(data.get('place'), 120), category: data.get('category') === 'Büyükelçilik' ? 'Büyükelçilik' : 'Kişisel' };
+    return { title, date, start, end, place: label(data.get('place'), 120), category: kategoriler().includes(data.get('category')) ? data.get('category') : 'Büyükelçi · dış program', kagit: true };
   }
 
   root.document?.addEventListener('submit', async event => {

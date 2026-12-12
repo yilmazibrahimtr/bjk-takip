@@ -53,6 +53,10 @@ test('the secret stays on the squad request and a shortened name also needs its 
   assert.equal(matchFootballPlayer(bundle('Doğan Örnek', { no: '7' }), matches)?.id, 73);
   assert.equal(matchFootballPlayer(bundle('Doğan Örnek', { no: '2' }), matches), null);
   assert.equal(matchFootballPlayer(bundle('Deniz Örnek', { no: '7' }), [...matches, { ...matches[0], id: 80 }]), null);
+  // Kaynakta forma numarası boşsa baş harf + tek soyad yeterli; numara farklıysa eşleşmez
+  const numarasiz = [{ id: 90, name: 'D. Alemdar', number: null, photo: football }];
+  assert.equal(matchFootballPlayer(bundle('Doğan Alemdar', { no: '80' }), numarasiz)?.id, 90);
+  assert.equal(matchFootballPlayer(bundle('Doğan Alemdar', { no: '80' }), [{ ...numarasiz[0], number: 1 }]), null);
 });
 
 test('only an unambiguous local photo is carried forward during a data refresh', () => {

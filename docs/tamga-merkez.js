@@ -3,6 +3,13 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.8', '2026-12-12', [
+      'Randevular büyükelçi programı mantığıyla yedi kategoride: Büyükelçi · dış program, Büyükelçiyle birlikte, Elçiliğe ziyaretçi, Ataşelik görevi, Şahsi plan, Doktor randevusu, Gebelik · doktor. Eski randevular yeni kategorilere dağıtıldı, eski liste kaldırıldı.',
+      'Kâğıt programdan (fotoğraf) gelen randevular büyükelçinin programı sayılır; elçilikte olanlar “Elçiliğe ziyaretçi”. “Ben de katılıyorum” düğmesi tek dokunuşla “Büyükelçiyle birlikte”ye alır.',
+      'Randevular takvimde, OTAĞ’da ve süzgeçlerde 3B simgeleriyle; elçilik randevularında şeffaf Büyükelçilik amblemi.',
+      'Maçlarda logo: rakip sayfasından her takıma kendi (3B, şeffaf PNG) logonu atayabilirsin; maç sayfalarında ve OTAĞ’da o görünür. Fotoğrafı olmayan oyuncuya fotoğraf eklenebilir.',
+      'Oyuncu fotoğrafı eşleştirmesi: kaynakta forma numarası boş olan oyuncular (Doğan Alemdar gibi) baş harf ve soyadıyla eşleşir.',
+    ]],
     ['2.7', '2026-12-12', [
       'Alt menü kalktı: sol üstteki TAMGA amblemine basınca (ya da ekranın sol kenarından kaydırınca) soldan menü açılır; her bölümün alt başlıkları içeriden girintili sıralanır.',
       'KÜNYE adı kalktı; Öğrenim, Rütbeler, Görev ve atamalar, Görev yerleri, Yurt dışı ve özel görevler, Aldığım ve Verdiğim eğitimler doğrudan YURT altında.',
