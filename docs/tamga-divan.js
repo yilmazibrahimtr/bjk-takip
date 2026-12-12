@@ -64,8 +64,8 @@
     const mode = new URLSearchParams(root.location.hash.split('?')[1]).get('gorunum') || fallback;
     const selected = modes.some(([id]) => id === mode) ? mode : 'yaklasan';
     return `<section class="akis30" data-akis="${selected}" aria-labelledby="akis30-baslik">
-      <header class="akis30-baslik"><h1 id="akis30-baslik">Divan</h1>
-        <nav class="akis30-sekmeler" aria-label="Divan görünümü">${modes.map(([id, label]) =>
+      <header class="akis30-baslik"><h1 id="akis30-baslik">Akış</h1>
+        <nav class="akis30-sekmeler" aria-label="Akış görünümü">${modes.map(([id, label]) =>
           `<button type="button" data-go="akis?gorunum=${id}" aria-pressed="${id === selected}">${esc(label)}</button>`).join('')}</nav>
       </header><div data-akis-icerik aria-busy="true"><p class="akis30-bos">Kayıtlar hazırlanıyor…</p></div></section>`;
   }

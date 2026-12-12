@@ -211,7 +211,9 @@
     const canRead = Boolean(root.Android?.boruPickDocument);
     const locked = canRead && !tamga.localArchive?.unlocked();
     return `<section class="divan20 divan30-ekle" aria-labelledby="divan20-intake-title">
-      <header class="divan30-baslik"><h1 id="divan20-intake-title">Ekle</h1></header>
+      <header class="divan30-baslik"><h1 id="divan20-intake-title">BÖRÜ</h1></header>
+      <p class="small mute">Fiş, belge, fotoğraf ya da not ver; BÖRÜ okur ve ilgili yere işler.</p>
+      <div class="inline"><button type="button" class="btn ghost" data-go="bilge/arama">BÖRÜ'ye sor</button><button type="button" class="btn ghost" data-go="bilge/dokumantasyon">Raporlar ve belgeler</button></div>
       <div aria-live="polite" class="divan20-status" data-divan20-status>${esc(statusMessage)}</div>
       <div data-divan20-review>${reviewArea()}</div>
       <section data-boru-doc>

@@ -55,6 +55,8 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
 
 ## 4. Modüller (özet)
 
+**Ana yapı (sade kabuk, docs/tamga-bolum.js):** Alt menüde beş bölüm ve ortada BÖRÜ: OTAĞ (Bugün · Vakanüvis · Ahval · Ulak) · DEFTERDAR (Defterdar · Garaj) · BÖRÜ · OCAK (Sağlık · Aile) · YURT (Künye · Yaşam akışı · Seyir · Kasa · Notlar) · SERENCEBEY (spor). Eski Türk devlet adları korunur. Kurultay menüsü ve Divan/Ara katmanları gezinmeden kaldırıldı; rotalar çalışmaya devam eder. Yeni ekran eklemek yerine mevcut bölümün sekmesine ekle; yeni üst düzey bölüm açma.
+
 - **OTAĞ** ana ekran; **AJANDA/VAKANÜVİS** takvim; **DEFTERDAR** finans; **GARAJ** araç; **SAĞLIK** (program, ilaçlar, tahliller, aktivite); **KÜNYE** kariyer; **BÖRÜ** raporlar ve kütüphane; **AHVAL** bülten/kurlar; **SEYİR** seyahat; spor (Beşiktaş futbol/basketbol).
 - GARAJ km'si: son gösterge ya da km'li yakıt okuması (çapa) + çapadan sonraki yolculuklar. `max()` kullanılmaz.
 - DEFTERDAR "Detay bekleyen": transfer olmayan ve fiş/detay işareti olmayan tüm harcamalar.

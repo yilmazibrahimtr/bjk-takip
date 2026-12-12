@@ -180,12 +180,12 @@ function sectionNav(view, personal) {
   const link = ([route, label]) => `<button type="button" data-go="${route}" aria-pressed="${view === route}">${label}</button>`;
   if (personal) {
     if (view === 'sporhaber' || view === 'sporxtakibi') {
-      return [['spor', 'SPOR'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
+      return [['spor', 'SERENCEBEY'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
     }
     const parent = MODULE_LINKS.find(([route]) => route === view);
     return parent ? link(parent.slice(1)) : '';
   }
-  return link(['spor', 'SPOR']) + [['f', 'Futbol'], ['b', 'Basketbol']].map(([key, label]) =>
+  return link(['spor', 'SERENCEBEY']) + [['f', 'Futbol'], ['b', 'Basketbol']].map(([key, label]) =>
     `<button type="button" data-sport="${key}" aria-pressed="${state.s === key}">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[key]}</svg><span>${label}</span>
     </button>`).join('');
@@ -216,7 +216,7 @@ function shell() {
   subnav.innerHTML = window.TAMGA?.content?.navigation(state.view, state.section) || '';
   if (state.view === 'ajanda') {
     subnav.querySelectorAll('[data-go="ajanda/kronoloji"]').forEach(button => button.remove());
-    subnav.insertAdjacentHTML('afterbegin', '<button type="button" class="chip" data-go="akis">Divan</button>');
+    subnav.insertAdjacentHTML('afterbegin', '<button type="button" class="chip" data-go="akis">Yaklaşanlar</button>');
   }
   subnav.hidden = !subnav.innerHTML;
   centerTab(subnav, prevLeft); centerTab(tools, 0);

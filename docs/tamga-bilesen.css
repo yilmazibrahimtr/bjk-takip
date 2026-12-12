@@ -1545,16 +1545,6 @@ body:has(#merkez-menu[open]) { overflow: hidden; }
   background: currentColor;
   transform: rotate(-47deg);
 }
-.codex-ui #merkez-nav [data-go="ekle"] { color: var(--merkez-ink); font-weight: 750; }
-.codex-ui #merkez-nav [data-go="ekle"] span {
-  display: grid;
-  place-items: center;
-  width: 23px;
-  height: 23px;
-  border-radius: 8px;
-  color: var(--otag-vurgu-yazi);
-  background: var(--otag-vurgu);
-}
 .merkez-menu-ek {
   display: grid;
   grid-template-columns: 1.4fr 1fr;

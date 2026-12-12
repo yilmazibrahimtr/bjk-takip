@@ -51,8 +51,8 @@
     ['SAĞLIK', 'saglik', 'saglik', '#eda1a7', 'İlaç, aktivite ve tahlil'],
     ['SEYİR', 'seyahat', 'seyahat', '#8ac7e8', 'Seyahat arşivi'],
     ['AHVAL', 'gundem', 'gundem', '#e99669', 'Gündem, kur ve kaynaklar'],
-    ['SPOR', 'spor', 'spor', '#8ea8ba', 'Futbol ve basketbol'],
-    ['OCAK', 'ocak', 'ocak', '#dcb3d7', 'Aile ve yaşam'],
+    ['SERENCEBEY', 'spor', 'spor', '#8ea8ba', 'Futbol ve basketbol'],
+    ['AİLE', 'ocak', 'ocak', '#dcb3d7', 'Aile ve yaşam'],
     ['KASA', 'kasa', 'kasa', '#83c7b5', 'Belgeler ve süreler'],
     ['NOTLAR', 'notlar', 'notlar', '#b5c878', 'Notlar ve rehber'],
     ['KÜNYE', 'kunye', 'kunye', '#9db4c8', 'Kariyer ve zaman çizelgesi'],
@@ -80,7 +80,7 @@
       <img src="img/kurultay/${route}-koyu.webp" alt="" loading="lazy" width="512" height="512">
     </span>`;
   }
-  const views = { akis: 'Divan', ara: 'Ara', ekle: 'Ekle', ayarlar: 'Ayarlar', moduller: 'Favoriler', baglantilar: 'Bağlantılar', paylasim: 'Paylaşım' };
+  const views = { akis: 'Yaşam akışı', ara: 'Ara', ekle: 'BÖRÜ', ayarlar: 'Ayarlar', moduller: 'Favoriler', baglantilar: 'Bağlantılar', paylasim: 'Paylaşım' };
   const aliases = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', sporhaber: 'spor', sporxtakibi: 'spor' };
   const moduleByRoute = new Map([homeModule, ...modules].map(mod => [mod[1], mod]));
   const artKeys = new Set([
@@ -345,6 +345,7 @@
     }
     root.document.title = `TAMGA | ${label}`;
     connection();
+    root.TAMGA.bolum?.isaretle(view, sport);
   }
 
   function viewArt(view) {
