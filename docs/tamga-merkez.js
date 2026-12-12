@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.3', '2026-12-12', [
+      'KÜNYE’de tekrar eden rütbe, görev ve eğitim kayıtları tek kayıtta gösteriliyor; istersen arşivde de tek kayda indirilebiliyor (ekli belgeler korunur).',
+      'Yurt dışı görev ve eğitimler, aynı tarih ve yerdeki SEYİR ziyaretiyle Yaşam akışında tek satırda; satır SEYİR ziyaretini açıyor.',
+      'Alt menüde beş bölüm eşit aralıklı; BÖRÜ ortada, menünün hemen üstünde.',
+    ]],
     ['2.2', '2026-12-12', [
       'BÖRÜ tek kapı: paylaş menüsündeki “TAMGA’ya ekle” ile gelen fotoğraf, PDF, Excel, CSV ve yazı doğrudan BÖRÜ’ye gider; istersen dosya eskisi gibi olduğu gibi de eklenebilir.',
       'OTAĞ’da tek “Onay bekleyenler” kartı: DEFTERDAR onay kuyruğu, randevu taslakları ve ULAK okunmamışları bir arada.',

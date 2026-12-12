@@ -30,9 +30,9 @@
 
   const dugme = b => `<button type="button" data-go="${b.git}" data-bolum="${b.k}"><img src="${b.simge}" alt="" width="30" height="30" decoding="async"><span>${b.ad}</span></button>`;
   function altMenu() {
-    return BOLUMLER.slice(0, 2).map(dugme).join('') +
-      '<button type="button" class="bolum-ekle" data-go="ekle" aria-label="BÖRÜ: fiş, belge, fotoğraf, Excel ve not ekle"><img src="img/simge/bilge.webp" alt="" width="40" height="40" decoding="async"><span>BÖRÜ</span></button>' +
-      BOLUMLER.slice(2).map(dugme).join('');
+    // Beş bölüm eşit aralıkla yan yana; BÖRÜ ortada, menünün hemen üstünde yüzer.
+    return BOLUMLER.map(dugme).join('') +
+      '<button type="button" class="bolum-ekle" data-go="ekle" aria-label="BÖRÜ: fiş, belge, fotoğraf, Excel ve not ekle"><img src="img/simge/bilge.webp" alt="" width="40" height="40" decoding="async"><span>BÖRÜ</span></button>';
   }
 
   function kur() {

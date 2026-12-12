@@ -30,17 +30,23 @@
   }
 
   function timelineRows(entries, visits, vehicles = []) {
+    // KÜNYE tekrarları tek kayıt; aynı tarih ve yerdeki SEYİR ziyareti görev satırıyla tek parça
+    const birlesik = root.TAMGA?.kunyeBirlesik;
+    if (birlesik) entries = birlesik.tekillestir(entries).kayitlar;
+    const esle = birlesik ? birlesik.seyirEsle(entries, visits) : { kayitTrip: new Map(), tripKayit: new Map() };
     const local = entries.flatMap(({ id, scope, values }) => {
       if (!Object.hasOwn(archiveSources, scope) || !values?.title || !validDate.test(values.date ?? '')) return [];
       const route = scope === 'ajanda/kronoloji' ? scope + '?duzenle=1' : scope;
       const kind = (scope === 'kunye/gorevler' && programKind(values)) || archiveSources[scope];
       const donem = validDate.test(values.end ?? '') && values.end ? `${formatDate(values.date)} – ${formatDate(values.end)}` : '';
       const detail = [values.institution, values.unit, values.org, values.place, values.level, values.dept].filter(Boolean).join(' · ');
-      return [{ key: 'arsiv:' + id, recordId: id, title: values.title, date: values.date, route,
-        kind, subtitle: [donem, detail || values.kind || ''].filter(Boolean).join(' · ') }];
+      const ziyaret = esle.kayitTrip.get(id);
+      return [{ key: 'arsiv:' + id, recordId: id, title: values.title, date: values.date,
+        route: ziyaret ? 'seyahat/ziyaretler?ziyaret=' + encodeURIComponent(ziyaret[0].id) : route, seyir: ziyaret ? birlesik.seyirEtiketi(ziyaret) : '',
+        kind, subtitle: [donem, detail || values.kind || '', ziyaret ? 'SEYİR: ' + birlesik.seyirEtiketi(ziyaret) : ''].filter(Boolean).join(' · ') }];
     });
     const trips = visits.flatMap(trip => {
-      if (!trip.id || !validDate.test(trip.start ?? '')) return [];
+      if (!trip.id || !validDate.test(trip.start ?? '') || esle.tripKayit.has(trip.id)) return [];
       const title = [trip.city, trip.country].filter(Boolean).join(', ');
       return title ? [{ key: 'seyir:' + trip.id, title, date: trip.start,
         route: 'seyahat/ziyaretler?ziyaret=' + encodeURIComponent(trip.id), kind: 'Seyahat', subtitle: trip.event || trip.purpose || '' }] : [];

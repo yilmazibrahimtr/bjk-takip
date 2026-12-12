@@ -376,7 +376,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       <textarea name="metin" rows="12" class="ozet-metin" placeholder="${esc(AKTAR_ORNEK)}">${esc(aktarTaslak)}</textarea>
       <div class="inline"><button type="submit" class="btn">Önizle</button><button type="button" class="btn ghost" data-content-action="kunye-ornek">Örnek biçimi göster</button></div><p class="small" role="status"></p></form>${aktarOnizleme(records)}`;
   }
-  let aktarTaslak = '', aktarListe = null;
+  let aktarTaslak = '', aktarListe = null, kunyeTekrar = [];
   function ayniKayit(records, tur, v) {
     return records.some(r => {
       const kapsam = ['verdigim', 'koordinator'].includes(tur) ? ['kunye/' + tur, 'kunye/gorevler'] : ['kunye/' + tur];
@@ -733,9 +733,17 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   }
 
   async function relatedItems(records) {
-    const trips = await root.TAMGA.seyirStore?.listTrips().catch(() => []) || [];
+    let trips = await root.TAMGA.seyirStore?.listTrips().catch(() => []) || [];
+    const birlesik = root.TAMGA.kunyeBirlesik;
+    const esle = birlesik ? birlesik.seyirEsle(records, trips) : null;
+    if (esle) trips = trips.filter(trip => !esle.tripKayit.has(trip.id));
+    const kayitOgesi = entry => {
+      const item = itemFromRecord(entry);
+      const ziyaret = item && esle?.kayitTrip.get(entry.id);
+      return ziyaret ? { ...item, body: [item.body, 'SEYİR: ' + birlesik.seyirEtiketi(ziyaret)].filter(Boolean).join(' · ') } : item;
+    };
     return [
-      ...records.map(itemFromRecord).filter(Boolean),
+      ...records.map(kayitOgesi).filter(Boolean),
       ...(root.BJKP?.contentSnapshot?.() || []),
       ...trips.map(trip => ({ title: [trip.city, trip.country].filter(Boolean).join(', '), source: 'SEYİR · Ziyaretler', route: root.TAMGA.seyir20?.recordRoute?.(trip.id) || 'seyahat/ziyaretler', date: trip.start, body: [trip.event, trip.notes].filter(Boolean).join(' · ') })),
     ];
@@ -995,8 +1003,19 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     }
 
     let records = await archive.list(!spec?.public);
-    if (ctx.module === 'kunye' || kind === 'timeline') records = await kunyeGoc(records);
-    let content = spec?.public ? '' : `<div class="inline content-lock">${lockButton()}</div>`;
+    let tekrarKarti = '';
+    if (ctx.module === 'kunye' || kind === 'timeline') {
+      records = await kunyeGoc(records);
+      const birlesik = root.TAMGA.kunyeBirlesik?.tekillestir(records);
+      if (birlesik) {
+        records = birlesik.kayitlar;
+        kunyeTekrar = birlesik.tekrarlar;
+        if (ctx.module === 'kunye' && kunyeTekrar.length) tekrarKarti = `<div class="card kunye-tekrar"><b>${kunyeTekrar.length} kayıt tekrar ediyordu</b><p class="small mute">Aynı rütbe, görev ya da eğitimin tekrarları tek kayıtta gösteriliyor; eksik alanlar birbirinden tamamlandı.</p>
+          <details><summary>Hangileri?</summary><ul class="small">${kunyeTekrar.map(t => `<li>${esc(t.birlesik.title)} · ${esc(t.birlesik.date || '')} <span class="mute">(${t.sil.length + 1} kayıt)</span></li>`).join('')}</ul></details>
+          <button type="button" class="btn ghost" data-content-action="kunye-birlestir">Arşivde de tek kayda indir</button><p class="small" role="status"></p></div>`;
+      }
+    }
+    let content = (spec?.public ? '' : `<div class="inline content-lock">${lockButton()}</div>`) + tekrarKarti;
     if (kind === 'pregnancyHealth') return head + content + pregnancyHealth(records);
     if (ctx.module === 'saglik' && (spec?.fields?.some(f => f.key === 'kisi') || ['medSchedule', 'doctorSummary'].includes(kind))) { const k = kisiSec(); records = records.filter(r => r.scope !== ctx.key || kisiOf(r) === k); content = kisiBar() + content; }
     if (ctx.key === 'saglik/tahliller' && root.BJKP?.tahlilPanel) { try { content += await root.BJKP.tahlilPanel(kisiSec()); } catch (e) { } }
@@ -1200,6 +1219,21 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       }
       if (action === 'kunye-ornek') { const t = target.closest('form').querySelector('textarea'); if (t && !t.value.trim()) t.value = AKTAR_ORNEK; return; }
       if (action === 'kunye-temizle') { aktarListe = null; await root.bjkRender(); return; }
+      if (action === 'kunye-birlestir') {
+        const st = target.parentElement.querySelector('[role="status"]');
+        const n = kunyeTekrar.reduce((t, x) => t + x.sil.length, 0);
+        if (!kunyeTekrar.length || !root.confirm(`${n} tekrar kaydı, eksik bilgileri ana kayda aktarılarak arşivden kaldırılacak. Günlük Drive yedeğinde önceki hâli durur. Devam edilsin mi?`)) return;
+        target.disabled = true;
+        try {
+          for (const t of kunyeTekrar) {
+            await archive.save({ ...t.tut, values: t.birlesik }, t.tut, { encrypted: t.tut.encrypted !== false });
+            for (const r of t.sil) if (!r.attachment) await archive.remove(r); // ekli belgesi olan tekrar silinmez
+          }
+          kunyeTekrar = [];
+          await root.bjkRender();
+        } catch (e) { if (st) st.textContent = 'Birleştirilemedi: ' + (e.message || e); target.disabled = false; }
+        return;
+      }
       if (action === 'kunye-kaydet') {
         target.disabled = true;
         const records = await archive.list(true); let n = 0;
