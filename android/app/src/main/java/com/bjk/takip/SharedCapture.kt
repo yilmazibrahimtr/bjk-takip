@@ -32,7 +32,19 @@ internal class SharedCapture private constructor(
         return Base64.encodeToString(bytes, offset, count, Base64.NO_WRAP)
     }
 
+    /** BÖRÜ: paylaşılan fotoğraf ya da PDF'i telefonda okur (geçici kopya hemen silinir). */
+    fun recognize(context: Context): String {
+        require(mime.startsWith("image/") || mime == "application/pdf") { "Bu dosya metin olarak okunamaz." }
+        val temp = java.io.File.createTempFile("boru-paylasim-", if (mime == "application/pdf") ".pdf" else ".img", context.cacheDir)
+        return try {
+            temp.writeBytes(bytes)
+            BoruDocument.recognize(context, Uri.fromFile(temp), false, mime)
+        } finally { temp.delete() }
+    }
+
     companion object {
+        const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        val TEXT_TYPES = setOf("text/csv", "text/comma-separated-values", "text/plain", "text/tab-separated-values", "application/csv")
         private const val LIMIT = 20 * 1024 * 1024
         private const val CHUNK_SIZE = 256 * 1024
         private const val MAX_PHOTO_EDGE = 2600
@@ -63,12 +75,18 @@ internal class SharedCapture private constructor(
             } ?: throw Rejected("Paylaşılan dosya okunamadı.")
             val type = determineType(data)
             if (type.isNotEmpty()) return SharedCapture(UUID.randomUUID().toString(), name, type, data)
+            // BÖRÜ: Excel, CSV ve metin dosyaları web tarafında çözülür.
+            val zip = data.size > 4 && data[0] == 0x50.toByte() && data[1] == 0x4B.toByte()
+            if (zip && (name.endsWith(".xlsx", true) || declaredType == XLSX)) return SharedCapture(UUID.randomUUID().toString(), name, XLSX, data)
+            if (!zip && (declaredType in TEXT_TYPES || Regex("\\.(csv|tsv|txt)$", RegexOption.IGNORE_CASE).containsMatchIn(name))) {
+                return SharedCapture(UUID.randomUUID().toString(), name, if (name.endsWith(".txt", true)) "text/plain" else "text/csv", data)
+            }
             // Android fotoğraf sağlayıcılarının JPEG/PNG dışındaki kamera biçimlerini de kabul et.
             if (Build.VERSION.SDK_INT >= 28 && declaredType.startsWith("image/")) {
                 val jpeg = convertImage(data)
                 return SharedCapture(UUID.randomUUID().toString(), name.substringBeforeLast('.') + ".jpg", "image/jpeg", jpeg)
             }
-            throw Rejected("JPEG, PNG, WebP, GIF veya PDF dosyası seç.")
+            throw Rejected("Fotoğraf, PDF, Excel (.xlsx), CSV veya metin dosyası seç.")
         }
 
         private fun determineType(bytes: ByteArray): String {

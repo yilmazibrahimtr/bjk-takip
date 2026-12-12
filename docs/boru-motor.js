@@ -432,8 +432,40 @@
     return { tur: en.tur, sayfa: en.sayfa, satirlar: satirlar_, atlanan, basliklar: en.basliklar };
   }
 
+  // ---------- Satıcıdan öğrenme ----------
+  const SIRKET = /\(?주\)?|주식회사|유한회사|co\.?,?\s*ltd\.?|inc\.?|corp\.?|ltd\.?/gi;
+  const sade = v => norm(String(v || '').replace(SIRKET, ' ')).replace(/[^\p{L}\p{N}]+/gu, '');
+  function saticiOgren(satici, liste) {
+    const a = sade(satici);
+    if (a.length < 3 || !Array.isArray(liste)) return null;
+    let en = null, enUzun = 0;
+    for (const [ad, deger] of liste) {
+      const b = sade(ad);
+      if (b.length < 3) continue;
+      let n = 0;
+      while (n < a.length && n < b.length && a[n] === b[n]) n++;
+      const ortak = a.includes(b) || b.includes(a) ? Math.min(a.length, b.length) : n;
+      if (ortak >= Math.min(4, a.length, b.length) && ortak >= enUzun) { en = deger; enUzun = ortak; }
+    }
+    return en;
+  }
+
+  // ---------- Mühür: onay anı ----------
+  function muhur() {
+    const doc = root.document;
+    if (!doc?.body) return;
+    try { root.Android?.haptic?.(); } catch { /* titreşim isteğe bağlı */ }
+    const el = doc.createElement('div');
+    el.className = 'tamga-muhur';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<span><img src="icon-192.png?v=2" alt="" width="96" height="96"><b>İŞLENDİ</b></span>';
+    doc.body.appendChild(el);
+    setTimeout(() => el.remove(), 1100);
+  }
+  tamga.muhur = muhur;
+
   // ---------- Durum ve arayüz ----------
-  const S = { asama: 'bos', yazi: false, bekleyen: '', basla: 0, mesaj: '', taslak: null, sonuc: null, secenek: null, kisiler: null };
+  const S = { asama: 'bos', yazi: false, bekleyen: '', paylasim: '', basla: 0, mesaj: '', taslak: null, sonuc: null, secenek: null, kisiler: null };
   const bridge = () => root.Android || {};
   const androidVar = () => typeof bridge().boruPickAny === 'function';
   const art = key => tamga.hub?.art?.(key) || '';
@@ -477,7 +509,7 @@
         const v = vergiDegerlendir(a);
         return `<div class="sel2">${inp('İşletme', 'satici', 'text', a.satici, 'maxlength="100" required', k.satici)}${inp('Tarih', 'tarih', 'date', a.tarih, 'required', k.tarih)}</div>
           <div class="sel2">${inp('Toplam', 'toplam', 'number', a.toplam, 'min="0.01" step="0.01" required', k.toplam)}${sec('Para birimi', 'paraBirimi', para, a.paraBirimi)}</div>
-          <div class="sel2">${sec('Kategori', 'kategori', kategoriler.map(x => [x, x || 'Seç']), a.kategori)}${sec('Kart / hesap', 'kart', ['', ...o.kartlar].map(x => [x, x || 'Onayda seçerim']), '')}</div>
+          <div class="sel2">${sec('Kategori', 'kategori', kategoriler.map(x => [x, x || 'Seç']), a.kategori)}${sec('Kart / hesap', 'kart', ['', ...o.kartlar].map(x => [x, x || 'Onayda seçerim']), a.kart || '')}</div>
           <div class="sel2">${inp('Saat', 'saat', 'time', a.saat, '', k.saat)}${inp('KDV (부가세)', 'kdv', 'number', a.kdv, 'min="0" step="1"', k.kdv)}</div>
           ${inp('Satıcı kayıt no (사업자번호)', 'kayitNo', 'text', a.kayitNo, 'maxlength="14" pattern="\\d{3}-?\\d{2}-?\\d{5}"', k.kayitNo)}
           <label class="boru-secim"><input type="checkbox" name="vergi" ${v.uygun ? 'checked' : ''}> Vergi iadesi sayfasına da yaz <small>${esc(v.uygun ? v.donem + (v.durum === 'Sınır doldu' ? ' · 2026 sınırı doldu, iade 0 yansır' : '') : 'Şu an uygun değil: ' + v.neden)}</small></label>`;
@@ -567,6 +599,14 @@
     const b = birlestir(tur, metin, model);
     const t = { tur, metin, model, anahtar, guven: S.taslak?.metin === metin ? S.taslak.guven : '', ...b };
     await secenekleriYukle(tur);
+    if (tur === 'fis') {
+      const o = saticiOgren(t.alanlar.satici, S.secenek?.ogren);
+      if (o) {
+        if (o.kategori) t.alanlar.kategori = o.kategori;
+        if (o.kart && (S.secenek.kartlar || []).includes(o.kart)) t.alanlar.kart = o.kart;
+        t.uyarilar.push('Kategori ve kart bu satıcıdaki önceki harcamandan önerildi.');
+      }
+    }
     t.kilit = await kilitKontrol(tur);
     return t;
   }
@@ -618,6 +658,7 @@
   root.bjkBoruDocument = function (id, ham, err) {
     if (id !== S.bekleyen) return oncekiBelge?.apply(this, arguments);
     S.bekleyen = '';
+    paylasimiBirak();
     if (err) return hata(Error(err));
     if (!ham) { S.asama = 'bos'; S.mesaj = ''; ciz(); return; }
     durum('Metin çözümleniyor…');
@@ -630,6 +671,42 @@
     durum('Tablo okunuyor…');
     try { dosyaIsle(String(ad || ''), Uint8Array.from(atob(b64), c => c.charCodeAt(0))).catch(hata); } catch (e) { hata(e); }
   };
+  function paylasimiBirak() {
+    if (S.paylasim) { try { root.Android?.discardSharedFile?.(S.paylasim); } catch { /* yok */ } S.paylasim = ''; }
+  }
+  // Paylaş menüsünden gelen yazı
+  function metin(text) {
+    S.taslak = null; S.sonuc = null;
+    durum('Paylaşılan yazı çözümleniyor…');
+    metniIsle(text).catch(hata);
+  }
+  // Paylaş menüsünden gelen dosya: fotoğraf/PDF telefonda OCR'a, tablo web tarafında çözülür.
+  async function paylasilan(meta) {
+    S.taslak = null; S.sonuc = null; S.paylasim = meta.id;
+    if (/^image\/|^application\/pdf$/.test(meta.mime)) {
+      const id = 'bp' + Date.now().toString(36);
+      S.bekleyen = id; S.basla = Date.now();
+      durum('Paylaşılan dosya telefonda okunuyor…');
+      try { root.Android.boruOcrShared(id, meta.id); } catch { hata(Error('Paylaşılan dosya okunamadı.')); paylasimiBirak(); }
+      return;
+    }
+    try {
+      if (!(meta.size > 0) || meta.size > 4 * 1024 * 1024) throw Error('Tablo dosyası en fazla 4 MB olabilir.');
+      durum('Paylaşılan tablo okunuyor…');
+      const parcalar = [], parca = 256 * 1024;
+      for (let o = 0; o < meta.size; o += parca) {
+        const n = Math.min(parca, meta.size - o);
+        const b64 = root.Android.readSharedFile(meta.id, o, n);
+        if (!b64) throw Error('Paylaşılan dosya açılamadı.');
+        parcalar.push(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+        await new Promise(r => setTimeout(r, 0));
+      }
+      const bytes = new Uint8Array(meta.size);
+      let o = 0; for (const p of parcalar) { bytes.set(p, o); o += p.length; }
+      paylasimiBirak();
+      await dosyaIsle(String(meta.name || ''), bytes);
+    } catch (e) { paylasimiBirak(); hata(e); }
+  }
   function baslat(yontem) {
     if (S.bekleyen && Date.now() - S.basla < 180000) return;
     const id = 'bm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -822,6 +899,7 @@
       S.sonuc = { satirlar: satirlar_, hata: satirlar_.hata };
       S.asama = 'sonuc'; S.taslak = null;
       ciz();
+      muhur();
       root.TAMGA.widget?.gonder?.(true);
     } catch (err) {
       st.textContent = err.message || 'Kaydedilemedi.';
@@ -830,6 +908,6 @@
     }
   });
 
-  tamga.boruMotor = { panel };
-  if (typeof module === 'object') module.exports = { sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
+  tamga.boruMotor = { panel, metin, paylasilan };
+  if (typeof module === 'object') module.exports = { saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -66,6 +66,10 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
 - Girdiler: kamera (`Android.boruCamera`), dosya (`Android.boruPickAny`: fotoğraf/PDF telefonda ML Kit Korece OCR ile okunur, .xlsx/.csv/.txt ham olarak `bjkBoruDosya` ile döner), yapıştırılan yazı. Tarayıcıda yalnız Excel/CSV.
 - Akış: gizlilik ibaresi → reddet; hassas numaralar silinir → kurallı tür tanıma (`siniflandir`) ve alan çıkarma → varsa Gemini Nano (`TAMGA.boruAi`) → **doğrulama**: modelin sayısı/tarihi belgede geçmiyorsa kabul edilmez → önizleme (tür değiştirilebilir, ✓ belgede bulundu, "kontrol et" tahmin) → kullanıcı onaylar → yazılır.
 - Hedefler: Fiş → Onay kuyruğu (+ uygunsa Vergi iadesi, kurallar §5) · Yakıt → GARAJ `saveFuel` (Harcamalar dahil) · Tahlil → Tahlil "Sonuçlar" · Gebelik → arşiv `ocak/kontroller` (+ ödeme onay kuyruğuna) · Randevu → takvim · KÜNYE → arşiv `kunye/*` · Not → Notlar · Excel/CSV: harcama, tahlil, yakıt ve künye tabloları toplu.
+- Paylaş menüsü ("TAMGA’ya ekle"): yazı → doğrudan BÖRÜ (yalnız bağlantıysa eski AHVAL/GARAJ paneli); fotoğraf/PDF → `Android.boruOcrShared` ya da "olduğu gibi ekle" (SEYİR/KASA/Fiş Gelen); .xlsx/.csv/.txt → BÖRÜ tablo okuma. Paylaşılan dosya iş bitince `discardSharedFile` ile bırakılır.
+- Satıcıdan öğrenme: `BJKP.boruSecenekler().ogren` Harcamalar'daki işyeri → son kategori/kart; fiş önizlemesinde önerilir.
+- Toplu onay (`topluUygun`): Harcama, KRW, ≤150.000 ₩, kartı ve kategorisi belli, Sağlık/OCAK değil, tek kalem, uyarısız. Diğerleri tek tek onaylanır. Onayda `TAMGA.muhur()` (mühür + `Android.haptic`).
+- OTAĞ'da tek "Onay bekleyenler" kartı (onay kuyruğu + randevu taslakları + ULAK okunmamış).
 - Yazıcılar `kisisel.js` içinde `BJKP.boru*`; hepsi mükerrer kaydı atlar. Tarih hücreleri USER_ENTERED, diğerleri RAW yazılır. Ham dosya ve okunan metin saklanmaz.
 
 ## 5. Düğmeyle çalışan işleme görevleri

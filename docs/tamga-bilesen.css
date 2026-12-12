@@ -1777,3 +1777,18 @@ div.boru-uyari{padding-left:12px}
 .boru-sonuc ul{margin:0;padding-left:18px;display:grid;gap:4px}
 .boru-elle{margin-top:6px}
 .boru-elle-baslik{font-size:.8rem;font-weight:700;color:var(--merkez-dim,#9aa);margin:0 0 6px}
+
+/* OTAĞ · tek onay kartı */
+.otag30-onay{display:grid;gap:6px;margin:0 0 14px;padding:12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--merkez-gold,#d6b56d) 45%,transparent);background:color-mix(in srgb,var(--merkez-gold,#d6b56d) 6%,transparent)}
+.otag30-onay h2{display:flex;align-items:center;gap:8px}
+.otag30-onay-sayi{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;padding:0 .4em;border-radius:99px;background:var(--merkez-gold,#d6b56d);color:#1b1410;font-size:.78rem;font-weight:800}
+/* DEFTERDAR · toplu onay */
+.onay-toplu{display:grid;gap:6px;border-color:color-mix(in srgb,var(--merkez-gold,#d6b56d) 45%,transparent)}
+.onay-toplu p,.onay-toplu ul{margin:0}
+/* Onay anı: tamga mührü */
+.tamga-muhur{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:9999}
+.tamga-muhur span{display:grid;justify-items:center;gap:6px;padding:18px 22px;border-radius:50%;border:3px solid var(--merkez-gold,#d6b56d);background:color-mix(in srgb,#1b1410 70%,transparent);animation:tamga-bas .9s cubic-bezier(.2,1.4,.4,1) both}
+.tamga-muhur img{width:72px;height:72px}
+.tamga-muhur b{font:800 .8rem/1 inherit;letter-spacing:.12em;color:var(--merkez-gold,#d6b56d)}
+@keyframes tamga-bas{0%{transform:scale(1.9) rotate(-14deg);opacity:0}35%{transform:scale(.94) rotate(-6deg);opacity:1}55%{transform:scale(1) rotate(-6deg)}85%{opacity:1}100%{transform:scale(1) rotate(-6deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tamga-muhur span{animation:tamga-sade 1s both}@keyframes tamga-sade{0%,80%{opacity:1}100%{opacity:0}}}

@@ -121,5 +121,5 @@
   doc?.addEventListener('visibilitychange', () => { if (!doc.hidden) refresh(); });
   root.addEventListener?.('focus', refresh);
 
-  tamga.ulak = { badge, openRoute, peopleSearch, refresh, shortcut, view };
+  tamga.ulak = { badge, openRoute, peopleSearch, refresh, shortcut, view, okunmamis: () => unread };
 })(globalThis);

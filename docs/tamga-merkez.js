@@ -3,6 +3,13 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.2', '2026-12-12', [
+      'BÖRÜ tek kapı: paylaş menüsündeki “TAMGA’ya ekle” ile gelen fotoğraf, PDF, Excel, CSV ve yazı doğrudan BÖRÜ’ye gider; istersen dosya eskisi gibi olduğu gibi de eklenebilir.',
+      'OTAĞ’da tek “Onay bekleyenler” kartı: DEFTERDAR onay kuyruğu, randevu taslakları ve ULAK okunmamışları bir arada.',
+      'Onay kuyruğunda kartı ve kategorisi belli, 150.000 ₩ altındaki sağlık dışı harcamalar tek dokunuşla toplu onaylanır.',
+      'BÖRÜ fişte satıcının önceki harcamasından kategori ve kartı öğrenip önerir.',
+      'Onay anında tamga mührü ve kısa titreşim.',
+    ]],
     ['2.1', '2026-12-12', [
       'Sade yapı: alt menüde OTAĞ, DEFTERDAR, OCAK, YURT ve SERENCEBEY; ortada her ekranda BÖRÜ. Kurultay, Divan ve Ara katmanları kaldırıldı.',
       'BÖRÜ işleme motoru: fotoğraf çek, dosya seç (fotoğraf, PDF, Excel, CSV) ya da yazı yapıştır; BÖRÜ türünü tanır, alanları belgeyle karşılaştırarak çıkarır, onaylayınca ilgili modüle işler.',

@@ -114,21 +114,28 @@
     return appointments.find(row => row.title && (row.due > today || (row.due === today && (!row.time || row.time >= time))));
   }
 
+  // Tek "Onay bekleyenler" kartı: DEFTERDAR onay kuyruğu, BÖRÜ randevu taslakları ve ULAK okunmamışları.
   function renderAttention(data, privatePreview) {
     const next = nextAppointment(data.appointments || []);
     const appointments = root.TAMGA.localArchive?.unlocked() ? (data.drafts || []) : [];
     const receipts = data.review || [];
+    const pending = Number.isInteger(data.pending) ? data.pending : receipts.length;
+    const ulak = root.TAMGA.ulak?.okunmamis?.() || 0;
     const button = (item, label, title) => `<button type="button" class="otag30-appointment" data-go="${esc(item.route)}"><span class="otag30-appointment-time" aria-hidden="true">${item.time || '·'}</span><span><small>${esc(label)}</small><strong>${esc(title)}</strong></span><span aria-hidden="true">↗</span></button>`;
     const reviews = (rows, label) => rows.slice(0, 4).map(row => button(row, label, privatePreview ? label : row.title)).join('');
     const more = (rows, route, label) => rows.length > 4 ? button({ route }, '', label) : '';
-    return (next ? button(next, 'Sıradaki randevu · ' + dueLabel(next.due, '', new Date()), privatePreview ? 'Takvim hatırlatması' : next.title) : '') +
-      (receipts.length || appointments.length ? '<h3>İnceleme bekleyenler</h3>' + reviews(receipts, 'Fiş / harcama onayı') +
-        more(receipts, 'finans/onay', 'Tüm onay kuyruğu') + reviews(appointments, 'Randevu taslağı') +
-        more(appointments, 'ajanda/takvim', 'Tüm randevu taslakları') : '');
+    const total = pending + appointments.length + ulak;
+    const card = total ? `<section class="otag30-onay" aria-labelledby="otag-onay"><div class="otag30-section-top"><h2 id="otag-onay">Onay bekleyenler <span class="otag30-onay-sayi">${total}</span></h2>
+        ${pending ? '<button type="button" data-go="finans/onay">Kuyruğu aç <span aria-hidden="true">↗</span></button>' : ''}</div>
+        ${reviews(receipts, 'DEFTERDAR · fiş / harcama')}${receipts.length && (receipts.length > 4 || pending > receipts.length) ? button({ route: 'finans/onay' }, '', `Tüm onay kuyruğu (${pending})`) : ''}
+        ${!receipts.length && pending ? button({ route: 'finans/onay' }, 'DEFTERDAR', `${pending} kayıt onay bekliyor`) : ''}
+        ${reviews(appointments, 'VAKANÜVİS · randevu taslağı')}${more(appointments, 'ajanda/takvim', 'Tüm randevu taslakları')}
+        ${ulak ? button({ route: 'ulak' }, 'ULAK', `${ulak} okunmamış önemli e-posta`) : ''}</section>` : '';
+    return (next ? button(next, 'Sıradaki randevu · ' + dueLabel(next.due, '', new Date()), privatePreview ? 'Takvim hatırlatması' : next.title) : '') + card;
   }
 
-  function renderSummary(rows, approvalUnknown) {
-    if (!rows.length) return `<div class="otag30-clear"><strong>Planın açık.</strong><p>${approvalUnknown ? 'Yaklaşan hatırlatma yok.' : 'Yaklaşan veya bekleyen işlem yok.'}</p>
+  function renderSummary(rows, approvalUnknown, onayVar = false) {
+    if (!rows.length) return `<div class="otag30-clear"><strong>Planın açık.</strong><p>${approvalUnknown || onayVar ? 'Bugün için takvimde iş yok.' : 'Yaklaşan veya bekleyen işlem yok.'}</p>
       <button type="button" data-go="ekle">Yeni kayıt <span aria-hidden="true">↗</span></button></div>`;
     const [primary, ...other] = rows.filter(row => row.kind !== 'mac');
     const matches = rows.filter(row => row.kind === 'mac');
@@ -199,7 +206,7 @@
       const now = new Date();
       const renderCurrent = () => {
         if (!node.isConnected || paints.get(node) !== paintId) return;
-        const html = renderAttention(data, privatePreview) + renderSummary(summary(data.items, data.pending, data.matches, privatePreview), data.pending == null && Boolean(refreshButton));
+        const html = renderAttention(data, privatePreview) + renderSummary(summary(data.items, data.pending, data.matches, privatePreview).filter(row => row.kind !== 'onay'), data.pending == null && Boolean(refreshButton), data.pending > 0 || (root.TAMGA.ulak?.okunmamis?.() || 0) > 0);
         if (html !== renderedSummaries.get(node)) {
           node.innerHTML = html;
           renderedSummaries.set(node, html);
@@ -260,7 +267,7 @@
         <section class="otag30-today" aria-labelledby="otag-bugun">
           <div class="otag30-section-top"><h2 id="otag-bugun">Bugünün işleri</h2><div class="otag30-section-actions">
             ${root.Android?.requestToken ? '<button type="button" data-otag-refresh>Güncelle</button>' : ''}
-            <button type="button" data-go="akis">Divan <span aria-hidden="true">↗</span></button></div></div>
+            <button type="button" data-go="akis">Akış <span aria-hidden="true">↗</span></button></div></div>
           <div data-otag-today aria-busy="true"><p class="otag30-week-empty">Özet hazırlanıyor…</p></div>
           <p class="otag30-sync" data-otag-status role="status"></p>
         </section>

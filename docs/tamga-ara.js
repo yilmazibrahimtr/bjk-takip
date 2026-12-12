@@ -10,6 +10,9 @@
     ['image/jpeg', 'JPEG fotoğraf'], ['image/png', 'PNG görsel'], ['image/webp', 'WebP görsel'],
     ['image/gif', 'GIF görsel'], ['application/pdf', 'PDF belge'],
   ]);
+  const tableTypes = new Map([
+    ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Excel tablosu'], ['text/csv', 'CSV tablosu'], ['text/plain', 'Metin dosyası'],
+  ]);
   const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' };
   const extraCommands = [
     ['Divan', 'Bugün ve bu hafta', 'akis'], ['Yaşam Akışı', 'Yıla göre kişisel arşiv', 'akis?gorunum=yasam'],
@@ -149,17 +152,22 @@
     if (current?.native?.id && current.native.id !== value?.native?.id) root.Android?.discardSharedFile?.(current.native.id);
     current = value;
   }
+  // Paylaşılan yazı: yalnız bir bağlantıysa eski AHVAL/GARAJ seçenekleri, değilse doğrudan BÖRÜ okur.
   function receiveSharedText(text) {
     if (!(typeof text === 'string' && text.trim())) return;
-    replacePending({ text: text.trim().slice(0, 2048), imported: true });
+    const clean = text.trim().slice(0, 2048);
     statusMessage = '';
+    if (tamga.boruMotor?.metin && !/^https?:\/\/\S+$/i.test(clean)) {
+      replacePending(null);
+      tamga.boruMotor.metin(clean);
+    } else replacePending({ text: clean, imported: true });
     nav('ekle');
   }
   function receiveNativeFile() {
     let meta;
     try { meta = JSON.parse(root.Android?.sharedFileInfo?.() || 'null'); } catch { return; }
     if (meta?.error) { statusMessage = String(meta.error); nav('ekle'); return; }
-    if (!meta?.id || !typeNames.has(meta.mime) || !Number.isSafeInteger(meta.size) || meta.size <= 0 || meta.size > maxFileBytes) return;
+    if (!meta?.id || !(typeNames.has(meta.mime) || tableTypes.has(meta.mime)) || !Number.isSafeInteger(meta.size) || meta.size <= 0 || meta.size > maxFileBytes) return;
     if (current?.native?.id === meta.id) return;
     replacePending({ native: meta, imported: true });
     statusMessage = '';
@@ -177,10 +185,13 @@
     }
     if (current?.native && !current.file) {
       const { name, mime, size } = current.native;
+      const tablo = tableTypes.has(mime), boru = Boolean(tamga.boruMotor?.paylasilan);
       return '<section class="divan20-panel"><h2>Paylaşılan dosya</h2><p class="divan20-file-name">' + esc(fileName(name)) +
-        '</p><p class="divan20-note">' + esc(typeNames.get(mime)) + ' · ' + sizeLabel(size) + '</p>'
-        + '<div class="divan20-tools"><button class="btn" type="button" data-divan20-action="preview">Önizle</button>'
-        + '<button class="btn ghost" type="button" data-divan20-action="clear">Vazgeç</button></div></section>';
+        '</p><p class="divan20-note">' + esc(typeNames.get(mime) || tableTypes.get(mime)) + ' · ' + sizeLabel(size) + '</p>'
+        + '<div class="divan20-tools">' + (boru ? '<button class="btn" type="button" data-divan20-action="boru">BÖRÜ okusun ve işlesin</button>' : '')
+        + (tablo ? '' : '<button class="btn' + (boru ? ' ghost' : '') + '" type="button" data-divan20-action="preview">Olduğu gibi ekle</button>')
+        + '<button class="btn ghost" type="button" data-divan20-action="clear">Vazgeç</button></div>'
+        + (tablo ? '' : '<p class="divan20-note">Olduğu gibi ekle: SEYİR fotoğrafı, KASA belgesi ya da DEFTERDAR fiş klasörü.</p>') + '</section>';
     }
     if (!current?.file) return '';
     const file = current.file;
@@ -414,6 +425,12 @@
       if (action === 'text') doc.querySelector('#divan20-text')?.focus();
     } else if (action === 'expense') root.BJKP?.eylem?.('form-exp');
     else if (action === 'preview') previewNative();
+    else if (action === 'boru' && current?.native && tamga.boruMotor?.paylasilan) {
+      const meta = current.native;
+      current = null; // dosya BÖRÜ işini bitirince silinir
+      renderReview();
+      tamga.boruMotor.paylasilan(meta);
+    }
   });
   doc?.addEventListener('submit', event => {
     const form = event.target;

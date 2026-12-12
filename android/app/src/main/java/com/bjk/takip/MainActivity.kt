@@ -184,6 +184,33 @@ class MainActivity : Activity() {
             }
         }
 
+        /** BÖRÜ: paylaş menüsünden gelen fotoğraf/PDF telefonda okunur. */
+        @JavascriptInterface
+        fun boruOcrShared(id: String, sharedId: String) {
+            val file = sharedFile.get()?.takeIf { it.id == sharedId }
+            if (file == null) { aiJs("bjkBoruDocument", id, "", "Paylaşılan dosya bulunamadı; yeniden paylaş."); return }
+            aiScope.launch {
+                try {
+                    val text = withContext(Dispatchers.IO) { file.recognize(this@MainActivity) }
+                    aiJs("bjkBoruDocument", id, text, if (text.isBlank()) "Belgede okunabilir metin bulunamadı." else "")
+                } catch (error: IllegalArgumentException) {
+                    aiJs("bjkBoruDocument", id, "", error.message?.takeIf { it.startsWith("PDF en fazla") } ?: "Belge okunamadı.")
+                } catch (_: Exception) {
+                    aiJs("bjkBoruDocument", id, "", "Belge okunamadı. Daha net bir fotoğraf veya farklı bir dosya deneyebilirsin.")
+                }
+            }
+        }
+
+        /** Onay anı: kısa dokunsal geri bildirim (izin gerektirmez). */
+        @JavascriptInterface
+        fun haptic() {
+            runOnUiThread {
+                if (::web.isInitialized) web.performHapticFeedback(
+                    if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM else android.view.HapticFeedbackConstants.LONG_PRESS
+                )
+            }
+        }
+
         /** BÖRÜ motoru: fotoğraf/PDF cihazda okunur, Excel/CSV/metin ham olarak web tarafına verilir. */
         @JavascriptInterface
         fun boruPickAny(id: String) {
@@ -672,7 +699,8 @@ class MainActivity : Activity() {
         sharedText.set("")
         sharedFile.set(null)
         shareError.set("")
-        if (type == "text/plain") {
+        val hasStream = incoming.hasExtra(Intent.EXTRA_STREAM)
+        if (type == "text/plain" && !hasStream) {
             val text = runCatching { incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim() }.getOrNull().orEmpty()
             if (text.isNotEmpty()) {
                 sharedText.set(text.take(2048))
@@ -680,7 +708,7 @@ class MainActivity : Activity() {
             }
             return
         }
-        if (type != "application/pdf" && !type.startsWith("image/")) return
+        if (type != "application/pdf" && !type.startsWith("image/") && type != SharedCapture.XLSX && type !in SharedCapture.TEXT_TYPES) return
         aiScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { SharedCapture.read(this@MainActivity, incoming, type) }

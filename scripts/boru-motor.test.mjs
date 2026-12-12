@@ -95,3 +95,9 @@ test('elle düzeltilen tahlil satırlarını doğrular', () => {
   assert.deepEqual(motor.tahlilSatirOku('CRP | <0.5 | mg/L | | 5')[0], { test: 'CRP', deger: '<0.5', birim: 'mg/L', alt: '', ust: 5, metin: '5', durum: 'Normal' });
   assert.throws(() => motor.tahlilSatirOku('HbA1c'));
 });
+
+test('satıcıdan öğrenme şirket eklerini ve şubeyi tolere eder', () => {
+  const liste = [['코스트코코리아 (Costco Korea)', { kategori: 'Market / gıda', kart: 'Hyundai Card' }], ['GS25 Yongsan', { kategori: 'Market / gıda', kart: 'Samsung Card' }]];
+  assert.deepEqual(motor.saticiOgren('(주)코스트코 코리아 양재점', liste), { kategori: 'Market / gıda', kart: 'Hyundai Card' });
+  assert.equal(motor.saticiOgren('예제카페', liste), null);
+});
