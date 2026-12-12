@@ -117,11 +117,14 @@
     const selectedEvent = selectedRow && C.ev.find(event => event.row === selectedRow && ymd(event.d) === selectedDay);
     if (openingForm) return `<h1>VAKANÜVİS</h1>${calForm(C)}`;
     let list;
+    const izgara = !selectedDay ? ayIzgara(C, selectedMonth || ymd(new Date()).slice(0, 7)) : '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(selectedDay || '')) list = C.ev.filter(e => ymd(e.d) === selectedDay).slice(0, 80);
     else if (selectedMonth) list = C.ev.filter(e => ymd(e.d).startsWith(selectedMonth + '-'));
     else if (tab === 'gecmis') list = C.ev.filter(e => e.d < t0).reverse().slice(0, 60);
     else list = C.ev.filter(e => e.d >= t0).slice(0, 80);
     if (selectedEvent) list = [selectedEvent];
+    const filtre = !selectedEvent ? kategoriFiltre(C, list) : '';
+    if (STATE.calCat && !selectedEvent) list = list.filter(e => e.cat === STATE.calCat);
     const todayN = C.ev.filter(e => +e.d === +t0 && e.status !== 'İptal').length;
     const next = C.ev.find(e => e.d >= t0 && e.status !== 'İptal');
     let html = `<h1>VAKANÜVİS</h1>
@@ -131,36 +134,91 @@
     ${STATE.form === 'cal' ? calForm(C) : ''}
     ${subscriptionPanel}
     ${documentDrafts}
-    <div class="chips"><button class="chip" data-p="caltab" data-v="yaklasan" aria-pressed="${tab !== 'gecmis'}">Yaklaşan</button><button class="chip" data-p="caltab" data-v="gecmis" aria-pressed="${tab === 'gecmis'}">Geçmiş</button></div>`;
+    ${izgara}
+    <div class="chips"><button class="chip" data-p="caltab" data-v="yaklasan" aria-pressed="${tab !== 'gecmis'}">Yaklaşan</button><button class="chip" data-p="caltab" data-v="gecmis" aria-pressed="${tab === 'gecmis'}">Geçmiş</button></div>${filtre}`;
     if (dayHeading || monthHeading) {
-      html = '<h1>VAKANÜVİS</h1>' + (dayHeading || monthHeading) +
+      html = '<h1>VAKANÜVİS</h1>' + (selectedMonth ? izgara : dayHeading) + filtre +
         '<div class="inline"><button type="button" class="btn ghost" data-go="ajanda/takvim">Tüm takvim</button>' +
         (selectedEvent ? '<button type="button" class="btn ghost" data-go="ajanda/takvim?gun=' + selectedDay + '">Günün tamamı</button>' : '') +
         '</div><h3>Randevular</h3>';
     }
-    if (!list.length) return html + '<div class="empty">Gösterilecek randevu yok.</div>';
+    if (!list.length) return html + '<div class="empty">Gösterilecek randevu yok.</div>' + (dayHeading || monthHeading ? '' : kategoriYonetimi(C));
     let day = '';
     for (const e of list) {
       const k = ymd(e.d);
       if (!dayHeading && k !== day) { day = k; const isT = +e.d === +t0; html += `<h3 style="${isT ? 'color:var(--ink)' : ''}">${isT ? 'Bugün · ' : ''}${GUN[e.d.getDay()]}, ${e.d.getDate()} ${AY[e.d.getMonth()]} ${e.d.getFullYear()}</h3>`; }
       const cancelled = e.status === 'İptal';
-      html += `<div class="ev ${e.clash ? 'clash' : ''} ${cancelled ? 'cancel' : ''}"><div class="tm">${calendarIcon(e.cat)}${esc(e.start)}${e.end ? '<small>' + esc(e.end) + '</small>' : ''}</div>
+      html += `<div class="ev ${e.clash ? 'clash' : ''} ${cancelled ? 'cancel' : ''}" style="--kat:${kategoriRenk(e.cat)}"><div class="tm">${calendarIcon(e.cat)}${esc(e.start)}${e.end ? '<small>' + esc(e.end) + '</small>' : ''}</div>
       <div class="bd"><b>${esc(e.title)}</b>${e.place ? `<a class="pl-link" href="${esc(mapUrl(C, e.place))}">📍 ${esc(e.place)}</a>` : ''}
       <small>${[e.cat, e.who, e.status && e.status !== 'Planlandı' ? e.status : '', e.clash ? '⚠ çakışma' : ''].filter(Boolean).map(esc).join(' · ')}</small>${e.note ? `<small>${esc(e.note)}</small>` : ''}
       ${selectedEvent ? calendarCategoryForm(C, e) : `<button type="button" class="chip" data-go="ajanda/takvim?gun=${k}&amp;randevu=${e.row}">Aç</button>`}</div></div>`;
     }
-    return html + '<p class="note">Kaynak: Google Drive’daki Takvim tablosu. Yer adına dokununca Naver Map açılır.</p>';
+    return html + (dayHeading || monthHeading ? '' : kategoriYonetimi(C)) + '<p class="note">Kaynak: Google Drive’daki Takvim tablosu. Yer adına dokununca Naver Map açılır.</p>';
   }
   const calCategories = ['Kişisel', 'Büyükelçilik'];
   const categoryName = value => String(value || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
+  // Takvim kategorilerinin renkleri; kullanıcının eklediği kategoriler adından türetilen sabit bir renk alır
+  const KATEGORI_RENK = {
+    'buyukelcilik': '#c9a24d', 'makam ziyareti': '#c2703d', 'gorusme / toplanti': '#5c7cfa', 'resepsiyon / ulusal gun': '#9c5de0', 'yemek': '#e8590c',
+    'toren / etkinlik': '#f0a202', 'saglik': '#2f9e44', 'gebelik / bebek': '#e64980', 'aile': '#f783ac', 'ev / ozel': '#8d99a6', 'kisisel': '#339af0',
+    'seyahat': '#15aabf', 'resmi islem': '#845ef7', 'arac': '#74b816', 'egitim / kurs': '#e6b800', 'spor / mac': '#e03131', 'ozel gun': '#ff6b9a', 'diger': '#adb5bd',
+  };
+  function kategoriRenk(value) {
+    const k = categoryName(value);
+    if (KATEGORI_RENK[k]) return KATEGORI_RENK[k];
+    let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return k ? `hsl(${h} 62% 58%)` : '#8d99a6';
+  }
   function calendarIcon(value) {
     const embassy = categoryName(value) === 'buyukelcilik';
-    const asset = embassy ? 'img/x-takibi/tc_seulbe.webp' : 'img/simge/ajanda.webp';
-    return `<img src="${asset}" width="27" height="27" alt="${embassy ? 'T.C. Seul Büyükelçiliği' : ''}" style="display:block;object-fit:contain;margin-bottom:3px">`;
+    if (embassy) return '<img src="img/x-takibi/tc_seulbe.webp" width="27" height="27" alt="T.C. Seul Büyükelçiliği" style="display:block;object-fit:contain;margin-bottom:3px">';
+    return `<span class="takvim-kat-nokta" style="--kat:${kategoriRenk(value)}" aria-hidden="true"></span>`;
+  }
+  const kategoriListesi = C => [...new Set([...C.cats, ...calCategories])];
+  // Aylık takvim ızgarası: her günde kategori renginde noktalar; güne dokununca o günün programı
+  function ayIzgara(C, ay) {
+    const [y, m] = ay.split('-').map(Number), ilk = new Date(y, m - 1, 1), gunSayisi = new Date(y, m, 0).getDate();
+    const bas = (ilk.getDay() + 6) % 7, bugun = ymd(new Date());
+    const onceki = ymd(new Date(y, m - 2, 1)).slice(0, 7), sonraki = ymd(new Date(y, m, 1)).slice(0, 7);
+    const olay = {};
+    C.ev.filter(e => e.status !== 'İptal' && ymd(e.d).startsWith(ay)).forEach(e => (olay[ymd(e.d)] ||= []).push(e));
+    let hucre = '';
+    for (let i = 0; i < bas; i++) hucre += '<span class="takvim-ay-bos"></span>';
+    for (let g = 1; g <= gunSayisi; g++) {
+      const k = `${ay}-${String(g).padStart(2, '0')}`, l = olay[k] || [];
+      hucre += `<button type="button" class="takvim-ay-gun${k === bugun ? ' bugun' : ''}${l.length ? ' dolu' : ''}" data-go="ajanda/takvim?gun=${k}" aria-label="${g} ${AY[m - 1]}${l.length ? ', ' + l.length + ' randevu' : ''}"><b>${g}</b><i>${l.slice(0, 4).map(e => `<em style="--kat:${kategoriRenk(e.cat)}"></em>`).join('')}</i></button>`;
+    }
+    return `<section class="takvim-ay" aria-label="${AY[m - 1]} ${y}"><div class="takvim-ay-ust"><button type="button" class="btn ghost" data-go="ajanda/takvim?ay=${onceki}" aria-label="Önceki ay">‹</button>
+      <h2>${AY[m - 1]} ${y}</h2><button type="button" class="btn ghost" data-go="ajanda/takvim?ay=${sonraki}" aria-label="Sonraki ay">›</button></div>
+      <div class="takvim-ay-gunler">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(d => `<span>${d}</span>`).join('')}${hucre}</div></section>`;
+  }
+  function kategoriFiltre(C, list) {
+    const var_ = [...new Set(list.map(e => e.cat).filter(Boolean))];
+    if (var_.length < 2) return '';
+    const secili = STATE.calCat || '';
+    return `<div class="chips takvim-kat-filtre"><button class="chip" data-p="calcat" data-v="" aria-pressed="${!secili}">Tümü</button>${var_.map(k => `<button class="chip" data-p="calcat" data-v="${esc(k)}" aria-pressed="${secili === k}"><span class="takvim-kat-nokta" style="--kat:${kategoriRenk(k)}" aria-hidden="true"></span>${esc(k)}</button>`).join('')}</div>`;
+  }
+  function kategoriYonetimi(C) {
+    return `<details class="card takvim-kategoriler"><summary>Kategoriler (${kategoriListesi(C).length})</summary>
+      <div class="chips">${kategoriListesi(C).map(k => `<span class="chip"><span class="takvim-kat-nokta" style="--kat:${kategoriRenk(k)}" aria-hidden="true"></span>${esc(k)}</span>`).join('')}</div>
+      <form class="pform inline" data-form="cal-kategori"><input name="ad" required maxlength="40" placeholder="Yeni kategori, ör. Konsolosluk"><button class="btn" type="submit">Ekle</button></form>
+      <p class="small mute">Yeni kategori takvim tablosunun Listeler sayfasına yazılır; randevu formlarında ve BÖRÜ’de hemen seçilebilir.</p></details>`;
+  }
+  async function kategoriEkle(f) {
+    const ad = String(f.elements.ad.value || '').trim().replace(/\s+/g, ' ');
+    if (!ad || ad.length > 40) throw Error('Kategori adı 1–40 karakter olmalı.');
+    const [l] = await read(IDS.cal, ['Listeler!A1:A200']);
+    const varolan = l.slice(1).map(x => String(x[0] || '').trim());
+    if ([...varolan, ...calCategories].some(x => categoryName(x) === categoryName(ad))) throw Error('Bu kategori zaten var.');
+    let satir = varolan.findIndex(x => !x) + 2;
+    if (satir < 2) satir = varolan.length + 2;
+    await write(IDS.cal, [{ range: `Listeler!A${satir}`, values: [[ad]] }], 'RAW');
+    STATE.cal = null;
+    toast('Kategori eklendi: ' + ad);
   }
 
   function categorySelect(C, selected = 'Kişisel') {
-    const categories = [...new Set([...calCategories, ...C.cats, selected].filter(Boolean))];
+    const categories = [...new Set([...kategoriListesi(C), selected].filter(Boolean))];
     return '<select name="cat">' + categories.map(cat =>
       `<option value="${esc(cat)}"${cat === selected ? ' selected' : ''}>${esc(cat)}</option>`).join('') + '</select>';
   }
@@ -176,7 +234,7 @@
     const target = calendar.ev.find(event => event.row === Number(form.dataset.row) && ymd(event.d) === form.dataset.date && event.title === form.dataset.title);
     if (!target) throw Error('Randevu değişmiş. Takvimi yeniden açıp tekrar dene.');
     const category = form.elements.cat.value;
-    if (![...calCategories, ...calendar.cats, target.cat].includes(category) || !calendar.h.includes('Kategori')) {
+    if (![...kategoriListesi(calendar), target.cat].includes(category) || !calendar.h.includes('Kategori')) {
       throw Error('Kategori kaydedilemedi.');
     }
     await write(IDS.cal, cellsFor('Randevular', calendar.h, target.row, { 'Kategori': category }), 'RAW');
@@ -224,7 +282,8 @@
       await write(IDS.cal, cellsFor('Randevular', C.h, row, {
         'Tarih': boruDateSerial(record.date), 'Başlangıç': boruTimeSerial(record.start),
         'Bitiş': boruTimeSerial(record.end), 'Başlık': record.title, 'Yer': record.place,
-        'Kategori': calCategories.includes(record.category) ? record.category : 'Kişisel',
+        'Kategori': kategoriListesi(C).includes(record.category) ? record.category : (categoryName(record.category).includes('gebelik') && kategoriListesi(C).includes('Sağlık') ? 'Sağlık' : 'Kişisel'),
+        ...(record.note ? { 'Not': record.note } : {}),
         'Kaynak': source, 'Durum': 'Planlandı', 'Hatırlatma (dk önce)': 30,
       }), 'RAW');
     }
@@ -2523,6 +2582,7 @@
       } catch { toast('Kayıt bu cihazdan silinemedi'); }
     }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
+    else if (a === 'calcat') { STATE.calCat = t.dataset.v || ''; rerender(); }
     else if (a === 'note-new') { if (window.TAMGA?.boruMotor) window.TAMGA.boruMotor.bos('not'); else { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); } }
     else if (a === 'note-open') { STATE.noteEdit = t.dataset.id; STATE.noteEditing = false; STATE.noteDel = false; rerender(); window.scrollTo(0, 0); }
     else if (a === 'note-back') { STATE.noteEdit = null; STATE.noteEditing = false; rerender(); }
@@ -2648,6 +2708,7 @@
       }
       if (f.dataset.form === 'cal') await saveCal(f);
       else if (f.dataset.form === 'cal-category') await saveCalendarCategory(f);
+      else if (f.dataset.form === 'cal-kategori') await kategoriEkle(f);
       else if (f.dataset.form === 'exp') await saveExp(f);
       else if (f.dataset.form === 'bal') { await saveBal(f); expireApprovalQueue(); }
       else if (f.dataset.form === 'onay') await saveHareket(f, +f.dataset.row);
@@ -2916,5 +2977,7 @@
     return { kurlar: [kur('USD/KRW'), kur('TRY/KRW'), kur('USD/TRY')].filter(Boolean), manset: n ? String(n['Manşet'] || '') : '', tarih: n ? String(n['Tarih'] || '') : '' };
   }
 
-  window.BJKP = { otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
+  async function ajandaOlaylari() { const C = await loadCal(true); return C.ev.filter(e => e.status !== 'İptal').map(e => ({ tarih: ymd(e.d), saat: e.start, baslik: e.title, kategori: e.cat })); }
+  async function takvimKategoriler() { try { return kategoriListesi(await loadCal()); } catch (e) { return calCategories; } }
+  window.BJKP = { ajandaOlaylari, kategoriRenk, takvimKategoriler, otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
 })();

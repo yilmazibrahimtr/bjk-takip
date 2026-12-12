@@ -65,7 +65,7 @@
         if (seen.has(key)) return [];
         seen.add(key);
         const hidden = privatePreview && !['tatil', 'mac'].includes(item.kind);
-        return [{ route, due: item.due, time: item.time || '', end: item.end || '', kind: item.kind, match: item.match, title: hidden ? privateTitle(base) : item.title,
+        return [{ route, due: item.due, time: item.time || '', end: item.end || '', kind: item.kind, match: item.match, category: item.category || '', title: hidden ? privateTitle(base) : item.title,
           label: hidden ? '' : String(item.source || '').split(' · ')[0],
           detail: dueLabel(item.due, item.time, now), mark: item.kind === 'mac' ? '◇' : '◷',
           health: isHealthItem(item, base),
@@ -167,8 +167,9 @@
   function renderAkis(rows, privatePreview, now = new Date()) {
     const [kod, ad] = donem(now), today = ymd.format(now), yarin = offsetDay(today, 1);
     const liste = gunAkisi(rows, now), gorunen = liste.slice(0, 5);
-    const satir = r => `<li class="${r.bitti ? 'otag5-bitti' : ''}${r.kind === 'mac' ? ' otag5-mac' : ''}"><button type="button" data-go="${esc(r.route)}"><time>${esc(r.time || 'Gün boyu')}</time>
-      <span><strong>${esc(r.title)}</strong>${r.label ? `<small>${esc(r.label)}</small>` : ''}</span><i aria-hidden="true">${r.bitti ? '✓' : '›'}</i></button></li>`;
+    const renk = r => r.category && root.BJKP?.kategoriRenk ? ` style="--kat:${esc(root.BJKP.kategoriRenk(r.category))}"` : '';
+    const satir = r => `<li class="${r.bitti ? 'otag5-bitti' : ''}${r.kind === 'mac' ? ' otag5-mac' : ''}${r.category ? ' otag5-kat' : ''}"${renk(r)}><button type="button" data-go="${esc(r.route)}"><time>${esc(r.time || 'Gün boyu')}</time>
+      <span><strong>${esc(r.title)}</strong>${r.category || r.label ? `<small>${esc(r.category || r.label)}</small>` : ''}</span><i aria-hidden="true">${r.bitti ? '✓' : '›'}</i></button></li>`;
     const yarinListe = kod === 'aksam' ? rows.filter(r => r.due === yarin && r.kind !== 'tatil').slice(0, 3) : [];
     return `<div class="otag5-akis"><ol>${gorunen.map(satir).join('') || '<li class="otag5-bos">Bugün için takvimde iş yok.</li>'}</ol>
       ${liste.length > 5 ? `<button type="button" class="otag5-daha" data-go="ajanda/takvim?gun=${today}">+${liste.length - 5} iş daha · VAKANÜVİS</button>` : ''}
@@ -186,6 +187,17 @@
   function renderGosterge(liste) {
     const l = (liste || []).slice(0, 3);
     return l.length ? `<div class="otag5-gostergeler" role="list" aria-label="Dikkat isteyenler">${l.map(g => `<button type="button" role="listitem" class="otag5-gosterge otag5-g-${esc(g.seviye || 'uyari')}" data-go="${esc(g.rota)}"><small>${esc(g.baslik)}</small><b>${esc(g.deger)}</b><small>${esc(g.alt || '')}</small></button>`).join('')}</div>` : '';
+  }
+  // Ana ekranın en altı: dört bölümün bütün alt başlıkları (Garaj, Ulak, Seyir, Kasa …) tek bakışta
+  const BASLIK_SIMGE = { otag: 'otag', ajanda: 'ajanda', gundem: 'gundem', ulak: 'ulak', spor: 'spor', finans: 'finans', arac: 'arac', saglik: 'saglik', ocak: 'ocak',
+    kunye: 'kunye', 'akis?gorunum=yasam': 'kunye', seyahat: 'seyahat', kasa: 'kasa', notlar: 'notlar' };
+  function tumBasliklar() {
+    const bolumler = root.TAMGA.bolum?.BOLUMLER || [];
+    if (!bolumler.length) return '';
+    const art = key => root.TAMGA.hub?.art?.(key) || '';
+    return `<nav class="otag5-basliklar" aria-label="Tüm bölümler">${bolumler.map(b => `<section><h2>${esc(b.ad)}</h2><div>${(b.sekme.length ? b.sekme : [[b.git, b.ad]]).filter(([r]) => r !== 'otag')
+      .map(([rota, ad]) => `<button type="button" data-go="${esc(rota)}"><span class="otag5-baslik-simge" aria-hidden="true">${art(BASLIK_SIMGE[rota] || rota.split(/[/?]/)[0])}</span><span>${esc(ad)}</span></button>`).join('')}</div></section>`).join('')}
+      <section><h2>BÖRÜ</h2><div><button type="button" data-go="ekle"><span class="otag5-baslik-simge" aria-hidden="true">${art('bilge')}</span><span>Belge ver</span></button><button type="button" data-go="bilge/arama"><span class="otag5-baslik-simge" aria-hidden="true">${art('bilge')}</span><span>BÖRÜ’ye sor</span></button></div></section></nav>`;
   }
   function renderAhval(a) {
     const kur = (a?.kurlar || []).slice(0, 2).map(k => `<span>${esc(k.ad)} <b>${esc(new Intl.NumberFormat('tr-TR', { maximumFractionDigits: k.v < 100 ? 2 : 0 }).format(k.v))}</b>${Number.isFinite(k.ch) && k.ch ? `<i class="${k.ch > 0 ? 'pos' : 'neg'}">${k.ch > 0 ? '▲' : '▼'}</i>` : ''}</span>`).join('');
@@ -258,6 +270,7 @@
       const yakinKontrol = calendarRows(data.items, data.matches, privatePreview, now)
         .filter(r => r.health && r.due > ymd.format(now) && r.due <= offsetDay(ymd.format(now), 3))
         .map(r => ({ baslik: 'Yaklaşan kontrol', deger: dueLabel(r.due, r.time, now), alt: privatePreview ? 'Sağlık' : r.title, rota: r.route, seviye: 'bilgi' }));
+      root.TAMGA.boruMotor?.takvimEsitle?.().then(n => { if (n > 0 && node.isConnected) paint(node); });
       limited(root.BJKP?.otagGostergeler?.() || Promise.resolve([]), []).then(list => {
         const yer = kok?.querySelector('[data-otag-gosterge]');
         if (yer?.isConnected) yer.innerHTML = renderGosterge([...(list || []), ...yakinKontrol]);
@@ -293,6 +306,7 @@
       <header class="otag5-bar">
         <img class="otag5-amblem" src="icon-192.png?v=2" alt="" width="40" height="40" decoding="async">
         <div class="otag5-bar-yazi"><h1 id="otag-baslik">OTAĞ</h1><time datetime="${ymd.format()}">${date.format()}</time></div>
+        <button type="button" class="otag5-takvim" data-go="ajanda/takvim?ay=${ymd.format().slice(0, 7)}" aria-label="Tüm takvimi aç"><img src="img/simge/ajanda.webp" alt="" width="30" height="30"><b>${ymd.format().slice(8)}</b></button>
         <div class="otag5-saatler" role="group" aria-label="Yerel saatler">
           <span><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></span>
           <span><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span>
@@ -308,6 +322,7 @@
       </section>
       <div data-otag-gosterge></div>
       <div data-otag-ahval>${renderAhval(null)}</div>
+      ${tumBasliklar()}
     </section>`;
   }
 

@@ -3,6 +3,13 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.6', '2026-12-12', [
+      'OTAĞ’ın üst barında takvim simgesi: dokununca VAKANÜVİS aylık takvimle açılır.',
+      'VAKANÜVİS’te aylık takvim ızgarası (kategori renginde noktalar), kategoriye göre süzme ve renkli randevu çizgisi; yeni kategoriler (Gebelik / bebek, Aile, Resmî işlem, Araç, Eğitim / kurs, Spor / maç, Özel gün) ve “Kategoriler” bölümünden elle kategori ekleme.',
+      'Hava şeridi görsel: güneş, ay ve yıldızlar, bulut, yağmur, kar, şimşek ve sis canlandırılır; arka plan havaya göre değişir.',
+      'BÖRÜ’de gebelik kontrolü artık VAKANÜVİS takvimine de yazılır; daha önce yalnız OCAK’a kaydedilenler takvimle kendiliğinden eşitlenir. Randevu kategorisi metinden (gebelik, sağlık, elçilik) seçilir.',
+      'OTAĞ’ın en altında dört bölümün bütün alt başlıkları (Garaj, Ulak, Seyir, Kasa …).',
+    ]],
     ['2.5', '2026-12-12', [
       'Yeni OTAĞ: ince üst bar, her zaman görünen Seul hava şeridi (sıcaklık, hissedilen, en düşük/en yüksek, yağış, PM2.5 ve maske uyarısı; dokununca 6 saatlik tahmin), tür dağılımlı onay kartı, kalan süre ve yola çıkış saatiyle sıradaki iş, en fazla 5 satırlık bugün akışı, yalnız dikkat isteyen göstergeler ve tek satır AHVAL.',
       'Bağlam kartları: maç günü SERENCEBEY, kontrol günü OCAK, seyahat günü SEYİR öne çıkar; sabah “Günü planla”, akşam “Günü kapat, yarına bak”.',

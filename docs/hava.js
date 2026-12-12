@@ -20,6 +20,24 @@
     if (k >= 95) return ['⚡', 'Gök gürültülü'];
     return ['·', 'Bilinmiyor'];
   }
+  // Görsel sahne: güneş, ay ve yıldızlar, bulut, yağmur, kar, şimşek, sis (CSS ile çizilir ve canlandırılır)
+  function tip(kod, gece = false) {
+    const k = +kod;
+    if (k === 0) return gece ? 'gece' : 'gunes';
+    if (k === 1 || k === 2) return gece ? 'gece-bulut' : 'parcali';
+    if (k === 3) return 'bulut';
+    if (k === 45 || k === 48) return 'sis';
+    if ((k >= 51 && k <= 67) || (k >= 80 && k <= 82)) return 'yagmur';
+    if ((k >= 71 && k <= 77) || k === 85 || k === 86) return 'kar';
+    if (k >= 95) return 'firtina';
+    return 'bulut';
+  }
+  function sahne(kod, gece = false, mini = false) {
+    const t = tip(kod, gece);
+    const tane = (sinif, n) => Array.from({ length: n }, (_, i) => `<i class="${sinif}" style="--i:${i}"></i>`).join('');
+    return `<span class="hs hs-t-${t}${mini ? ' hs-mini' : ''}" aria-hidden="true">${['gunes', 'parcali'].includes(t) ? '<i class="hs-gunes"></i>' : ''}${t.startsWith('gece') ? '<i class="hs-ay"></i>' + (mini ? '' : tane('hs-yildiz', 4)) : ''}${['parcali', 'gece-bulut', 'bulut', 'yagmur', 'kar', 'firtina', 'sis'].includes(t) ? '<i class="hs-bulut"></i>' : ''}${['bulut', 'yagmur', 'firtina'].includes(t) && !mini ? '<i class="hs-bulut hs-bulut2"></i>' : ''}${t === 'yagmur' || t === 'firtina' ? tane('hs-damla', mini ? 3 : 6) : ''}${t === 'kar' ? tane('hs-kar', mini ? 3 : 7) : ''}${t === 'firtina' ? '<i class="hs-simsek"></i>' : ''}${t === 'sis' ? tane('hs-sis', 3) : ''}</span>`;
+  }
+
   // Kore PM2.5 ölçeği (µg/m³): 0–15 iyi, 16–35 orta, 36–75 kötü, 76+ çok kötü
   function toz(pm) {
     if (!Number.isFinite(pm)) return null;
@@ -73,10 +91,11 @@
     const guncel = kayit?.t ? 'Güncelleme ' + saatBicim.format(kayit.t) : 'Hava verisi bekleniyor';
     if (!v) return `<button type="button" class="hava-serit hava-bos" data-hava-ac aria-expanded="false"><span class="hava-simge" aria-hidden="true">·</span><span class="hava-ana"><b>${KONUM.ad}</b><small>${esc(guncel)}${kayit?.hata ? ' · bağlantı yok' : ''}</small></span></button>`;
     const [simge, ad] = durum(v.kod, v.gece), t = toz(v.pm25);
-    const saatlik = v.saatlik.map(x => { const [s] = durum(x.kod, x.gece); return `<li><small>${esc(x.saat)}</small><span aria-hidden="true">${s}</span><b>${x.derece}°</b>${x.yagis != null ? `<small class="hava-yagis">%${x.yagis}</small>` : ''}</li>`; }).join('');
-    return `<div class="hava${acik ? ' hava-acik' : ''}">
+    const saatlik = v.saatlik.map(x => `<li><small>${esc(x.saat)}</small>${sahne(x.kod, x.gece, true)}<b>${x.derece}°</b>${x.yagis != null ? `<small class="hava-yagis">%${x.yagis}</small>` : ''}</li>`).join('');
+    void simge;
+    return `<div class="hava hava-t-${tip(v.kod, v.gece)}${acik ? ' hava-acik' : ''}">
       <button type="button" class="hava-serit${eski ? ' hava-eski' : ''}" data-hava-ac aria-expanded="${acik}" aria-label="${esc(`${KONUM.ad} ${v.derece} derece, ${ad}. Saatlik tahmini ${acik ? 'kapat' : 'aç'}`)}">
-        <span class="hava-simge" aria-hidden="true">${simge}</span>
+        ${sahne(v.kod, v.gece)}
         <span class="hava-ana"><b>${v.derece}°</b><small>${esc(ad)} · hissedilen ${v.hissedilen}°</small></span>
         <span class="hava-gun"><small>${KONUM.ad}</small><b>${v.enDusuk}° / ${v.enYuksek}°</b>${v.yagis != null ? `<small>yağış %${v.yagis}</small>` : ''}</span>
         ${t ? `<span class="hava-toz hava-toz-${t.sinif}"><small>PM2.5</small><b>${v.pm25}</b><small>${t.maske ? 'maske tak' : esc(t.ad)}</small></span>` : ''}
@@ -87,6 +106,6 @@
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.hava = { getir, serit, durum, toz, coz, oku, KONUM };
-  if (typeof module === 'object') module.exports = { durum, toz, coz, serit };
+  root.TAMGA.hava = { getir, serit, durum, tip, sahne, toz, coz, oku, KONUM };
+  if (typeof module === 'object') module.exports = { durum, tip, sahne, toz, coz, serit };
 })(typeof window === 'undefined' ? globalThis : window);

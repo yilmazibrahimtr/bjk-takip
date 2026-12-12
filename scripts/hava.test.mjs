@@ -12,4 +12,7 @@ test('Open-Meteo yanıtını şerit verisine çevirir ve PM2.5 için maske uyar�
   assert.equal(v.pm25, 42); assert.equal(hava.toz(42).maske, true); assert.equal(hava.toz(12).maske, false);
   assert.match(hava.serit({ t: Date.now(), veri: v }, true), /hava-saatlik[\s\S]*16:00/);
   assert.match(hava.serit(null), /Hava verisi bekleniyor/);
+  assert.equal(hava.tip(0, false), 'gunes'); assert.equal(hava.tip(0, true), 'gece'); assert.equal(hava.tip(63), 'yagmur'); assert.equal(hava.tip(73), 'kar'); assert.equal(hava.tip(95), 'firtina');
+  assert.match(hava.sahne(63), /hs-t-yagmur[\s\S]*hs-damla/); assert.match(hava.sahne(73), /hs-kar/); assert.match(hava.sahne(0), /hs-gunes/);
+  assert.match(hava.serit({ t: Date.now(), veri: { ...v, kod: 71 } }), /hava-t-kar/);
 });

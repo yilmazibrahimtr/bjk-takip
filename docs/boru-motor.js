@@ -225,6 +225,14 @@
   const GUNLER = ['pazar', 'pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi'];
   const AYLAR = ['ocak', 'subat', 'mart', 'nisan', 'mayis', 'haziran', 'temmuz', 'agustos', 'eylul', 'ekim', 'kasim', 'aralik'];
   const isoGun = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  // Randevu kategorisi metinden: gebelik → Gebelik / bebek, sağlık → Sağlık, elçilik → Büyükelçilik
+  function randevuKategori(metin) {
+    const n = String(metin || '');
+    if (/산부인과|임신|초음파|gebelik|hamile|kadın doğum|kadin dogum|ultrason|NIPT|bebek|prenatal/i.test(n)) return 'Gebelik / bebek';
+    if (/병원|의원|치과|약국|hastane|doktor|diş|dis hekim|klinik|clinic|muayene|kontrol|tahlil/i.test(n)) return 'Sağlık';
+    if (/elçilik|elcilik|embassy|büyükelçi/i.test(n)) return 'Büyükelçilik';
+    return 'Kişisel';
+  }
   function hizliCoz(text, kartlar = [], bugun = new Date()) {
     const ham = String(text || '').trim();
     if (!ham || ham.length > 160 || /\n/.test(ham)) return null;
@@ -268,7 +276,7 @@
     if (saatM) kalan = kalan.replace(saatM[0], ' ');
     const temiz = v => v.replace(/\s+/g, ' ').trim().replace(/^[-–:,·]+|[-–:,·]+$/g, '').trim();
     if (saat || (tarih && !/\d{3}/.test(kalan))) {
-      return { tur: 'randevu', alanlar: { baslik: temiz(kalan).slice(0, 100) || 'Randevu', tarih: tarih || isoGun(gun), baslangic: saat, bitis: '', yer: '', kategori: /elçilik|elcilik|embassy|büyükelçi/i.test(ham) ? 'Büyükelçilik' : 'Kişisel' } };
+      return { tur: 'randevu', alanlar: { baslik: temiz(kalan).slice(0, 100) || 'Randevu', tarih: tarih || isoGun(gun), baslangic: saat, bitis: '', yer: '', kategori: randevuKategori(ham) } };
     }
     const tm = /(?:₩\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{3,9})(?:\s*(bin))?\s*(?:₩|won|원|krw)?/i.exec(kalan);
     if (tm) {
@@ -593,12 +601,13 @@
           <div class="sel2">${inp('Gebelik haftası', 'hafta', 'number', a.hafta, 'min="0" max="45" step="1"', k.hafta)}${inp('Hastane / doktor', 'yer', 'text', a.yer, 'maxlength="100"', k.yer)}</div>
           ${inp('Sonuç / doktorun notu', 'sonuc', 'text', a.sonuc, 'maxlength="300"')}
           <div class="sel2">${inp('Ödenen tutar', 'tutar', 'number', a.tutar, 'min="0" step="1"', k.tutar)}${sec('Kurumdan iade', 'iade', ['Bekleniyor', 'Yok', 'Alındı'], 'Bekleniyor')}</div>
+          <label class="boru-secim"><input type="checkbox" name="takvim" checked> VAKANÜVİS takvimine de ekle <small>Kategori: Gebelik / bebek. Saat yazılırsa hatırlatma 30 dk önce.</small></label>
           <label class="boru-secim"><input type="checkbox" name="odeme" ${a.tutar ? 'checked' : ''}> Ödemeyi DEFTERDAR onay kuyruğuna da gönder</label>`;
       case 'randevu':
         return `${inp('Başlık', 'baslik', 'text', a.baslik, 'maxlength="100" required', k.baslik)}
           <div class="sel2">${inp('Tarih', 'tarih', 'date', a.tarih, 'required', k.tarih)}${inp('Yer', 'yer', 'text', a.yer, 'maxlength="120"', k.yer)}</div>
           <div class="sel2">${inp('Başlangıç', 'baslangic', 'time', a.baslangic, 'required', k.baslangic)}${inp('Bitiş', 'bitis', 'time', a.bitis, '', k.bitis)}</div>
-          ${sec('Kategori', 'kategori', ['Kişisel', 'Büyükelçilik'], a.kategori)}`;
+          ${sec('Kategori', 'kategori', [...new Set([...(S.takvimKat || ['Kişisel', 'Büyükelçilik', 'Sağlık', 'Gebelik / bebek']), a.kategori].filter(Boolean))], a.kategori)}`;
       case 'kunye':
         return `${sec('Kayıt', 'kayitTur', [['egitimler', 'Aldığım eğitim'], ['verdigim', 'Verdiğim eğitim'], ['koordinator', 'Koordinatörlüğünü yaptığım program']], a.kayitTur)}
           ${inp('Başlık', 'baslik', 'text', a.baslik, 'maxlength="120" required', k.baslik)}
@@ -653,6 +662,7 @@
   async function secenekleriYukle(tur) {
     try { if (!S.secenek && root.BJKP?.boruSecenekler && /fis|harcama/.test(tur)) S.secenek = await root.BJKP.boruSecenekler(); } catch { S.secenek = null; }
     try { if (!S.kisiler && root.BJKP?.boruTahlilKisiler && /tahlil/.test(tur)) S.kisiler = await root.BJKP.boruTahlilKisiler(); } catch { S.kisiler = []; }
+    try { if (!S.takvimKat && root.BJKP?.takvimKategoriler && /randevu|gebelik/.test(tur)) S.takvimKat = await root.BJKP.takvimKategoriler(); } catch { S.takvimKat = null; }
   }
   async function kilitKontrol(tur) {
     const archive = tamga.localArchive;
@@ -819,6 +829,29 @@
     catch { hata(Error(yontem === 'kamera' ? 'Kamera açılamadı.' : 'Dosya seçici açılamadı.')); }
   }
 
+  // ---------- OCAK gebelik kontrolleri ↔ VAKANÜVİS ----------
+  const gebelikBaslik = t => /gebelik|hamile|bebek|ultrason|nipt|kontrol/i.test(String(t)) ? String(t) : 'Gebelik · ' + t;
+  let esitlendi = false;
+  // Daha önce yalnız OCAK'a kaydedilmiş gebelik kontrollerini takvime ekler (aynı gün aynı saatte ya da aynı adla sağlık randevusu varsa atlar)
+  async function takvimEsitle() {
+    const archive = tamga.localArchive, P = root.BJKP;
+    if (esitlendi || !archive?.unlocked() || !P?.approveBoruAppointment || !P?.ajandaOlaylari) return 0;
+    esitlendi = true;
+    try {
+      const kayitlar = (await archive.list(true)).filter(r => r.scope === 'ocak/kontroller' && isoMu(r.values?.date || '') && !r.values.takvim);
+      if (!kayitlar.length) return 0;
+      const olaylar = await P.ajandaOlaylari();
+      let n = 0;
+      for (const r of kayitlar) {
+        const v = r.values;
+        const var_ = olaylar.some(e => e.tarih === v.date && ((v.time && e.saat === v.time) || norm(e.baslik).includes(norm(v.title)) || /gebelik|sağlık/i.test(e.kategori || '') && !v.time));
+        if (!var_) { await P.approveBoruAppointment('ocak-' + r.id, { title: gebelikBaslik(v.title), date: v.date, start: v.time || '', end: '', place: v.place || '', category: 'Gebelik / bebek', note: v.week ? `${v.week}. hafta` : '' }); n++; }
+        await archive.save({ ...r, values: { ...v, takvim: 'Eklendi' } }, r, { encrypted: r.encrypted !== false });
+      }
+      return n;
+    } catch { esitlendi = false; return 0; }
+  }
+
   // ---------- Kaydetme ----------
   const deger = (f, n) => String(f.elements[n]?.value ?? '').trim();
   const sayiAl = (f, n) => { const v = sayi(deger(f, n)); return Number.isFinite(v) ? v : ''; };
@@ -883,6 +916,10 @@
         if (!v.title || !isoMu(v.date)) throw Error('Başlık ve tarih gerekli.');
         const values = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
         out.push([await arsiveYaz('ocak/kontroller', values, t.anahtar) ? 'OCAK gebelik kontrollerine eklendi.' : 'Bu kontrol OCAK’ta zaten kayıtlı.', 'ocak/kontroller']);
+        if (f.elements.takvim?.checked && P?.approveBoruAppointment) try {
+          await P.approveBoruAppointment('ocak-' + t.anahtar, { title: gebelikBaslik(v.title), date: v.date, start: v.time, end: '', place: v.place, category: 'Gebelik / bebek', note: v.week ? `${v.week}. hafta` : '' });
+          out.push(['VAKANÜVİS takvimine de eklendi.', 'ajanda/takvim?gun=' + v.date]);
+        } catch (e) { out.hata = 'Takvime yazılamadı: ' + (e.message || e); }
         if (f.elements.odeme?.checked && v.amount > 0 && P) try {
           const yeni = await P.queueBoruReceipt(id, { title: 'Gebelik kontrolü · ' + v.title + (v.place ? ' (' + v.place + ')' : ''), date: v.date, amount: v.amount, currency: 'KRW', category: 'Sağlık',
             note: 'OCAK › Gebelik ve kontroller' + (v.refund === 'Bekleniyor' ? '; kurumdan iade bekleniyor' : ''), source: 'BÖRÜ · OCAK' });
@@ -1013,6 +1050,6 @@
     }
   });
 
-  tamga.boruMotor = { panel, metin, paylasilan, bos, eylem };
-  if (typeof module === 'object') module.exports = { hizliCoz, saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
+  tamga.boruMotor = { panel, metin, paylasilan, bos, eylem, takvimEsitle };
+  if (typeof module === 'object') module.exports = { randevuKategori, hizliCoz, saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
 })(typeof window === 'undefined' ? globalThis : window);
