@@ -1,0 +1,242 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./package/build/three.module.js","three/addons/":"./package/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const S = 512;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(S, S); renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const clay = (c, r = 0.55, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const gloss = (c, r = 0.25) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+const gold = () => new THREE.MeshStandardMaterial({ color: 0xd4a73c, roughness: 0.3, metalness: 0.9 });
+const silver = () => new THREE.MeshStandardMaterial({ color: 0xd8dde3, roughness: 0.25, metalness: 0.9 });
+const glass = (c = 0xbfe3ff, o = 0.45) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.08, metalness: 0, transparent: true, opacity: o, clearcoat: 1 });
+const rbox = (w, h, d, r, mat) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 6, r), mat); m.castShadow = m.receiveShadow = true; return m; };
+const cyl = (rt, rb, h, mat, seg = 48) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.castShadow = m.receiveShadow = true; return m; };
+const sph = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), mat); m.castShadow = m.receiveShadow = true; return m; };
+const at = (o, x, y, z, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
+const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const flagTex = () => tex(300, 200, (g, w, h) => {
+  g.fillStyle = '#e30a17'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(110, 100, 50, 0, 7); g.fill();
+  g.fillStyle = '#e30a17'; g.beginPath(); g.arc(122, 100, 40, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 9 : 22; g.lineTo(178 + r * Math.cos(a), 100 + r * Math.sin(a)); }
+  g.fill();
+});
+function wavyFlag(w, h) {
+  const geo = new THREE.PlaneGeometry(w, h, 24, 8), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i) + w / 2; p.setZ(i, Math.sin(x * 5) * 0.06 * (x / w)); }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 0.7 }));
+  m.castShadow = true; return m;
+}
+function person(suit, tie, hair) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.55, 12, 32), clay(suit, 0.6)); body.castShadow = true; at(body, 0, 0.7, 0); g.add(body);
+  const shirt = new THREE.Mesh(new THREE.CylinderGeometry(0.0, 0.2, 0.42, 3), clay(0xffffff, 0.5)); at(shirt, 0, 1.05, 0.33, 0.25, Math.PI, 0); g.add(shirt);
+  g.add(at(rbox(0.1, 0.36, 0.06, 0.03, clay(tie, 0.45)), 0, 0.98, 0.43, -0.18, 0, 0));
+  g.add(at(sph(0.36, clay(0xf3c99b, 0.5)), 0, 1.68, 0));
+  for (const x of [-0.12, 0.12]) g.add(at(sph(0.045, clay(0x2b2118, 0.3)), x, 1.72, 0.33));
+  const sm = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.018, 8, 24, Math.PI), clay(0x8a3b2a, 0.5)); at(sm, 0, 1.6, 0.34, 0, 0, Math.PI); g.add(sm);
+  const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.375, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2.2), clay(hair, 0.7)); hairM.castShadow = true; at(hairM, 0, 1.72, -0.02, -0.25, 0, 0); g.add(hairM);
+  return g;
+}
+
+const M = {
+  buyukelci() { // makam aracı, çamurlukta Türk bayrağı
+    const g = new THREE.Group(), paint = gloss(0x15171c, 0.18);
+    g.add(at(rbox(2.9, 0.62, 1.3, 0.22, paint), 0, 0.55, 0));
+    g.add(at(rbox(1.7, 0.48, 1.16, 0.2, gloss(0x1d2a3a, 0.08)), -0.25, 1.0, 0));
+    g.add(at(rbox(1.5, 0.1, 1.12, 0.05, paint), -0.25, 1.25, 0));
+    for (const z of [0.585, -0.585]) g.add(at(rbox(1.5, 0.05, 0.02, 0.01, silver()), -0.25, 0.78, z));
+    for (const [x, z] of [[0.95, 0.6], [-0.95, 0.6], [0.95, -0.6], [-0.95, -0.6]]) {
+      g.add(at(cyl(0.31, 0.31, 0.24, clay(0x1b1b1b, 0.85)), x, 0.31, z, Math.PI / 2));
+      g.add(at(cyl(0.17, 0.17, 0.26, silver()), x, 0.31, z, Math.PI / 2));
+    }
+    for (const z of [0.42, -0.42]) g.add(at(rbox(0.06, 0.12, 0.3, 0.03, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c0, emissiveIntensity: 0.8 })), 1.45, 0.66, z));
+    g.add(at(rbox(0.06, 0.16, 0.7, 0.03, silver()), 1.46, 0.48, 0));
+    g.add(at(cyl(0.02, 0.02, 0.62, silver(), 12), 1.2, 1.15, 0.52));
+    const f = wavyFlag(0.5, 0.33); at(f, 1.45, 1.3, 0.52); g.add(f);
+    g.rotation.y = 0.55; return { g, cam: [1.6, 1.7, 5.0], look: [0, 0.6, 0] };
+  },
+  birlikte() { // büyükelçiyle birlikte: iki resmî kıyafetli kişi
+    const g = new THREE.Group();
+    const a = person(0x1d2a4a, 0xc8102e, 0x3a2a20); at(a, -0.5, 0, 0, 0, 0.25, 0); g.add(a);
+    const b = person(0x3b3f47, 0x1e5aa8, 0x6b6b6b); at(b, 0.55, 0, -0.15, 0, -0.25, 0); b.scale.setScalar(0.96); g.add(b);
+    const pin = cyl(0.07, 0.07, 0.03, clay(0xe30a17, 0.4)); at(pin, -0.66, 1.2, 0.36, Math.PI / 2, 0, 0); g.add(pin);
+    return { g, cam: [0.6, 2.0, 5.2], look: [0, 1.0, 0] };
+  },
+  elcilik() { // büyükelçilik binası ve bayrak
+    const g = new THREE.Group(), stone = clay(0xf1e9da, 0.6), stone2 = clay(0xe2d6c0, 0.65);
+    g.add(at(rbox(2.8, 0.22, 1.6, 0.06, stone2), 0, 0.11, 0));
+    g.add(at(rbox(2.6, 0.14, 1.45, 0.04, stone), 0, 0.29, 0));
+    for (let i = 0; i < 6; i++) g.add(at(cyl(0.11, 0.12, 1.05, stone, 24), -1.05 + i * 0.42, 0.88, 0.55));
+    g.add(at(rbox(2.2, 1.05, 1.0, 0.04, stone2), 0, 0.88, -0.15));
+    g.add(at(rbox(0.42, 0.7, 0.06, 0.03, clay(0x7a4a2a, 0.5)), 0, 0.71, 0.37));
+    g.add(at(rbox(2.7, 0.18, 1.5, 0.04, stone), 0, 1.5, 0));
+    const tri = new THREE.Shape(); tri.moveTo(-1.35, 0); tri.lineTo(1.35, 0); tri.lineTo(0, 0.55); tri.lineTo(-1.35, 0);
+    const ped = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: 1.3, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03 }), stone); ped.castShadow = true; at(ped, 0, 1.59, -0.65); g.add(ped);
+    g.add(at(cyl(0.025, 0.025, 1.1, silver(), 12), 0, 2.55, 0.1));
+    const f = wavyFlag(0.75, 0.5); at(f, 0.39, 2.82, 0.1); g.add(f);
+    g.add(at(sph(0.05, gold()), 0, 3.12, 0.1));
+    g.rotation.y = -0.45; return { g, cam: [3.0, 2.6, 5.0], look: [0, 1.35, 0] };
+  },
+  atase() { // polis şapkası, altın arma
+    const g = new THREE.Group(), navy = clay(0x16213d, 0.75);
+    g.add(at(cyl(1.15, 0.92, 0.42, navy, 64), 0, 0.72, 0));
+    g.add(at(cyl(1.2, 1.15, 0.08, navy, 64), 0, 0.96, 0));
+    g.add(at(cyl(0.93, 0.93, 0.36, clay(0x0b0f1c, 0.5), 64), 0, 0.33, 0));
+    const vis = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.05, 64, 1, false, -Math.PI / 2.4, Math.PI / 1.2), gloss(0x050505, 0.12));
+    vis.castShadow = true; at(vis, 0, 0.18, 0.25, 0.22, 0, 0); g.add(vis);
+    const cord = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.035, 12, 64, Math.PI / 1.6), gold()); at(cord, 0, 0.38, 0.0, Math.PI / 2, 0, Math.PI / 2 - Math.PI / 3.2 + Math.PI); g.add(cord);
+    const badge = cyl(0.34, 0.34, 0.06, gold(), 48); at(badge, 0, 0.72, 1.04, Math.PI / 2 - 0.35, 0, 0); g.add(badge);
+    const st = new THREE.Shape(); for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + i * Math.PI / 8, r = i % 2 ? 0.1 : 0.25; i ? st.lineTo(r * Math.cos(a), r * Math.sin(a)) : st.moveTo(r * Math.cos(a), r * Math.sin(a)); }
+    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(st, { depth: 0.04, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01 }), clay(0xc8102e, 0.4)); at(star, 0, 0.73, 1.06, -0.35, 0, 0); g.add(star);
+    return { g, cam: [0.9, 1.9, 4.6], look: [0, 0.55, 0] };
+  },
+  gebelik() { // biberon ve kalp
+    const g = new THREE.Group();
+    const marks = tex(256, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff7aa8'; for (let i = 1; i < 6; i++) c.fillRect(40, i * 80, i % 2 ? 60 : 36, 8); });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.3, 48), new THREE.MeshPhysicalMaterial({ color: 0xf2f7ff, roughness: 0.18, transparent: true, opacity: 0.9, clearcoat: 1, map: marks })); body.castShadow = true; at(body, 0, 0.66, 0); g.add(body);
+    g.add(at(cyl(0.44, 0.44, 0.62, clay(0xfff1d6, 0.4)), 0, 0.33, 0));
+    g.add(at(cyl(0.56, 0.56, 0.26, clay(0xff8fb3, 0.45)), 0, 1.42, 0));
+    const nip = new THREE.Mesh(new THREE.LatheGeometry([[0.3, 0], [0.32, 0.05], [0.18, 0.18], [0.13, 0.35], [0.14, 0.5], [0.08, 0.6], [0, 0.62]].map(([x, y]) => new THREE.Vector2(x, y)), 48), clay(0xf3c58f, 0.35)); nip.castShadow = true; at(nip, 0, 1.55, 0); g.add(nip);
+    const hs = new THREE.Shape(); hs.moveTo(0, -0.35); hs.bezierCurveTo(-0.55, 0.0, -0.45, 0.45, 0, 0.25); hs.bezierCurveTo(0.45, 0.45, 0.55, 0.0, 0, -0.35);
+    const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: 0.18, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 8 }), gloss(0xf2557f, 0.3)); heart.castShadow = true; at(heart, 0.85, 0.5, 0.3, 0, -0.3, 0.15); g.add(heart);
+    return { g, cam: [1.2, 1.9, 4.6], look: [0.25, 0.85, 0] };
+  },
+  ogrenim() { // kep ve kitap
+    const g = new THREE.Group();
+    g.add(at(rbox(1.8, 0.32, 1.3, 0.06, clay(0x1f4e79, 0.55)), 0, 0.16, 0));
+    g.add(at(rbox(1.72, 0.24, 1.2, 0.03, clay(0xfaf3e3, 0.7)), 0.05, 0.16, 0));
+    g.add(at(cyl(0.55, 0.6, 0.45, clay(0x14161c, 0.7)), 0, 0.57, 0));
+    const board = rbox(1.7, 0.07, 1.7, 0.03, clay(0x14161c, 0.6)); at(board, 0, 0.83, 0, 0.08, Math.PI / 4, 0); g.add(board);
+    g.add(at(cyl(0.07, 0.07, 0.06, gold()), 0, 0.89, 0));
+    const tas = cyl(0.025, 0.025, 0.75, gold(), 12); at(tas, 0.62, 0.55, 0.62, 0, 0, 0.12); g.add(tas);
+    g.add(at(cyl(0.09, 0.02, 0.22, gold(), 24), 0.66, 0.18, 0.64));
+    return { g, cam: [2.2, 2.6, 3.8], look: [0, 0.5, 0] };
+  },
+  atama() { // evrak çantası
+    const g = new THREE.Group(), leather = clay(0x7b4a26, 0.55);
+    g.add(at(rbox(2.3, 1.45, 0.7, 0.14, leather), 0, 0.73, 0));
+    g.add(at(rbox(2.32, 0.08, 0.72, 0.03, clay(0x5a3418, 0.6)), 0, 1.1, 0));
+    const h = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 16, 48, Math.PI), clay(0x4a2a12, 0.5)); h.castShadow = true; at(h, 0, 1.45, 0); g.add(h);
+    for (const x of [-0.6, 0.6]) g.add(at(rbox(0.22, 0.2, 0.08, 0.03, gold()), x, 1.08, 0.38));
+    return { g, cam: [1.9, 1.9, 4.2], look: [0, 0.8, 0] };
+  },
+  yerler() { // harita iğnesi ve katlanmış harita
+    const g = new THREE.Group();
+    const mapT = tex(512, 512, (c, w, h) => { c.fillStyle = '#e8f1dc'; c.fillRect(0, 0, w, h); c.fillStyle = '#a7d3f5'; c.beginPath(); c.ellipse(380, 120, 150, 90, 0.3, 0, 7); c.fill(); c.strokeStyle = '#f4c86a'; c.lineWidth = 18; c.beginPath(); c.moveTo(0, 360); c.bezierCurveTo(160, 300, 300, 420, 512, 330); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 8; c.beginPath(); c.moveTo(120, 0); c.lineTo(200, 512); c.stroke(); });
+    for (let i = 0; i < 3; i++) { const p = rbox(0.9, 0.05, 2.0, 0.02, new THREE.MeshStandardMaterial({ map: mapT, roughness: 0.8 })); at(p, -0.9 + i * 0.9, 0.05 + (i % 2) * 0.12, 0, 0, 0, (i % 2 ? -1 : 1) * 0.13); g.add(p); }
+    const pin = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.12, 0.35], [0.38, 0.85], [0.52, 1.25], [0.45, 1.6], [0.25, 1.82], [0, 1.88]].map(([x, y]) => new THREE.Vector2(x, y)), 64), gloss(0xe63946, 0.25)); pin.castShadow = true; at(pin, 0.1, 0.12, 0.2); g.add(pin);
+    g.add(at(sph(0.2, clay(0xffffff, 0.3)), 0.1, 1.45, 0.62));
+    return { g, cam: [1.5, 3.2, 4.2], look: [0, 0.8, 0] };
+  },
+  yurtdisi() { // dünya küresi ve uçak
+    const g = new THREE.Group();
+    const earth = tex(1024, 512, (c, w, h) => { c.fillStyle = '#3a8ee6'; c.fillRect(0, 0, w, h); c.fillStyle = '#5cbf6a'; const b = [[180, 170, 120, 90], [250, 330, 70, 110], [520, 160, 90, 70], [560, 300, 80, 120], [720, 170, 170, 90], [830, 360, 70, 50], [470, 120, 40, 30]]; for (const [x, y, rx, ry] of b) { c.beginPath(); c.ellipse(x, y, rx, ry, 0.4, 0, 7); c.fill(); } c.fillStyle = '#f2f6ff'; c.fillRect(0, 0, w, 28); c.fillRect(0, h - 28, w, 28); });
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.95, 64, 48), new THREE.MeshStandardMaterial({ map: earth, roughness: 0.45 })); s.castShadow = true; at(s, 0, 1.35, 0, 0.35, -1.2, 0.2); g.add(s);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.04, 16, 64, Math.PI * 1.2), gold()); at(ring, 0, 1.35, 0, 0, Math.PI / 2, -Math.PI * 0.1); g.add(ring);
+    g.add(at(cyl(0.05, 0.07, 0.35, gold()), 0, 0.27, 0));
+    g.add(at(cyl(0.55, 0.65, 0.18, clay(0x6b3f1f, 0.5)), 0, 0.09, 0));
+    const pl = new THREE.Group(); const pm = clay(0xffffff, 0.35);
+    pl.add(at(new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.6, 8, 16), pm), 0, 0, 0, 0, 0, Math.PI / 2));
+    pl.add(at(rbox(0.22, 0.03, 0.9, 0.01, pm), 0.03, 0, 0)); pl.add(at(rbox(0.1, 0.18, 0.03, 0.01, clay(0xe30a17, 0.4)), -0.33, 0.1, 0));
+    pl.traverse(o => { if (o.isMesh) o.castShadow = true; }); at(pl, 1.0, 2.25, 0.5, 0.2, -0.4, 0.35); g.add(pl);
+    return { g, cam: [1.2, 2.3, 4.6], look: [0.15, 1.25, 0] };
+  },
+  aldigim() { // kitap yığını
+    const g = new THREE.Group(), cols = [0x2f6db5, 0xc0392b, 0x2e8b57];
+    cols.forEach((c, i) => {
+      g.add(at(rbox(1.9 - i * 0.12, 0.34, 1.35 - i * 0.05, 0.06, clay(c, 0.55)), 0.04 * i, 0.17 + i * 0.36, 0, 0, i * 0.18 - 0.15, 0));
+      g.add(at(rbox(1.82 - i * 0.12, 0.26, 1.3 - i * 0.05, 0.03, clay(0xfbf4e2, 0.75)), 0.04 * i + 0.05, 0.17 + i * 0.36, 0, 0, i * 0.18 - 0.15, 0));
+    });
+    const ap = sph(0.24, gloss(0xd7263d, 0.3)); at(ap, 0.05, 1.33, 0.05); g.add(ap);
+    g.add(at(cyl(0.02, 0.02, 0.16, clay(0x5a3a1a), 8), 0.05, 1.6, 0.05));
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), clay(0x3fa34d, 0.5)); lf.scale.set(1.6, 0.4, 0.8); at(lf, 0.16, 1.6, 0.05, 0, 0, 0.5); g.add(lf);
+    return { g, cam: [2.2, 2.4, 3.9], look: [0, 0.7, 0] };
+  },
+  verdigim() { // kara tahta ve sehpa
+    const g = new THREE.Group(), wood = clay(0xa0682f, 0.55);
+    const board = tex(512, 340, (c, w, h) => { c.fillStyle = '#21473a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f5f5f0'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(60, 230); c.lineTo(160, 120); c.lineTo(250, 190); c.lineTo(380, 80); c.stroke(); c.font = 'bold 64px sans-serif'; c.fillStyle = '#f5f5f0'; c.fillText('A+', 330, 260); c.fillStyle = '#ffd45c'; c.fillRect(70, 270, 120, 14); });
+    g.add(at(rbox(2.1, 1.45, 0.12, 0.05, wood), 0, 1.55, 0, -0.12, 0, 0));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1.88, 1.24), new THREE.MeshStandardMaterial({ map: board, roughness: 0.9 })); at(face, 0, 1.56, 0.075, -0.12, 0, 0); face.position.z += -0.01; g.add(face);
+    for (const x of [-0.85, 0.85]) g.add(at(cyl(0.05, 0.06, 2.0, wood, 16), x, 0.95, 0.15, 0.12, 0, 0));
+    g.add(at(cyl(0.05, 0.06, 1.95, wood, 16), 0, 0.92, -0.45, -0.3, 0, 0));
+    g.add(at(rbox(1.9, 0.08, 0.2, 0.03, wood), 0, 0.83, 0.2, -0.12, 0, 0));
+    g.add(at(rbox(0.28, 0.06, 0.06, 0.02, clay(0xffffff, 0.8)), 0.5, 0.9, 0.24));
+    return { g, cam: [1.4, 2.0, 4.8], look: [0, 1.2, 0] };
+  },
+  koordinator() { // pano, kontrol listesi
+    const g = new THREE.Group(), pano = new THREE.Group();
+    const paper = tex(400, 520, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) { const y = 110 + i * 100; c.strokeStyle = '#2e9d5b'; c.lineWidth = 14; c.lineCap = 'round'; c.beginPath(); c.moveTo(50, y); c.lineTo(75, y + 25); c.lineTo(115, y - 20); c.stroke(); c.fillStyle = '#c9d1dc'; c.fillRect(150, y - 6, 200 - i * 20, 18); } });
+    pano.add(at(rbox(1.6, 2.1, 0.1, 0.08, clay(0xa46a35, 0.5)), 0, 0, 0));
+    const pp = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.8), new THREE.MeshStandardMaterial({ map: paper, roughness: 0.85 })); at(pp, 0, -0.08, 0.056); pp.receiveShadow = true; pano.add(pp);
+    pano.add(at(rbox(0.7, 0.22, 0.14, 0.05, silver()), 0, 0.98, 0.06));
+    at(pano, 0, 1.05, 0, -0.35, 0, 0); g.add(pano);
+    const pen = cyl(0.05, 0.05, 1.2, clay(0x1e5aa8, 0.35), 16); at(pen, 0.75, 0.9, 0.45, 0.3, 0, -0.5); g.add(pen);
+    return { g, cam: [1.4, 2.4, 4.3], look: [0, 0.95, 0] };
+  },
+  toplanti() { // yuvarlak masa ve sandalyeler
+    const g = new THREE.Group(), wood = clay(0x8a5a2b, 0.45);
+    g.add(at(cyl(1.05, 1.05, 0.12, gloss(0x6e4422, 0.3), 64), 0, 0.82, 0));
+    g.add(at(cyl(0.12, 0.16, 0.75, wood, 24), 0, 0.4, 0));
+    g.add(at(cyl(0.45, 0.5, 0.06, wood, 32), 0, 0.03, 0));
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4, ch = new THREE.Group(), cm = clay(0x2f3e66, 0.6);
+      ch.add(at(rbox(0.5, 0.1, 0.5, 0.04, cm), 0, 0.5, 0)); ch.add(at(rbox(0.5, 0.6, 0.1, 0.04, cm), 0, 0.82, 0.22));
+      for (const [x, z] of [[0.2, 0.2], [-0.2, 0.2], [0.2, -0.2], [-0.2, -0.2]]) ch.add(at(cyl(0.03, 0.03, 0.48, silver(), 8), x, 0.24, z));
+      at(ch, Math.cos(a) * 1.35, 0, Math.sin(a) * 1.35, 0, -a + Math.PI / 2 + Math.PI, 0); ch.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)); g.add(ch);
+    }
+    for (const [x, z, c] of [[0.35, 0.2, 0xffffff], [-0.3, -0.25, 0xffffff]]) g.add(at(rbox(0.36, 0.02, 0.46, 0.01, clay(c, 0.8)), x, 0.89, z, 0, 0.4, 0));
+    g.add(at(cyl(0.09, 0.08, 0.2, glass(0xcfe8ff, 0.6), 24), 0.05, 0.98, 0.45));
+    return { g, cam: [2.6, 3.3, 4.2], look: [0, 0.55, 0] };
+  },
+  akis() { // kum saati
+    const g = new THREE.Group(), wood = clay(0x8b5a2b, 0.5);
+    for (const y of [0.08, 2.02]) g.add(at(cyl(0.75, 0.75, 0.16, wood), 0, y, 0));
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; g.add(at(cyl(0.05, 0.05, 1.8, wood, 16), Math.cos(a) * 0.6, 1.05, Math.sin(a) * 0.6)); }
+    const prof = [[0.02, 0], [0.45, 0.05], [0.5, 0.25], [0.42, 0.6], [0.08, 0.9], [0.06, 0.95], [0.08, 1.0], [0.42, 1.3], [0.5, 1.65], [0.45, 1.85], [0.02, 1.9]];
+    const glassM = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 48), glass(0xe8f4ff, 0.35)); at(glassM, 0, 0.1, 0); g.add(glassM);
+    const sand = clay(0xe8b75a, 0.8);
+    const top = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.98], [0.3, 1.25], [0.38, 1.45], [0, 1.45]].map(([x, y]) => new THREE.Vector2(x, y)), 32), sand); at(top, 0, 0.1, 0); g.add(top);
+    const bot = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.42, 32), sand); at(bot, 0, 0.42, 0); g.add(bot);
+    g.add(at(cyl(0.015, 0.015, 0.5, sand, 8), 0, 0.82, 0));
+    return { g, cam: [1.8, 2.2, 4.4], look: [0, 1.05, 0] };
+  },
+  futbol() { const g = new THREE.Group(); return { g, cam: [0, 1, 4], look: [0, 0.5, 0] }; },
+};
+
+window.render = name => {
+  const scene = new THREE.Scene(); scene.environment = envTex;
+  const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(3, 6, 4); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6; key.shadow.camera.left = -4; key.shadow.camera.right = 4; key.shadow.camera.top = 4; key.shadow.camera.bottom = -4; key.shadow.bias = -0.0005;
+  scene.add(key); scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 0.6));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.28 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const { g, cam, look } = M[name]();
+  scene.add(g);
+  // Çerçeveye sığdır
+  const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+  const dir = new THREE.Vector3(...cam).sub(new THREE.Vector3(...look)).normalize();
+  const radius = size.length() / 2;
+  const dist = radius / Math.sin(THREE.MathUtils.degToRad(28 / 2)) * 0.86;
+  camera.position.copy(center).addScaledVector(dir, dist); camera.lookAt(center);
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/png');
+};
+window.ready = true;
+</script></body></html>

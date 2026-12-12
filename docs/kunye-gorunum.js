@@ -49,11 +49,35 @@
       : `<span class="${cls} kg-apolet-bos" aria-hidden="true">★</span>`;
   };
 
+  // Okul logoları: kullanıcının atadığı (şifreli arşiv) ya da bilinen kurum logosu; yoksa genel kep simgesi
+  const OKUL = [[/hacettepe/i, 'img/okul/hacettepe.png'], [/polis akademi|police academy|emniyet akademi/i, 'img/okul/polis-akademisi.png']];
+  function okulLogo(title) {
+    const ozel = root.TAMGA?.logoSecim?.al(title, 'e');
+    return ozel || (OKUL.find(([re]) => re.test(String(title || ''))) || [])[1] || 'img/yurt/ogrenim.webp';
+  }
+  const okulImg = (title, cls = 'kg-okul') => `<img class="${cls}" src="${esc(okulLogo(title))}" alt="" width="44" height="44" loading="lazy" decoding="async">`;
+
   // Belirli tarihteki rütbe (o tarihte ya da önce alınan son rütbe)
   function rutbeTarihte(date, rutbeler) {
     const t = sk(date); if (!t) return '';
     const once = (rutbeler || []).filter(r => r.title && sk(r.date) && sk(r.date) <= t).sort((a, b) => sk(b.date) - sk(a.date));
     return once[0]?.title || '';
+  }
+
+  // Görev süresince taşınan rütbeler: başlangıçtaki rütbe + görev bitmeden alınan terfiler (eskiden yeniye)
+  function rutbelerDonemde(v, rutbeler) {
+    const bas = sk(v.date); if (!bas) return [];
+    const bit = v.end ? sk(v.end) : 99999999;
+    const list = (rutbeler || []).filter(r => r.title && sk(r.date)).sort((a, b) => sk(a.date) - sk(b.date));
+    const ilk = rutbeTarihte(v.date, list);
+    const out = ilk ? [list.filter(r => r.title === ilk).slice(-1)[0]] : [];
+    list.filter(r => sk(r.date) > bas && sk(r.date) <= bit).forEach(r => { if (!out.some(x => x.title === r.title)) out.push(r); });
+    return out;
+  }
+  const rutbeSerisi = (v, rutbeler) => rutbelerDonemde(v, rutbeler).map(r => r.title).join(' → ');
+  function apoletSerisi(v, rutbeler, cls = 'kg-apolet kg-apolet-kucuk') {
+    const r = rutbelerDonemde(v, rutbeler);
+    return r.length ? `<span class="kg-apoletler">${r.map(x => apolet(x.title, cls)).join('')}</span>` : '';
   }
 
   const YURT_DISI = /yurt ?d[iı][sş][iı]|b[uü]y[uü]kel[cç]ilik|ata[sş]e|irtibat|konsolos|misyon|embassy|attach[eé]|liaison/i;
@@ -77,7 +101,7 @@
         if (!v.end) var_.acik = true; else if (!var_.acik && sk(v.end) > sk(var_.end)) var_.end = v.end;
         return;
       }
-      map.set(k + map.size, { k, yer, kurum: v.institution || '', unvanlar: unvan ? [unvan] : [], date: v.date || '', end: v.end || '', acik: !v.end, yurtDisi: yurtDisiMi(v), not: v.note || '' });
+      map.set(k + map.size, { k, yer, kurum: v.institution || '', unvanlar: unvan ? [unvan] : [], date: v.date || '', end: v.end || '', acik: !v.end, yurtDisi: yurtDisiMi(v), not: v.note || '', birim: v.unit || '' });
     };
     (D.yerler || []).forEach(v => ekle(v, 'yerler'));
     (D.meslek || []).filter(v => !/terfi/i.test(v.kind || '')).forEach(v => ekle(v, 'meslek'));
@@ -89,6 +113,8 @@
     const out = [];
     (D.meslek || []).filter(yurtDisiMi).forEach(v => out.push({ tur: 'Yurt dışı görev', renk: 'gorev', title: v.title, yer: v.place || v.institution, kurum: v.institution, date: v.date, end: v.end }));
     (D.gorevler || []).forEach(v => out.push({ tur: /toplant|konferans|seminer/i.test(v.kind || '') ? 'Toplantı' : v.kind || 'Özel görev', renk: /toplant|konferans|seminer/i.test(v.kind || '') ? 'toplanti' : 'ozel', title: v.title, yer: v.place, kurum: v.org, date: v.date, end: v.end }));
+    (D.toplantilar || []).filter(v => v.seyirId || yurtDisiMi(v)).forEach(v => out.push({ tur: /konferans|seminer/i.test(v.kind || '') ? 'Konferans' : 'Toplantı', renk: 'toplanti', title: v.title, yer: v.place, kurum: v.org || v.kapsam, date: v.date, end: v.end }));
+    (D.egitimler || []).filter(v => v.seyirId).forEach(v => out.push({ tur: 'Eğitim aldım', renk: 'egitim', title: v.title, yer: v.place, kurum: v.org || v.kapsam, date: v.date, end: v.end }));
     (D.verdigim || []).forEach(v => out.push({ tur: 'Eğitim verdim', renk: 'egitim', title: v.title, yer: v.place, kurum: v.kapsam || v.org, kime: v.audience, date: v.date, end: v.end }));
     (D.koordinator || []).forEach(v => out.push({ tur: 'Koordinatörlük', renk: 'koord', title: v.title, yer: v.place, kurum: v.org, kime: v.audience, date: v.date, end: v.end }));
     const gor = new Set();
@@ -100,15 +126,16 @@
     const sat = (...a) => a.filter(([, x]) => x).map(([e, x]) => e ? `<span><em>${esc(e)}</em> ${esc(x)}</span>` : `<span>${esc(x)}</span>`).join('');
     if (id === 'rutbe') return { gorsel: apolet(v.title), b: v.title, alt: sat(['Terfi', tarihYaz(v.date)]) };
     if (id === 'meslek') {
-      const rutbe = rutbeTarihte(v.date, D?.rutbe);
-      return { gorsel: rutbe ? apolet(rutbe, 'kg-apolet kg-apolet-kucuk') : '', b: v.title, alt: sat(['Rütbe', rutbe], ['Görev yeri', [v.institution, v.unit, v.place].filter(Boolean).join(' · ')], ['', donem(v)]) };
+      const seri = rutbeSerisi(v, D?.rutbe);
+      return { gorsel: apoletSerisi(v, D?.rutbe), b: v.title, alt: sat([seri.includes('→') ? 'Rütbeler' : 'Rütbe', seri], ['Görev yeri', [v.institution, v.unit, v.place].filter(Boolean).join(' · ')], ['', donem(v)]) };
     }
     if (id === 'yerler') return { b: v.title, alt: sat(['', v.institution], ['Unvan', v.role], ['', donem(v)]) };
     if (id === 'gorevler') return { b: v.title, alt: sat(['Nerede', v.place], ['Kapsam', v.org], ['', v.kind], ['', donem(v, true)]) };
     if (id === 'egitimler') return { b: v.title, alt: sat(['Kimden', v.org], ['Kapsam', v.kapsam], ['Nerede', v.place], ['', donem(v, true)]) };
     if (id === 'verdigim') return { b: v.title, alt: sat(['Kime', v.audience], ['Nerede', v.place], ['Kapsam', v.kapsam || v.org], ['', donem(v, true)]) };
+    if (id === 'toplantilar') return { b: v.title, alt: sat(['Düzenleyen', v.org], ['Nerede', v.place], ['Kapsam', v.kapsam], ['Rol', v.rol], ['', donem(v, true)]) };
     if (id === 'koordinator') return { b: v.title, alt: sat(['Kime', v.audience], ['Nerede', v.place], ['Kapsam', v.org], ['', donem(v, true)]) };
-    if (id === 'ogrenim') return { b: v.title, alt: sat(['', [v.level, v.dept].filter(Boolean).join(' · ')], ['Nerede', v.place], ['', donem(v)]) };
+    if (id === 'ogrenim') return { gorsel: okulImg(v.title), b: v.title, alt: sat(['', [v.level, v.dept].filter(Boolean).join(' · ')], ['Nerede', v.place], ['', donem(v)]) };
     return null;
   }
 
@@ -121,10 +148,16 @@
   function yerlerGorunumu(D) {
     const yerler = gorevYerleri(D);
     if (!yerler.length) return '';
-    return `<div class="kg-yerler">${yerler.map(y => `<div class="card kg-yer${y.yurtDisi ? ' kg-yd' : ''}${y.acik ? ' kg-acik' : ''}">
-      <div><b>${esc(y.yer)}</b>${y.kurum && norm(y.kurum) !== norm(y.yer) ? `<small>${esc(y.kurum)}</small>` : ''}</div>
-      ${y.unvanlar.length ? `<span class="kg-unvan">${y.unvanlar.map(esc).join(' · ')}</span>` : ''}
-      <small class="mute">${esc(donem(y))}${sure(y) ? ' · ' + esc(sure(y)) : ''}${y.yurtDisi ? ' · yurt dışı' : ''}</small></div>`).join('')}</div>`;
+    return `<div class="kg-yerler">${yerler.map(y => {
+      const seri = rutbelerDonemde(y, D.rutbe), [sehir, ulke] = String(y.yer).split(/,\s*/);
+      return `<article class="kg-yer${y.yurtDisi ? ' kg-yd' : ''}${y.acik ? ' kg-acik' : ''}">
+      <header><span class="kg-yer-rozet">${y.acik ? 'Görevde' : y.yurtDisi ? 'Yurt dışı' : 'Yurt içi'}</span>${seri.length ? `<span class="kg-apoletler">${seri.map(r => apolet(r.title, 'kg-apolet kg-apolet-mini')).join('')}</span>` : ''}</header>
+      <h4>${esc(sehir)}${ulke ? `<small>${esc(ulke)}</small>` : ''}</h4>
+      ${y.kurum && norm(y.kurum) !== norm(y.yer) ? `<p class="kg-yer-kurum">${esc(y.kurum)}${y.birim ? ' · ' + esc(y.birim) : ''}</p>` : ''}
+      ${y.unvanlar.length ? `<p class="kg-unvan">${y.unvanlar.map(esc).join('<br>')}</p>` : ''}
+      ${seri.length ? `<p class="kg-yer-rutbe">${seri.map(r => esc(r.title)).join(' → ')}</p>` : ''}
+      <footer><span>${esc(donem(y))}</span>${sure(y) ? `<b>${esc(sure(y))}</b>` : ''}</footer></article>`;
+    }).join('')}</div>`;
   }
   function yurtDisiGorunumu(D) {
     const list = yurtDisiGorevler(D);
@@ -132,7 +165,28 @@
     return `<div class="kg-yd-liste">${list.map(x => `<div class="kg-yd-satir kg-${x.renk}"><span class="kg-tur">${esc(x.tur)}</span><b>${esc(x.title)}</b>
       <small>${[x.yer && `📍 ${esc(x.yer)}`, x.kime && `Kime: ${esc(x.kime)}`, x.kurum && esc(x.kurum), esc(donem(x, x.tur !== 'Yurt dışı görev'))].filter(Boolean).join(' · ')}</small></div>`).join('')}</div>`;
   }
+  // Katıldığım toplantılar: kendi kayıtları + Yurt dışı ve özel görevlerdeki toplantı/konferans türleri
+  function toplantilar(D) {
+    const list = [...(D.toplantilar || []).map(v => ({ ...v, kaynak: v.seyirId ? 'SEYİR' : '' })),
+      ...(D.gorevler || []).filter(v => /toplant|konferans|seminer/i.test(v.kind || '')).map(v => ({ ...v, kaynak: 'Yurt dışı görevler' }))];
+    const gor = new Set();
+    return list.filter(v => { const k = norm(v.title) + sk(v.date); if (gor.has(k)) return false; gor.add(k); return true; }).sort((a, b) => sk(b.date) - sk(a.date));
+  }
+  function toplantiGorunumu(D) {
+    const list = toplantilar(D);
+    if (!list.length) return '';
+    return `<div class="kg-yd-liste">${list.map(v => `<div class="kg-yd-satir kg-toplanti"><span class="kg-tur">${esc(/konferans|seminer/i.test(v.kind || '') ? 'Konferans' : 'Toplantı')}${v.rol ? ' · ' + esc(v.rol) : ''}</span><b>${esc(v.title)}</b>
+      <small>${[v.place && `📍 ${esc(v.place)}`, v.org && esc(v.org), v.kapsam && esc(v.kapsam), esc(donem(v, true)), v.kaynak && esc(v.kaynak)].filter(Boolean).join(' · ')}</small></div>`).join('')}</div>`;
+  }
+  function ogrenimGorunumu(D) {
+    const list = (D.ogrenim || []).filter(v => v.title);
+    if (!list.length || !root.TAMGA?.logoSecim) return '';
+    return `<details class="card kg-okul-ayar"><summary>Okul logolarını düzenle</summary><p class="small mute">Logosu olmayan okula kendi şeffaf PNG’ni ata; Öğrenim kartlarında ve kariyer çizelgesinde görünür.</p>
+      ${[...new Set(list.map(v => v.title))].map(t => root.TAMGA.logoSecim.satir(t, 'e', okulLogo(t))).join('')}</details>`;
+  }
   function ust(id, D) {
+    if (id === 'ogrenim') return ogrenimGorunumu(D);
+    if (id === 'toplantilar') return toplantiGorunumu(D);
     if (id === 'rutbe') return rutbeMerdiveni(D);
     if (id === 'yerler') return yerlerGorunumu(D);
     if (id === 'gorevler') return yurtDisiGorunumu(D);
@@ -143,16 +197,18 @@
   function akisAyrinti(scope, v, D) {
     const id = String(scope || '').replace('kunye/', ''), e = (l, x) => x ? (l ? `${l}: ${x}` : x) : '';
     const yer = [v.institution, v.unit, v.place].filter(Boolean).join(', ');
-    const p = id === 'meslek' ? [e('Rütbe', rutbeTarihte(v.date, D?.rutbe)), e('Görev yeri', yer)]
+    const seri = id === 'meslek' ? rutbeSerisi(v, D?.rutbe) : '';
+    const p = id === 'meslek' ? [e(seri.includes('→') ? 'Rütbeler' : 'Rütbe', seri), e('Görev yeri', yer)]
       : id === 'yerler' ? [e('', v.institution), e('Unvan', v.role)]
       : id === 'egitimler' ? [e('Kimden', v.org), e('Kapsam', v.kapsam), e('Nerede', v.place)]
       : id === 'verdigim' ? [e('Kime', v.audience), e('Nerede', v.place), e('Kapsam', v.kapsam || v.org)]
+      : id === 'toplantilar' ? [e('Düzenleyen', v.org), e('Nerede', v.place), e('Kapsam', v.kapsam), e('Rol', v.rol)]
       : id === 'koordinator' ? [e('Kime', v.audience), e('Nerede', v.place), e('Kapsam', v.org)]
       : id === 'gorevler' ? [e('Nerede', v.place), e('Kapsam', v.org), e('', v.kind)] : [];
     return p.filter(Boolean).join(' · ');
   }
 
-  const api = { sk, tarihYaz, donem, sure, rutbeGorsel, apolet, rutbeTarihte, yurtDisiMi, gorevYerleri, yurtDisiGorevler, ozet, ust, akisAyrinti };
+  const api = { okulLogo, toplantilar, rutbelerDonemde, rutbeSerisi, sk, tarihYaz, donem, sure, rutbeGorsel, apolet, rutbeTarihte, yurtDisiMi, gorevYerleri, yurtDisiGorevler, ozet, ust, akisAyrinti };
   root.TAMGA ||= {};
   root.TAMGA.kunyeGorunum = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

@@ -3,6 +3,18 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.10', '2026-12-13', [
+      'Görev ve atamalarda görev süresince taşıdığın bütün rütbeler (ör. Komiser Yardımcısı → Komiser → Başkomiser) apoletleriyle birlikte; aynısı Görev yerleri ve Yaşam akışında.',
+      'Görev yerleri kartları eşit yükseklikte ve yeni tasarımda: konum, kurum, unvan, rütbeler, dönem ve süre.',
+      'YURT’a “Katıldığım toplantılar” eklendi. Yurt dışı ve özel görevler sayfasında SEYİR’deki yurt dışı seyahatlerini mesleki amaçla işaretleyebilirsin; bilgiler görevlere, eğitimlere, toplantılara, kariyer çizelgesine ve yaşam akışına aktarılır (SEYİR değişmez).',
+      'Öğrenim kartlarında okul logoları; logosu olmayan okula kendi logonu atayabilirsin.',
+      'Soldaki menüde YURT alt başlıklarının her birine yeni 3B simge.',
+      'Randevu simgeleri uygulama kartlarındaki gibi gerçekçi 3B çizimlerle yenilendi.',
+      'OTAĞ’da “Sık kullanılanlar”: en çok açtığın bölümler ve iki hızlı BÖRÜ işlemi.',
+      'GARAJ › Sürüşler: listeden bir sürüşe dokununca haritada yalnız onun izi, başlangıç ve varış noktası.',
+      'Serencebey’de sıradaki maçta ve fikstürde organizasyon logosu.',
+      'Gebelik randevuları (ileri tarihliler dahil) ana takvime aktarılıyor; Testler ve taramalar’da “PDF sonucu ekle”: BÖRÜ raporu okuyup risk sonuçlarını çıkarıyor.',
+    ]],
     ['2.9', '2026-12-12', [
       'Takvimdeki ve OTAĞ’daki maçlarda organizasyonun logosu: Trendyol Süper Lig, UEFA Avrupa Ligi, Basketbol Süper Ligi (TBF) ve EuroLeague; fikstürde yanında rakibin arması.',
       'Takvim simgeleri daha büyük ve gölgeli 3B çizimlerle yenilendi.',

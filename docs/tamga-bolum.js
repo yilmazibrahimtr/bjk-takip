@@ -14,12 +14,15 @@
     { k: 'yurt', ad: 'YURT', git: 'kunye/meslek', simge: 'img/simge/kunye.webp',
       sekme: [['kunye/ogrenim', 'Öğrenim'], ['kunye/rutbe', 'Rütbeler'], ['kunye/meslek', 'Görev ve atamalar'], ['kunye/yerler', 'Görev yerleri'],
         ['kunye/gorevler', 'Yurt dışı ve özel görevler'], ['kunye/egitimler', 'Aldığım eğitimler'], ['kunye/verdigim', 'Verdiğim eğitimler'],
-        ['kunye/koordinator', 'Koordinatörlükler'], ['akis?gorunum=yasam', 'Yaşam akışı'], ['seyahat', 'Seyir'], ['kasa', 'Kasa'], ['notlar', 'Notlar']] },
+        ['kunye/koordinator', 'Koordinatörlükler'], ['kunye/toplantilar', 'Katıldığım toplantılar'], ['akis?gorunum=yasam', 'Yaşam akışı'], ['seyahat', 'Seyir'], ['kasa', 'Kasa'], ['notlar', 'Notlar']] },
   ];
   // Alt başlık simgeleri (TAMGA 3B simge seti, hub.art)
   const SIMGE = { otag: 'otag', ajanda: 'ajanda', gundem: 'gundem', ulak: 'ulak', spor: 'spor', finans: 'finans', arac: 'arac', saglik: 'saglik', ocak: 'ocak',
     'akis?gorunum=yasam': 'kunye', seyahat: 'seyahat', kasa: 'kasa', notlar: 'notlar' };
   const RUTBE_SIMGE = { 'kunye/rutbe': 'img/rutbe/baskomiser.png' };
+  // YURT alt başlıklarının 3B simgeleri (img/yurt, scripts/simge3d ile işlendi)
+  const YURT_SIMGE = { 'kunye/ogrenim': 'ogrenim', 'kunye/meslek': 'atama', 'kunye/yerler': 'yerler', 'kunye/gorevler': 'yurtdisi', 'kunye/egitimler': 'aldigim',
+    'kunye/verdigim': 'verdigim', 'kunye/koordinator': 'koordinator', 'kunye/toplantilar': 'toplanti', 'akis?gorunum=yasam': 'akis' };
   const MODUL = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', akis: 'akis?gorunum=yasam', kunye: 'kunye/meslek' };
   const SPOR = new Set(['spor', 'sporhaber', 'sporxtakibi']);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -45,8 +48,9 @@
 
   const simgeHtml = rota => {
     if (RUTBE_SIMGE[rota]) return `<img src="${RUTBE_SIMGE[rota]}" alt="" width="14" height="26" decoding="async" class="cekmece-rutbe">`;
+    if (YURT_SIMGE[rota]) return `<img src="img/yurt/${YURT_SIMGE[rota]}.webp" alt="" width="26" height="26" decoding="async">`;
     const k = SIMGE[rota] || (rota.startsWith('kunye/') ? 'kunye' : rota.split(/[/?]/)[0]);
-    return root.TAMGA.hub?.art?.(k) || '';
+    return root.TAMGA.hub?.art?.(k) || root.TAMGA.hub?.routeArt?.(rota) || '';
   };
   function agac() {
     return BOLUMLER.map(b => `<section class="cekmece-bolum" data-cekmece-bolum="${b.k}">
@@ -142,10 +146,38 @@
     doc().getElementById('bolum-sekme')?.remove();
   }
 
+  // Kullanım istatistiği (yalnız bu cihazda; OTAĞ › Sık kullanılanlar için). 30 günlük yarı ömürle zayıflar.
+  const KUL = 'tamga:kullanim:v1', YOK = new Set(['otag', 'ekle', 'bilge', 'ara', 'ayarlar', 'moduller', 'baglantilar', 'paylasim']);
+  function kullanimYaz(rota) {
+    if (!rota || YOK.has(rota.split(/[/?]/)[0])) return;
+    try {
+      const o = JSON.parse(root.localStorage.getItem(KUL) || '{}'), now = Date.now(), x = o[rota] || { p: 0, t: now };
+      if (now - x.t < 4000) return;
+      x.p = x.p * Math.pow(0.5, (now - x.t) / (30 * 864e5)) + 1; x.t = now; o[rota] = x;
+      root.localStorage.setItem(KUL, JSON.stringify(o));
+    } catch (e) { /* depolama yok */ }
+  }
+  function enCok(n = 6) {
+    let o = {}; try { o = JSON.parse(root.localStorage.getItem(KUL) || '{}'); } catch (e) { o = {}; }
+    const now = Date.now();
+    return Object.entries(o).map(([r, x]) => [r, x.p * Math.pow(0.5, (now - x.t) / (30 * 864e5))]).filter(([, p]) => p >= 1.5).sort((a, b) => b[1] - a[1]).slice(0, n).map(([r]) => r);
+  }
+  const ETIKET = new Map(BOLUMLER.flatMap(b => b.sekme));
+  // Etiket: menü adı; alt bölümde "Bölüm · alt başlık"; spor sayfalarında Futbol/Basketbol
+  function etiket(rota) {
+    if (ETIKET.has(rota)) return ETIKET.get(rota);
+    const [m, alt] = String(rota).split(/[/?]/);
+    if (/^f-/.test(m)) return 'Futbol';
+    if (/^b-/.test(m)) return 'Basketbol';
+    const bas = ETIKET.get(m) || ETIKET.get(MODUL[m]) || m;
+    const altAd = alt && root.TAMGA.contentPlan?.modules?.[m]?.sections?.[alt]?.[0];
+    return altAd ? `${bas} · ${altAd}` : bas;
+  }
   function isaretle(view, sport) {
     kur();
     son = bolumOf(view, sport);
     aktifRota = rotaOf(view, sport);
+    kullanimYaz(SPOR.has(view) ? 'spor' : String(root.location?.hash || '').slice(1).split('?')[0] || aktifRota);
     // Geniş ekranda kenar çubuğu aynı ağacı gösterir
     const kenar = doc().querySelector('.kabuk-kenar .kabuk-ana');
     if (kenar && !kenar.children.length) kenar.innerHTML = agac();
@@ -155,7 +187,7 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.bolum = { BOLUMLER, bolumOf, isaretle, kur, rotaOf };
+  root.TAMGA.bolum = { BOLUMLER, bolumOf, isaretle, kur, rotaOf, enCok, etiket, simgeHtml };
   root.TAMGA.cekmece = { ac, kapat, acikMi };
   if (root.document?.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', kur); else if (root.document) kur();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -79,7 +79,7 @@
 
   // ---------- SEYİR eşleştirmesi ----------
   const YURT_DISI = /yurt\s*disi|gorevlendirme|buyukelci|irtibat|konsolos|misyon/;
-  const GOREV_KAPSAM = new Set(['kunye/gorevler', 'kunye/verdigim', 'kunye/koordinator', 'kunye/egitimler']);
+  const GOREV_KAPSAM = new Set(['kunye/gorevler', 'kunye/verdigim', 'kunye/koordinator', 'kunye/egitimler', 'kunye/toplantilar']);
   const sonGun = (y, m) => new Date(Date.UTC(+y, +m, 0)).getUTCDate();
   function aralik(values) {
     const a = tarih(values.date);
@@ -96,8 +96,13 @@
       .map(r => ({ r, a: aralik(r.values), yer: norm([r.values.place, r.values.title, r.values.org, r.values.institution, r.values.unit].join(' ')) }))
       .filter(x => x.a)
       .sort((x, y) => y.a.p - x.a.p);
+    // SEYİR'den mesleki olarak işaretlenen kayıtlar doğrudan bağlıdır
+    for (const r of records || []) {
+      const t = r?.values?.seyirId && (trips || []).find(x => x?.id === r.values.seyirId);
+      if (t) { tripKayit.set(t.id, r.id); (kayitTrip.get(r.id) || kayitTrip.set(r.id, []).get(r.id)).push(t); }
+    }
     for (const trip of trips || []) {
-      if (!trip?.id || !trip.start) continue;
+      if (!trip?.id || !trip.start || tripKayit.has(trip.id)) continue;
       const tb = String(trip.start).slice(0, 10), ts = String(trip.end || trip.start).slice(0, 10);
       const sehir = norm(trip.city), ulke = norm(trip.country);
       const uygun = adaylar.filter(({ r, a, yer }) => {

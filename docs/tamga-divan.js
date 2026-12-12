@@ -5,7 +5,7 @@
     'ajanda/kronoloji': 'Kişisel', 'ocak/anilar': 'Aile', 'ocak/tarihler': 'Aile',
     'kunye/ogrenim': 'Öğrenim', 'kunye/rutbe': 'Rütbe', 'kunye/meslek': 'Görev ve atama',
     'kunye/yerler': 'Görev ve atama', 'kunye/gorevler': 'Yurt dışı görev', 'kunye/egitimler': 'Aldığı eğitim',
-    'kunye/verdigim': 'Verdiği eğitim', 'kunye/koordinator': 'Koordinatörlük',
+    'kunye/verdigim': 'Verdiği eğitim', 'kunye/koordinator': 'Koordinatörlük', 'kunye/toplantilar': 'Toplantı',
     'bilge/kariyer': 'Görev ve atama', 'arac/bakim': 'Garaj',
   };
   const TUM = 'Tüm yıllar';

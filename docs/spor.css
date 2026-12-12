@@ -142,3 +142,7 @@ body[data-view="sporxtakibi"] main>h1::after{
 .spor-fikstur-takimlar .sport-team-name { display:grid; justify-items:center; text-align:center; overflow-wrap:anywhere; }
 .spor-fikstur-takimlar .sport-team-icon { width:clamp(28px,7vw,42px); height:clamp(28px,7vw,42px); }
 .spor-fikstur-kart > p { margin:5px 0 0; text-align:center; color:var(--subtle); font-size:.76rem; }
+/* 2.10 · sıradaki maçta ve fikstürde organizasyon logosu */
+.sport-next{position:relative}
+.sport-org{position:absolute;top:12px;right:12px;width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 3px 5px #0007)}
+.fx-org{width:28px;height:28px;object-fit:contain;flex:none;align-self:center;margin-right:8px;filter:drop-shadow(0 2px 3px #0006)}

@@ -645,7 +645,8 @@ async function viewSportMatches() {
     const { fixture, timed, time } = match;
     const side = team => `<span>${tlogo(team.name, 'logo', sport, team.logo)}<b>${esc(clubDisplayName(team.name))}</b></span>`;
     const when = timed ? `${MATCH_DATE_TIME.format(time)} (TSİ)` : `${MATCH_DATE.format(time)} · Saat açıklanmadı`;
-    content = `<div class="sport-match">${side(fixture.home)}<span aria-hidden="true">–</span>${side(fixture.away)}</div>
+    const orgSrc = window.TAMGA.takvimKat?.orgLogo(fixture.league?.name, sport);
+    content = `${orgSrc ? `<img class="sport-org" src="${esc(orgSrc)}" alt="${esc(fixture.league?.name || '')}" width="64" height="64">` : ''}<div class="sport-match">${side(fixture.home)}<span aria-hidden="true">–</span>${side(fixture.away)}</div>
       <p>${esc([fixture.league?.name, when].filter(Boolean).join(' · '))}</p>
       ${timed ? window.TAMGA.sports.countdown(time, now) : ''}
       <button type="button" class="btn ghost" data-tab="fikstur">Fikstür</button>`;
@@ -658,7 +659,8 @@ function fxRow(f, teamId) {
   const meHome = f.home.id === teamId, opp = meHome ? f.away : f.home;
   let score = `<span class="mute small">${esc(p.t)}</span>`;
   if (done && f.hs != null) { const a = meHome ? f.hs : f.as, b = meHome ? f.as : f.hs, r = resOf(f, teamId); score = `${a}-${b} <span class="r ${r}">${r}</span>`; }
-  return `<button class="row" data-go="${state.s}-rakip-${normName(opp.name)}"><span class="d"><b>${p.d}</b>${p.m}</span><span class="t"><span class="tn">${teamName(opp)} <span class="mute small">(${meHome ? 'İç' : 'Dep.'})</span></span><small>${esc(f.league.name)}${f.league.round ? ' · ' + esc(f.league.round) : ''}</small></span><span class="score">${score}</span></button>`;
+  const org = window.TAMGA.takvimKat?.orgLogo(f.league?.name, state.s);
+  return `<button class="row" data-go="${state.s}-rakip-${normName(opp.name)}"><span class="d"><b>${p.d}</b>${p.m}</span>${org ? `<img class="fx-org" src="${esc(org)}" alt="" width="28" height="28" loading="lazy">` : ''}<span class="t"><span class="tn">${teamName(opp)} <span class="mute small">(${meHome ? 'İç' : 'Dep.'})</span></span><small>${esc(f.league.name)}${f.league.round ? ' · ' + esc(f.league.round) : ''}</small></span><span class="score">${score}</span></button>`;
 }
 function apiNote(k) {
   const st = IDX.v && IDX.v.api && IDX.v.api[SP[k]];

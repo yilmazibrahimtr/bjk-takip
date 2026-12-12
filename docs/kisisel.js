@@ -1924,12 +1924,16 @@
     const sum = k => TP.reduce((t, x) => t + (+x[k] || 0), 0);
     const perLab = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay' };
     if (!inApp()) return '<h2>Sürüşler</h2><div class="card"><p class="small">Yolculuk kaydı yalnızca Android uygulamasında çalışır.</p></div>';
-    setTimeout(() => { if (document.getElementById('tripmap')) drawMap(TP).catch(() => { }); }, 30);
+    // 2.10: listeden seçilen tek sürüşün izi
+    const sec = STATE.tripSel ? TP.find(t => String(t.start) === STATE.tripSel) : null;
+    if (STATE.tripSel && !sec) STATE.tripSel = null;
+    setTimeout(() => { if (document.getElementById('tripmap')) drawMap(sec ? [sec] : TP, !!sec).catch(() => { }); }, 30);
     return `<h2>Sürüşler</h2><div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
       <div class="kpis"><div class="kpi"><b>${TP.length}</b><span>Yolculuk</span></div><div class="kpi"><b>${fmt(sum('km'), 1)}</b><span>km</span></div><div class="kpi"><b>${Math.floor(sum('min') / 60)} sa ${Math.round(sum('min') % 60)} dk</b><span>Yolda</span></div><div class="kpi"><b>${TP.length ? fmt(TP.reduce((t, x) => t + x.avgKmh * x.km, 0) / (sum('km') || 1)) : '–'}</b><span>Ort. km/s</span></div></div>
       <div class="split"><div><i class="dot c"></i>Şehir içi <b>${fmt(TP.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div><div><i class="dot x"></i>Şehirlerarası <b>${fmt(TP.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div></div>
+      ${sec ? `<div class="trip-secili"><span>Gösterilen: <b>${esc((sec.from || '?') + ' → ' + (sec.to || '?'))}</b></span><button class="chip" data-p="trip-sec" data-v="">Tüm sürüşler</button></div>` : '<p class="small mute">Haritada tek bir sürüşün izini görmek için aşağıdaki listeden sürüşe dokun.</p>'}
       <div id="tripmap" class="tripmap"></div>
-      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start); return `<div class="fcard noimg"><div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${perLab[per]} kayıtlı yolculuk yok.</div>`}
+      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start), on = STATE.tripSel === String(t.start); return `<div class="fcard noimg trip-kart${on ? ' trip-kart-on' : ''}" data-p="trip-sec" data-v="${on ? '' : esc(String(t.start))}" role="button" tabindex="0" aria-pressed="${on}"><div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${perLab[per]} kayıtlı yolculuk yok.</div>`}
       ${tripSetup(st)}`;
   }
   function garageOverview(C, T, now, m0, fuelM) {
@@ -2283,7 +2287,7 @@
       ${st.recording ? '<button class="btn ghost" data-p="tripstop">Kaydı durdur</button>' : '<button class="btn ghost" data-p="tripstart">Elle başlat</button>'}</div>${devs}
       <p class="note">Telefon seçtiğiniz aracın Bluetooth’una bağlanınca kayıt kendiliğinden başlar, bağlantı kopunca biter. Kayıt sürerken bildirim çubuğunda “Yolculuk kaydediliyor” görünür.</p></div>`;
   }
-  async function drawMap(TP) {
+  async function drawMap(TP, tek) {
     const el = document.getElementById('tripmap'); if (!el) return;
     loadCss('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
     await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=');
@@ -2291,7 +2295,11 @@
     const map = L.map(el, { zoomControl: true, attributionControl: true });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
     const all = [];
-    TP.forEach((t, i) => { if (!t.pts || t.pts.length < 2) return; const line = L.polyline(t.pts, { color: i === 0 ? '#d7141e' : '#111', weight: 4, opacity: i === 0 ? .95 : .55 }).addTo(map); all.push(...t.pts); });
+    TP.forEach((t, i) => {
+      if (!t.pts || t.pts.length < 2) return;
+      L.polyline(t.pts, { color: tek || i === 0 ? '#d7141e' : '#111', weight: tek ? 5 : 4, opacity: tek || i === 0 ? .95 : .55 }).addTo(map); all.push(...t.pts);
+      if (tek) { L.circleMarker(t.pts[0], { radius: 7, color: '#fff', weight: 2, fillColor: '#2f9e44', fillOpacity: 1 }).addTo(map).bindTooltip('Başlangıç'); L.circleMarker(t.pts[t.pts.length - 1], { radius: 7, color: '#fff', weight: 2, fillColor: '#d7141e', fillOpacity: 1 }).addTo(map).bindTooltip('Varış'); }
+    });
     if (all.length) map.fitBounds(all, { padding: [20, 20] }); else map.setView([37.5665, 126.978], 11);
   }
   // Genel, stilize SUV (marka/model tasarımı değil)
@@ -2592,6 +2600,7 @@
     }
     else if (a === 'caltab') { STATE.calTab = t.dataset.v; rerender(); }
     else if (a === 'calcat') { STATE.calCat = t.dataset.v || ''; rerender(); }
+    else if (a === 'trip-sec') { if (e.target.closest('a')) return; STATE.tripSel = t.dataset.v || null; rerender(); setTimeout(() => document.getElementById('tripmap')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120); }
     else if (a === 'cal-katil') { if (STATE.busy) return; STATE.busy = true; t.disabled = true; katilimKaydet(t).catch(err => toast(err.message)).finally(() => { STATE.busy = false; }); }
     else if (a === 'note-new') { if (window.TAMGA?.boruMotor) window.TAMGA.boruMotor.bos('not'); else { STATE.noteEdit = 'new'; STATE.noteEditing = true; rerender(); } }
     else if (a === 'note-open') { STATE.noteEdit = t.dataset.id; STATE.noteEditing = false; STATE.noteDel = false; rerender(); window.scrollTo(0, 0); }

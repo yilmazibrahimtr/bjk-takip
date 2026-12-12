@@ -302,6 +302,19 @@
     }, 20000);
   }
 
+  // Sık kullanılanlar: cihazdaki kullanım istatistiğinden en çok açılan bölümler + iki hızlı BÖRÜ işlemi
+  const VARSAYILAN = ['finans', 'ajanda/takvim', 'arac', 'saglik'];
+  function sikKullanilan() {
+    const B = root.TAMGA.bolum, hub = root.TAMGA.hub;
+    const enCok = B?.enCok?.(6) || [];
+    const taban = r => r.split(/[/?]/)[0];
+    const rotalar = [...enCok, ...VARSAYILAN.filter(v => !enCok.some(r => taban(r) === taban(v)))].slice(0, 6);
+    const simge = r => B?.simgeHtml?.(r) || hub?.art?.(r.split(/[/?]/)[0]) || '';
+    const kutu = (r, ad, eylem) => `<button type="button" class="otag5-sik-k"${eylem ? ` data-boru-eylem="${eylem}"` : ` data-go="${esc(r)}"`}><span class="otag5-sik-s" aria-hidden="true">${simge(r)}</span><span>${esc(ad)}</span></button>`;
+    return `<section class="otag5-sik" aria-labelledby="otag-sik"><div class="otag5-bolum-ust"><h2 id="otag-sik">Sık kullanılanlar</h2>${enCok.length ? '' : '<small>Kullandıkça kendini düzenler</small>'}</div>
+      <div class="otag5-sik-izgara">${rotalar.map(r => kutu(r, B?.etiket?.(r) || r)).join('')}
+        ${kutu('fis', 'Fiş çek', 'boru-kamera')}${kutu('bilge', 'Belge ver', 'boru-dosya')}</div></section>`;
+  }
   function home() {
     const hava = root.TAMGA.hava;
     return `<section class="otag30 otag5" aria-labelledby="otag-baslik">
@@ -322,6 +335,7 @@
         <div data-otag-today aria-busy="true"><p class="otag5-bos">Gün hazırlanıyor…</p></div>
         <p class="otag30-sync" data-otag-status role="status"></p>
       </section>
+      ${sikKullanilan()}
       <div data-otag-gosterge></div>
       <div data-otag-ahval>${renderAhval(null)}</div>
     </section>`;

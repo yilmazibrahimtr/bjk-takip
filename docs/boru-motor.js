@@ -174,14 +174,45 @@
   function tahlilCoz(text) {
     return { kurum: kurumBul(text), tarih: etiketliTarih(text, /검사\s*일|채취\s*일|접수\s*일|보고\s*일|결과\s*일|numune|tarih|date/i), satirlar: tahlilSatirlari(text) };
   }
+  // Gebelik tarama testi (NIPT, ikili/üçlü/dörtlü, entegre) sonucunu kurallarla çözümler; tanı koymaz
+  const TEST_TUR = [[/NIPT|니프티|NIFTY|harmony|panorama|무침습|cell[- ]?free|cfDNA/i, 'NIPT'], [/쿼드|quad|4\s*중|dörtlü/i, 'Dörtlü tarama'],
+    [/통합\s*선별|integrated|entegre/i, 'Entegre tarama'], [/삼중|triple|üçlü/i, 'Üçlü tarama'], [/이중|double|PAPP-?A|ikili|1차\s*선별/i, 'İkili tarama'], [/정밀\s*초음파|detailed\s*ultra|ayrıntılı ultra/i, 'Ayrıntılı ultrason']];
+  const TEST_DURUM = [
+    ['Trizomi 21 (Down sendromu)', /trisomy\s*21|\bT21\b|다운\s*증후군|down\s*s/i],
+    ['Trizomi 18 (Edwards sendromu)', /trisomy\s*18|\bT18\b|에드워드/i],
+    ['Trizomi 13 (Patau sendromu)', /trisomy\s*13|\bT13\b|파타우/i],
+    ['Nöral tüp defekti', /\bNTD\b|신경관|neural\s*tube/i],
+    ['Cinsiyet kromozomları', /sex\s*chromosome|성\s*염색체|터너|클라인펠터|\bXXY\b|\bXO\b/i],
+    ['Mikrodelesyon', /micro\s*deletion|미세\s*결실|22q11|DiGeorge/i],
+  ];
+  function gebelikTestAnaliz(text) {
+    const L = satirlar(text), tur = (TEST_TUR.find(([re]) => re.test(text)) || [])[1] || '';
+    const bulgular = [];
+    for (const [ad, re] of TEST_DURUM) {
+      const i = L.findIndex(l => re.test(l)); if (i < 0) continue;
+      const bolge = [L[i], L[i + 1] || '', L[i + 2] || ''].join(' ');
+      const oran = /1\s*[:/]\s*([\d,.]{2,9})/.exec(bolge);
+      const yuksek = /고\s*위험|high\s*risk|양성|positive|screen\s*positive|yüksek\s*risk/i.test(bolge);
+      const dusuk = /저\s*위험|low\s*risk|음성|negative|screen\s*negative|정상|düşük\s*risk|not\s*detected|검출되지\s*않/i.test(bolge);
+      const sonuc = yuksek ? 'Yüksek risk' : dusuk ? 'Düşük risk' : oran ? 'Oran verilmiş' : 'Okunamadı';
+      bulgular.push({ ad, sonuc, oran: oran ? '1/' + oran[1].replace(/[.,]/g, '') : '' });
+    }
+    const ff = /(?:fetal\s*fraction|태아\s*(?:DNA\s*)?분획|\bFF\b)\s*[:：]?\s*([\d.]+)\s*%/i.exec(text);
+    const yuksekVar = bulgular.some(b => b.sonuc === 'Yüksek risk');
+    const genel = !bulgular.length ? '' : yuksekVar ? 'Yüksek risk bildirilen sonuç var; doktorunla ve gerekirse genetik danışmanla görüş.'
+      : bulgular.every(b => b.sonuc === 'Düşük risk') ? 'Bakılan tüm durumlarda düşük risk bildirilmiş.' : 'Sonuçların bir kısmı açıkça okunamadı; raporu kontrol et.';
+    const ozet = bulgular.map(b => `${b.ad}: ${b.sonuc}${b.oran ? ' (' + b.oran + ')' : ''}`).concat(ff ? [`Fetal fraksiyon: %${ff[1]}`] : []).join('\n');
+    return bulgular.length || tur ? { tur, bulgular, ff: ff ? ff[1] : '', genel, ozet, yuksek: yuksekVar } : null;
+  }
   function gebelikCoz(text) {
     const h = /(?<!\d)(\d{1,2})\s*(?:주|w(?:eeks?)?(?![a-z])|hafta)\s*(?:\+?\s*(\d)\s*(?:일|d(?![a-z])|gün))?/i.exec(text) || /GA\s*[:：]?\s*(\d{1,2})\s*w/i.exec(text);
     const f = /영수증|합\s*계|결제\s*금액|toplam/i.test(text) ? fisCoz(text) : {};
     const tur = /NIPT|기형아|선별|tarama/i.test(text) ? 'NIPT / tarama' : /초음파|ultras/i.test(text) ? 'Ultrason' : /혈액|피검사|kan\s*tahlil|blood/i.test(text) ? 'Kan tahlili' : /접종|vaccin|aşı/i.test(text) ? 'Aşı' : 'Rutin kontrol';
     const edd = (() => { const L = satirlar(text); const i = L.findIndex(l => /분만\s*예정|출산\s*예정|EDD|due\s*date|tahmini\s*doğum/i.test(l)); return i < 0 ? '' : tarihler(L[i] + ' ' + (L[i + 1] || ''))[0] || ''; })();
     const hafta = h ? +h[1] : '';
-    return {
-      baslik: tur === 'Rutin kontrol' ? 'Gebelik kontrolü' : tur, tur, tarih: etiketliTarih(text, /진료\s*일|검사\s*일|방문\s*일|tarih|date/i), saat: saatler(text)[0] || '',
+    const analiz = gebelikTestAnaliz(text);
+    return { analiz,
+      baslik: analiz?.tur ? analiz.tur + ' sonucu' : tur === 'Rutin kontrol' ? 'Gebelik kontrolü' : tur, tur: analiz ? 'NIPT / tarama' : tur, tarih: etiketliTarih(text, /진료\s*일|검사\s*일|방문\s*일|tarih|date/i), saat: saatler(text)[0] || '',
       hafta: hafta >= 4 && hafta <= 42 ? hafta : '', yer: kurumBul(text) || f.satici || '', sonuc: edd ? 'Tahmini doğum tarihi: ' + edd : '',
       tutar: f.toplam || '', paraBirimi: f.paraBirimi || 'KRW',
     };
@@ -597,9 +628,14 @@
         return `<div class="sel2">${inp('Başlık', 'baslik', 'text', a.baslik, 'maxlength="100" required', k.baslik)}${sec('Tür', 'tur2', ['Rutin kontrol', 'Ultrason', 'Kan tahlili', 'NIPT / tarama', 'Aşı', 'Acil / ek muayene', 'Diğer'], a.tur)}</div>
           <div class="sel2">${inp('Tarih', 'tarih', 'date', a.tarih, 'required', k.tarih)}${inp('Saat', 'saat', 'time', a.saat, '', k.saat)}</div>
           <div class="sel2">${inp('Gebelik haftası', 'hafta', 'number', a.hafta, 'min="0" max="45" step="1"', k.hafta)}${inp('Hastane / doktor', 'yer', 'text', a.yer, 'maxlength="100"', k.yer)}</div>
-          ${inp('Sonuç / doktorun notu', 'sonuc', 'text', a.sonuc, 'maxlength="300"')}
+          ${a.analiz?.bulgular?.length ? `<div class="boru-analiz${a.analiz.yuksek ? ' boru-analiz-dikkat' : ''}"><b>BÖRÜ analizi${a.analiz.tur ? ' · ' + esc(a.analiz.tur) : ''}</b>
+            <ul>${a.analiz.bulgular.map(b => `<li><span>${esc(b.ad)}</span><em class="${b.sonuc === 'Yüksek risk' ? 'neg' : b.sonuc === 'Düşük risk' ? 'pos' : 'mute'}">${esc(b.sonuc)}${b.oran ? ' · ' + esc(b.oran) : ''}</em></li>`).join('')}${a.analiz.ff ? `<li><span>Fetal fraksiyon</span><em>%${esc(a.analiz.ff)}</em></li>` : ''}</ul>
+            <p class="small">${esc(a.analiz.genel)}</p><p class="small mute">Bu bir tarama testidir, tanı koymaz. Raporun yorumu ve gerekirse ileri tetkik kararı doktorundadır.</p></div>` : ''}
+          ${inp('Sonuç / doktorun notu', 'sonuc', 'text', a.sonuc || (a.analiz?.genel || ''), 'maxlength="300"')}
+          ${a.analiz ? `<input type="hidden" name="analiz" value="${esc(JSON.stringify({ tur: a.analiz.tur, ozet: a.analiz.ozet, yuksek: a.analiz.yuksek }))}">
+          <label class="boru-secim"><input type="checkbox" name="tarama" checked> OCAK › Testler ve taramalar’a da yaz <small>${esc(a.analiz.tur || 'Tarama')} sonucu ve BÖRÜ analizi</small></label>` : ''}
           <div class="sel2">${inp('Ödenen tutar', 'tutar', 'number', a.tutar, 'min="0" step="1"', k.tutar)}${sec('Kurumdan iade', 'iade', ['Bekleniyor', 'Yok', 'Alındı'], 'Bekleniyor')}</div>
-          <label class="boru-secim"><input type="checkbox" name="takvim" checked> VAKANÜVİS takvimine de ekle <small>Kategori: Gebelik / bebek. Saat yazılırsa hatırlatma 30 dk önce.</small></label>
+          <label class="boru-secim"><input type="checkbox" name="takvim" ${a.analiz ? '' : 'checked'}> VAKANÜVİS takvimine de ekle <small>Kategori: Gebelik · doktor. Saat yazılırsa hatırlatma 30 dk önce.</small></label>
           <label class="boru-secim"><input type="checkbox" name="odeme" ${a.tutar ? 'checked' : ''}> Ödemeyi DEFTERDAR onay kuyruğuna da gönder</label>`;
       case 'randevu':
         return `${inp('Başlık', 'baslik', 'text', a.baslik, 'maxlength="100" required', k.baslik)}
@@ -690,7 +726,7 @@
     if (!metin) throw Error('Okunabilir metin bulunamadı.');
     const anahtar = await ozet(metin);
     const kural = siniflandir(metin);
-    if (kural.guven !== 'yüksek') {
+    if (kural.guven !== 'yüksek' && !S.tercih) {
       await secenekleriYukle('fis');
       const h = hizliCoz(metin, S.secenek?.kartlar || []);
       if (h) return bosAc(h.tur, h.alanlar, metin, anahtar, 'Yazdığından anlaşıldı; alanları kontrol et.');
@@ -702,7 +738,8 @@
       try { model = modelOku(await ai.sor(modelIstemi(metin))); } catch { model = {}; }
     }
     // Kurallar güçlüyse tür kuraldan, zayıfsa modelden alınır.
-    const tur = kural.guven !== 'düşük' || !TURLER[model.tur] ? kural.tur : model.tur;
+    const tercih = S.tercih; S.tercih = '';
+    const tur = tercih || (kural.guven !== 'düşük' || !TURLER[model.tur] ? kural.tur : model.tur);
     S.taslak = { metin, guven: kural.guven };
     S.taslak = await taslakKur(tur, metin, model, anahtar);
     S.taslak.guven = model.tur && model.tur !== kural.tur && kural.guven !== 'yüksek' ? 'orta' : kural.guven;
@@ -779,6 +816,8 @@
   function eylem(ad) {
     if (!/^#ekle\b/.test(root.location?.hash || '')) root.bjkNavigate?.('ekle');
     if (ad === 'boru-kamera' || ad === 'boru-dosya') return setTimeout(() => baslat(ad === 'boru-kamera' ? 'kamera' : 'dosya'), 300);
+    // OCAK › Testler ve taramalar: PDF/fotoğraf sonucu gebelik testi olarak okunur ve analiz edilir
+    if (ad === 'boru-gebelik-test') { S.tercih = 'gebelik'; return setTimeout(() => baslat('dosya'), 300); }
     if (ad === 'boru-yazi') { S.asama = 'bos'; S.taslak = null; S.yazi = true; setTimeout(() => { ciz(); root.document?.querySelector('[data-boru-m-form="yazi"] textarea')?.focus(); }, 300); return; }
     const tur = { 'form-exp': 'fis', 'form-cal': 'randevu', 'form-fuel': 'yakit', 'note-new': 'not' }[ad];
     if (tur) bos(tur);
@@ -832,19 +871,22 @@
   const gebelikBaslik = t => /gebelik|hamile|bebek|ultrason|nipt|kontrol/i.test(String(t)) ? String(t) : 'Gebelik · ' + t;
   let esitlendi = false;
   // Daha önce yalnız OCAK'a kaydedilmiş gebelik kontrollerini takvime ekler (aynı gün aynı saatte ya da aynı adla sağlık randevusu varsa atlar)
-  async function takvimEsitle() {
+  // OCAK kontrolleri ve SAĞLIK › Gebelik randevuları (iptal edilmemiş) takvime bir kez eklenir
+  async function takvimEsitle(zorla) {
     const archive = tamga.localArchive, P = root.BJKP;
+    if (zorla) esitlendi = false;
     if (esitlendi || !archive?.unlocked() || !P?.approveBoruAppointment || !P?.ajandaOlaylari) return 0;
     esitlendi = true;
     try {
-      const kayitlar = (await archive.list(true)).filter(r => r.scope === 'ocak/kontroller' && isoMu(r.values?.date || '') && !r.values.takvim);
+      const kayitlar = (await archive.list(true)).filter(r => (r.scope === 'ocak/kontroller' || r.scope === 'saglik/gebelik-randevu')
+        && isoMu(r.values?.date || '') && !r.values.takvim && r.values.status !== 'İptal');
       if (!kayitlar.length) return 0;
-      const olaylar = await P.ajandaOlaylari();
+      const olaylar = await P.ajandaOlaylari(true);
       let n = 0;
       for (const r of kayitlar) {
         const v = r.values;
-        const var_ = olaylar.some(e => e.tarih === v.date && ((v.time && e.saat === v.time) || norm(e.baslik).includes(norm(v.title)) || /gebelik|sağlık/i.test(e.kategori || '') && !v.time));
-        if (!var_) { await P.approveBoruAppointment('ocak-' + r.id, { title: gebelikBaslik(v.title), date: v.date, start: v.time || '', end: '', place: v.place || '', category: 'Gebelik / bebek', note: v.week ? `${v.week}. hafta` : '' }); n++; }
+        const var_ = olaylar.some(e => e.tarih === v.date && ((v.time && e.saat === v.time) || norm(e.baslik).includes(norm(v.title)) || /gebelik|sağlık|doktor/i.test(e.kategori || '') && !v.time));
+        if (!var_) { await P.approveBoruAppointment((r.scope === 'ocak/kontroller' ? 'ocak-' : 'grnd-') + r.id, { title: gebelikBaslik(v.title), date: v.date, start: v.time || '', end: '', place: v.place || '', category: 'Gebelik · doktor', note: [v.week ? `${v.week}. hafta` : '', v.note || ''].filter(Boolean).join(' · ').slice(0, 200) }); n++; }
         await archive.save({ ...r, values: { ...v, takvim: 'Eklendi' } }, r, { encrypted: r.encrypted !== false });
       }
       return n;
@@ -915,8 +957,14 @@
         if (!v.title || !isoMu(v.date)) throw Error('Başlık ve tarih gerekli.');
         const values = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
         out.push([await arsiveYaz('ocak/kontroller', values, t.anahtar) ? 'OCAK gebelik kontrollerine eklendi.' : 'Bu kontrol OCAK’ta zaten kayıtlı.', 'ocak/kontroller']);
+        if (f.elements.tarama?.checked) {
+          let an = {}; try { an = JSON.parse(deger(f, 'analiz') || '{}'); } catch { an = {}; }
+          const tarama = { title: v.title, kind: ['NIPT', 'İkili tarama', 'Üçlü tarama', 'Dörtlü tarama', 'Entegre tarama', 'Ayrıntılı ultrason'].includes(an.tur) ? an.tur : 'Diğer', date: v.date, status: 'Yapıldı',
+            result: an.yuksek ? 'Yüksek risk' : /düşük risk/i.test(v.result) ? 'Düşük risk' : 'Kontrol et', place: v.place, note: [v.result, an.ozet].filter(Boolean).join('\n') };
+          out.push([await arsiveYaz('saglik/gebelik-tarama', tarama, 'tarama-' + t.anahtar) ? 'Testler ve taramalar’a analiziyle eklendi.' : 'Bu test sonucu zaten kayıtlı.', 'saglik/gebelik-tarama']);
+        }
         if (f.elements.takvim?.checked && P?.approveBoruAppointment) try {
-          await P.approveBoruAppointment('ocak-' + t.anahtar, { title: gebelikBaslik(v.title), date: v.date, start: v.time, end: '', place: v.place, category: 'Gebelik / bebek', note: v.week ? `${v.week}. hafta` : '' });
+          await P.approveBoruAppointment('ocak-' + t.anahtar, { title: gebelikBaslik(v.title), date: v.date, start: v.time, end: '', place: v.place, category: 'Gebelik · doktor', note: v.week ? `${v.week}. hafta` : '' });
           out.push(['VAKANÜVİS takvimine de eklendi.', 'ajanda/takvim?gun=' + v.date]);
         } catch (e) { out.hata = 'Takvime yazılamadı: ' + (e.message || e); }
         if (f.elements.odeme?.checked && v.amount > 0 && P) try {
@@ -1001,6 +1049,8 @@
   doc?.addEventListener('click', e => {
     const bosDugme = e.target.closest('[data-boru-m-bos]');
     if (bosDugme) { bos(bosDugme.dataset.boruMBos); return; }
+    const eylemDugme = e.target.closest('[data-boru-eylem]');
+    if (eylemDugme) { eylem(eylemDugme.dataset.boruEylem); return; }
     const b = e.target.closest('[data-boru-m]');
     if (!b) return;
     const m = b.dataset.boruM;
@@ -1050,5 +1100,5 @@
   });
 
   tamga.boruMotor = { panel, metin, paylasilan, bos, eylem, takvimEsitle };
-  if (typeof module === 'object') module.exports = { randevuKategori, hizliCoz, saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
+  if (typeof module === 'object') module.exports = { gebelikTestAnaliz, randevuKategori, hizliCoz, saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
 })(typeof window === 'undefined' ? globalThis : window);

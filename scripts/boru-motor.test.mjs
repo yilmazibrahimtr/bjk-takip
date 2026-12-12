@@ -120,3 +120,15 @@ test('randevu kategorisi metinden çıkarılır', () => {
   // Kâğıt program (fotoğraf) büyükelçinin programıdır
   assert.equal(motor.randevuKategori('Pakistan BE Welcome Dinner Pakistan House', true), 'Büyükelçi · dış program');
 });
+
+test('gebelik tarama testi raporu analiz edilir', () => {
+  const metin = 'NIPT 검사 결과 보고서\n검사일: 2026-12-01\nTrisomy 21 (다운증후군) 저위험 1/10000\nTrisomy 18 (에드워드증후군) 저위험\nTrisomy 13 (파타우증후군) Low risk\n태아 분획 FF: 9.8%';
+  const a = motor.gebelikTestAnaliz(metin);
+  assert.equal(a.tur, 'NIPT');
+  assert.deepEqual(a.bulgular.map(b => b.sonuc), ['Düşük risk', 'Düşük risk', 'Düşük risk']);
+  assert.equal(a.bulgular[0].oran, '1/10000');
+  assert.equal(a.ff, '9.8');
+  assert.equal(a.yuksek, false);
+  assert.equal(motor.gebelikCoz(metin).baslik, 'NIPT sonucu');
+  assert.equal(motor.gebelikTestAnaliz('Quad test\nDown syndrome: High risk 1:120').yuksek, true);
+});

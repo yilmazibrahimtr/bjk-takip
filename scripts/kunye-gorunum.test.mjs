@@ -45,5 +45,17 @@ test('görev yerleri ve yurt dışı listesi türetilir', () => {
 test('eğitim kartlarında kimden / kime / kapsam / nerede', () => {
   assert.match(K.ozet('egitimler', { title: 'Kurs', org: 'AGİT', kapsam: 'Sınır güvenliği', place: 'Viyana', date: '2020' }).alt, /Kimden<\/em> AGİT.*Kapsam<\/em> Sınır güvenliği.*Nerede<\/em> Viyana/);
   assert.match(K.ozet('verdigim', D.verdigim[0]).alt, /Kime<\/em> Arnavutluk polisi.*Nerede<\/em> Tiran.*Kapsam<\/em> UNODC/);
-  assert.equal(K.akisAyrinti('kunye/meslek', D.meslek[3], D), 'Rütbe: Başkomiser · Görev yeri: Büyükelçilik, Seul, Kore');
+  assert.equal(K.akisAyrinti('kunye/meslek', D.meslek[3], D), 'Rütbeler: Başkomiser → Emniyet Amiri · Görev yeri: Büyükelçilik, Seul, Kore');
+});
+
+test('görev süresince taşınan bütün rütbeler', () => {
+  assert.equal(K.rutbeSerisi(D.meslek[0], D.rutbe), 'Komiser Yardımcısı → Komiser → Başkomiser');
+  assert.equal(K.rutbeSerisi(D.meslek[2], D.rutbe), 'Başkomiser');
+  assert.match(K.ozet('meslek', D.meslek[0], D).alt, /Rütbeler<\/em> Komiser Yardımcısı → Komiser → Başkomiser/);
+  assert.equal((K.ozet('meslek', D.meslek[0], D).gorsel.match(/<img/g) || []).length, 3);
+});
+
+test('toplantılar: kendi kayıtları ve görevlerdeki toplantılar', () => {
+  const T = K.toplantilar({ ...D, toplantilar: [{ title: 'Interpol bölgesel toplantı', place: 'Lyon, Fransa', date: '2024-03', seyirId: 's1' }] });
+  assert.deepEqual(T.map(x => x.title), ['Interpol bölgesel toplantı', 'Bölgesel toplantı']);
 });
