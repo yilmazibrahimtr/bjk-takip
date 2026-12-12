@@ -1700,3 +1700,45 @@ body:has(#merkez-menu[open]) { overflow: hidden; }
   .akis20-geri { display: inline-flex; margin-bottom: 10px; }
 }
 @keyframes akis20-giris { from { transform: translateY(5px); } }
+
+/* VAKANÜVİS · Hayat akışı */
+.ha-filtre{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.ha-filtre::-webkit-scrollbar{display:none}
+.ha-filtre label{flex:none;cursor:pointer}.ha-filtre input{position:absolute;opacity:0;pointer-events:none}
+.ha-filtre span{display:inline-flex;gap:6px;align-items:center;padding:6px 11px;border-radius:999px;font-size:12.5px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--gumus,#cfd6de)}
+.ha-filtre span b{font-weight:700;color:var(--r,#e1d0a6)}
+.ha-filtre input:checked+span{background:color-mix(in srgb,var(--r,#c9b183) 22%,transparent);border-color:var(--r,#c9b183);color:#f4efe4}
+.ha-filtre input:focus-visible+span{outline:2px solid var(--r,#c9b183);outline-offset:2px}
+.ha-yil{position:relative;margin:4px 0 10px 6px;padding-left:16px;border-left:2px solid rgba(255,255,255,.08)}
+.ha-yil h3{margin:10px 0 4px -16px;padding-left:16px;font-size:15px;letter-spacing:.04em;color:var(--altin,#e1d0a6)}
+.ha-olay{position:relative;margin:5px 0}
+.ha-olay::before{content:"";position:absolute;left:-22px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--r);box-shadow:0 0 0 3px var(--zemin,#151a22)}
+.ha-olay>button,.ha-olay>a{display:block;width:100%;text-align:left;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.06);border-left:3px solid var(--r);background:var(--sade-kart,rgba(255,255,255,.03));color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+.ha-olay small{display:block;font-size:11px;font-weight:600;color:color-mix(in srgb,var(--r) 65%,#cfd6de)}
+.ha-olay b{display:block;font-size:14.5px;color:var(--metin,#f1ece0)}.ha-olay span{display:block;font-size:12.5px;color:var(--gumus,#9aa6b3);margin-top:2px}
+[data-theme="light"] .ha-olay b{color:#1b2029}[data-theme="light"] .ha-olay::before{box-shadow:0 0 0 3px #f6f3ec}
+.ha:has(input[value="kariyer"]:checked) .ha-olay:not(.a-kariyer),.ha:has(input[value="gorev"]:checked) .ha-olay:not(.a-gorev),
+.ha:has(input[value="egitim"]:checked) .ha-olay:not(.a-egitim),.ha:has(input[value="ogrenim"]:checked) .ha-olay:not(.a-ogrenim),
+.ha:has(input[value="garaj"]:checked) .ha-olay:not(.a-garaj),.ha:has(input[value="seyahat"]:checked) .ha-olay:not(.a-seyahat),
+.ha:has(input[value="aile"]:checked) .ha-olay:not(.a-aile),.ha:has(input[value="diger"]:checked) .ha-olay:not(.a-diger){display:none}
+.ha:has(input[value="kariyer"]:checked) .ha-yil:not(:has(.a-kariyer)){display:none}
+.ha:has(input[value="gorev"]:checked) .ha-yil:not(:has(.a-gorev)){display:none}
+.ha:has(input[value="egitim"]:checked) .ha-yil:not(:has(.a-egitim)){display:none}
+.ha:has(input[value="ogrenim"]:checked) .ha-yil:not(:has(.a-ogrenim)){display:none}
+.ha:has(input[value="garaj"]:checked) .ha-yil:not(:has(.a-garaj)){display:none}
+.ha:has(input[value="seyahat"]:checked) .ha-yil:not(:has(.a-seyahat)){display:none}
+.ha:has(input[value="aile"]:checked) .ha-yil:not(:has(.a-aile)){display:none}
+.ha:has(input[value="diger"]:checked) .ha-yil:not(:has(.a-diger)){display:none}
+
+/* DİVAN · Yaşam akışı alan renkleri */
+.akis30-satir[data-alan="Rütbe"]{border-left:3px solid #e0627a}.akis30-satir[data-alan="Rütbe"] small{color:color-mix(in srgb,#e0627a 70%,#cfd6de)}
+.akis30-satir[data-alan="Görev ve atama"]{border-left:3px solid #4cc47f}.akis30-satir[data-alan="Görev ve atama"] small{color:color-mix(in srgb,#4cc47f 70%,#cfd6de)}
+.akis30-satir[data-alan="Yurt dışı görev"]{border-left:3px solid #38b6ff}.akis30-satir[data-alan="Yurt dışı görev"] small{color:color-mix(in srgb,#38b6ff 70%,#cfd6de)}
+.akis30-satir[data-alan="Aldığı eğitim"]{border-left:3px solid #9b7bff}.akis30-satir[data-alan="Aldığı eğitim"] small{color:color-mix(in srgb,#9b7bff 70%,#cfd6de)}
+.akis30-satir[data-alan="Verdiği eğitim"]{border-left:3px solid #ff8a4c}.akis30-satir[data-alan="Verdiği eğitim"] small{color:color-mix(in srgb,#ff8a4c 70%,#cfd6de)}
+.akis30-satir[data-alan="Koordinatörlük"]{border-left:3px solid #d6b56d}.akis30-satir[data-alan="Koordinatörlük"] small{color:color-mix(in srgb,#d6b56d 70%,#cfd6de)}
+.akis30-satir[data-alan="Öğrenim"]{border-left:3px solid #5b8def}.akis30-satir[data-alan="Öğrenim"] small{color:color-mix(in srgb,#5b8def 70%,#cfd6de)}
+.akis30-satir[data-alan="Garaj"]{border-left:3px solid #f0a33a}.akis30-satir[data-alan="Garaj"] small{color:color-mix(in srgb,#f0a33a 70%,#cfd6de)}
+.akis30-satir[data-alan="Seyahat"]{border-left:3px solid #3fc6b0}.akis30-satir[data-alan="Seyahat"] small{color:color-mix(in srgb,#3fc6b0 70%,#cfd6de)}
+.akis30-satir[data-alan="Aile"]{border-left:3px solid #ff7aa8}.akis30-satir[data-alan="Aile"] small{color:color-mix(in srgb,#ff7aa8 70%,#cfd6de)}
+.akis30-satir[data-alan="Kişisel"]{border-left:3px solid #ff7aa8}.akis30-satir[data-alan="Kişisel"] small{color:color-mix(in srgb,#ff7aa8 70%,#cfd6de)}
+.akis30-donem h2 small{font-size:12px;font-weight:600;opacity:.6;margin-left:6px}

@@ -3,10 +3,15 @@
 
   const archiveSources = {
     'ajanda/kronoloji': 'Kişisel', 'ocak/anilar': 'Aile', 'ocak/tarihler': 'Aile',
-    'kunye/ogrenim': 'Kariyer', 'kunye/rutbe': 'Kariyer', 'kunye/meslek': 'Kariyer',
-    'kunye/yerler': 'Kariyer', 'kunye/gorevler': 'Kariyer', 'kunye/egitimler': 'Kariyer',
-    'bilge/kariyer': 'Kariyer', 'arac/bakim': 'Garaj',
+    'kunye/ogrenim': 'Öğrenim', 'kunye/rutbe': 'Rütbe', 'kunye/meslek': 'Görev ve atama',
+    'kunye/yerler': 'Görev ve atama', 'kunye/gorevler': 'Yurt dışı görev', 'kunye/egitimler': 'Aldığı eğitim',
+    'kunye/verdigim': 'Verdiği eğitim', 'kunye/koordinator': 'Koordinatörlük',
+    'bilge/kariyer': 'Görev ve atama', 'arac/bakim': 'Garaj',
   };
+  const TUM = 'Tüm yıllar';
+  // Program satırı eski "görevler" sekmesinde kaldıysa rolüne göre ayrıştır
+  const programKind = values => { const t = [values.kind, values.note].filter(Boolean).join(' ');
+    return /eğitmen|eğitim verdim/i.test(t) ? 'Verdiği eğitim' : /koordinat/i.test(t) ? 'Koordinatörlük' : ''; };
   const modes = [['yaklasan', 'Yaklaşanlar'], ['yasam', 'Yaşam Akışı'], ['ozet', 'Yıl özeti']];
   const active = new WeakMap();
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -28,8 +33,11 @@
     const local = entries.flatMap(({ id, scope, values }) => {
       if (!Object.hasOwn(archiveSources, scope) || !values?.title || !validDate.test(values.date ?? '')) return [];
       const route = scope === 'ajanda/kronoloji' ? scope + '?duzenle=1' : scope;
+      const kind = (scope === 'kunye/gorevler' && programKind(values)) || archiveSources[scope];
+      const donem = validDate.test(values.end ?? '') && values.end ? `${formatDate(values.date)} – ${formatDate(values.end)}` : '';
+      const detail = [values.institution, values.unit, values.org, values.place, values.level, values.dept].filter(Boolean).join(' · ');
       return [{ key: 'arsiv:' + id, recordId: id, title: values.title, date: values.date, route,
-        kind: archiveSources[scope], subtitle: values.place || values.kind || '' }];
+        kind, subtitle: [donem, detail || values.kind || ''].filter(Boolean).join(' · ') }];
     });
     const trips = visits.flatMap(trip => {
       if (!trip.id || !validDate.test(trip.start ?? '')) return [];
@@ -98,7 +106,7 @@
 
   function filters(state) {
     const options = values => values.map(value => `<option>${esc(value)}</option>`).join('');
-    return `<div class="akis30-filtreler"><div><label>Yıl <select data-akis-yil>${options(state.years)}</select></label>
+    return `<div class="akis30-filtreler"><div><label>Yıl <select data-akis-yil>${options(state.mode === 'yasam' ? [TUM, ...state.years] : state.years)}</select></label>
       ${state.mode === 'yasam' ? `<label>Alan <select data-akis-alan><option>Tümü</option>${options([...new Set(state.rows.map(row => row.kind))])}</select></label>` : ''}
       </div>${actionButton('ajanda/kronoloji?duzenle=1', 'Olay ekle veya düzenle')}</div>`;
   }
@@ -125,21 +133,22 @@
   function rowsFor(state) {
     const year = state.content.querySelector('[data-akis-yil]').value;
     const kind = state.content.querySelector('[data-akis-alan]')?.value || 'Tümü';
-    return state.rows.filter(row => row.date.startsWith(year) && (kind === 'Tümü' || kind === row.kind));
+    return state.rows.filter(row => (year === TUM || row.date.startsWith(year)) && (kind === 'Tümü' || kind === row.kind));
   }
 
   function renderList(state) {
     const rows = rowsFor(state);
+    const all = state.content.querySelector('[data-akis-yil]').value === TUM;
     const months = new Map();
     for (const row of rows) {
-      const period = row.date.slice(0, 7);
+      const period = all ? row.date.slice(0, 4) : row.date.slice(0, 7);
       if (!months.has(period)) months.set(period, []);
       months.get(period).push(row);
     }
     state.content.querySelector('[data-akis-liste]').innerHTML = months.size ? [...months].map(([key, events]) => `
-      <section class="akis30-donem"><h2>${key.length === 4 ? `${esc(key)} · Ay belirtilmemiş` : esc(formatDate(key))}</h2><div>${events.map(row =>
-        `<button type="button" class="akis30-satir" data-akis-record="${esc(row.key)}" aria-pressed="false"><span class="akis30-zaman">${row.date.length === 10 ? esc(row.date.slice(-2)) : '—'}</span>
-          <span class="akis30-satir-yazi"><strong>${esc(row.title)}</strong><small>${esc(row.kind)}</small></span><span class="akis30-ok" aria-hidden="true">→</span></button>`).join('')}</div></section>`).join('') : '<p class="akis30-bos">Bu seçim için kayıt yok.</p>';
+      <section class="akis30-donem"><h2>${all ? `${esc(key)} <small>${events.length} olay</small>` : key.length === 4 ? `${esc(key)} · Ay belirtilmemiş` : esc(formatDate(key))}</h2><div>${events.map(row =>
+        `<button type="button" class="akis30-satir" data-akis-record="${esc(row.key)}" data-alan="${esc(row.kind)}" aria-pressed="false"><span class="akis30-zaman">${all ? esc(row.date.length >= 7 ? new Intl.DateTimeFormat('tr-TR', { month: 'short', timeZone: 'UTC' }).format(new Date(row.date.slice(0, 7) + '-01T12:00:00Z')) : '—') : row.date.length === 10 ? esc(row.date.slice(-2)) : '—'}</span>
+          <span class="akis30-satir-yazi"><strong>${esc(row.title)}</strong><small>${esc(row.kind)}${row.subtitle ? ' · ' + esc(row.subtitle) : ''}</small></span><span class="akis30-ok" aria-hidden="true">→</span></button>`).join('')}</div></section>`).join('') : '<p class="akis30-bos">Bu seçim için kayıt yok.</p>';
     details(state, root.matchMedia?.('(min-width: 740px)').matches ? rows[0] : null, false);
   }
 

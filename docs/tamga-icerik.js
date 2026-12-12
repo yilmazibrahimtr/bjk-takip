@@ -212,10 +212,28 @@
   const KUNYE_BOL = [
     ['ogrenim', 'Öğrenim', 'Education'], ['rutbe', 'Rütbeler', 'Ranks'], ['meslek', 'Görev ve atamalar', 'Professional experience'], ['yerler', 'Görev yerleri', 'Postings'],
     ['gorevler', 'Yurt dışı ve özel görevler', 'Missions and assignments'], ['egitimler', 'Aldığı eğitimler', 'Training and certificates'],
+    ['verdigim', 'Verdiği eğitimler', 'Training delivered (trainer)'], ['koordinator', 'Koordinatörlüğünü yaptığı programlar', 'Programmes coordinated'],
   ];
+  // Program satırındaki rol: eğitmen → Verdiğim eğitimler, koordinatör → Koordinatörlük
+  const programRol = v => { const t = [v.kind, v.note, v.role].filter(Boolean).join(' ');
+    return /eğitmen|eğitim verdim|trainer/i.test(t) ? 'verdigim' : /koordinat/i.test(t) ? 'koordinator' : ''; };
+  // Eski "Gittiğim görevler" kayıtlarını rolüne göre yeni sekmelere bir kez taşı (kayıt kimliği ve eki korunur)
+  let gocYapildi = false;
+  async function kunyeGoc(records) {
+    if (gocYapildi || !archive.unlocked()) return records;
+    gocYapildi = true;
+    const out = [];
+    for (const r of records) {
+      const k = r.scope === 'kunye/gorevler' ? programRol(r.values) : '';
+      if (!k) { out.push(r); continue; }
+      try { out.push(await archive.save({ ...r, scope: 'kunye/' + k }, r, { encrypted: r.encrypted !== false })); } catch (e) { out.push(r); }
+    }
+    return out;
+  }
   function kunyeData(records) {
     const by = {}; KUNYE_BOL.forEach(([id]) => { by[id] = records.filter(r => r.scope === 'kunye/' + id).map(r => r.values); });
     records.filter(r => r.scope === 'bilge/kariyer').forEach(r => { const v = r.values, k = v.kind === 'Görev' ? 'meslek' : 'egitimler'; by[k].push({ ...v, org: v.org || v.institution }); });
+    by.gorevler = by.gorevler.filter(v => { const k = programRol(v); if (k) { by[k].push(v); return false; } return true; });
     const key = v => dates().sortKey(v.date || '') || 0;
     Object.values(by).forEach(list => list.sort((a, b) => key(b) - key(a)));
     return by;
@@ -256,7 +274,7 @@
       <p class="small mute">Yalnız bir bölümü istiyorsan diğer kutuları kaldır. Metin kutusunda düzenleyebilirsin; Word dosyası düzenlediğin hâliyle iner. Veriler telefondan yalnız sen paylaşırsan çıkar.</p>`;
   }
   // KÜNYE · Kariyer çizelgesi: öğrenim, rütbe, asli görev ve görevlendirme şeritleri + yıl yıl dönüm noktaları
-  const RENK = { ogrenim: ['#5b8def', 'Öğrenim'], rutbe: ['#e0627a', 'Rütbe'], asli: ['#4cc47f', 'Asli görev'], gecici: ['#38b6ff', 'Görevlendirme'], gorevler: ['#f0a33a', 'Görev / program'], egitimler: ['#9b7bff', 'Eğitim'], kisisel: ['#ff7aa8', 'Kişisel'] };
+  const RENK = { ogrenim: ['#5b8def', 'Öğrenim'], rutbe: ['#e0627a', 'Rütbe'], asli: ['#4cc47f', 'Asli görev'], gecici: ['#38b6ff', 'Görevlendirme'], gorevler: ['#f0a33a', 'Görev / program'], egitimler: ['#9b7bff', 'Aldığı eğitim'], verdigim: ['#ff8a4c', 'Verdiği eğitim'], koordinator: ['#d6b56d', 'Koordinatörlük'], kisisel: ['#ff7aa8', 'Kişisel'] };
   const GECICI = /yurt dışı|geçici|görevlendirme/i;
   const SK = v => dates().sortKey(v || '') || 0;
   const ayYil = v => { const p = dates().parse(v || ''); return p ? (p.month ? `${dates().MONTHS[+p.month - 1].slice(0, 3)} ${p.year}` : p.year) : ''; };
@@ -279,7 +297,7 @@
     K.ogr.forEach(v => olay.push({ k: 'ogrenim', d: v.date, b: v.title, s: [v.level, v.dept, v.place].filter(Boolean).join(' · '), donem: [ayYil(v.date), ayYil(v._end)].filter(Boolean).join(' – ') }));
     K.rutbe.forEach(v => olay.push({ k: 'rutbe', d: v.date, b: v.title, s: 'Rütbe terfisi', donem: ayYil(v.date) }));
     [...K.asli.map(v => ({ v, k: 'asli' })), ...K.gecici.map(v => ({ v, k: 'gecici' }))].forEach(({ v, k }) => olay.push({ k, d: v.date, b: v.title, s: [v.institution, v.unit, v.place, v.kind].filter(Boolean).join(' · '), donem: `${ayYil(v.date)} – ${v._end ? ayYil(v._end) : 'devam ediyor'}` }));
-    ['gorevler', 'egitimler'].forEach(k => D[k].filter(v => v.date).forEach(v => olay.push({ k, d: v.date, b: v.title, s: [v.org, v.place, v.kind].filter(Boolean).join(' · '), donem: donem(v, false) })));
+    ['gorevler', 'egitimler', 'verdigim', 'koordinator'].forEach(k => D[k].filter(v => v.date).forEach(v => olay.push({ k, d: v.date, b: v.title, s: [v.org, v.place, v.kind].filter(Boolean).join(' · '), donem: donem(v, false) })));
     records.filter(r => r.scope === 'ajanda/kronoloji' && r.values.date).forEach(r => olay.push({ k: 'kisisel', d: r.values.date, b: r.values.title, s: r.values.kind || '', donem: ayYil(r.values.date) }));
     const bos = !K.ogr.length && !K.rutbe.length && !K.asli.length;
     const giris = `<div class="kc-gir"><a class="btn" href="#kunye/rutbe">+ Yeni rütbe</a><a class="btn" href="#kunye/meslek">+ Yeni görev / atama</a><a class="btn ghost" href="#kunye/ogrenim">+ Öğrenim</a><a class="btn ghost" href="#kunye/aktar">Hızlı giriş</a></div>`;
@@ -293,7 +311,7 @@
     const kunye = `<div class="card kc-kunye"><div class="kc-rozet">${esc((sonR?.title || '').split(' ').map(w => w[0]).join('').slice(0, 3) || '★')}</div><div class="kc-k">
       <small>Bugün</small><b>${esc(sonR?.title || 'Rütbe girilmedi')}</b><span>${esc([sonG?.title, sonG?.institution].filter(Boolean).join(' · ') || 'Görev girilmedi')}</span>
       ${sonG ? `<em>${esc([sonG.place, 'göreve başlama ' + ayYil(sonG.date)].filter(Boolean).join(' · '))}</em>` : ''}</div></div>
-      <div class="kpis kc-kpi"><div class="kpi"><b>${yilFark}</b><span>yıl meslekte</span></div><div class="kpi"><b>${K.rutbe.length}</b><span>rütbe</span></div><div class="kpi"><b>${yerSay}</b><span>görev yeri</span></div><div class="kpi"><b>${K.gecici.length}</b><span>görevlendirme</span></div></div>`;
+      <div class="kpis kc-kpi"><div class="kpi"><b>${yilFark}</b><span>yıl meslekte</span></div><div class="kpi"><b>${K.rutbe.length}</b><span>rütbe</span></div><div class="kpi"><b>${yerSay}</b><span>görev yeri</span></div><div class="kpi"><b>${K.gecici.length}</b><span>görevlendirme</span></div><div class="kpi"><b>${D.egitimler.length}</b><span>aldığı eğitim</span></div><div class="kpi"><b>${D.verdigim.length}</b><span>verdiği eğitim</span></div><div class="kpi"><b>${D.koordinator.length}</b><span>koordinatörlük</span></div></div>`;
     // şeritler
     const tumT = [...K.ogr, ...K.rutbe, ...K.asli, ...K.gecici].map(v => v.date);
     const y0 = Math.min(...tumT.map(d => +String(d).slice(0, 4))), y1 = simdi.getFullYear() + 1, span = Math.max(1, y1 - y0);
@@ -313,7 +331,7 @@
     return kunye + giris + sema + `<h2>Dönüm noktaları</h2><div class="kc-akis">${akis}</div>`;
   }
   // KÜNYE · Hızlı giriş: satır satır yapıştır, önizle, şifreli arşive kaydet (aynı kayıt iki kez eklenmez)
-  const AKTAR_TUR = { 'öğrenim': 'ogrenim', 'ogrenim': 'ogrenim', 'rütbe': 'rutbe', 'rutbe': 'rutbe', 'görev': 'meslek', 'gorev': 'meslek', 'eğitim': 'egitimler', 'egitim': 'egitimler', 'program': 'gorevler' };
+  const AKTAR_TUR = { 'öğrenim': 'ogrenim', 'ogrenim': 'ogrenim', 'rütbe': 'rutbe', 'rutbe': 'rutbe', 'görev': 'meslek', 'gorev': 'meslek', 'eğitim': 'egitimler', 'egitim': 'egitimler', 'program': 'gorevler', 'verdiğim eğitim': 'verdigim', 'verdigim egitim': 'verdigim', 'koordinatörlük': 'koordinator', 'koordinatorluk': 'koordinator' };
   function tarihOku(t) {
     t = String(t || '').trim().toLocaleLowerCase('tr'); if (!t || /devam|halen|bugün/.test(t)) return '';
     if (/^\d{4}-\d\d-\d\d$/.test(t)) return dates().parse(t) ? t : null;
@@ -340,6 +358,7 @@
         if (end) v.end = end;
       }
       if (!v.title) return { hata: 'Başlık boş', l };
+      if (tur === 'gorevler' && programRol(v)) return { tur: programRol(v), v, l };
       return { tur, v, l };
     });
   }
@@ -360,16 +379,17 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   let aktarTaslak = '', aktarListe = null;
   function ayniKayit(records, tur, v) {
     return records.some(r => {
-      if (r.scope !== 'kunye/' + tur || String(r.values.title).trim().toLocaleLowerCase('tr') !== v.title.trim().toLocaleLowerCase('tr')) return false;
+      const kapsam = ['verdigim', 'koordinator'].includes(tur) ? ['kunye/' + tur, 'kunye/gorevler'] : ['kunye/' + tur];
+      if (!kapsam.includes(r.scope) || String(r.values.title).trim().toLocaleLowerCase('tr') !== v.title.trim().toLocaleLowerCase('tr')) return false;
       const oldDate = String(r.values.date || '');
-      if (tur !== 'egitimler' && tur !== 'gorevler') return oldDate.slice(0, 4) === v.date.slice(0, 4);
+      if (!['egitimler', 'gorevler', 'verdigim', 'koordinator'].includes(tur)) return oldDate.slice(0, 4) === v.date.slice(0, 4);
       return oldDate && (oldDate.startsWith(v.date) || v.date.startsWith(oldDate)) &&
         (!r.values.place || !v.place || r.values.place.toLocaleLowerCase('tr') === v.place.toLocaleLowerCase('tr'));
     });
   }
   function aktarOnizleme(records) {
     if (!aktarListe) return '';
-    const ad = { ogrenim: 'Öğrenim', rutbe: 'Rütbe', meslek: 'Görev', egitimler: 'Eğitim', gorevler: 'Program' };
+    const ad = { ogrenim: 'Öğrenim', rutbe: 'Rütbe', meslek: 'Görev', egitimler: 'Aldığı eğitim', gorevler: 'Görev / program', verdigim: 'Verdiği eğitim', koordinator: 'Koordinatörlük' };
     const satir = x => x.hata ? `<div class="kc-on hata"><b>⚠ ${esc(x.hata)}</b><small>${esc(x.l)}</small></div>`
       : `<div class="kc-on${ayniKayit(records, x.tur, x.v) ? ' var' : ''}"><span>${ad[x.tur]}</span><div><b>${esc(x.v.title)}</b><small>${esc([ayYil(x.v.date) + (x.tur === 'rutbe' ? '' : ' – ' + (x.v.end ? ayYil(x.v.end) : 'devam')), x.v.level, x.v.institution, x.v.unit, x.v.place, x.v.kind].filter(Boolean).join(' · '))}</small></div>${ayniKayit(records, x.tur, x.v) ? '<em>zaten var</em>' : ''}</div>`;
     const yeni = aktarListe.filter(x => !x.hata && !ayniKayit(records, x.tur, x.v)).length;
@@ -622,8 +642,8 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const values = ctx.entry[2]?.fields.filter(f => f.type !== 'url').map(f => entry.values[f.key]).filter(Boolean) || [];
     const closed = ['Alındı', 'Tamamlandı'].includes(entry.values.status);
     return { id: entry.id, title: entry.values.title, source: `${modules[ctx.module].title} · ${ctx.entry[0]}`, route: entry.scope,
-      timeline: ['ajanda/kronoloji', 'bilge/kariyer', 'ocak/anilar', 'ocak/tarihler', 'arac/bakim'].includes(entry.scope),
-      date: entry.values.date, time: entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? ilacSaat(entry.values) : entry.values.time,
+      timeline: ['ajanda/kronoloji', 'bilge/kariyer', 'ocak/anilar', 'ocak/tarihler', 'arac/bakim'].includes(entry.scope) || entry.scope.startsWith('kunye/'),
+      date: entry.values.date, end: entry.values.end, time: entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? ilacSaat(entry.values) : entry.values.time,
       due: closed ? '' : entry.scope === 'saglik/ilaclar' && ilacTekrar(entry.values) ? bugunYmd() : entry.values.due, body: values.join(' · '), excerpt: entry.values.note };
   }
 
@@ -737,6 +757,37 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const locate = item => item.id && item.route === 'finans/harcamalar' ? `<button type="button" class="btn ghost" data-content-action="focus-expense" data-id="${esc(item.id)}">Harcamayı aç</button>` : item.id && context(item.route) ? `<button type="button" class="btn ghost" data-content-action="focus-record" data-key="${esc(item.route)}" data-id="${esc(item.id)}">Kaydı aç</button>` : button(item.route, 'Bölümü aç');
     return `<div class="list content-results">${items.map(item => `<div class="card"><b>${esc(item.title)}</b><p class="small mute">${esc([item.date || item.due ? formatDate(item[dateKey] || item.date) : '', dateKey === 'due' ? item.time : '', item.source].filter(Boolean).join(' · '))}</p>
        ${preview && item.body ? `<p>${esc(item.body.slice(0, 260))}</p>` : ''}${locate(item)}</div>`).join('')}</div>`;
+  }
+
+  // VAKANÜVİS · Hayat akışı: bütün tarihli kayıtlar yıl yıl, alana göre renkli ve süzülebilir
+  const AKIS_ALAN = [
+    ['kariyer', 'Kariyer', '#4cc47f', /^kunye\/(rutbe|meslek|yerler)|^bilge\/kariyer/],
+    ['gorev', 'Yurt dışı görevler', '#38b6ff', /^kunye\/gorevler/],
+    ['egitim', 'Eğitimler', '#9b7bff', /^kunye\/(egitimler|verdigim|koordinator)/],
+    ['ogrenim', 'Öğrenim', '#5b8def', /^kunye\/ogrenim/],
+    ['garaj', 'Garaj', '#f0a33a', /^arac|GARAJ/],
+    ['seyahat', 'Seyahat', '#3fc6b0', /^seyahat|SEYİR/],
+    ['aile', 'Aile ve kişisel', '#ff7aa8', /^ocak|^ajanda\/kronoloji/],
+  ];
+  const AKIS_ETIKET = { 'kunye/rutbe': 'Rütbe', 'kunye/meslek': 'Görev / atama', 'kunye/yerler': 'Görev yeri', 'kunye/gorevler': 'Yurt dışı görev', 'kunye/egitimler': 'Aldığı eğitim',
+    'kunye/verdigim': 'Verdiği eğitim', 'kunye/koordinator': 'Koordinatörlük', 'kunye/ogrenim': 'Öğrenim' };
+  function hayatAkisi(items) {
+    if (!items.length) return empty('Akışta gösterilecek tarihli kayıt yok.');
+    const alanOf = it => (AKIS_ALAN.find(([, , , re]) => re.test(it.route || '') || re.test(it.source || '')) || ['diger', 'Diğer', '#9aa6b3'])[0];
+    const renk = Object.fromEntries([...AKIS_ALAN.map(a => [a[0], a[2]]), ['diger', '#9aa6b3']]);
+    const say = {}; items.forEach(it => { const a = alanOf(it); say[a] = (say[a] || 0) + 1; });
+    const tarih = v => { const p = dates().parse(v || ''); if (!p) return String(v || ''); return p.day ? formatDate(v) : p.month ? `${dates().MONTHS[+p.month - 1]} ${p.year}` : String(p.year); };
+    const byY = {}; items.forEach(it => { const y = String(it.date).slice(0, 4); (byY[y] = byY[y] || []).push(it); });
+    const acik = it => it.id && context(it.route) ? `data-content-action="focus-record" data-key="${esc(it.route)}" data-id="${esc(it.id)}"`
+      : it.id && it.route === 'finans/harcamalar' ? `data-content-action="focus-expense" data-id="${esc(it.id)}"` : '';
+    const satir = it => { const a = alanOf(it), et = AKIS_ETIKET[it.route] || (it.source || '').split(' · ').pop();
+      const donem = it.end ? `${tarih(it.date)} – ${tarih(it.end)}` : tarih(it.date);
+      const ic = `<small>${esc(donem)} · ${esc(et)}</small><b>${esc(it.title || '')}</b>${it.body ? `<span>${esc(String(it.body).slice(0, 140))}</span>` : ''}`;
+      const at = acik(it);
+      return `<div class="ha-olay a-${a}" style="--r:${renk[a]}">${at ? `<button type="button" ${at}>${ic}</button>` : `<a href="#${esc(it.route || '')}">${ic}</a>`}</div>`; };
+    const filtre = `<div class="ha-filtre" role="radiogroup" aria-label="Alan"><label><input type="radio" name="ha-f" value="hepsi" checked><span>Tümü <b>${items.length}</b></span></label>${[...AKIS_ALAN.map(a => [a[0], a[1]]), ['diger', 'Diğer']].filter(([k]) => say[k]).map(([k, t]) => `<label><input type="radio" name="ha-f" value="${k}"><span style="--r:${renk[k]}">${t} <b>${say[k]}</b></span></label>`).join('')}</div>`;
+    const yillar = Object.keys(byY).sort((a, b) => b - a);
+    return `<div class="ha">${filtre}<p class="small mute">${yillar.length} yıl · ${items.length} olay. Bir olaya dokunarak kaydını aç.</p>${yillar.map(y => `<section class="ha-yil"><h3>${y}</h3>${byY[y].map(satir).join('')}</section>`).join('')}</div>`;
   }
 
   async function withFeed(items) {
@@ -936,7 +987,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       if (kind === 'alerts' || kind === 'timeline' || kind === 'today') {
         const views = await relatedItems(await archive.list());
         if (kind === 'today') return head + await todayView(await withFeed(views)) + '<p class="small mute">Şifreli kayıtlarındaki tarihleri de görmek için arşivi aç.</p>' + await unlockCard();
-        return head + (kind === 'alerts' ? alerts(await withFeed(views)) : resultList(chronology(views))) + await unlockCard();
+        return head + (kind === 'alerts' ? alerts(await withFeed(views)) : hayatAkisi(chronology(views))) + '<p class="small mute">Rütbe, görev ve eğitimlerin de akışta görünmesi için arşivi aç.</p>' + await unlockCard();
       }
       if (kind === 'assistant') return head + await assistantView([]) + '<p class="small mute" style="margin-top:12px">Hafızayı ve şifreli kayıtlarını (belgeler, OCAK, rehber) da kullanması için arşivi aç.</p>' + await unlockCard();
       if (kind === 'pregnancy' || kind === 'pregnancyHealth') return head + '<div class="card"><h3>Gebelik sayacı</h3><p class="small mute">Gebelik bilgileri sağlık verisi olduğu için şifreli tutulur. Sayacı ve kontrol takvimini görmek için arşivi aç.</p></div>' + await unlockCard();
@@ -944,6 +995,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     }
 
     let records = await archive.list(!spec?.public);
+    if (ctx.module === 'kunye' || kind === 'timeline') records = await kunyeGoc(records);
     let content = spec?.public ? '' : `<div class="inline content-lock">${lockButton()}</div>`;
     if (kind === 'pregnancyHealth') return head + content + pregnancyHealth(records);
     if (ctx.module === 'saglik' && (spec?.fields?.some(f => f.key === 'kisi') || ['medSchedule', 'doctorSummary'].includes(kind))) { const k = kisiSec(); records = records.filter(r => r.scope !== ctx.key || kisiOf(r) === k); content = kisiBar() + content; }
@@ -971,7 +1023,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       if (kind === 'directory') content += directory(records, ctx.key);
       if (kind === 'alerts') content += alerts(await withFeed(await relatedItems(records)));
       if (kind === 'today') return head + `<div class="inline content-lock">${lockButton()}</div>` + await todayView(await withFeed(await relatedItems(records)));
-      if (kind === 'timeline') content += resultList(chronology(await relatedItems(records)), 'date');
+      if (kind === 'timeline') content += hayatAkisi(chronology(await relatedItems(records)));
       if (ctx.module === 'saglik' && ['tahliller', 'olcumler'].includes(id)) content += measurementHistory(records, ctx.key);
       if (kind === 'career') content += '<div class="inline"><button type="button" class="btn ghost" data-content-action="cv">Özgeçmişi hazırla</button></div><textarea rows="12" aria-label="Düzenlenebilir özgeçmiş" data-content-output hidden></textarea><button type="button" class="btn ghost" data-content-action="export-text" data-name="TAMGA-Ozgecmis.txt" hidden>Metin dosyasını kaydet</button>';
       content += register(ctx, records);
@@ -1218,5 +1270,5 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
 
   root.document?.addEventListener('submit', submit);
   root.document?.addEventListener('click', click);
-  root.TAMGA.content = { definition, defaultSection, sectionLinks, moduleSections, navigation, secondaryNavigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews, recordEntries, openRecord, agendaRegister, unlockCard };
+  root.TAMGA.content = { aktarCoz, kunyeData, definition, defaultSection, sectionLinks, moduleSections, navigation, secondaryNavigation, render, totals, chronology, upcoming, search, makeDraft, homeReminders, prefillNews, recordEntries, openRecord, agendaRegister, unlockCard };
 })(globalThis);
