@@ -77,16 +77,35 @@ test('lays out labeled section cards in one grid and preserves filtering', async
   assert.doesNotMatch(index, /kabuk-ust-ara/);
 });
 
-test('serves the transparent OTAĞ artwork separately from both local clocks', async () => {
+test('OTAĞ answers now, approvals and today in a slim layout with both clocks and a weather strip', async () => {
   const html = globalThis.TAMGA.otag();
-  assert.match(html, /class="otag30-art"[\s\S]*?img\/otag-v30\/otag-diorama.webp[\s\S]*?class="otag30-time"/);
-  assert.match(html, /id="otag-baslik"[\s\S]*?class="otag30-cover-mark" src="icon-192\.png\?v=2"[\s\S]*?class="otag30-art"/);
+  assert.match(html, /class="otag5-bar"[\s\S]*?id="otag-baslik">OTAĞ<[\s\S]*?class="otag5-saatler"/);
   assert.deepEqual([...html.matchAll(/data-clk="([^"]+)"/g)].map(match => match[1]), ['Asia/Seoul', 'Europe/Istanbul']);
+  assert.match(html, /data-otag-hava[\s\S]*?data-otag-baglam[\s\S]*?data-otag-today[\s\S]*?data-otag-gosterge[\s\S]*?data-otag-ahval/);
   const image = await readFile(new URL('../docs/img/otag-v30/otag-diorama.webp', import.meta.url));
   assert.equal(image.toString('ascii', 8, 16), 'WEBPVP8X');
-  assert.ok(image[20] & 0x10, 'the WebP declares an alpha channel');
-  assert.match(html, /data-otag-week-days/);
-  assert.doesNotMatch(html, /merkez-otag-moduller|merkez-eylem-grid/);
+  assert.doesNotMatch(html, /data-otag-week-days|data-favorite-list|data-subscription-agenda|merkez-otag-moduller/);
+});
+
+test('OTAĞ parts: approval breakdown, next item, done marks and period title', () => {
+  const P = globalThis.TAMGA.otagParca;
+  assert.equal(P.onayDagilim(3, { Harcama: 2, Transfer: 1 }, 1, 0), '4 kayıt: 2 fiş, 1 havale, 1 randevu');
+  assert.equal(P.onayDagilim(0, {}, 0, 0), '');
+  const now = new Date('2026-12-12T01:30:00Z'); // Seul 10:30
+  const rows = [
+    { due: '2026-12-12', time: '09:00', end: '10:00', title: 'Sabah toplantısı', route: 'ajanda/takvim', kind: 'randevu' },
+    { due: '2026-12-12', time: '14:00', title: 'Kontrol', route: 'ajanda/takvim', kind: 'randevu' },
+    { due: '2026-12-13', time: '11:00', title: 'Yarın', route: 'ajanda/takvim', kind: 'randevu' },
+  ];
+  const s = P.siradaki(rows, now);
+  assert.equal(s.row.title, 'Kontrol'); assert.equal(s.kalan, 210);
+  assert.deepEqual(P.gunAkisi(rows, now).map(r => [r.title, r.bitti]), [['Sabah toplantısı', true], ['Kontrol', false]]);
+  assert.equal(P.siradaki(rows.slice(0, 1), now), null);
+  assert.equal(P.siradaki([rows[0], rows[2]], now).row.title, 'Yarın');
+  assert.equal(P.donem(now)[1], 'Günü planla');
+  assert.equal(P.donem(new Date('2026-12-12T10:00:00Z'))[1], 'Günü kapat, yarına bak');
+  assert.equal(P.renderGosterge([]), '');
+  assert.equal(P.kalanYazi(135), '2 sa 15 dk sonra');
 });
 
 test('limits OTAĞ favorites to ten subsection shortcuts', () => {
@@ -130,7 +149,6 @@ test('reorders existing OTAĞ favorites without changing the effective Kurultay 
   const pins = ['arac/yol', 'arac/giderler', 'f-transfer'];
   const memory = new Map([['tamga:merkez:v1', JSON.stringify({ pins, privatePreview: true })]]);
   globalThis.localStorage = { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) };
-  assert.match(globalThis.TAMGA.otag(), /data-favorite-order aria-expanded="false"/);
   assert.equal(hub.saveFavoriteOrder(['arac/yol', 'arac/yol', 'f-transfer']), false);
   assert.equal(hub.saveFavoriteOrder(['finans/onay', 'arac/yol', 'f-transfer']), false);
   assert.deepEqual(hub.preferences().pins, pins);

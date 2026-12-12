@@ -1,18 +1,17 @@
-/* TAMGA · Beş bölümlü kabuk
-   OTAĞ · DEFTERDAR · (+) · OCAK · YURT · SERENCEBEY
-   Eski modüller rotalarıyla aynen çalışır; her biri bir bölümün altında sekme olarak görünür. */
+/* TAMGA · Dört bölümlü kabuk
+   OTAĞ · DEFTERDAR · OCAK · YURT; BÖRÜ sürüklenebilir baloncuk (docs/boru-baloncuk.js).
+   SERENCEBEY OTAĞ sekmelerinde ve maç günü kartında. Eski modüller rotalarıyla aynen çalışır. */
 (function (root) {
   'use strict';
   const BOLUMLER = [
     { k: 'otag', ad: 'OTAĞ', git: 'otag', simge: 'img/otag-v30/otag-diorama.webp',
-      sekme: [['otag', 'Bugün'], ['ajanda', 'Vakanüvis'], ['gundem', 'Ahval'], ['ulak', 'Ulak']] },
+      sekme: [['otag', 'Bugün'], ['ajanda', 'Vakanüvis'], ['gundem', 'Ahval'], ['ulak', 'Ulak'], ['spor', 'Serencebey']] },
     { k: 'defterdar', ad: 'DEFTERDAR', git: 'finans', simge: 'img/simge/finans.webp',
       sekme: [['finans', 'Defterdar'], ['arac', 'Garaj']] },
     { k: 'ocak', ad: 'OCAK', git: 'saglik', simge: 'img/simge/saglik.webp',
       sekme: [['saglik', 'Sağlık'], ['ocak', 'Aile']] },
     { k: 'yurt', ad: 'YURT', git: 'kunye', simge: 'img/simge/kunye.webp',
       sekme: [['kunye', 'Künye'], ['akis?gorunum=yasam', 'Yaşam akışı'], ['seyahat', 'Seyir'], ['kasa', 'Kasa'], ['notlar', 'Notlar']] },
-    { k: 'serencebey', ad: 'SERENCEBEY', git: 'spor', simge: 'img/simge/spor.webp', sekme: [] },
   ];
   const MODUL = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', akis: 'akis?gorunum=yasam' };
   const SPOR = new Set(['spor', 'sporhaber', 'sporxtakibi']);
@@ -20,7 +19,7 @@
   let son = 'otag';
 
   function bolumOf(view, sport) {
-    if (sport || SPOR.has(view)) return 'serencebey';
+    if (sport || SPOR.has(view)) return (son = 'otag');
     const m = MODUL[view] || view;
     const b = BOLUMLER.find(x => x.sekme.some(([r]) => r === m));
     if (b) son = b.k;
@@ -29,11 +28,8 @@
   }
 
   const dugme = b => `<button type="button" data-go="${b.git}" data-bolum="${b.k}"><img src="${b.simge}" alt="" width="30" height="30" decoding="async"><span>${b.ad}</span></button>`;
-  function altMenu() {
-    // Beş bölüm eşit aralıkla yan yana; BÖRÜ ortada, menünün hemen üstünde yüzer.
-    return BOLUMLER.map(dugme).join('') +
-      '<button type="button" class="bolum-ekle" data-go="ekle" aria-label="BÖRÜ: fiş, belge, fotoğraf, Excel ve not ekle"><img src="img/simge/bilge.webp" alt="" width="40" height="40" decoding="async"><span>BÖRÜ</span></button>';
-  }
+  // Dört eşit bölüm; BÖRÜ menüde değil, sürüklenebilir baloncukta.
+  const altMenu = () => BOLUMLER.map(dugme).join('');
 
   function kur() {
     const nav = root.document.getElementById('merkez-nav');
@@ -63,11 +59,10 @@
       if (d.tagName !== 'BUTTON') continue;
       if (d.dataset.bolum === k && !['ekle', 'bilge'].includes(view)) d.setAttribute('aria-current', 'page'); else d.removeAttribute('aria-current');
     }
-    const ek = root.document.querySelector('#merkez-nav .bolum-ekle');
-    if (ek) { if (view === 'ekle' || view === 'bilge') ek.setAttribute('aria-current', 'page'); else ek.removeAttribute('aria-current'); }
+    root.TAMGA.boruBaloncuk?.rota(view);
     const sek = root.document.getElementById('bolum-sekme');
     if (!sek) return;
-    const m = MODUL[view] || view;
+    const m = sport || SPOR.has(view) ? 'spor' : MODUL[view] || view;
     sek.hidden = !b || b.sekme.length < 2 || ['ekle', 'bilge', 'ara', 'ayarlar'].includes(view);
     sek.innerHTML = b ? b.sekme.map(([r, ad]) => `<button type="button" data-go="${esc(r)}"${r === m ? ' aria-current="page"' : ''}>${esc(ad)}</button>`).join('') : '';
     sek.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });

@@ -3,6 +3,12 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.5', '2026-12-12', [
+      'Yeni OTAĞ: ince üst bar, her zaman görünen Seul hava şeridi (sıcaklık, hissedilen, en düşük/en yüksek, yağış, PM2.5 ve maske uyarısı; dokununca 6 saatlik tahmin), tür dağılımlı onay kartı, kalan süre ve yola çıkış saatiyle sıradaki iş, en fazla 5 satırlık bugün akışı, yalnız dikkat isteyen göstergeler ve tek satır AHVAL.',
+      'Bağlam kartları: maç günü SERENCEBEY, kontrol günü OCAK, seyahat günü SEYİR öne çıkar; sabah “Günü planla”, akşam “Günü kapat, yarına bak”.',
+      'Alt menü dört eşit bölüm: OTAĞ, DEFTERDAR, OCAK, YURT. SERENCEBEY OTAĞ sekmelerinde.',
+      'BÖRÜ sürüklenebilir baloncuk oldu: kenara yaslanır, yeri saklanır, onay sayısı rozette; uzun basınca hızlı yazı, klavye ve BÖRÜ ekranında gizlenir.',
+    ]],
     ['2.4', '2026-12-12', [
       'Yeni kayıt eklemenin tek kapısı BÖRÜ: DEFTERDAR’daki harcama, VAKANÜVİS’teki randevu, GARAJ’daki yakıt, Notlar, tahlil, gebelik kontrolü ve KÜNYE eğitim düğmeleri BÖRÜ’yü türü seçili açar. Mevcut kayıtları düzenleme ve silme modüllerde kalır.',
       'Tek kutuluk hızlı giriş: “Paul Bassett 15.900 Hyundai” harcama, “Pazartesi 10:30 산부인과 kontrol” randevu olarak anlaşılır; tarih, saat, tutar ve kart kendiliğinden doldurulur.',

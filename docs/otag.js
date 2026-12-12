@@ -12,9 +12,7 @@
   const ymd = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Seoul' });
   const date = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Seoul' });
   const day = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const month = new Intl.DateTimeFormat('tr-TR', { month: 'long', timeZone: 'UTC' });
   const seoulTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const weekday = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', timeZone: 'UTC' });
   const clock = zone => new Intl.DateTimeFormat('tr-TR', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format();
   const safeRoute = value => typeof value === 'string' && /^[a-z][a-z0-9/-]*$/.test(value) ? value : 'ajanda/takvim';
   const fullDate = /^\d{4}-\d{2}-\d{2}$/;
@@ -98,57 +96,100 @@
     return visible;
   }
 
-  function matchRow(row) {
-    const fixture = row.match || { opp: row.title, sport: row.route[0] };
-    const sides = fixture.teams?.length === 2 ? fixture.teams
-      : (fixture.home === false ? [fixture.opp, 'Beşiktaş'] : ['Beşiktaş', fixture.opp]).map(name => ({ name }));
-    const logos = sides.map(team => root.TAMGA.teamLogo?.(team, 'otag30-match-logo', fixture.sport) ||
-      `<span class="otag30-match-logo ini">${esc(team.name.trim()[0]?.toLocaleUpperCase('tr-TR') || '?')}</span>`);
-    return `<li class="otag30-match${row.inProgress ? ' otag30-in-progress' : ''}"><button type="button" data-go="${row.route}" aria-label="${esc([...sides.map(team => root.TAMGA.sports?.clubDisplayName(team.name) || team.name), row.label, row.detail].join(' · '))}">
-      <span class="otag30-match-sides" aria-hidden="true">${logos.join('<span>–</span>')}</span>
-      <strong>${esc(row.title)}</strong><small>${row.inProgress ? 'Canlı · ' : ''}${esc(row.detail)}</small></button></li>`;
-  }
-
   function nextAppointment(appointments, now = new Date()) {
     const today = ymd.format(now), time = seoulTime.format(now);
     return appointments.find(row => row.title && (row.due > today || (row.due === today && (!row.time || row.time >= time))));
   }
 
-  // Tek "Onay bekleyenler" kartı: DEFTERDAR onay kuyruğu, BÖRÜ randevu taslakları ve ULAK okunmamışları.
-  function renderAttention(data, privatePreview) {
-    const next = nextAppointment(data.appointments || []);
-    const appointments = root.TAMGA.localArchive?.unlocked() ? (data.drafts || []) : [];
-    const receipts = data.review || [];
-    const pending = Number.isInteger(data.pending) ? data.pending : receipts.length;
-    const ulak = root.TAMGA.ulak?.okunmamis?.() || 0;
-    const button = (item, label, title) => `<button type="button" class="otag30-appointment" data-go="${esc(item.route)}"><span class="otag30-appointment-time" aria-hidden="true">${item.time || '·'}</span><span><small>${esc(label)}</small><strong>${esc(title)}</strong></span><span aria-hidden="true">↗</span></button>`;
-    const reviews = (rows, label) => rows.slice(0, 4).map(row => button(row, label, privatePreview ? label : row.title)).join('');
-    const more = (rows, route, label) => rows.length > 4 ? button({ route }, '', label) : '';
-    const total = pending + appointments.length + ulak;
-    const card = total ? `<section class="otag30-onay" aria-labelledby="otag-onay"><div class="otag30-section-top"><h2 id="otag-onay">Onay bekleyenler <span class="otag30-onay-sayi">${total}</span></h2>
-        ${pending ? '<button type="button" data-go="finans/onay">Kuyruğu aç <span aria-hidden="true">↗</span></button>' : ''}</div>
-        ${reviews(receipts, 'DEFTERDAR · fiş / harcama')}${receipts.length && (receipts.length > 4 || pending > receipts.length) ? button({ route: 'finans/onay' }, '', `Tüm onay kuyruğu (${pending})`) : ''}
-        ${!receipts.length && pending ? button({ route: 'finans/onay' }, 'DEFTERDAR', `${pending} kayıt onay bekliyor`) : ''}
-        ${reviews(appointments, 'VAKANÜVİS · randevu taslağı')}${more(appointments, 'ajanda/takvim', 'Tüm randevu taslakları')}
-        ${ulak ? button({ route: 'ulak' }, 'ULAK', `${ulak} okunmamış önemli e-posta`) : ''}</section>` : '';
-    return (next ? button(next, 'Sıradaki randevu · ' + dueLabel(next.due, '', new Date()), privatePreview ? 'Takvim hatırlatması' : next.title) : '') + card;
+  // ---------- OTAĞ 2.5: şimdi ne var, ne onay bekliyor, bugün ne bitecek ----------
+  const hm = v => { const [h, m] = String(v || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
+  const hmYaz = d => String(Math.floor(((d % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((d % 60) + 60) % 60).padStart(2, '0');
+  function donem(now = new Date()) {
+    const h = hm(seoulTime.format(now)) / 60;
+    return h < 12 ? ['sabah', 'Günü planla'] : h >= 18 ? ['aksam', 'Günü kapat, yarına bak'] : ['gun', 'Bugün'];
   }
-
-  function renderSummary(rows, approvalUnknown, onayVar = false) {
-    if (!rows.length) return `<div class="otag30-clear"><strong>Planın açık.</strong><p>${approvalUnknown || onayVar ? 'Bugün için takvimde iş yok.' : 'Yaklaşan veya bekleyen işlem yok.'}</p>
-      <button type="button" data-go="ekle">Yeni kayıt <span aria-hidden="true">↗</span></button></div>`;
-    const [primary, ...other] = rows.filter(row => row.kind !== 'mac');
-    const matches = rows.filter(row => row.kind === 'mac');
-    const meta = row => esc([row.inProgress && 'Devam ediyor', row.label, row.detail].filter(Boolean).join(' · '));
-    const lead = primary ? `<article class="otag30-lead${primary.inProgress ? ' otag30-in-progress' : primary.attention ? ' otag30-urgent' : ''}">
-        <p><span aria-hidden="true"></span>${meta(primary)}</p><h3>${esc(primary.title)}</h3>
-        <button type="button" data-go="${primary.route}">${esc(primary.action)} <span aria-hidden="true">↗</span></button>
-      </article>` : '';
-    const list = other.map(row => `<li${row.inProgress ? ' class="otag30-in-progress"' : ''}><button type="button" data-go="${row.route}">
-        <span><small>${meta(row)}</small><strong>${esc(row.title)}</strong></span>
-        <span class="otag30-work-cta">${esc(row.action)} <span aria-hidden="true">↗</span></span></button></li>`);
-    list.push(...matches.map(matchRow));
-    return lead + (list.length ? `<ul class="otag30-work-list">${list.join('')}</ul>` : '');
+  function kalanYazi(dakika) {
+    if (dakika <= 0) return 'şimdi';
+    if (dakika < 60) return dakika + ' dk sonra';
+    const s = Math.floor(dakika / 60), d = dakika % 60;
+    return s >= 24 ? '' : `${s} sa${d ? ' ' + d + ' dk' : ''} sonra`;
+  }
+  const TUR_AD = { Harcama: 'fiş', Transfer: 'havale', 'Gelen para': 'gelen para', 'Kart ödemesi': 'kart ödemesi', 'Nakit çekim': 'nakit çekim', 'İade': 'iade' };
+  function onayDagilim(pending, turler = {}, randevu = 0, eposta = 0) {
+    const parcalar = Object.entries(turler).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${TUR_AD[t] || t.toLocaleLowerCase('tr')}`);
+    if (!parcalar.length && pending > 0) parcalar.push(`${pending} kayıt`);
+    if (randevu) parcalar.push(`${randevu} randevu`);
+    if (eposta) parcalar.push(`${eposta} e-posta`);
+    const toplam = (pending || 0) + randevu + eposta;
+    return toplam ? `${toplam} kayıt: ${parcalar.join(', ')}` : '';
+  }
+  function renderOnay(data, privatePreview) {
+    const pending = Number.isInteger(data.pending) ? data.pending : 0;
+    const drafts = root.TAMGA.localArchive?.unlocked() ? (data.drafts || []) : [];
+    const ulak = root.TAMGA.ulak?.okunmamis?.() || 0;
+    const ozet = onayDagilim(pending, data.turler, drafts.length, ulak);
+    if (!ozet) return '';
+    const total = pending + drafts.length + ulak;
+    const satir = (row, etiket) => `<button type="button" class="otag5-satir" data-go="${esc(row.route)}"><span><small>${esc(etiket)}</small><strong>${esc(privatePreview ? etiket : row.title)}</strong></span><i aria-hidden="true">›</i></button>`;
+    const liste = [...(data.review || []).slice(0, 3).map(r => satir(r, 'Fiş / harcama')), ...drafts.slice(0, 2).map(r => satir(r, 'Randevu taslağı'))].join('');
+    return `<section class="otag5-onay" aria-labelledby="otag-onay"><div class="otag5-onay-ust"><span class="otag5-rozet">${total}</span>
+      <div><h2 id="otag-onay">Onay bekliyor</h2><p>${esc(ozet)}</p></div></div>${liste}
+      <div class="otag5-dugmeler">${pending ? `<button type="button" class="btn" data-go="finans/onay">Tek tek incele</button>${pending > 1 ? '<button type="button" class="btn ghost" data-go="finans/onay">Toplu onay</button>' : ''}` : ''}
+      ${drafts.length ? '<button type="button" class="btn ghost" data-go="ajanda/takvim">Randevu taslakları</button>' : ''}${ulak ? '<button type="button" class="btn ghost" data-go="ulak">ULAK</button>' : ''}</div></section>`;
+  }
+  function siradaki(rows, now = new Date()) {
+    const today = ymd.format(now), saat = hm(seoulTime.format(now)), yarin = offsetDay(today, 1);
+    const sira = list => list.sort((a, b) => (a.due + (a.time || '99')).localeCompare(b.due + (b.time || '99')));
+    const bugun = sira(rows.filter(r => r.due === today && r.time && r.kind !== 'tatil' && (hm(r.end || r.time) ?? 0) >= saat));
+    if (bugun.length) return { row: bugun[0], bugun: true, kalan: hm(bugun[0].time) - saat, suruyor: hm(bugun[0].time) <= saat };
+    const ertesi = sira(rows.filter(r => r.due === yarin && r.kind !== 'tatil'));
+    return ertesi.length ? { row: ertesi[0], bugun: false } : null;
+  }
+  function renderSiradaki(rows, appointments, privatePreview, now = new Date()) {
+    const s = siradaki(rows, now);
+    if (!s) return '';
+    const r = s.row, ap = (appointments || []).find(a => a.title === r.title && a.due === r.due) || {};
+    const baslik = privatePreview ? 'Takvim hatırlatması' : r.title;
+    const kalan = s.bugun ? (s.suruyor ? 'Şu an sürüyor' : kalanYazi(s.kalan)) : 'Yarın' + (r.time ? ' · ' + r.time : '');
+    const yolaCik = s.bugun && !s.suruyor && r.kind !== 'mac' && r.time && (ap.place || r.health || r.kind === 'randevu') ? hmYaz(hm(r.time) - 30) : '';
+    const goturulecek = !privatePreview && ap.note ? String(ap.note).slice(0, 120) : '';
+    return `<section class="otag5-siradaki${s.bugun ? '' : ' otag5-yarin'}" aria-labelledby="otag-siradaki">
+      <div class="otag5-siradaki-ust"><small>${s.bugun ? 'Sıradaki' : 'Bugün başka iş yok · yarının ilk işi'}</small><b class="otag5-kalan">${esc(kalan)}</b></div>
+      <h2 id="otag-siradaki">${esc(baslik)}</h2>
+      <p class="otag5-meta">${esc([r.time && (s.bugun ? r.time + (r.end ? '–' + r.end : '') : ''), !privatePreview && ap.place, r.label].filter(Boolean).join(' · '))}</p>
+      ${yolaCik || goturulecek ? `<ul class="otag5-hazirlik">${yolaCik ? `<li><span aria-hidden="true">⇢</span>Yola çıkış ~${yolaCik} <small>(30 dk pay)</small></li>` : ''}${goturulecek ? `<li><span aria-hidden="true">✓</span>${esc(goturulecek)}</li>` : ''}</ul>` : ''}
+      <button type="button" class="otag5-git" data-go="${esc(r.route)}">${esc(r.kind === 'mac' ? 'Maçı aç' : 'Ayrıntı')} <span aria-hidden="true">›</span></button></section>`;
+  }
+  function gunAkisi(rows, now = new Date()) {
+    const today = ymd.format(now), saat = hm(seoulTime.format(now));
+    return rows.filter(r => r.due === today).sort((a, b) => (a.time || '').localeCompare(b.time || '')).map(r => ({ ...r, bitti: Boolean(r.time) && (hm(r.end || r.time) ?? 1e9) < saat }));
+  }
+  function renderAkis(rows, privatePreview, now = new Date()) {
+    const [kod, ad] = donem(now), today = ymd.format(now), yarin = offsetDay(today, 1);
+    const liste = gunAkisi(rows, now), gorunen = liste.slice(0, 5);
+    const satir = r => `<li class="${r.bitti ? 'otag5-bitti' : ''}${r.kind === 'mac' ? ' otag5-mac' : ''}"><button type="button" data-go="${esc(r.route)}"><time>${esc(r.time || 'Gün boyu')}</time>
+      <span><strong>${esc(r.title)}</strong>${r.label ? `<small>${esc(r.label)}</small>` : ''}</span><i aria-hidden="true">${r.bitti ? '✓' : '›'}</i></button></li>`;
+    const yarinListe = kod === 'aksam' ? rows.filter(r => r.due === yarin && r.kind !== 'tatil').slice(0, 3) : [];
+    return `<div class="otag5-akis"><ol>${gorunen.map(satir).join('') || '<li class="otag5-bos">Bugün için takvimde iş yok.</li>'}</ol>
+      ${liste.length > 5 ? `<button type="button" class="otag5-daha" data-go="ajanda/takvim?gun=${today}">+${liste.length - 5} iş daha · VAKANÜVİS</button>` : ''}
+      ${yarinListe.length ? `<h3 class="otag5-alt-baslik">Yarın</h3><ol>${yarinListe.map(r => satir({ ...r, bitti: false })).join('')}</ol>` : ''}
+      ${void ad || ''}</div>`;
+  }
+  function renderBaglam(rows, trips, privatePreview, now = new Date()) {
+    const today = ymd.format(now), kartlar = [];
+    for (const m of rows.filter(r => r.due === today && r.kind === 'mac').slice(0, 2)) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-spor" data-go="${esc(m.route)}"><img src="img/simge/spor.webp" alt="" width="40" height="40"><span><small>SERENCEBEY · maç günü</small><strong>${esc(m.title)}</strong><small>${esc([m.time, m.label].filter(Boolean).join(' · '))}</small></span></button>`);
+    const kontrol = rows.find(r => r.due === today && r.health);
+    if (kontrol) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-ocak" data-go="ocak/kontroller"><img src="img/simge/saglik.webp" alt="" width="40" height="40"><span><small>OCAK · kontrol günü</small><strong>${esc(privatePreview ? 'Sağlık kontrolü' : kontrol.title)}</strong><small>${esc(kontrol.time || 'Bugün')}</small></span></button>`);
+    for (const t of (trips || []).filter(t => t.start && t.start <= today && (t.end || t.start) >= today).slice(0, 1)) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-seyir" data-go="seyahat/ziyaretler?ziyaret=${encodeURIComponent(t.id)}"><img src="img/simge/seyahat.webp" alt="" width="40" height="40"><span><small>SEYİR · yoldasın</small><strong>${esc([t.city, t.country].filter(Boolean).join(', '))}</strong><small>${esc(t.end && t.end !== t.start ? 'dönüş ' + t.end.split('-').reverse().slice(0, 2).join('.') : 'bugün')}</small></span></button>`);
+    return kartlar.length ? `<div class="otag5-baglamlar">${kartlar.join('')}</div>` : '';
+  }
+  function renderGosterge(liste) {
+    const l = (liste || []).slice(0, 3);
+    return l.length ? `<div class="otag5-gostergeler" role="list" aria-label="Dikkat isteyenler">${l.map(g => `<button type="button" role="listitem" class="otag5-gosterge otag5-g-${esc(g.seviye || 'uyari')}" data-go="${esc(g.rota)}"><small>${esc(g.baslik)}</small><b>${esc(g.deger)}</b><small>${esc(g.alt || '')}</small></button>`).join('')}</div>` : '';
+  }
+  function renderAhval(a) {
+    const kur = (a?.kurlar || []).slice(0, 2).map(k => `<span>${esc(k.ad)} <b>${esc(new Intl.NumberFormat('tr-TR', { maximumFractionDigits: k.v < 100 ? 2 : 0 }).format(k.v))}</b>${Number.isFinite(k.ch) && k.ch ? `<i class="${k.ch > 0 ? 'pos' : 'neg'}">${k.ch > 0 ? '▲' : '▼'}</i>` : ''}</span>`).join('');
+    return `<button type="button" class="otag5-ahval" data-go="gundem"><small>AHVAL</small><span class="otag5-kur">${kur || 'Kurlar'}</span><strong>${esc(a?.manset || 'Günün bülteni')}</strong><i aria-hidden="true">›</i></button>`;
   }
 
   async function limited(task, fallback) {
@@ -162,6 +203,7 @@
     const matches = Promise.resolve(root.TAMGA.matchFeed?.()).then(rows => rows || []).catch(() => []);
     const local = limited(root.TAMGA.content?.homeReminders(), []);
     const drafts = limited(root.TAMGA.boruBelge?.pendingAppointments() || [], []);
+    const trips = limited(root.TAMGA.seyirStore?.listTrips?.() || Promise.resolve([]), []);
     const fallback = { items: [], pending: null };
     const readRemote = async () => {
       try { return (await root.BJKP?.otagOzet(refresh, true)) || fallback; }
@@ -171,26 +213,17 @@
       }
     };
     const remote = readRemote();
-    const [first, reminders, games, appointments] = await Promise.all([refresh ? remote : limited(remote, null), local, limited(matches, null), drafts]);
+    const [first, reminders, games, appointments, seyir] = await Promise.all([refresh ? remote : limited(remote, null), local, limited(matches, null), drafts, trips]);
     const assemble = (result, fixtures) => ({
-      ...result, items: [...(reminders || []), ...(result.items || [])], matches: fixtures || [], drafts: appointments,
+      ...result, items: [...(reminders || []), ...(result.items || [])], matches: fixtures || [], drafts: appointments, trips: seyir || [],
     });
     if (!first || !games) onDeferred?.(Promise.all([remote, matches]).then(([result, fixtures]) => assemble(result, fixtures)));
     return assemble(first || fallback, games);
   }
 
-  const weeks = new WeakMap();
   const paints = new WeakMap();
   const renderedSummaries = new WeakMap();
-  function renderWeek(week, selected = week.days[0]) {
-    week.selected = selected;
-    const panel = week.node;
-    panel.querySelector('[data-otag-week-days]').innerHTML = week.days.map(key => `<button type="button" data-go="ajanda/takvim?gun=${key}" aria-label="${day.format(utcNoon(key))} programını aç, ${week.rows.filter(row => row.due === key).length} kayıt" aria-pressed="${selected === key}">
-        <small>${weekday.format(utcNoon(key))}</small><b>${Number(key.slice(-2))}</b><small class="otag30-month">${month.format(utcNoon(key))}</small><span class="otag30-day-dot${week.rows.some(row => row.due === key) ? ' otag30-day-has' : ''}" aria-hidden="true"></span></button>`).join('');
-    const url = 'ajanda/takvim?gun=' + selected;
-    panel.querySelector('[data-otag-week-link]').dataset.go = url;
-  }
-
+  let havaAcik = false;
   async function paint(node, refresh = false) {
     const box = node.closest('.otag30-today');
     const refreshButton = box.querySelector('[data-otag-refresh]');
@@ -206,7 +239,12 @@
       const now = new Date();
       const renderCurrent = () => {
         if (!node.isConnected || paints.get(node) !== paintId) return;
-        const html = renderAttention(data, privatePreview) + renderSummary(summary(data.items, data.pending, data.matches, privatePreview).filter(row => row.kind !== 'onay'), data.pending == null && Boolean(refreshButton), data.pending > 0 || (root.TAMGA.ulak?.okunmamis?.() || 0) > 0);
+        const rows = calendarRows(data.items, data.matches, privatePreview, new Date());
+        const baglam = node.closest('.otag5')?.querySelector('[data-otag-baglam]');
+        if (baglam) baglam.innerHTML = renderBaglam(rows, data.trips, privatePreview);
+        const baslik = node.closest('.otag30-today')?.querySelector('[data-otag-donem]');
+        if (baslik) baslik.textContent = donem()[1];
+        const html = renderOnay(data, privatePreview) + renderSiradaki(rows, data.appointments, privatePreview) + renderAkis(rows, privatePreview);
         if (html !== renderedSummaries.get(node)) {
           node.innerHTML = html;
           renderedSummaries.set(node, html);
@@ -215,14 +253,15 @@
       refreshVisibleSummary = renderCurrent;
       renderCurrent();
       node.removeAttribute('aria-busy');
-      const week = node.closest('.otag30').querySelector('[data-otag-week]');
-      const today = ymd.format(now);
-      const monday = offsetDay(today, -((utcNoon(today).getUTCDay() + 6) % 7));
-      const days = Array.from({ length: 7 }, (_, offset) => offsetDay(monday, offset));
-      const state = { node: week, days, rows: calendarRows(data.items, data.matches, privatePreview, now) };
-      const selected = weeks.get(week)?.selected;
-      weeks.set(week, state);
-      renderWeek(state, days.includes(selected) ? selected : today);
+      // Göstergeler: yalnız dikkat isteyenler; hiçbiri yoksa satır hiç görünmez
+      const kok = node.closest('.otag5');
+      const yakinKontrol = calendarRows(data.items, data.matches, privatePreview, now)
+        .filter(r => r.health && r.due > ymd.format(now) && r.due <= offsetDay(ymd.format(now), 3))
+        .map(r => ({ baslik: 'Yaklaşan kontrol', deger: dueLabel(r.due, r.time, now), alt: privatePreview ? 'Sağlık' : r.title, rota: r.route, seviye: 'bilgi' }));
+      limited(root.BJKP?.otagGostergeler?.() || Promise.resolve([]), []).then(list => {
+        const yer = kok?.querySelector('[data-otag-gosterge]');
+        if (yer?.isConnected) yer.innerHTML = renderGosterge([...(list || []), ...yakinKontrol]);
+      });
       if (refreshButton) refreshButton.disabled = false;
       if (data.approvalAwaitingSignIn) node.dataset.otagAwaitingGoogle = '';
       if (checking && refreshButton) message.textContent = 'Onay kuyruğu kontrol ediliyor…';
@@ -249,42 +288,26 @@
   }
 
   function home() {
-    const hub = root.TAMGA.hub;
-    return `<section class="otag30" aria-labelledby="otag-baslik">
-      <header class="otag30-cover">
-        <div class="otag30-cover-text"><time datetime="${ymd.format()}">${date.format()}</time><h1 id="otag-baslik">OTAĞ<span aria-hidden="true">.</span></h1></div>
-        <div class="otag30-cover-media">
-          <img class="otag30-cover-mark" src="icon-192.png?v=2" alt="" width="192" height="192" decoding="async">
-          <img class="otag30-art" src="img/otag-v30/otag-diorama.webp" alt="" width="1152" height="768" decoding="async" fetchpriority="high">
-        </div>
-        <div class="otag30-time" role="group" aria-label="Yerel saatler">
+    const hava = root.TAMGA.hava;
+    return `<section class="otag30 otag5" aria-labelledby="otag-baslik">
+      <header class="otag5-bar">
+        <img class="otag5-amblem" src="icon-192.png?v=2" alt="" width="40" height="40" decoding="async">
+        <div class="otag5-bar-yazi"><h1 id="otag-baslik">OTAĞ</h1><time datetime="${ymd.format()}">${date.format()}</time></div>
+        <div class="otag5-saatler" role="group" aria-label="Yerel saatler">
           <span><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></span>
           <span><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span>
         </div>
       </header>
-      ${root.TAMGA.ulak?.shortcut() || ''}
-      <div class="otag30-workspace">
-        <section class="otag30-today" aria-labelledby="otag-bugun">
-          <div class="otag30-section-top"><h2 id="otag-bugun">Bugünün işleri</h2><div class="otag30-section-actions">
-            ${root.Android?.requestToken ? '<button type="button" data-otag-refresh>Güncelle</button>' : ''}
-            <button type="button" data-go="akis">Akış <span aria-hidden="true">↗</span></button></div></div>
-          <div data-otag-today aria-busy="true"><p class="otag30-week-empty">Özet hazırlanıyor…</p></div>
-          <p class="otag30-sync" data-otag-status role="status"></p>
-        </section>
-        <div class="otag30-workspace-side">
-          <section class="otag30-week" aria-labelledby="otag-hafta" data-otag-week>
-            <div class="otag30-section-top"><h2 id="otag-hafta">Bu hafta</h2><button type="button" data-otag-week-link data-go="ajanda/takvim">Takvim <span aria-hidden="true">↗</span></button></div>
-            <div class="otag30-week-ruler" role="group" aria-label="Haftanın günleri" data-otag-week-days></div>
-          </section>
-          <section class="card fin-abonelik-agenda" data-subscription-agenda aria-label="Abonelikler"></section>
-          <section class="otag30-pins" aria-labelledby="otag-favori"><div class="otag30-section-top"><h2 id="otag-favori">Favoriler</h2>
-            <div class="otag30-section-actions">${hub.preferences().pins.length > 1 ? '<button type="button" data-favorite-order aria-expanded="false" aria-controls="otag-favori-listesi">Sırala</button>' : ''}
-            <button type="button" data-go="moduller">Düzenle <span aria-hidden="true">↗</span></button></div></div>
-            <div class="otag30-pin-list" id="otag-favori-listesi" data-favorite-list>${hub.favoriteRows()}</div>
-            <p class="small mute" role="status" data-favorite-order-status></p>
-          </section>
-        </div>
-      </div>
+      <div class="otag5-hava" data-otag-hava>${hava ? hava.serit(hava.oku(), havaAcik) : ''}</div>
+      <div data-otag-baglam></div>
+      <section class="otag30-today otag5-bugun" aria-labelledby="otag-bugun">
+        <div class="otag5-bolum-ust"><h2 id="otag-bugun" data-otag-donem>${donem()[1]}</h2>
+          ${root.Android?.requestToken ? '<button type="button" class="otag5-yenile" data-otag-refresh>Güncelle</button>' : ''}</div>
+        <div data-otag-today aria-busy="true"><p class="otag5-bos">Gün hazırlanıyor…</p></div>
+        <p class="otag30-sync" data-otag-status role="status"></p>
+      </section>
+      <div data-otag-gosterge></div>
+      <div data-otag-ahval>${renderAhval(null)}</div>
     </section>`;
   }
 
@@ -292,15 +315,24 @@
     const node = root.document.querySelector('[data-otag-today]');
     if (!node) return;
     paint(node);
-    const subscriptions = root.document.querySelector('[data-subscription-agenda]');
-    root.TAMGA.bankStatement?.agendaPanel({ compact: true }).then(html => {
-      if (subscriptions?.isConnected) subscriptions.innerHTML = html;
+    havaCiz();
+    limited(root.BJKP?.otagAhval?.() || Promise.resolve(null), null).then(a => {
+      const yer = root.document.querySelector('[data-otag-ahval]');
+      if (yer?.isConnected && a) yer.innerHTML = renderAhval(a);
     });
     startClocks();
   }
 
+  async function havaCiz(zorla = false) {
+    const hava = root.TAMGA.hava, yer = root.document?.querySelector('[data-otag-hava]');
+    if (!hava || !yer) return;
+    const kayit = await hava.getir(zorla);
+    if (yer.isConnected) yer.innerHTML = hava.serit(kayit, havaAcik);
+  }
+
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.otag = home;
+  root.TAMGA.otagParca = { onayDagilim, siradaki, gunAkisi, donem, kalanYazi, renderGosterge };
   root.TAMGA.otagAfter = after;
   root.TAMGA.otagSummary = summary;
   root.TAMGA.otagAgenda = { load: loadAgenda, rows: calendarRows, nextAppointment, today: () => ymd.format() };
@@ -313,6 +345,11 @@
   });
   root.document?.addEventListener('click', event => {
     const button = event.target.closest('[data-otag-refresh]');
-    if (button) paint(button.closest('.otag30-today').querySelector('[data-otag-today]'), true);
+    if (button) { paint(button.closest('.otag30-today').querySelector('[data-otag-today]'), true); havaCiz(true); }
+    if (event.target.closest('[data-hava-ac]')) {
+      havaAcik = !havaAcik;
+      const yer = root.document.querySelector('[data-otag-hava]'), hava = root.TAMGA.hava;
+      if (yer && hava) yer.innerHTML = hava.serit(hava.oku(), havaAcik);
+    }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

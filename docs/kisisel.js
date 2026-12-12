@@ -597,8 +597,9 @@
     const result = { items: [...await feed(7, true), ...tasks], pending, updated: STATE.otagUpdated, failed, approvalAwaitingSignIn, approvalUnavailable };
     if (includeReview) {
       result.review = approvalPreview?.review || [];
+      result.turler = approvalPreview?.turler || {};
       const appointments = (STATE.cal?.ev || []).filter(e => e.status !== 'İptal').map(e => ({
-        title: e.title, due: ymd(e.d), time: e.start, status: e.status, category: e.cat,
+        title: e.title, due: ymd(e.d), time: e.start, end: e.end, status: e.status, category: e.cat, place: e.place || '', note: e.note || '',
         route: 'ajanda/takvim?gun=' + ymd(e.d) + '&randevu=' + e.row,
       }));
       result.calendarLoaded = Boolean(STATE.cal);
@@ -912,7 +913,10 @@
       title: String(row['Açıklama'] || 'Harcama kaydı'),
       route: 'finans/onay?fis=' + encodeURIComponent(String(row['ID'])),
     }));
-    approvalPreview = { pending: records.length, review, checkedAt: Date.now() };
+    const turler = {};
+    records.forEach(row => { const t = row['Tür'] || 'Harcama'; turler[t] = (turler[t] || 0) + 1; });
+    approvalPreview = { pending: records.length, review, turler, checkedAt: Date.now() };
+    try { window.dispatchEvent(new CustomEvent('tamga:onay-sayisi', { detail: records.length })); } catch (e) { }
   }
 
   function expireApprovalQueue() {
@@ -2876,5 +2880,41 @@
     else location.hash = 'finans/harcamalar';
   }
 
-  window.BJKP = { driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
+  // ---------- OTAĞ · yalnız dikkat isteyen küçük göstergeler ve AHVAL tek satırı ----------
+  async function otagGostergeler() {
+    const out = [];
+    const F = STATE.fin || (TOKEN || sheetsReadToken ? await loadFin().catch(() => null) : null);
+    if (F) {
+      const m0 = monthStart(0), spent = sumK(spendIn(F, m0), F), inc = incomeKrw(F), goal = goalKrw(F);
+      const sinir = inc != null && goal != null ? inc - goal : null;
+      const gun = new Date().getDate(), ayGun = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate();
+      if (sinir > 0) {
+        const oran = spent / sinir, beklenen = gun / ayGun;
+        if (oran >= 0.85 || (oran > beklenen + 0.15 && oran >= 0.5)) out.push({ baslik: 'Aylık harcama', deger: '%' + Math.round(oran * 100), alt: oran >= 1 ? 'birikim hedefi aşıldı' : 'birikim hedefi riskte', rota: 'finans', seviye: oran >= 1 ? 'kritik' : 'uyari' });
+      }
+      const asan = budgetRows(F, spendIn(F, m0)).filter(r => r.limit && r.spent > r.limit);
+      if (asan.length) out.push({ baslik: 'Bütçe aşıldı', deger: String(asan.length), alt: asan.slice(0, 2).map(r => r.k).join(', '), rota: 'finans', seviye: 'uyari' });
+    }
+    try {
+      STATE.vergiOzet ||= await read(IDS.fin, ["'Vergi iadesi'!A1:M2000"]).then(([r]) => ({ at: Date.now(), V: objs(r) }));
+      const V = STATE.vergiOzet.V, now = new Date(), y = now.getFullYear(), q = Math.floor(now.getMonth() / 3) + 1;
+      const bu = `${y}-Ç${q}`, onceki = q === 1 ? `${y - 1}-Ç4` : `${y}-Ç${q - 1}`;
+      const toplaniyor = V.list.filter(x => x['Uygun'] === 'Evet' && x['Durum'] === 'Toplanıyor');
+      const eksik = toplaniyor.filter(x => !String(x['Kayıt No.'] || '').trim() || !(+String(x['KDV']).replace(',', '.') > 0)).length;
+      if (eksik) out.push({ baslik: 'KDV iadesi', deger: String(eksik), alt: 'fişte kayıt no / KDV eksik', rota: 'finans/vergi', seviye: 'uyari' });
+      const basvuru = [0, 3, 6, 9].includes(now.getMonth()) && now.getDate() <= 15 && toplaniyor.some(x => x['Dönem'] === onceki);
+      if (basvuru) out.push({ baslik: 'KDV başvurusu', deger: `${15 - now.getDate()} gün`, alt: onceki + ' son gün ayın 15’i', rota: 'finans/vergi', seviye: 15 - now.getDate() <= 3 ? 'kritik' : 'uyari' });
+      void bu;
+    } catch (e) { }
+    return out;
+  }
+  async function otagAhval() {
+    const P = await loadPiyasa().catch(() => null);
+    const kur = k => { const x = P?.by?.[k]; return x && x.v != null ? { ad: k, v: x.v, ch: x.ch } : null; };
+    if (!STATE.news) { try { const [r] = await read(IDS.cal, ["'Gündem arşivi'!A1:G400"], 'FORMATTED_VALUE'); STATE.news = objs(r).list.filter(x => x['Tarih']).reverse(); } catch (e) { } }
+    const n = STATE.news?.[0];
+    return { kurlar: [kur('USD/KRW'), kur('TRY/KRW'), kur('USD/TRY')].filter(Boolean), manset: n ? String(n['Manşet'] || '') : '', tarih: n ? String(n['Tarih'] || '') : '' };
+  }
+
+  window.BJKP = { otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
 })();
