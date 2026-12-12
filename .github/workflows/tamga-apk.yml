@@ -98,9 +98,12 @@ jobs:
           echo "APK SHA-1: $SHA"
           if [ "$SHA" != "7D:A5:71:61:6F:70:BC:3E:B8:08:E1:D9:61:E6:62:46:46:B2:56:B6" ]; then echo "İmza telefondaki TAMGA ile eşleşmiyor; yayınlanmadı."; exit 1; fi
           cp TAMGA-Test.apk TAMGA.apk
+          SURUM=$(grep -m1 'versionName' android/app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          cp TAMGA-Test.apk "TAMGA-$SURUM.apk"
           gh release view tamga-guncel >/dev/null 2>&1 || gh release create tamga-guncel --target tamga-development --prerelease --title "TAMGA güncel" --notes "Telefondaki TAMGA'nın üzerine kurulur (aynı imza). Her TAMGA güncellemesinde yenilenir."
-          gh release upload tamga-guncel TAMGA.apk --clobber
-          gh release edit tamga-guncel --notes "Telefondaki TAMGA'nın üzerine kurulur (aynı imza). Kurarken GÜNCELLE seçin; uygulamayı KALDIRMAYIN, telefondaki veriler silinir. Kurulum hata verirse önce hata metnini sorun. Son derleme: $(date -u +%Y-%m-%dT%H:%MZ) · $(git log -1 --format=%s | head -c 120)"
+          for eski in $(gh release view tamga-guncel --json assets -q '.assets[].name' | grep -E '^TAMGA-[0-9]' || true); do gh release delete-asset tamga-guncel "$eski" -y; done
+          gh release upload tamga-guncel TAMGA.apk "TAMGA-$SURUM.apk" --clobber
+          gh release edit tamga-guncel --title "TAMGA $SURUM" --notes "TAMGA $SURUM · Telefondaki TAMGA'nın üzerine kurulur (aynı imza). Kurarken GÜNCELLE seçin; uygulamayı KALDIRMAYIN, telefondaki veriler silinir. Kurulum hata verirse önce hata metnini sorun. Son derleme: $(date -u +%Y-%m-%dT%H:%MZ) · $(git log -1 --format=%s | head -c 120)"
       - name: APK'yı Actions çıktısı olarak yükle
         uses: actions/upload-artifact@v4
         with:

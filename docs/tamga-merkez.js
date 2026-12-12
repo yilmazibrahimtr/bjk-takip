@@ -1,7 +1,14 @@
 (function (root) {
   'use strict';
 
+  // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.1', '2026-12-12', [
+      'Sade yapı: alt menüde OTAĞ, DEFTERDAR, OCAK, YURT ve SERENCEBEY; ortada her ekranda BÖRÜ. Kurultay, Divan ve Ara katmanları kaldırıldı.',
+      'BÖRÜ işleme motoru: fotoğraf çek, dosya seç (fotoğraf, PDF, Excel, CSV) ya da yazı yapıştır; BÖRÜ türünü tanır, alanları belgeyle karşılaştırarak çıkarır, onaylayınca ilgili modüle işler.',
+      'Fiş onay kuyruğuna ve uygunsa vergi iadesine, yakıt GARAJ’a, tahlil SAĞLIK’a, gebelik muayenesi OCAK’a, randevu takvime, sertifika KÜNYE’ye yazılır; kart ekstresi Excel’i toplu işlenir.',
+      'KÜNYE’de verdiğim eğitimler ve koordinatörlük sekmeleri; Yaşam akışı tüm tarihli kayıtları gösterir. Şifreli arşiv ve SEYİR her gün Drive’a yedeklenir.',
+    ]],
     ['4.36', '2026-12-11', [
       'Aylık program widget’ında önceki ve sonraki aya geçiş eklendi.',
       'Kişisel, Büyükelçilik ve Spor filtreleri her widget için ayrı kaydediliyor.',
@@ -40,7 +47,8 @@
       'Abonelik ödemeleri ve erişim bitişleri OTAĞ ile VAKANÜVİS’te görünmeye başladı.',
     ]],
   ];
-  const VERSION = 'TAMGA update by CODEX v' + RELEASES[0][0];
+  const VERSION = 'TAMGA ' + RELEASES[0][0];
+  const releaseTitle = version => (+version.split('.')[0] >= 4 ? 'Codex v' : 'TAMGA ') + version;
   const KEY = 'tamga:merkez:v1';
   const MAX_PINS = 10;
   const DEFAULT_PINS = ['ajanda/takvim', 'finans/onay', 'arac/giderler', 'f-transfer', 'seyahat/ziyaretler'];
@@ -276,7 +284,7 @@
   function releaseNotes() {
     const format = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: 'UTC' });
     return '<h1>Güncellemeler</h1>' + RELEASES.map(([version, day, changes], index) =>
-      `<section class="card"><h2>v${version}${index === 0 ? ' · Yüklü sürüm' : ''}</h2>
+      `<section class="card"><h2>${releaseTitle(version)}${index === 0 ? ' · Yüklü sürüm' : ''}</h2>
       <time datetime="${day}">${format.format(new Date(day + 'T12:00:00Z'))}</time>
       <ul>${changes.map(change => '<li>' + esc(change) + '</li>').join('')}</ul></section>`).join('') +
       '<button type="button" class="btn ghost" data-go="ayarlar">Ayarlara dön</button>';

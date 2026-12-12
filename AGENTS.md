@@ -51,7 +51,7 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
    `https://github.com/yilmazibrahimtr/bjk-takip/releases/download/tamga-guncel/TAMGA.apk`
    Durum: `gh run list --branch tamga-development --limit 1`. Maven `429 Too Many Requests` hatası geçicidir: `gh run rerun <id> --failed`.
 5. Commit mesajları Türkçe, modül adıyla başlar (ör. `GARAJ: …`).
-6. Codex güncellemelerinin sürüm başlığı `TAMGA update by CODEX v1.0` biçiminde yazılır. Sonraki güncellemelerde 1.1, 1.2 sırası izlenir. Köklü sürüm geçişinde ana numara artırılır ve alt numara sıfırlanır (2.0 gibi). Ayarlar’daki etiketi ve Android `versionName` değerini birlikte güncelle. CI’ın artan `versionCode` düzenini koru.
+6. Sürüm adı **TAMGA 2.x**: her yayınlanan güncellemede alt numara bir artar (2.1 → 2.2 → 2.3 …); köklü geçişte ana numara artar ve alt numara 1'den başlar (3.1 gibi). Hangi asistan çalışırsa çalışsın aynı dizi sürer. `docs/tamga-merkez.js` içindeki `RELEASES` başına yeni girdi ekle (Ayarlar’daki etiket ondan gelir) ve Android `versionName` değerini aynı numaraya getir. CI’ın artan `versionCode` (çalıştırma numarası) düzenini koru. Yayın, sabit `TAMGA.apk` bağlantısının yanında `TAMGA-<sürüm>.apk` adıyla da yüklenir.
 
 ## 4. Modüller (özet)
 
