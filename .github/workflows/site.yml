@@ -69,5 +69,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
-      - id: deployment
+      # deploy-pages, yeni yüklenen yapıtı bazen birkaç saniye göremiyor ("Found 0 artifact(s)").
+      # Bir kez bekleyip yeniden dener; ikinci deneme de düşerse iş kırmızı kalır.
+      - id: deploy1
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      - id: deployment
+        run: echo "page_url=${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}" >> "$GITHUB_OUTPUT"
+      - if: failure()
+        run: |
+          echo "::error title=Site yayımlanamadı::Veri main'e kaydedildi ama GitHub Pages güncellenmedi; site eski veriyi gösteriyor. Workflow'u yeniden çalıştırın."
+          echo "### ⚠️ Site yayımlanamadı — Pages eski veriyi gösteriyor" >> "$GITHUB_STEP_SUMMARY"
