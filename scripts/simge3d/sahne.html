@@ -94,6 +94,23 @@ const M = {
     g.add(at(sph(0.05, gold()), 0, 3.12, 0.1));
     g.rotation.y = -0.45; return { g, cam: [3.0, 2.6, 5.0], look: [0, 1.35, 0] };
   },
+  devlet() { // devlet binası ve anahtar (kapı)
+    const g = new THREE.Group(), stone = clay(0xe9eef5, 0.6), stone2 = clay(0xc9d3e0, 0.65);
+    g.add(at(rbox(2.8, 0.22, 1.6, 0.06, stone2), 0, 0.11, 0));
+    g.add(at(rbox(2.6, 0.14, 1.45, 0.04, stone), 0, 0.29, 0));
+    for (let i = 0; i < 6; i++) g.add(at(cyl(0.11, 0.12, 1.05, stone, 24), -1.05 + i * 0.42, 0.88, 0.55));
+    g.add(at(rbox(2.2, 1.05, 1.0, 0.04, stone2), 0, 0.88, -0.15));
+    g.add(at(rbox(2.7, 0.18, 1.5, 0.04, stone), 0, 1.5, 0));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.62, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), clay(0x2f6db5, 0.35)); dome.castShadow = true; at(dome, 0, 1.6, -0.1); g.add(dome);
+    g.add(at(cyl(0.66, 0.66, 0.12, stone, 48), 0, 1.62, -0.1));
+    g.add(at(sph(0.08, gold()), 0, 2.25, -0.1));
+    const key = new THREE.Group(), km = gold();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.07, 16, 32), km); key.add(ring);
+    key.add(at(cyl(0.05, 0.05, 0.9, km, 16), 0, -0.65, 0));
+    key.add(at(rbox(0.22, 0.08, 0.06, 0.02, km), 0.1, -0.95, 0)); key.add(at(rbox(0.16, 0.08, 0.06, 0.02, km), 0.08, -0.8, 0));
+    key.traverse(o => { if (o.isMesh) o.castShadow = true; }); at(key, 1.1, 0.95, 1.0, 0.2, -0.3, -0.9); g.add(key);
+    g.rotation.y = -0.45; return { g, cam: [3.0, 2.6, 5.0], look: [0, 1.2, 0] };
+  },
   atase() { // polis şapkası, altın arma
     const g = new THREE.Group(), navy = clay(0x16213d, 0.75);
     g.add(at(cyl(1.15, 0.92, 0.42, navy, 64), 0, 0.72, 0));

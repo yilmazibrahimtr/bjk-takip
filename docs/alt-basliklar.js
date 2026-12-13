@@ -172,6 +172,7 @@
       aktar: ['Hızlı giriş', 'kunyeImport'],
       cv: ['CV oluşturucu', 'cvBuilder'],
       cizelge: ['Kariyer çizelgesi', 'lifeTimeline'],
+      devlet: ['Devlet kapısı', 'devletKapisi'],
     } },
     bilge: { title: 'BÖRÜ', sections: {
       arama: ['BÖRÜ’ye sor', 'assistant', local([name('Hatırlanacak bilgi'), note('Ayrıntı')], { help: 'BÖRÜ’nün hafızası: “hatırla: …” diye yazdıkların burada tutulur.' })],

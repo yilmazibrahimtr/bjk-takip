@@ -2108,3 +2108,21 @@ i.otag5-ikon img { width: 26px; height: 26px; object-fit: contain; }
 .boru-analiz ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
 .boru-analiz li { display: flex; justify-content: space-between; gap: 10px; font-size: .84rem; }
 .boru-analiz em { font-style: normal; font-weight: 700; }
+
+/* YURT › Devlet kapısı (2.13) */
+.devlet-ulke { display: flex; gap: 6px; margin: 4px 0 10px; }
+.devlet-ulke button { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line, #3334); background: transparent; color: inherit; font: inherit; font-weight: 600; }
+.devlet-ulke button[aria-selected="true"] { background: var(--accent, #2f6db5); border-color: transparent; color: #fff; }
+.devlet-ara { margin-bottom: 10px; }
+.devlet-bilgi { font-size: .9em; line-height: 1.45; }
+.devlet-grup h3 { margin: 18px 0 8px; }
+.devlet-kart { padding: 12px 14px; border: 1px solid var(--line, #3333); border-radius: 12px; margin-bottom: 8px; background: var(--card, transparent); }
+.devlet-bas b { font-size: 1.02em; }
+.devlet-bas small { display: block; opacity: .7; margin-top: 2px; }
+.devlet-kart > p { margin: 6px 0; font-size: .92em; line-height: 1.4; }
+.devlet-etiket { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.devlet-etiket span { font-size: .78em; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, currentColor 9%, transparent); }
+.devlet-not summary { cursor: pointer; font-size: .85em; opacity: .8; }
+.devlet-not p { font-size: .86em; margin: 4px 0 0; line-height: 1.4; }
+.devlet-kart .inline { margin-top: 6px; }
+.devlet-kart a.btn { text-decoration: none; }

@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.13', '2026-12-13', [
+      'YURT › Devlet kapısı: Türkiye (e-Devlet, GİB, MHRS, e-Nabız, Mevzuat, UYAP…) ve Kore (정부24, 홈택스, HiKorea, 건강보험, 112/119…) resmî site ve uygulamaları tek yerde; ülke seçimi, arama, grup grup kartlar.',
+      'Kore listesi Pickle’dan alındı; her kurumda İngilizce desteği, giriş yöntemi ve diplomat notu gösterilir. Şifreler TAMGA’da tutulmaz, telefonun şifre yöneticisi parmak iziyle doldurur.',
+    ]],
     ['2.12', '2026-12-13', [
       'BÖRÜ harcama tablolarında “İşletme” sütunu işyeri olarak okunur; saat ve tablodaki kategori de (“Restoran” → Restoran / kafe gibi) onay kuyruğuna taşınır.',
     ]],

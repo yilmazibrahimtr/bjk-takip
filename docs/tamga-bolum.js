@@ -14,7 +14,7 @@
     { k: 'yurt', ad: 'YURT', git: 'kunye/meslek', simge: 'img/simge/kunye.webp',
       sekme: [['kunye/ogrenim', 'Öğrenim'], ['kunye/rutbe', 'Rütbeler'], ['kunye/meslek', 'Görev ve atamalar'], ['kunye/yerler', 'Görev yerleri'],
         ['kunye/gorevler', 'Yurt dışı ve özel görevler'], ['kunye/egitimler', 'Aldığım eğitimler'], ['kunye/verdigim', 'Verdiğim eğitimler'],
-        ['kunye/koordinator', 'Koordinatörlükler'], ['kunye/toplantilar', 'Katıldığım toplantılar'], ['akis?gorunum=yasam', 'Yaşam akışı'], ['seyahat', 'Seyir'], ['kasa', 'Kasa'], ['notlar', 'Notlar']] },
+        ['kunye/koordinator', 'Koordinatörlükler'], ['kunye/toplantilar', 'Katıldığım toplantılar'], ['akis?gorunum=yasam', 'Yaşam akışı'], ['kunye/devlet', 'Devlet kapısı'], ['seyahat', 'Seyir'], ['kasa', 'Kasa'], ['notlar', 'Notlar']] },
   ];
   // Alt başlık simgeleri (TAMGA 3B simge seti, hub.art)
   const SIMGE = { otag: 'otag', ajanda: 'ajanda', gundem: 'gundem', ulak: 'ulak', spor: 'spor', finans: 'finans', arac: 'arac', saglik: 'saglik', ocak: 'ocak',
@@ -22,7 +22,7 @@
   const RUTBE_SIMGE = { 'kunye/rutbe': 'img/rutbe/baskomiser.png' };
   // YURT alt başlıklarının 3B simgeleri (img/yurt, scripts/simge3d ile işlendi)
   const YURT_SIMGE = { 'kunye/ogrenim': 'ogrenim', 'kunye/meslek': 'atama', 'kunye/yerler': 'yerler', 'kunye/gorevler': 'yurtdisi', 'kunye/egitimler': 'aldigim',
-    'kunye/verdigim': 'verdigim', 'kunye/koordinator': 'koordinator', 'kunye/toplantilar': 'toplanti', 'akis?gorunum=yasam': 'akis' };
+    'kunye/verdigim': 'verdigim', 'kunye/koordinator': 'koordinator', 'kunye/toplantilar': 'toplanti', 'akis?gorunum=yasam': 'akis', 'kunye/devlet': 'devlet' };
   const MODUL = { gorevler: 'ajanda', belgeler: 'kasa', kore: 'notlar', akis: 'akis?gorunum=yasam', kunye: 'kunye/meslek' };
   const SPOR = new Set(['spor', 'sporhaber', 'sporxtakibi']);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

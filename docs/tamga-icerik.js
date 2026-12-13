@@ -375,6 +375,46 @@
 öğrenim | 2006 - 2010 | Örnek Lisesi | Lise | | Şehir
 rütbe | 2015 | Komiser Yardımcısı
 görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şehir, Ülke | Yurt dışı görevlendirme`;
+  // YURT › Devlet kapısı: Türkiye ve Kore resmî siteleri. Siteler telefonun tarayıcısında ya da resmî uygulamada açılır;
+  // şifreler TAMGA'da tutulmaz, telefonun şifre yöneticisi (Samsung Pass / Google) parmak iziyle doldurur.
+  let devletVeri = null;
+  async function devletKapisi() {
+    if (!devletVeri) devletVeri = await fetch('data/devlet-kapisi.json?v=1').then(r => r.json()).catch(() => null);
+    if (!devletVeri) return empty('Devlet kapısı listesi yüklenemedi.');
+    let ulke = 'kr'; try { ulke = root.localStorage.getItem('tamga:devlet:ulke') || 'kr'; } catch (e) { /* yok */ }
+    const liste = devletVeri[ulke] || [], gruplar = [...new Set(liste.map(x => x.grup))];
+    const kart = x => {
+      const ara = [x.ad, x.adEn, x.aciklama, x.grup, x.android].join(' ').toLocaleLowerCase('tr');
+      const play = x.android ? `https://play.google.com/store/search?q=${encodeURIComponent(x.android.replace(/\s*\(.*$/, ''))}&c=apps` : '';
+      return `<article class="devlet-kart" data-devlet-metin="${esc(ara)}">
+        <div class="devlet-bas"><b>${esc(x.ad)}</b>${x.adEn && x.adEn !== x.ad ? `<small>${esc(x.adEn)}</small>` : ''}</div>
+        <p>${esc(x.aciklama)}</p>
+        <div class="devlet-etiket">${x.ing ? `<span>İngilizce: ${esc(x.ing)}</span>` : ''}${x.giris ? `<span title="${esc(x.giris)}">Giriş: ${esc(x.giris.length > 60 ? x.giris.slice(0, 58) + '…' : x.giris)}</span>` : ''}</div>
+        ${x.not ? `<details class="devlet-not"><summary>${ulke === 'kr' ? 'Diplomat notu' : 'Not'}</summary><p>${esc(x.not)}</p></details>` : ''}
+        <div class="inline">${x.url ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Siteyi aç</a>` : ''}${play ? `<a class="btn ghost" href="${esc(play)}" target="_blank" rel="noopener noreferrer">Uygulama: ${esc(x.android.replace(/\s*\(.*$/, ''))}</a>` : ''}</div></article>`;
+    };
+    return `<div class="devlet">
+      <div class="devlet-ulke" role="tablist">${[['tr', 'Türkiye'], ['kr', 'Kore']].map(([k, ad]) => `<button type="button" role="tab" aria-selected="${k === ulke}" data-devlet-ulke="${k}">${ad}</button>`).join('')}</div>
+      <label class="field devlet-ara"><span>Ara</span><input type="search" data-devlet-ara placeholder="${ulke === 'kr' ? 'ör. vergi, hastane, 홈택스' : 'ör. randevu, vergi, tapu'}"></label>
+      <div class="card devlet-bilgi"><b>Şifreler TAMGA’da tutulmaz.</b> Siteler telefonun tarayıcısında ya da kurumun resmî uygulamasında açılır; kullanıcı adı ve şifreyi telefonunuzun şifre yöneticisi (Samsung Pass ya da Google Şifre Yöneticisi) parmak izinizle doldurur.${ulke === 'kr' ? `<br><small class="mute">${esc(devletVeri.kaynak.kr)}.</small>` : ''}</div>
+      ${gruplar.map(g => `<section class="devlet-grup"><h3>${esc(g)}</h3>${liste.filter(x => x.grup === g).map(kart).join('')}</section>`).join('')}
+      <p class="small mute" data-devlet-bos hidden>Aramaya uyan kayıt yok.</p></div>`;
+  }
+  if (root.document) {
+    root.document.addEventListener('click', e => {
+      const b = e.target.closest?.('[data-devlet-ulke]'); if (!b) return;
+      try { root.localStorage.setItem('tamga:devlet:ulke', b.dataset.devletUlke); } catch (err) { /* yok */ }
+      root.bjkRender?.();
+    });
+    root.document.addEventListener('input', e => {
+      const inp = e.target.closest?.('[data-devlet-ara]'); if (!inp) return;
+      const q = inp.value.trim().toLocaleLowerCase('tr'), kok = inp.closest('.devlet');
+      let n = 0;
+      kok.querySelectorAll('.devlet-kart').forEach(k => { const g = !q || k.dataset.devletMetin.includes(q); k.hidden = !g; if (g) n++; });
+      kok.querySelectorAll('.devlet-grup').forEach(s => { s.hidden = ![...s.querySelectorAll('.devlet-kart')].some(k => !k.hidden); });
+      kok.querySelector('[data-devlet-bos]').hidden = n > 0;
+    });
+  }
   function kunyeImport(records) {
     return `<form class="card kc-aktar" data-content-action="kunye-onizle"><p class="small mute">Eğitim ve program dosyanı seç veya kayıtlarını kutuya yapıştır. Önizlemeden sonra şifreli arşive kaydet.</p>
       <label>Aktarım dosyası <input name="dosya" type="file" accept=".txt,text/plain,application/octet-stream"></label>
@@ -1070,6 +1110,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const additional = kind === 'documents' ? `<div class="inline">${button('kasa/drive', 'Google Drive belgeleri')}${button('belgeler', 'Belge kontrol listesi')}</div>` :
       kind === 'carMaintenance' ? `<div class="inline">${button('arac/bakim-drive', 'Drive bakım kayıtları')}</div>` :
       ctx.key === 'bilge/dokumantasyon' && root.BJKP?.raporlar ? await root.BJKP.raporlar() + '<h3>Mesleki belgeler</h3>' : '';
+    if (kind === 'devletKapisi') return head + await devletKapisi();
     if (kind === 'onThisDay') return head + (root.TAMGA.tarihteBugun ? root.TAMGA.tarihteBugun() : '');
     if (kind === 'healthConnect') return head + (root.TAMGA.aktivite ? root.TAMGA.aktivite() : '');
     if (!spec?.public && !archive.unlocked()) {
