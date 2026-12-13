@@ -205,7 +205,8 @@ class BugunWidget : TamgaHomeWidget() {
     }
 
     override fun viewsForId(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int) =
-        monthViews(context, data, hidden, height, id, TamgaWidgetData.monthState(context, id))
+        monthViews(context, data, hidden, height, id, TamgaWidgetData.monthState(context, id),
+            AppWidgetManager.getInstance(context).getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 250)
 
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int) =
         monthViews(context, data, hidden, height, AppWidgetManager.INVALID_APPWIDGET_ID, MonthWidgetState())
@@ -230,7 +231,11 @@ class BugunWidget : TamgaHomeWidget() {
             command(context, R.id.chip, widget, "k:" + chip.key)
         }
 
-    internal fun monthViews(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int, state: MonthWidgetState): RemoteViews {
+    internal fun monthViews(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int, state: MonthWidgetState, width: Int = 250): RemoteViews {
+        // 2.16: uzun başlıklar kesilmek yerine ikinci satıra geçer. Satır sayısını tahmin etmek için
+        // 13sp kalın yazıda ortalama ~7.3dp/harf; simge (36dp) ve kenar boşlukları (16dp) düşülür.
+        val perLine = ((width - 52) / 7.3).toInt().coerceAtLeast(12)
+        fun twoLines(text: String) = text.length > perLine
         val today = LocalDate.now(seoul)
         val selected = state.month ?: YearMonth.from(today)
         val first = selected.atDay(1)
@@ -259,6 +264,7 @@ class BugunWidget : TamgaHomeWidget() {
             val showFilters = height >= 135
             visible(R.id.ay_filters, showFilters)
             val showBaglam = baglam != null && height >= 118
+            val baglamTall = baglam != null && baglam.ust.length > ((width - 52) / 6.8).toInt()
             visible(R.id.ay_baglam, showBaglam)
             if (baglam != null) {
                 setImageViewResource(R.id.ay_baglam_simge, baglam.icon)
@@ -267,7 +273,7 @@ class BugunWidget : TamgaHomeWidget() {
                 setContentDescription(R.id.ay_baglam, baglam.ust + ", " + baglam.alt)
                 link(context, R.id.ay_baglam, 7105, baglam.route.takeIf { calendarRoute.matches(it) || sportsRoute.matches(it) || it == "finans/onay" || it.startsWith("ajanda/takvim?gun=") } ?: "otag")
             }
-            val chrome = 16 + 5 + 36 + (if (showFilters) 34 else 0) + (if (showBaglam) 44 else 0)
+            val chrome = 16 + 5 + 36 + (if (showFilters) 34 else 0) + (if (showBaglam) (if (baglamTall) 60 else 44) else 0)
             val calendarSize = (weeks + 1) * 20
             val showCalendar = height >= chrome + calendarSize + 6
             visible(R.id.ay_gunler, showCalendar)
@@ -301,7 +307,13 @@ class BugunWidget : TamgaHomeWidget() {
                 }
             }
             val space = height - chrome - (if (showCalendar) calendarSize else 0) - (if (showSummary) 18 else 0)
-            val limit = (space / 38).coerceIn(0, 10)
+            // Her kaydın yüksekliği: tek satır 38dp, iki satıra geçen başlık 54dp.
+            var limit = 0; var used2 = 0
+            for (event in rows) {
+                val h = if (twoLines(if (hidden && event.line("kind") !in listOf("football", "basketball")) "Randevu" else event.line("title"))) 54 else 38
+                if (used2 + h > space || limit >= 10) break
+                used2 += h; limit++
+            }
             text(R.id.ay_ozet, when {
                 rows.isNotEmpty() -> "${rows.size} etkinlik · ${minOf(limit, rows.size)} gösteriliyor"
                 state.filters == 0 -> "Tüm filtreler kapalı · bir simgeye dokun"

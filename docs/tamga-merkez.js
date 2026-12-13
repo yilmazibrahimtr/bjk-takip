@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.16', '2026-12-13', [
+      'Program widget’ı: uzun randevu başlıkları kesilmez, ikinci satıra geçer; proaktif kartın başlığı da iki satıra sığar. Widget genişliğine göre kaç kaydın sığacağı yeniden hesaplanır.',
+    ]],
     ['2.15', '2026-12-13', [
       'Sezonun enleri: oyuncu fotoğrafları görünür. Widget’ın üstünden dal (Futbol/Basketbol) ve ‹ kategori › seçilir; her kategori için ayrı widget gerekmez. Fikstür (dal + Tüm/Lig/Avrupa) ve Puan durumu (dal + tablo) da aynı çubuğu kullanır.',
       'Fikstür ve puan durumunda eksik takım logoları düzeldi: göreli resim yolları artık doğru adresten indiriliyor, indirilene kadar uygulamanın içindeki kopya gösteriliyor.',

@@ -64,6 +64,11 @@ class WidgetSmoke : Instrumentation() {
         check(month.findViewById<TextView>(R.id.ay_baglam_ust).text.startsWith("Bugün"))
         verifyMonthControls(data, YearMonth.from(today))
         verifyProactive()
+        // 2.16: uzun başlık kesilmeden ikinci satıra geçer.
+        val uzun = JSONObject().put("ayRandevu", org.json.JSONArray().put(JSONObject().put("date", day).put("kat", "birlikte")
+            .put("title", "Büyükelçi ile Kore Ulusal Polis Teşkilatı yıl sonu resepsiyonu ve çalışma yemeği")))
+        val wrapped = mount(BugunWidget().monthViews(targetContext, uzun, false, 440, 77, MonthWidgetState(), 280), 280, 440)
+        check(wrapped.findViewById<TextView>(R.id.ay_ad).lineCount == 2) { "lineCount=" + wrapped.findViewById<TextView>(R.id.ay_ad).lineCount }
         check(large.getChildAt(0).findViewById<View>(R.id.ay_kayit).hasOnClickListeners())
         val smallMonth = widget(BugunWidget(), data, 220, 120)
         check(smallMonth.findViewById<LinearLayout>(R.id.ay_etkinlikler).childCount < large.childCount)
