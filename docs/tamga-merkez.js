@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.18', '2026-12-13', [
+      'Yeni widget “TAMGA · Lig merkezi”: Süper Lig, Avrupa Ligi, EuroLeague ve BSL’deki bütün takımlar ve oyuncular. Üstte dal · turnuva · ‹ kategori ›; futbolda 24 oyuncu kategorisi (gol, asist, reyting, xG, kilit pas, kurtarış, koşu…) ve 8 takım tablosu, basketbolda maç başı oyuncu ortalamaları ve takım tabloları (puan durumu, sayı farkı, üçlük…).',
+      'Satırlarda takım logosu; Beşiktaş vurgulu, ilk 8’de değilse gerçek sırasıyla listenin sonunda gösterilir. Logo eşleştirmesi Türkçe kulüp adlarını da tanır (Marsilya, Olympiakos, Salzburg…).',
+    ]],
     ['2.17', '2026-12-13', [
       'Sezonun enleri widget’ı: dal düğmesinin yanında turnuva düğmesi (Tümü / Süper Lig / Avrupa Ligi · Tümü / EuroLeague / BSL). Liderler maç maç veriden uygulamada hesaplanır.',
       'Ortalamalar: basketbolda sayı, ribaund, asist, PIR, top çalma, blok ve süre maç başı; üçlük ve futbolda pas isabeti yüzde. Futbolda maç puanı, şut, top kazanma, koşu ve kurtarış maç başı; gol, asist, xG toplam (yanında 90 dakikadaki oranı). Ortalamada takım maçlarının en az %30’unda oynamış olmak gerekir.',

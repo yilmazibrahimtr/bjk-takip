@@ -303,3 +303,61 @@ class LeadersWidget : ListWidget() {
         return Triple("Sezonun enleri", j.optJSONObject(sport)?.optString("season") ?: "", rows)
     }
 }
+
+/**
+ * 2.18 · Lig merkezi: lig ve kupadaki bütün takımlar ve oyuncular (Süper Lig, Avrupa Ligi, EuroLeague, BSL).
+ * Uygulama lig dosyalarından ilk 8'i hesaplayıp önbelleğe ("lig") yazar; Beşiktaş ilk 8'de değilse sırasıyla eklenir.
+ * Üstte: dal · turnuva · ‹ kategori › (oyuncu ve "Takım ·" tabloları). Satırda takım logosu.
+ */
+class LigWidget : ListWidget() {
+    override val imageDp = 26f
+    private fun veri(ctx: Context, sport: String): JSONObject? = TamgaWidgetData.get(ctx).optJSONObject("lig")?.optJSONObject(sport)
+    private fun pairs(a: JSONArray?): List<Pair<String, String>> =
+        (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONArray(it)?.let { p -> p.optString(0) to p.optString(1) } }
+    private fun scopes(ctx: Context, sport: String) = pairs(veri(ctx, sport)?.optJSONArray("kapsam"))
+    private fun scope(ctx: Context, id: Int, sport: String): String {
+        val list = scopes(ctx, sport).map { it.first }
+        val saved = WidgetPrefs.get(ctx, id, "lig", "")
+        return if (saved in list || list.isEmpty()) saved else list.first()
+    }
+    private fun cats(ctx: Context, id: Int, sport: String) = pairs(veri(ctx, sport)?.optJSONObject("kat")?.optJSONArray(scope(ctx, id, sport)))
+    private fun cat(ctx: Context, id: Int, sport: String): String {
+        val list = cats(ctx, id, sport).map { it.first }
+        val saved = WidgetPrefs.get(ctx, id, "lkat", "")
+        return if (saved in list || list.isEmpty()) saved else list.first()
+    }
+    override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
+        val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
+        val list = cats(ctx, id, sport); val c = cat(ctx, id, sport)
+        val label = list.firstOrNull { it.first == c }?.second ?: "Veri bekleniyor"
+        val tur = scopes(ctx, sport).firstOrNull { it.first == scope(ctx, id, sport) }?.second
+        return Ctl(spor(sport), if (list.size > 1) "$label  ${list.indexOfFirst { it.first == c } + 1}/${list.size}" else label, tur)
+    }
+    override fun command(ctx: Context, id: Int, j: JSONObject, cmd: String) {
+        val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
+        when (cmd) {
+            "sport" -> WidgetPrefs.put(ctx, id, mapOf("sport" to if (sport == "futbol") "basketbol" else "futbol", "lig" to "", "lkat" to ""))
+            "tur" -> {
+                // Turnuva değişince aynı kategori (ör. Gol) o turnuvada da varsa korunur.
+                val keep = cat(ctx, id, sport)
+                WidgetPrefs.put(ctx, id, mapOf("lig" to cycle(scopes(ctx, sport).map { it.first }, scope(ctx, id, sport), 1)))
+                if (cats(ctx, id, sport).none { it.first == keep }) WidgetPrefs.put(ctx, id, mapOf("lkat" to ""))
+            }
+            else -> WidgetPrefs.put(ctx, id, mapOf("lkat" to cycle(cats(ctx, id, sport).map { it.first }, cat(ctx, id, sport), if (cmd == "prev") -1 else 1)))
+        }
+    }
+    override fun openHash(ctx: Context, id: Int) = if (WidgetPrefs.get(ctx, id, "sport", "futbol") == "basketbol") "b-puan" else "f-puan"
+    override fun build(ctx: Context, id: Int, j: JSONObject): Triple<String, String, List<Row>> {
+        val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
+        val d = veri(ctx, sport) ?: return Triple("Lig merkezi", "", listOf(Row(title = "Lig verisi için TAMGA’yı bir kez açın")))
+        val sc = scope(ctx, id, sport)
+        val rows = arr(d.optJSONObject("tablo")?.optJSONObject(sc)?.optJSONArray(cat(ctx, id, sport))).map { r ->
+            val team = r.optString("takim")
+            Row(pos = r.optInt("s").takeIf { it > 0 }?.toString(), img = WidgetData.logoPath(j, team, sport) ?: "",
+                title = r.optString("ad"), sub = r.optString("alt"), value = r.optString("v"), highlight = r.optBoolean("bjk"))
+        }
+        val note = d.optJSONObject("not")?.optString(sc).orEmpty()
+        val hafta = Regex("(\\d+)\\.\\s*(hafta|maç günü)", RegexOption.IGNORE_CASE).find(note)?.value.orEmpty()
+        return Triple("Lig merkezi", hafta, rows)
+    }
+}

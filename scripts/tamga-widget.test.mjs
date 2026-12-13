@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler } from '../docs/widget-veri.js';
+import { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler, ligMerkezi } from '../docs/widget-veri.js';
 
 const android = new URL('../android/app/src/main/', import.meta.url);
 const read = relative => readFile(new URL(relative, android), 'utf8');
@@ -96,6 +96,29 @@ test('season leaders are split by tournament and use per-game averages where sen
   assert.equal(f.tablo.tum.gol[0].v, '3');
   assert.equal(f.tablo['Süper Lig'].gol[0].v, '2');
   assert.equal(f.tablo.tum.gol.length, 1);
+});
+
+test('league centre lists every club and player, keeping Beşiktaş visible', () => {
+  const teams = Array.from({ length: 12 }, (_, i) => ({ team: i === 11 ? 'Beşiktaş' : 'Takım ' + i, m: 10, w: 10 - i, d: 0, l: i,
+    sum: { Puan: 30 - i * 2, 'Atılan': 20 - i, 'Yenilen': 5 + i, xG: 15, 'Topa sahip %': 500, 'Şut': 100, 'İsabetli şut': 40, 'Gol yemedi': 3, 'İkili mücadele %': 500 } }));
+  const lig = { sl: { note: '13. hafta sonu itibarıyla', teams, leaders: [{ k: 'ASIST', list: Array.from({ length: 10 }, (_, i) => ({ r: i + 1, name: 'O' + i, team: i === 9 ? 'Beşiktaş' : 'X', v: 10 - i })) }] } };
+  const basket = { bsl: { players: [
+    { team: 'Beşiktaş', name: 'A', m: 9, pts: 15.5, reb: 3, ast: 6.2, pir: 14, stl: 1, blk: 0, min: 28, p3m: 2, p3a: 5 },
+    { team: 'Efes', name: 'B', m: 9, pts: 18.1, reb: 4, ast: 2, pir: 16, stl: 1, blk: 1, min: 30, p3m: 1, p3a: 2 },
+    { team: 'Efes', name: 'Az oynayan', m: 1, pts: 40, reb: 0, ast: 0, pir: 0, stl: 0, blk: 0, min: 5, p3m: 0, p3a: 0 }],
+    teamStats: [{ 'Takım': 'Efes', 'Maç': 9, G: 6, M: 3, 'Attığı / maç': 88 }], standings: [{ 'Sıra': 1, 'Takım': 'Efes', G: 6, M: 3, Averaj: 40 }] } };
+  const r = ligMerkezi(lig, basket);
+  assert.deepEqual(r.futbol.kapsam, [['sl', 'Süper Lig']]);
+  assert.equal(r.futbol.kat.sl[0][1], 'Asist');
+  const asist = r.futbol.tablo.sl['o:asist'];
+  assert.equal(asist.length, 8);
+  assert.deepEqual([asist[7].s, asist[7].ad, asist[7].bjk], [10, 'O9', true]);   // 10. sıradaki Beşiktaşlı 8. satırda
+  const puan = r.futbol.tablo.sl['t:puan'];
+  assert.deepEqual([puan[0].ad, puan[7].ad, puan[7].s], ['Takım 0', 'Beşiktaş', 12]);
+  assert.equal(r.futbol.tablo.sl['t:topa'][0].v, '%50');
+  const sayi = r.basketbol.tablo.bsl['o:sayi'];
+  assert.deepEqual(sayi.map(x => [x.ad, x.v]), [['B', '18,1'], ['A', '15,5']]);   // tek maç oynayan elenir
+  assert.equal(r.basketbol.tablo.bsl['t:sira'][0].v, '6-3');
 });
 
 test('all six widget providers have home-screen previews and device-only cached data', async () => {

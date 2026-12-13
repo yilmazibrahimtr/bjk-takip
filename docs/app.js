@@ -1216,6 +1216,11 @@ window.TAMGA.nextMatches = async function () {
   return out;
 };
 
+// 2.18: Lig merkezi widget'ı için lig/kupa dosyaları (bütün takımlar ve oyuncular)
+window.TAMGA.ligVeri = async function () {
+  const [f, b] = await Promise.allSettled([ensureLig('f'), ensureLig('b')]);
+  return { f: f.status === 'fulfilled' ? f.value : null, b: b.status === 'fulfilled' ? b.value : null };
+};
 // 2.17: Sezonun enleri widget'ı için sezon verisi (widget-veri.js liderleri turnuvaya göre hesaplar)
 window.TAMGA.sporVeri = async function () {
   const [f, b] = await Promise.allSettled([ensureData('f'), ensureData('b')]);

@@ -211,6 +211,106 @@
     return Object.keys(out).length ? out : null;
   }
 
+  // ---------- 2.18 · Lig merkezi widget'ı: lig ve kupadaki bütün takımlar ve oyuncular ----------
+  // Kaynak: data/lig-futbol.json (sl, uel: leaders + teams.sum) ve data/lig-basketbol.json (el, bsl: players + teamStats + standings).
+  // Beşiktaş ilk 8'de yoksa 8. satır olarak gerçek sırasıyla eklenir.
+  const bjkMi = v => /besiktas/.test(isimKey(v).join(''));
+  // Kaynaktaki büyük harfli başlıklar (ASIST, KALECI…) Türkçe küçük harfe çevrilince bozulur; adlar elle verilir.
+  const F_ADLAR = {
+    'gol': 'Gol', 'asist': 'Asist', 'gol-asist': 'Gol + asist', 'reyting': 'Maç puanı (reyting)', 'xg-beklenen-gol': 'Gol beklentisi (xG)',
+    'xa-beklenen-asist': 'Asist beklentisi (xA)', 'sut': 'Şut', 'isabetli-sut': 'İsabetli şut', 'yaratilan-net-firsat': 'Yaratılan net fırsat',
+    'kilit-pas': 'Kilit pas', 'isabetli-pas': 'İsabetli pas', 'basarili-calim': 'Başarılı çalım', 'top-kapma': 'Top kapma', 'pas-arasi': 'Pas arası',
+    'uzaklastirma': 'Uzaklaştırma', 'kurtaris-kaleci': 'Kurtarış (kaleci)', 'gol-yemeden-kaleci': 'Gol yemeden (kaleci)',
+    'kurtarilan-gol-kaleci-xgot-farki': 'Kurtarılan gol (kaleci, xGOT)', 'gol-sikligi-dakika-gol': 'Gol sıklığı (dk/gol)',
+    'kacirilan-net-firsat': 'Kaçırılan net fırsat', 'sari-kart': 'Sarı kart', 'kosu-km-90-dk': 'Koşu (km / 90 dk)',
+    'sprint-90-dk-basina': 'Sprint (90 dk başına)', 'en-yuksek-hiz-km-s': 'En yüksek hız (km/sa)',
+  };
+  const buyukHarfDuzelt = v => F_ADLAR[isimKey(v).join('-')] || String(v || '').toLocaleLowerCase('en').replace(/^\p{L}/u, c => c.toLocaleUpperCase('tr-TR'));
+  function sirala(list, deger, { artan = false, bicim = v => ondalik(v, v % 1 ? 1 : 0), alt = () => '', ad = r => r.name, takim = r => r.team } = {}) {
+    const rows = list.map(r => ({ r, d: deger(r) })).filter(x => Number.isFinite(x.d))
+      .sort((a, b) => artan ? a.d - b.d : b.d - a.d)
+      .map((x, i) => ({ s: i + 1, ad: ad(x.r), takim: takim(x.r), v: bicim(x.d), alt: alt(x.r), bjk: bjkMi(takim(x.r)) }));
+    const ilk = rows.slice(0, 8);
+    if (!ilk.some(x => x.bjk)) { const b = rows.find(x => x.bjk); if (b) ilk.splice(7, 1, b); }
+    return ilk;
+  }
+  function futbolLig(c) {
+    if (!c?.teams?.length) return null;
+    const kat = [], tablo = {};
+    for (const L of c.leaders || []) {
+      const k = 'o:' + isimKey(L.k).join('-');
+      kat.push([k, buyukHarfDuzelt(L.k)]);
+      const rows = (L.list || []).map((x, i) => ({ s: x.r || i + 1, ad: x.name, takim: x.team, v: ondalik(sayi(x.v), sayi(x.v) % 1 ? (sayi(x.v) >= 10 ? 1 : 2) : 0), alt: x.team, bjk: bjkMi(x.team) }));
+      const ilk = rows.slice(0, 8);
+      if (!ilk.some(x => x.bjk)) { const b = rows.find(x => x.bjk); if (b) ilk.splice(7, 1, b); }
+      tablo[k] = ilk;
+    }
+    const T = c.teams, m = t => Math.max(1, t.m || 0), sum = (t, k) => sayi(t.sum?.[k]);
+    const takimKat = [
+      ['t:puan', 'Takım · Puan', t => sum(t, 'Puan'), {}, t => `${t.m} maç · ${t.w}G ${t.d}B ${t.l}M`],
+      ['t:atilan', 'Takım · Atılan gol / maç', t => sum(t, 'Atılan') / m(t), {}, t => `toplam ${sum(t, 'Atılan')}`],
+      ['t:yenilen', 'Takım · En az yenilen gol / maç', t => sum(t, 'Yenilen') / m(t), { artan: true }, t => `toplam ${sum(t, 'Yenilen')}`],
+      ['t:xg', 'Takım · xG / maç', t => sum(t, 'xG') / m(t), { bicim: v => ondalik(v, 2) }, t => `toplam ${ondalik(sum(t, 'xG'), 1)}`],
+      ['t:topa', 'Takım · Topa sahip olma', t => sum(t, 'Topa sahip %') / m(t), { bicim: v => '%' + Math.round(v) }, t => `${t.m} maç`],
+      ['t:sut', 'Takım · Şut / maç', t => sum(t, 'Şut') / m(t), {}, t => `isabetli ${ondalik(sum(t, 'İsabetli şut') / m(t), 1)} / maç`],
+      ['t:golyemedi', 'Takım · Gol yemeden biten maç', t => sum(t, 'Gol yemedi'), {}, t => `${t.m} maç`],
+      ['t:ikili', 'Takım · İkili mücadele', t => sum(t, 'İkili mücadele %') / m(t), { bicim: v => '%' + Math.round(v) }, t => `${t.m} maç`],
+    ];
+    for (const [k, ad, d, o, alt] of takimKat) {
+      kat.push([k, ad]);
+      tablo[k] = sirala(T, d, { ...o, alt, ad: t => t.team, takim: t => t.team });
+    }
+    return { kat, tablo, not: c.note || '' };
+  }
+  function basketbolLig(c) {
+    if (!c?.players?.length) return null;
+    const P = c.players, enCok = Math.max(...(c.teamStats || []).map(t => sayi(t['Maç'])), ...P.map(p => sayi(p.m)), 1);
+    const enAz = Math.max(2, Math.ceil(enCok * 0.3));
+    const oynayan = P.filter(p => sayi(p.m) >= enAz);
+    const alt = p => `${p.team} · ${sayi(p.m)} maç`;
+    const oyuncuKat = [
+      ['o:sayi', 'Sayı · maç başı', p => sayi(p.pts)], ['o:ribaund', 'Ribaund · maç başı', p => sayi(p.reb)],
+      ['o:asist', 'Asist · maç başı', p => sayi(p.ast)], ['o:pir', 'PIR · maç başı', p => sayi(p.pir)],
+      ['o:topcalma', 'Top çalma · maç başı', p => sayi(p.stl)], ['o:blok', 'Blok · maç başı', p => sayi(p.blk)],
+      ['o:dakika', 'Süre (dk) · maç başı', p => sayi(p.min)],
+    ];
+    const kat = [], tablo = {};
+    for (const [k, ad, d] of oyuncuKat) { kat.push([k, ad]); tablo[k] = sirala(oynayan, d, { bicim: v => ondalik(v, 1), alt }); }
+    kat.push(['o:ucluk', 'Üçlük isabeti']);
+    tablo['o:ucluk'] = sirala(oynayan.filter(p => sayi(p.p3a) * sayi(p.m) >= 20), p => sayi(p.p3m) / sayi(p.p3a),
+      { bicim: v => '%' + Math.round(v * 100), alt: p => `${p.team} · ${ondalik(sayi(p.p3m), 1)}/${ondalik(sayi(p.p3a), 1)} maç başı` });
+    const S = c.standings || [], TS = c.teamStats || [];
+    const takimKat = [
+      ['t:sira', 'Takım · Puan durumu', t => -sayi(t['Sıra']), { bicim: () => '' }, t => `${t['G']}G ${t['M']}M · averaj ${sayi(t['Averaj']) > 0 ? '+' : ''}${sayi(t['Averaj'])}`, S, x => ({ v: `${x['G']}-${x['M']}` })],
+      ['t:atilan', 'Takım · Attığı sayı / maç', t => sayi(t['Attığı / maç']), {}, t => `${t['Maç']} maç`, TS],
+      ['t:yenilen', 'Takım · En az yediği / maç', t => sayi(t['Yediği / maç']), { artan: true }, t => `${t['Maç']} maç`, TS],
+      ['t:fark', 'Takım · Sayı farkı / maç', t => sayi(t['Fark / maç']), { bicim: v => (v > 0 ? '+' : '') + ondalik(v, 1) }, t => `${t['G']}G ${t['M']}M`, TS],
+      ['t:ribaund', 'Takım · Ribaund / maç', t => sayi(t['Ribaund']), {}, t => `${t['Maç']} maç`, TS],
+      ['t:asist', 'Takım · Asist / maç', t => sayi(t['Asist']), {}, t => `${t['Maç']} maç`, TS],
+      ['t:ucluk', 'Takım · Üçlük isabeti', t => sayi(t['3S %']), { bicim: v => '%' + Math.round(v * 100) }, t => `${t['Maç']} maç`, TS],
+    ];
+    for (const [k, ad, d, o, altT, list, ozel] of takimKat) {
+      if (!list.length) continue;
+      kat.push([k, ad]);
+      tablo[k] = sirala(list, d, { bicim: v => ondalik(v, 1), ...o, alt: altT, ad: t => t['Takım'], takim: t => t['Takım'] })
+        .map(row => ozel ? { ...row, ...ozel(list.find(t => t['Takım'] === row.ad)) } : row);
+    }
+    return { kat, tablo, not: c.note || '' };
+  }
+  function ligMerkezi(ligF, ligB) {
+    const out = {};
+    const paket = (lig, adlar, fn) => {
+      const kapsam = [], kat = {}, tablo = {}, not = {};
+      for (const [k, ad] of adlar) { const r = fn(lig?.[k]); if (!r) continue; kapsam.push([k, ad]); kat[k] = r.kat; tablo[k] = r.tablo; not[k] = r.not; }
+      return kapsam.length ? { kapsam, kat, tablo, not } : null;
+    };
+    const f = paket(ligF, [['sl', 'Süper Lig'], ['uel', 'Avrupa Ligi']], futbolLig);
+    const b = paket(ligB, [['el', 'EuroLeague'], ['bsl', 'BSL']], basketbolLig);
+    if (f) out.futbol = f;
+    if (b) out.basketbol = b;
+    return Object.keys(out).length ? out : null;
+  }
+
   let updated = 0;
   let running = false;
   let queued = false;
@@ -245,6 +345,10 @@
           const sonuc = data && liderler(data.f, data.b);
           return sonuc && { liderler: sonuc };
         }),
+        publish(Promise.resolve(tamga.ligVeri?.()), data => {
+          const sonuc = data && ligMerkezi(data.f, data.b);
+          return sonuc && { lig: sonuc };
+        }),
         publish(tamga.matchFeed?.(), fixtures => fixtures && {
           ...nextGames(fixtures, now), aySpor: monthGames(fixtures),
         }),
@@ -259,7 +363,7 @@
 
   root.bjkEylem = action => String(action).startsWith('boru-') && tamga.boruMotor ? tamga.boruMotor.eylem(action) : root.BJKP?.eylem(action);
   tamga.widget = { gonder };
-  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler };
+  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler, ligMerkezi };
   if (!root.document) return;
   setTimeout(() => gonder(true), 6000);
   root.addEventListener('hashchange', () => setTimeout(() => gonder(false), 3000));

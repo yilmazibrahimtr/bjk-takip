@@ -34,6 +34,9 @@ object WidgetData {
         return File(dir, Integer.toHexString(url.hashCode()) + ".img")
     }
 
+    private val ALIAS = mapOf("olympiakos" to "olympiacos", "marsilya" to "marseille", "ofigirit" to "oficrete",
+        "kizilyildiz" to "crvenazvezda", "lyon" to "olympiquelyonnais", "munih" to "bayernmunich", "bayernmunih" to "bayernmunich")
+
     /** Takım adına göre logo yolu (widget.json → logos). */
     fun logoPath(j: JSONObject?, team: String?, sport: String = "futbol"): String? {
         val logos = j?.optJSONObject(if (sport == "basketbol") "logosB" else "logos") ?: return null
@@ -41,6 +44,9 @@ object WidgetData {
         if (k.isEmpty()) return null
         if (logos.has(k)) return logos.optString(k)
         if (k.contains("besiktas") && logos.has("besiktas")) return logos.optString("besiktas")
+        // Türkçe yazılan kulüp adları (lig dosyaları) → logo kataloğundaki ad
+        ALIAS[k]?.let { if (logos.has(it)) return logos.optString(it) }
+        if (k.length >= 5) { val it = logos.keys(); while (it.hasNext()) { val key = it.next(); if (key.endsWith(k)) return logos.optString(key) } }
         val first = norm(team?.split(" ")?.firstOrNull { it.length >= 4 })
         if (first.length >= 4) { val it = logos.keys(); while (it.hasNext()) { val key = it.next(); if (key.startsWith(first)) return logos.optString(key) } }
         return null
