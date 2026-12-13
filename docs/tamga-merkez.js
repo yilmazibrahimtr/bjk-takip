@@ -3,6 +3,13 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.22', '2026-12-14', [
+      'Kart borcu ödemeleri: her kartın kesim ve son ödeme gününe göre sıradaki ekstrenin dönemi ve “Tahmini ekstre” (dönemdeki onaylı kart harcamaları + süren taksitler; Ödemeler sayfasında kesinleşmişse o tutar). Kapanmış dönemden sonra işleyen dönemin harcaması da görünür. Kart ödemeleri takvimdeki yaklaşan ödeme radarına girer.',
+      'Düzenli ödemelerde “Öneri” satırı (hangi ödeme hangi kartta daha avantajlı) ve taksitlerde ödenen/kalan ay. İçe aktarma dosyası eski kayıtları kaldırabilir (ör. çift Hyundai Card).',
+      'Serencebey sıradaki maçlar: organizasyon logosu başlıkta ve kart zemininde, tarih ve saat tek rozette.',
+      'DEFTERDAR › Bu ay: aylık denge yeniden tasarlandı (birikim ve tasarruf halkası, harcanan/biriken çubuğu, ₩ ana tutarlı kutular).',
+      'Harcama kategorilerinde gerçekçi 3B simgeler; ilk sıradaki kategori rengi koyu temada görünür. Açık temada çekmece renkleri düzeltildi. Rütbelerde ilk rütbe “İlk atama” olarak gösterilir.',
+    ]],
     ['2.21', '2026-12-13', [
       'Düzenli ödemelere “ekstredeki işyeri adı” alanı: listede o işyerinden kayıtlı ekstredeki son çekim görünür; BÖRÜ fişte aynı işyerini görünce düzenli ödemeyle eşleştirir ve abonelik kategorisini önerir (ör. MICROSOFT*STORE → Microsoft 365).',
     ]],

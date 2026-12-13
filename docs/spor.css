@@ -134,14 +134,20 @@ body[data-view="sporxtakibi"] main>h1::after{
 @media(max-width:400px){.radar-identity:has(img){grid-template-columns:minmax(0,1fr)}}
 
 .spor-fikstur-kartlar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:10px; }
-.spor-fikstur-kart { --mac-vurgu:var(--active); min-width:0; padding:12px; border:1px solid var(--edge); border-block-start:3px solid var(--mac-vurgu); border-radius:12px; background:linear-gradient(170deg,color-mix(in srgb,var(--mac-vurgu) 11%,var(--surface)),var(--surface) 60%); }
+.spor-fikstur-kart { --mac-vurgu:var(--active); position:relative; overflow:hidden; isolation:isolate; min-width:0; padding:12px; border:1px solid var(--edge); border-block-start:3px solid var(--mac-vurgu); border-radius:12px; background:linear-gradient(170deg,color-mix(in srgb,var(--mac-vurgu) 11%,var(--surface)),var(--surface) 60%); }
 .spor-fikstur-kart[data-brans=b] { --mac-vurgu:var(--success); }
-.spor-fikstur-ust { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:.76rem; color:var(--subtle); }
-.spor-fikstur-ust > :first-child { color:var(--mac-vurgu); font-weight:750; }
+.spor-org-iz { position:absolute; inset-inline-end:-18px; inset-block-start:-14px; width:132px; height:132px; object-fit:contain; opacity:.09; z-index:-1; pointer-events:none; filter:saturate(.6); }
+.spor-fikstur-ust { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.spor-org { display:flex; align-items:center; gap:9px; min-width:0; }
+.spor-org img { width:34px; height:34px; object-fit:contain; flex:none; padding:3px; border-radius:10px; background:#fff; box-shadow:0 1px 4px #0002; }
+.spor-org > span { display:grid; min-width:0; line-height:1.15; }
+.spor-org b { color:var(--mac-vurgu); font-weight:800; font-size:.86rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.spor-org small, .spor-tarih small { color:var(--subtle); font-size:.7rem; }
+.spor-tarih { display:grid; justify-items:end; line-height:1.15; padding:5px 9px; border-radius:10px; background:color-mix(in srgb,var(--mac-vurgu) 9%,transparent); flex:none; }
+.spor-tarih b { font-size:.8rem; font-weight:750; color:var(--fg); }
 .spor-fikstur-takimlar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; width:100%; margin-top:10px; padding:4px; border:0; border-radius:8px; background:transparent; color:var(--fg); cursor:pointer; }
 .spor-fikstur-takimlar .sport-team-name { display:grid; justify-items:center; text-align:center; overflow-wrap:anywhere; }
 .spor-fikstur-takimlar .sport-team-icon { width:clamp(28px,7vw,42px); height:clamp(28px,7vw,42px); }
-.spor-fikstur-kart > p { margin:5px 0 0; text-align:center; color:var(--subtle); font-size:.76rem; }
 /* 2.10 · sıradaki maçta ve fikstürde organizasyon logosu */
 .sport-next{position:relative}
 .sport-org{position:absolute;top:12px;right:12px;width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 3px 5px #0007)}

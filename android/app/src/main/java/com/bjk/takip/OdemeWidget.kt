@@ -77,7 +77,7 @@ class OdemeWidget : ListWidget() {
     override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
         val tur = WidgetPrefs.get(ctx, id, "tur", "hepsi")
         val ym = ay(ctx, id)
-        val toplam = satirlar(ctx, id).filter { it.second.optString("icinde").isEmpty() }.sumOf { it.second.optLong("ort") }
+        val toplam = satirlar(ctx, id).filter { it.second.optString("icinde").isEmpty() && it.second.optString("tur") != "kart" }.sumOf { it.second.optLong("ort") }
         val ayAdi = ym.month.getDisplayName(TextStyle.FULL, tr).replaceFirstChar { it.titlecase(tr) }
         val kaynak = WidgetPrefs.get(ctx, id, "kaynak", "hepsi")
         val yaklasan = WidgetPrefs.get(ctx, id, "yaklasan", "0") == "1"
@@ -123,7 +123,7 @@ class OdemeWidget : ListWidget() {
         val rows = satirlar(ctx, id)
         // Bu ay: önce yaklaşanlar, sonra geçenler. Diğer aylar: gün sırası.
         val sirali = rows.sortedWith(compareBy({ it.first.isBefore(today) }, { it.first }))
-        val kalan = rows.filter { !it.first.isBefore(today) && it.second.optString("icinde").isEmpty() }.sumOf { it.second.optLong("ort") }
+        val kalan = rows.filter { !it.first.isBefore(today) && it.second.optString("icinde").isEmpty() && it.second.optString("tur") != "kart" }.sumOf { it.second.optLong("ort") }
         val out = sirali.take(8).map { (d, i) ->
             val gecti = d.isBefore(today)
             val k = java.time.temporal.ChronoUnit.DAYS.between(today, d)

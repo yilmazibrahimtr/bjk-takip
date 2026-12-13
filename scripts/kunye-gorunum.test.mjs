@@ -59,3 +59,9 @@ test('toplantılar: kendi kayıtları ve görevlerdeki toplantılar', () => {
   const T = K.toplantilar({ ...D, toplantilar: [{ title: 'Interpol bölgesel toplantı', place: 'Lyon, Fransa', date: '2024-03', seyirId: 's1' }] });
   assert.deepEqual(T.map(x => x.title), ['Interpol bölgesel toplantı', 'Bölgesel toplantı']);
 });
+
+test('the first rank is shown as the first appointment, later ones as promotions', () => {
+  const D = { rutbe: [{ title: 'Komiser Yardımcısı', date: '2015-07-01' }, { title: 'Komiser', date: '2019-07-01' }] };
+  assert.match(K.ozet('rutbe', D.rutbe[0], D).alt, /İlk atama/);
+  assert.match(K.ozet('rutbe', D.rutbe[1], D).alt, /Terfi/);
+});

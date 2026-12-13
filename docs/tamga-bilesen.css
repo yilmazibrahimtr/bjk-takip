@@ -1983,6 +1983,19 @@ div.boru-uyari{padding-left:12px}
 .cekmece-perde { position: absolute; inset: 0; background: #05070fb0; opacity: 0; transition: opacity .2s; backdrop-filter: blur(2px); }
 .cekmece-panel { position: absolute; inset: 0 auto 0 0; width: min(330px, 86vw); display: flex; flex-direction: column; background: linear-gradient(180deg, color-mix(in srgb, var(--gece-bordo-koyu, #3a1420) 55%, var(--merkez-panel, #141a2e)), var(--merkez-panel, #141a2e) 38%); border-right: 1px solid var(--merkez-line, #2c3450); box-shadow: 14px 0 40px #000a; transform: translateX(-104%); transition: transform .22s cubic-bezier(.2,.8,.25,1); padding: max(12px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom)); outline: none; }
 .cekmece.acik .cekmece-perde { opacity: 1; }
+/* 2.22 Açık tema: çekmece koyu temanın bordo karışımını almaz; seçili satır açık zemin + koyu yazı */
+:root[data-theme="light"] .cekmece-panel { background: linear-gradient(180deg, var(--surface-soft, #e8edfb), var(--surface, #fff) 30%); border-right-color: var(--edge, #cbd3e8); box-shadow: 14px 0 40px #1119362e; }
+:root[data-theme="light"] .cekmece-perde { background: #11193659; }
+:root[data-theme="light"] .cekmece-ust, :root[data-theme="light"] .cekmece-dip { border-color: var(--edge, #cbd3e8); }
+:root[data-theme="light"] .cekmece-marka { color: var(--active, #293cbe); }
+:root[data-theme="light"] .cekmece-x { background: #1119360f; color: var(--fg, #111936); }
+:root[data-theme="light"] .cekmece-ana { color: var(--fg, #111936); }
+:root[data-theme="light"] .cekmece-ana img { filter: drop-shadow(0 2px 3px #11193633); }
+:root[data-theme="light"] .cekmece-etkin > .cekmece-ana span { color: var(--active, #293cbe); }
+:root[data-theme="light"] .cekmece-alt { border-left-color: color-mix(in srgb, var(--active, #293cbe) 30%, transparent); }
+:root[data-theme="light"] .cekmece-alt button { color: var(--subtle, #4e5874); }
+:root[data-theme="light"] .cekmece-alt button[aria-current="page"] { background: var(--surface-soft, #e8edfb); color: var(--active, #293cbe); font-weight: 700; box-shadow: inset 3px 0 0 var(--active, #293cbe); }
+:root[data-theme="light"] .cekmece-dip button { color: var(--fg, #111936); background: var(--surface, #fff); }
 .cekmece.acik .cekmece-panel { transform: none; }
 .cekmece-ust { display: flex; align-items: center; justify-content: space-between; padding: 0 12px 10px 16px; border-bottom: 1px solid var(--merkez-line, #2c3450); }
 .cekmece-marka { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--altin, #e1d0a6); padding: 0; }

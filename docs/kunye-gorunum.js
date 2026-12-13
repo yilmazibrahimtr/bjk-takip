@@ -124,7 +124,8 @@
   // Kayıt kartının özet satırı (recordList başlığında)
   function ozet(id, v, D) {
     const sat = (...a) => a.filter(([, x]) => x).map(([e, x]) => e ? `<span><em>${esc(e)}</em> ${esc(x)}</span>` : `<span>${esc(x)}</span>`).join('');
-    if (id === 'rutbe') return { gorsel: apolet(v.title), b: v.title, alt: sat(['Terfi', tarihYaz(v.date)]) };
+    // 2.22: mesleğe başlangıç rütbesi (en eski kayıt) terfi değil, ilk atamadır
+    if (id === 'rutbe') return { gorsel: apolet(v.title), b: v.title, alt: sat([ilkAtama(v, D) ? 'İlk atama' : 'Terfi', tarihYaz(v.date)]) };
     if (id === 'meslek') {
       const seri = rutbeSerisi(v, D?.rutbe);
       return { gorsel: apoletSerisi(v, D?.rutbe), b: v.title, alt: sat([seri.includes('→') ? 'Rütbeler' : 'Rütbe', seri], ['Görev yeri', [v.institution, v.unit, v.place].filter(Boolean).join(' · ')], ['', donem(v)]) };
@@ -140,10 +141,14 @@
   }
 
   // Bölüm üstü görünümler
+  function ilkAtama(v, D) {
+    const list = (D?.rutbe || []).filter(r => r.title && r.date);
+    return list.length > 0 && list.every(r => sk(r.date) >= sk(v.date));
+  }
   function rutbeMerdiveni(D) {
     const list = [...(D.rutbe || [])].filter(v => v.title).sort((a, b) => sk(a.date) - sk(b.date));
     if (!list.length) return '';
-    return `<div class="kg-merdiven" role="list">${list.map((v, i) => `<div class="kg-basamak${i === list.length - 1 ? ' kg-simdi' : ''}" role="listitem">${apolet(v.title)}<b>${esc(v.title)}</b><small>${esc(tarihYaz(v.date))}</small>${i === list.length - 1 ? '<i>Bugün</i>' : ''}</div>`).join('')}</div>`;
+    return `<div class="kg-merdiven" role="list">${list.map((v, i) => `<div class="kg-basamak${i === list.length - 1 ? ' kg-simdi' : ''}" role="listitem">${apolet(v.title)}<b>${esc(v.title)}</b><small>${i === 0 ? 'İlk atama · ' : ''}${esc(tarihYaz(v.date))}</small>${i === list.length - 1 ? '<i>Bugün</i>' : ''}</div>`).join('')}</div>`;
   }
   function yerlerGorunumu(D) {
     const yerler = gorevYerleri(D);

@@ -38,6 +38,8 @@
     // Ekstredeki işyeri adı (ör. MICROSOFT*STORE): harcamalar bu kayıtla eşleştirilir
     if (row.isyeri !== undefined && !(Array.isArray(row.isyeri) && row.isyeri.length <= 4 && row.isyeri.every(v => typeof v === 'string' && v.trim().length >= 3 && metin(v, 60)))) return 'işyeri';
     if (!metin(row.kategori, 40)) return 'kategori';
+    if (!metin(row.kart, 60)) return 'kart';          // Kartlar sayfasındaki ad (tahmini ekstre için)
+    if (!metin(row.oneri, 200)) return 'öneri';
     if (row.icinde !== undefined && !(typeof row.icinde === 'string' && /^[a-z0-9-]{1,40}$/.test(row.icinde))) return 'içinde';
     if (row.gecmis !== undefined && !(Array.isArray(row.gecmis) && row.gecmis.length <= 36 && row.gecmis.every(g => g && ay(g.ay) && tutarOk(g.tutar) && Number.isSafeInteger(g.tutar)))) return 'geçmiş';
     if (row.icerik !== undefined && !(Array.isArray(row.icerik) && row.icerik.length <= 12 && row.icerik.every(k => k && metin(k.ad, 60) && k.ad && Number.isSafeInteger(k.tutar) && tutarOk(k.tutar) && (k.ay === undefined || ay(k.ay))))) return 'içerik';
@@ -54,6 +56,8 @@
     if (row.tarife) out.tarife = row.tarife;
     if (row.isyeri?.length) out.isyeri = row.isyeri.map(v => v.trim());
     if (row.kategori) out.kategori = row.kategori;
+    if (row.kart) out.kart = row.kart;
+    if (row.oneri) out.oneri = row.oneri;
     if (row.icinde) out.icinde = row.icinde;
     if (row.gecmis?.length) out.gecmis = row.gecmis.map(g => ({ ay: g.ay, tutar: g.tutar })).sort((a, b) => a.ay.localeCompare(b.ay)).filter((g, i, a) => i === a.length - 1 || a[i + 1].ay !== g.ay);
     if (row.icerik?.length) out.icerik = row.icerik.map(k => ({ ad: k.ad, tutar: k.tutar, ...(k.ay ? { ay: k.ay } : {}) }));
@@ -63,6 +67,7 @@
   }
   function normalize(input) {
     if (input?.format !== FORMAT || !Array.isArray(input.items) || input.items.length > 300) throw Error('Geçerli bir TAMGA düzenli ödeme dosyası seç.');
+    if (input.sil !== undefined && !(Array.isArray(input.sil) && input.sil.length <= 50 && input.sil.every(v => typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v)))) throw Error('Silinecek kayıt listesi geçersiz.');
     const ids = new Set();
     return input.items.map((row, i) => {
       const hata = dogrula(row);
@@ -136,6 +141,36 @@
   const durumUI = { filtre: 'hepsi', duzenle: '', ekle: false };
   let liste_son = [];
   let sonCekim = new Map();
+  // Kart dönemleri (DEFTERDAR Kartlar + Harcamalar + Ödemeler); Google girişi yoksa boş kalır.
+  let kartlar = new Map(), kartZaman = 0;
+  async function kartDonemleri() {
+    if (Date.now() - kartZaman < 60_000) return kartlar;
+    try { const l = await root.BJKP?.kartDonemleri?.(); if (l) { kartlar = new Map(l.map(k => [k.kart, k])); kartZaman = Date.now(); } } catch { /* çevrimdışı */ }
+    return kartlar;
+  }
+  const tarihKisa = d => d ? `${+d.slice(8)} ${AYLAR[+d.slice(5, 7) - 1]}` : '';
+  /** Kart borcu kaydı için sıradaki ekstre: kesinleşmişse o, değilse dönem harcaması + taksit payı. */
+  function ekstre(i) {
+    const k = i.kart && kartlar.get(i.kart); if (!k) return null;
+    const tahmini = (k.donem?.tutar || 0) + (k.taksit || 0);
+    return { k, tutar: k.kesin ?? tahmini, kesin: k.kesin !== null, tahmini };
+  }
+  function ekstreHtml(i) {
+    const e = ekstre(i); if (!e) return i.kart ? '<small class="mute">Tahmini ekstre: kart harcamaları yüklenemedi (Google girişi gerekli)</small>' : '';
+    const { k } = e;
+    const donem = k.donem ? ` · dönem ${tarihKisa(k.donem.start)}–${tarihKisa(k.donem.end)}${k.donem.kapandi ? ' (kapandı)' : ' (sürüyor)'}` : ' · kesim günü bilinmiyor';
+    return `<small class="dl-ekstre"><b>${e.kesin ? 'Kesinleşen ekstre' : 'Tahmini ekstre'} ${tarihKisa(k.vade)}: ${fmt.format(e.tutar)} ₩</b>${donem}${!e.kesin && k.taksit ? ` · taksit payı ${fmt.format(k.taksit)} ₩ dahil` : ''}</small>
+      ${k.acik ? `<small class="mute">Şu anki dönem ${tarihKisa(k.acik.start)}–${tarihKisa(k.acik.end)} → ${tarihKisa(k.acik.vade)} ödemesi: ${fmt.format(k.acik.tutar)} ₩</small>` : ''}`;
+  }
+  /** Taksitli kayıt (fatura geçmişi olmayan, ör. araç sigortası 12 taksit): kalan ay. */
+  function taksitHtml(i) {
+    if (!i.taksit || i.gecmis?.length) return '';
+    // Bu ayın ödeme günü geçtiyse bu ayın taksiti ödenmiş sayılır
+    const bugun = seoul(), gecti = +bugun.slice(8) > (i.gun === 'son' ? 31 : i.gun);
+    const bu = bugun.slice(0, 7), kalan = Math.max(0, ayFark(bu, i.taksit.bitis) + 1 - (gecti ? 1 : 0));
+    const toplam = i.taksit.baslangic ? ayFark(i.taksit.baslangic, i.taksit.bitis) + 1 : null;
+    return `<small>${esc(i.taksit.ad || 'Taksit')}${toplam ? ` · ${toplam - kalan}/${toplam} ödendi` : ''} · ${kalan ? kalan + ' ay kaldı' : 'bitti'} · son ${esc(ayAdi(i.taksit.bitis))}</small>`;
+  }
   const ayAdi = a => `${AYLAR[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}`;
   /** Fatura: son ay, ortalama, fark, taksitte kalan ay (widget ile aynı hesap). */
   const ayFark = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
@@ -175,11 +210,12 @@
         <small>${esc(i.kaynak || '')}${i.kaynak ? ' · ' : ''}${esc(gunYaz(i))}</small>
         ${i.durum === 'kontrol' ? `<small class="dl-uyari">Kontrol et${i.not ? ': ' + esc(i.not) : ''}</small>` : i.not ? `<small class="mute">${esc(i.not)}</small>` : ''}
         ${i.icinde ? `<small class="mute">Ödeme ${esc((liste_son || []).find(x => x.id === i.icinde)?.ad || 'başka bir faturanın')} içinde; toplama ayrıca eklenmez</small>` : ''}
-        ${faturaOzet(i)}
+        ${faturaOzet(i)}${taksitHtml(i)}${i.tur === 'kart' ? ekstreHtml(i) : ''}
+        ${i.oneri ? `<small class="dl-oneri">Öneri: ${esc(i.oneri)}</small>` : ''}
         ${i.isyeri?.length ? `<small class="mute">Ekstrede: ${esc(i.isyeri.join(', '))}${sonCekim.get(i.id) ? ` · son çekim ${esc(kisaTarih(sonCekim.get(i.id).at.slice(0, 10)))} ${fmt.format(sonCekim.get(i.id).debit)} ₩` : ''}</small>` : ''}
         ${i.durum === 'iptal' ? `<small class="mute">İptal edildi${i.bitis ? ' · erişim ' + esc(kisaTarih(i.bitis)) + ' ' + i.bitis.slice(0, 4) + '’e kadar' : ''}</small>` : ''}
       </div>
-      <div class="dl-sag"><b>${esc(tutarYaz(i))}</b>${n ? `<small>${esc(kisaTarih(n))}${k === 0 ? ' · bugün' : k === 1 ? ' · yarın' : ` · ${k} gün`}</small>` : ''}
+      <div class="dl-sag"><b>${esc(i.tur === 'kart' && ekstre(i) ? (ekstre(i).kesin ? '' : '~') + fmt.format(ekstre(i).tutar) + ' ₩' : tutarYaz(i))}</b>${n ? `<small>${esc(kisaTarih(n))}${k === 0 ? ' · bugün' : k === 1 ? ' · yarın' : ` · ${k} gün`}</small>` : ''}
         <span class="inline"><button type="button" class="chip" data-dl="duzenle" data-v="${esc(i.id)}">Düzenle</button></span></div>
     </article>`;
   }
@@ -219,6 +255,7 @@
     if (!a.unlocked()) return '<p class="small">Liste şifreli arşivde. Yukarıdaki “Abonelikler ve ekstre ödemeleri” bölümünden arşivin kilidini açın.</p>';
     const items = await liste(), bugun = seoul();
     liste_son = items;
+    if (items.some(i => i.kart)) await kartDonemleri();
     sonCekim = new Map();
     if (items.some(i => i.isyeri?.length)) {
       try {
@@ -289,10 +326,11 @@
         if (!file?.size || file.size > 1_000_000) throw Error('En fazla 1 MB boyutunda bir .json dosyası seç.');
         let json; try { json = JSON.parse(await file.text()); } catch { throw Error('Dosya okunamadı.'); }
         const gelen = normalize(json);
-        const birlesik = new Map(mevcut.map(i => [i.id, i])); let yeni = 0;
+        const birlesik = new Map(mevcut.map(i => [i.id, i])); let yeni = 0, silinen = 0;
         gelen.forEach(i => { if (!birlesik.has(i.id)) yeni++; birlesik.set(i.id, i); });
+        for (const id of json.sil || []) if (birlesik.delete(id)) silinen++;
         await kaydet([...birlesik.values()], k);
-        durumYaz(`${gelen.length} kayıt aktarıldı (${yeni} yeni, ${gelen.length - yeni} güncellendi).`);
+        durumYaz(`${gelen.length} kayıt aktarıldı (${yeni} yeni, ${gelen.length - yeni} güncellendi${silinen ? `, ${silinen} eski kayıt kaldırıldı` : ''}).`);
       } else {
         const d = new FormData(f), eski = mevcut.find(i => i.id === f.dataset.dlForm);
         const gunHam = String(d.get('gun') || '').trim().toLocaleLowerCase('tr-TR');
@@ -331,18 +369,21 @@
   /** Takvim gündemi: önümüzdeki günlerdeki ödemeler (ya da tek bir gün). */
   async function gundem({ day, gun = 30 } = {}) {
     let items; try { items = await liste(); } catch { return []; }
+    if (items.some(i => i.kart)) await kartDonemleri();
     const bugun = seoul();
-    return items.filter(i => i.durum !== 'iptal' && i.tur !== 'kart').map(i => ({ i, on: sonraki(i, day || bugun) }))
+    return items.filter(i => i.durum !== 'iptal').map(i => ({ i, on: sonraki(i, day || bugun) }))
       .filter(x => x.on && (day ? x.on === day : kalanGun(x.on, bugun) <= gun))
       .sort((a, b) => a.on.localeCompare(b.on))
-      .map(({ i, on }) => ({ id: 'dl:' + i.id, on, name: i.ad, amount: Number.isSafeInteger(i.tutar) ? i.tutar : null, status: 'upcoming' }));
+      .map(({ i, on }) => ({ id: 'dl:' + i.id, on, name: i.ad, amount: i.tur === 'kart' ? (ekstre(i)?.tutar ?? null) : Number.isSafeInteger(i.tutar) ? i.tutar : null, status: 'upcoming' }));
   }
 
   /** Widget'a gidecek özet: hassas numara içermez; tutar ve gün bilgisi. */
   async function widgetVeri() {
     const a = archive(); if (!a?.unlocked?.()) return null;
     const items = await liste();
-    return items.map(i => ({ id: i.id, ad: i.ad, tur: i.tur, tutar: tutarYaz(i), ort: ortalama(i), kaynak: i.kaynak || '', gun: i.gun,
+    if (items.some(i => i.kart)) await kartDonemleri();
+    const kartTutar = i => { const e = ekstre(i); return e ? (e.kesin ? '' : '~') + fmt.format(e.tutar) + ' ₩' : tutarYaz(i); };
+    return items.map(i => ({ id: i.id, ad: i.ad, tur: i.tur, tutar: i.tur === 'kart' ? kartTutar(i) : tutarYaz(i), ort: i.tur === 'kart' ? (ekstre(i)?.tutar || 0) : ortalama(i), kaynak: i.kaynak || '', gun: i.gun,
       gunNot: i.gunNot || '', ilk: i.ilk || '', durum: i.durum, paket: i.paket || [], simge: i.simge || VARSAYILAN_SIMGE[i.tur],
       icinde: i.icinde || '', tarife: i.tarife || '', gecmis: i.gecmis || [], icerik: i.icerik || [], taksit: i.taksit || null }));
   }

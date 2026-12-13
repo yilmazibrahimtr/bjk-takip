@@ -311,11 +311,17 @@
     return `<section class="mod20-spor" aria-labelledby="mod20-spor-title"><h2 id="mod20-spor-title">Sıradaki maçlar</h2>
       ${fixtures.length ? `<div class="spor-fikstur-kartlar">${fixtures.map((match, index) => {
         const route = /^[fb]-mac-[\w.-]+$/.test(match.route || '') ? match.route : `${match.sport}-fikstur`;
-        return `<article class="spor-fikstur-kart" data-brans="${match.sport}">
-          <div class="spor-fikstur-ust"><span>${brans[match.sport]}${match.org ? ' · ' + escape(match.org) : ''}</span><span>${escape(monthDay.format(new Date(match.day + 'T12:00:00Z')))}</span></div>
+        // 2.22: organizasyon logosu başlıkta ve kartın zemininde (filigran); tarih ve saat tek rozette
+        const orgLogo = root.TAMGA.takvimKat?.orgLogo?.(match.org, match.sport) || '';
+        return `<article class="spor-fikstur-kart${orgLogo ? ' org-var' : ''}" data-brans="${match.sport}">
+          ${orgLogo ? `<img class="spor-org-iz" src="${escape(orgLogo)}" alt="" aria-hidden="true" decoding="async">` : ''}
+          <div class="spor-fikstur-ust">
+            <span class="spor-org">${orgLogo ? `<img src="${escape(orgLogo)}" alt="" width="34" height="34" decoding="async">` : ''}<span><b>${escape(match.org || brans[match.sport])}</b><small>${brans[match.sport]}</small></span></span>
+            <span class="spor-tarih"><b>${escape(monthDay.format(new Date(match.day + 'T12:00:00Z')))}</b><small>${match.timed ? escape(hour.format(match.time)) + ' TSİ' : 'Saat açıklanmadı'}</small></span>
+          </div>
           <button type="button" data-go="${escape(route)}" class="spor-fikstur-takimlar">
             ${teamName(match.sides[0], match.sport)}<span aria-hidden="true">–</span>${teamName(match.sides[1], match.sport)}
-          </button><p>${match.timed ? escape(hour.format(match.time)) + ' TSİ' : 'Saat açıklanmadı'}</p>
+          </button>
           ${index === 0 && match.timed ? countdown(match.time, now) : ''}</article>`;
       }).join('')}</div>` : '<p class="card">Planlanmış maç bulunamadı.</p>'}</section>`;
   }
