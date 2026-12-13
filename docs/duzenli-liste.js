@@ -35,6 +35,9 @@
     // 2.19 fatura ayrıntısı (telefon faturası gibi): tarife, aylık geçmiş, fatura içi kalemler, cihaz taksiti
     const ay = v => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
     if (!metin(row.tarife, 60)) return 'tarife';
+    // Ekstredeki işyeri adı (ör. MICROSOFT*STORE): harcamalar bu kayıtla eşleştirilir
+    if (row.isyeri !== undefined && !(Array.isArray(row.isyeri) && row.isyeri.length <= 4 && row.isyeri.every(v => typeof v === 'string' && v.trim().length >= 3 && metin(v, 60)))) return 'işyeri';
+    if (!metin(row.kategori, 40)) return 'kategori';
     if (row.icinde !== undefined && !(typeof row.icinde === 'string' && /^[a-z0-9-]{1,40}$/.test(row.icinde))) return 'içinde';
     if (row.gecmis !== undefined && !(Array.isArray(row.gecmis) && row.gecmis.length <= 36 && row.gecmis.every(g => g && ay(g.ay) && tutarOk(g.tutar) && Number.isSafeInteger(g.tutar)))) return 'geçmiş';
     if (row.icerik !== undefined && !(Array.isArray(row.icerik) && row.icerik.length <= 12 && row.icerik.every(k => k && metin(k.ad, 60) && k.ad && Number.isSafeInteger(k.tutar) && tutarOk(k.tutar) && (k.ay === undefined || ay(k.ay))))) return 'içerik';
@@ -49,6 +52,8 @@
     for (const k of ['kaynak', 'gunNot', 'not', 'simge', 'ilk', 'bitis']) if (row[k]) out[k] = row[k];
     if (row.paket?.length) out.paket = [...row.paket];
     if (row.tarife) out.tarife = row.tarife;
+    if (row.isyeri?.length) out.isyeri = row.isyeri.map(v => v.trim());
+    if (row.kategori) out.kategori = row.kategori;
     if (row.icinde) out.icinde = row.icinde;
     if (row.gecmis?.length) out.gecmis = row.gecmis.map(g => ({ ay: g.ay, tutar: g.tutar })).sort((a, b) => a.ay.localeCompare(b.ay)).filter((g, i, a) => i === a.length - 1 || a[i + 1].ay !== g.ay);
     if (row.icerik?.length) out.icerik = row.icerik.map(k => ({ ad: k.ad, tutar: k.tutar, ...(k.ay ? { ay: k.ay } : {}) }));
@@ -91,7 +96,14 @@
     const a = archive(); if (!a?.unlocked?.()) return null;
     return (await a.list(true)).find(r => r.scope === scope) || null;
   }
-  async function liste() { return (await kayit())?.values?.items || []; }
+  let onbellek = [];
+  async function liste() { onbellek = (await kayit())?.values?.items || []; return onbellek; }
+  const isyeriKey = v => String(v || '').toUpperCase().normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '');
+  /** Ekstre/fiş işyeri adı bir düzenli ödemenin işyeri adıyla eşleşiyor mu (ör. "MICROSOFT*STORE  SEATTLE" → Microsoft 365). */
+  function eslesen(isyeri, items = onbellek) {
+    const k = isyeriKey(isyeri); if (k.length < 3) return null;
+    return items.find(i => i.durum !== 'iptal' && (i.isyeri || []).some(p => { const q = isyeriKey(p); return q.length >= 3 && k.includes(q); })) || null;
+  }
   async function kaydet(items, onceki) {
     items = items.map(temiz).sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
     if (items.length > 300) throw Error('Liste en fazla 300 kayıt alır.');
@@ -123,6 +135,7 @@
 
   const durumUI = { filtre: 'hepsi', duzenle: '', ekle: false };
   let liste_son = [];
+  let sonCekim = new Map();
   const ayAdi = a => `${AYLAR[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}`;
   /** Fatura: son ay, ortalama, fark, taksitte kalan ay (widget ile aynı hesap). */
   const ayFark = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
@@ -163,6 +176,7 @@
         ${i.durum === 'kontrol' ? `<small class="dl-uyari">Kontrol et${i.not ? ': ' + esc(i.not) : ''}</small>` : i.not ? `<small class="mute">${esc(i.not)}</small>` : ''}
         ${i.icinde ? `<small class="mute">Ödeme ${esc((liste_son || []).find(x => x.id === i.icinde)?.ad || 'başka bir faturanın')} içinde; toplama ayrıca eklenmez</small>` : ''}
         ${faturaOzet(i)}
+        ${i.isyeri?.length ? `<small class="mute">Ekstrede: ${esc(i.isyeri.join(', '))}${sonCekim.get(i.id) ? ` · son çekim ${esc(kisaTarih(sonCekim.get(i.id).at.slice(0, 10)))} ${fmt.format(sonCekim.get(i.id).debit)} ₩` : ''}</small>` : ''}
         ${i.durum === 'iptal' ? `<small class="mute">İptal edildi${i.bitis ? ' · erişim ' + esc(kisaTarih(i.bitis)) + ' ' + i.bitis.slice(0, 4) + '’e kadar' : ''}</small>` : ''}
       </div>
       <div class="dl-sag"><b>${esc(tutarYaz(i))}</b>${n ? `<small>${esc(kisaTarih(n))}${k === 0 ? ' · bugün' : k === 1 ? ' · yarın' : ` · ${k} gün`}</small>` : ''}
@@ -178,6 +192,7 @@
       <div class="sel2"><label>Tutar (₩) <input name="tutar" inputmode="numeric" maxlength="12" value="${Number.isSafeInteger(i?.tutar) ? i.tutar : ''}" placeholder="${Number.isSafeInteger(i?.tutarMin) ? 'değişken: ' + esc(tutarYaz(i)) : ''}"></label>
         <label>Ayın günü <input name="gun" maxlength="3" required value="${esc(i?.gun ?? '')}" placeholder="1–31 ya da son"></label></div>
       <label>Hesap / kart (numara yazmayın) <input name="kaynak" maxlength="120" value="${esc(i?.kaynak)}" placeholder="Ör. Woori hesabı · otomatik tahsilat"></label>
+      <label>Ekstredeki işyeri adı <input name="isyeri" maxlength="60" value="${esc((i?.isyeri || []).join(', '))}" placeholder="Ör. MICROSOFT*STORE"></label>
       <label>Gün notu <input name="gunNot" maxlength="80" value="${esc(i?.gunNot)}" placeholder="Ör. hafta sonuysa 11–12'si"></label>
       <label>Not <input name="not" maxlength="240" value="${esc(i?.not)}"></label>
       ${i?.gecmis || i?.tur === 'ev' ? `<fieldset class="dl-fatura"><legend>Fatura ayrıntısı (isteğe bağlı)</legend>
@@ -204,6 +219,17 @@
     if (!a.unlocked()) return '<p class="small">Liste şifreli arşivde. Yukarıdaki “Abonelikler ve ekstre ödemeleri” bölümünden arşivin kilidini açın.</p>';
     const items = await liste(), bugun = seoul();
     liste_son = items;
+    sonCekim = new Map();
+    if (items.some(i => i.isyeri?.length)) {
+      try {
+        const ekstre = (await archive().list(true)).find(r => r.scope === 'finans/banka-ekstresi');
+        for (const t of ekstre?.values?.transactions || []) {
+          if (!(t.debit > 0)) continue;
+          const i = eslesen(t.payee, items); if (!i) continue;
+          const eski = sonCekim.get(i.id); if (!eski || t.at > eski.at) sonCekim.set(i.id, t);
+        }
+      } catch { /* ekstre yoksa eşleşme gösterilmez */ }
+    }
     const aktif = items.filter(i => i.durum !== 'iptal' && !i.icinde);
     const aylik = aktif.filter(i => i.tur !== 'kart').reduce((t, i) => t + ortalama(i), 0);
     const aboneAylik = items.filter(i => i.durum !== 'iptal' && i.tur === 'abonelik').reduce((t, i) => t + ortalama(i), 0);
@@ -276,6 +302,8 @@
           gun: gunHam === 'son' ? 'son' : Number(gunHam), kaynak: String(d.get('kaynak') || '').trim(), gunNot: String(d.get('gunNot') || '').trim(),
           not: String(d.get('not') || '').trim(), paket: paket ? [paket, ...(eski?.paket || []).filter(p => p !== paket)].slice(0, 4) : (eski?.paket || []) };
         if (tutarHam) { row.tutar = Number(tutarHam); delete row.tutarMin; delete row.tutarMax; }
+        const isy = String(d.get('isyeri') || '').split(',').map(v => v.trim()).filter(v => v.length >= 3).slice(0, 4);
+        if (isy.length) row.isyeri = isy; else delete row.isyeri;
         if (d.has('tarife')) {
           const tarife = String(d.get('tarife') || '').trim(); if (tarife) row.tarife = tarife; else delete row.tarife;
           const yAy = String(d.get('yeniAy') || ''), yT = String(d.get('yeniTutar') || '').replace(/[^\d]/g, '');
@@ -320,6 +348,7 @@
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.duzenliListe = { panel, afterRoute, gundem, widgetVeri, sonraki, normalize };
-  if (typeof module === 'object' && module.exports) module.exports = { sonraki, normalize, dogrula, fatura, FORMAT };
+  root.TAMGA.duzenliListe = { panel, afterRoute, gundem, widgetVeri, sonraki, normalize, eslesen,
+    yukle: () => liste().catch(() => []) };
+  if (typeof module === 'object' && module.exports) module.exports = { sonraki, normalize, dogrula, fatura, eslesen, FORMAT };
 })(typeof window !== 'undefined' ? window : globalThis);

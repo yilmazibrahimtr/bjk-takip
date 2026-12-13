@@ -733,6 +733,15 @@
         if (o.kart && (S.secenek.kartlar || []).includes(o.kart)) t.alanlar.kart = o.kart;
         t.uyarilar.push('Kategori ve kart bu satıcıdaki önceki harcamandan önerildi.');
       }
+      // 2.20: Düzenli ödeme listesindeki işyeri adıyla eşleşme (ör. MICROSOFT*STORE → Microsoft 365)
+      await root.TAMGA.duzenliListe?.yukle?.();
+      const d = root.TAMGA.duzenliListe?.eslesen?.(t.alanlar.satici);
+      if (d) {
+        const kat = d.kategori && (S.secenek?.kategoriler || []).find(k => k.toLocaleLowerCase('tr-TR') === d.kategori.toLocaleLowerCase('tr-TR'))
+          || (S.secenek?.kategoriler || []).find(k => /abonelik/i.test(k));
+        if (kat && !o?.kategori) t.alanlar.kategori = kat;
+        t.uyarilar.push(`Düzenli ödeme: ${d.ad}${Number.isSafeInteger(d.tutar) ? ' (' + d.tutar.toLocaleString('tr-TR') + ' ₩)' : ''} ile eşleşti.`);
+      }
     }
     t.kilit = await kilitKontrol(tur);
     return t;

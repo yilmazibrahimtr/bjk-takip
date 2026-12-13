@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.21', '2026-12-13', [
+      'Düzenli ödemelere “ekstredeki işyeri adı” alanı: listede o işyerinden kayıtlı ekstredeki son çekim görünür; BÖRÜ fişte aynı işyerini görünce düzenli ödemeyle eşleştirir ve abonelik kategorisini önerir (ör. MICROSOFT*STORE → Microsoft 365).',
+    ]],
     ['2.20', '2026-12-13', [
       'Düzenli ödemeler widget’ında filtre: tür (Tümü / Abonelikler / Ev ve faturalar / Sigorta / Kart borcu), hesap ya da kart (Woori, Samsung Card, SKT faturası…), ‹ ay › ve ortadaki etikete dokununca yalnız yaklaşan ödemeler. Seçimler widget başına saklanır; faturanın içinden ödenen abonelikler toplama iki kez girmez.',
       'Telefon faturası: taahhüt (ilk faturadan itibaren süre) aylık tutar olmadan da girilebilir; widget “10/24 ay · 14 ay kaldı · bitiş Oca 2028” gösterir. Widget’ta dönem (tüm aylar / son 3·6·12 ay) ve abonelik dahil/hariç filtresi.',

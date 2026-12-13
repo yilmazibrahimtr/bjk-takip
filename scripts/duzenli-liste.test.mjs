@@ -53,3 +53,11 @@ test('24-month commitment from the first bill, without a monthly instalment amou
   assert.equal(haric.abone, 0);
   assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'x', ad: 'X', tur: 'ev', gun: 1, taksit: { baslangic: '2028-02', bitis: '2028-01' } }] }), /taksit/);
 });
+
+test('statement merchant names are matched to the recurring payment', () => {
+  const { eslesen } = require('../docs/duzenli-liste.js');
+  const items = normalize({ format: FORMAT, items: [{ id: 'ms', ad: 'Microsoft 365', tur: 'abonelik', tutar: 12500, gun: 26, isyeri: ['MICROSOFT*STORE'], kategori: 'Abonelik' }] });
+  assert.equal(eslesen('MICROSOFT*STORE  MSBILL.INFO', items)?.id, 'ms');
+  assert.equal(eslesen('microsoft store', items)?.id, 'ms');
+  assert.equal(eslesen('MICROSOFT AZURE', items), null);
+});
