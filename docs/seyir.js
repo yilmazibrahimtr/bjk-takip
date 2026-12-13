@@ -813,7 +813,7 @@
     if (busy) { status('Önce açık işlemin tamamlanmasını bekleyin.'); return; }
     if (input.id === 'seyir-import') {
       run('Yedek doğrulanıyor…', async () => {
-        const data = await archive.unpack(files[0]);
+        const data = window.TAMGA.yedekSifre ? await window.TAMGA.yedekSifre.seyirAc(files[0]) : await archive.unpack(files[0]);
         if (!confirm(`${data.trips.length} seyahat ve ${data.photos.length} fotoğraf içeren SEYİR yedeği içe aktarılsın mı?`)) {
           status('İçe aktarma iptal edildi.');
           return;

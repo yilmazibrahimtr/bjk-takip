@@ -96,6 +96,7 @@
       await transaction('profile', 'readwrite', tx => tx.objectStore('profile').add({ salt, check }, 'v1'));
     }
     session = key;
+    root.dispatchEvent?.(new Event('tamga:archive-unlocked'));
   }
 
   function activeKey() {
@@ -260,10 +261,20 @@
       };
     });
     session = key;
+    root.dispatchEvent?.(new Event('tamga:archive-unlocked'));
     return written;
+  }
+
+  // 2.26: yedek denetimi için kilit gerektirmeyen sayım (içerik okunmaz)
+  async function stats() {
+    const snapshot = await transaction(['records', 'files'], 'readonly', (tx, done) => {
+      const records = tx.objectStore('records').getAll(), files = tx.objectStore('files').count();
+      files.onsuccess = () => done({ records: records.result, files: files.result });
+    });
+    return { kayit: snapshot.records.filter(row => row.encrypted).length, acik: snapshot.records.filter(row => !row.encrypted).length, ek: snapshot.files };
   }
 
   root.addEventListener?.('pagehide', lock);
   root.TAMGA ||= {};
-  root.TAMGA.localArchive = { available, hasProfile, unlock, unlocked, lock, list, save, remove, attachment, exportBackup, restoreBackup };
+  root.TAMGA.localArchive = { available, hasProfile, unlock, unlocked, lock, list, save, remove, attachment, exportBackup, restoreBackup, stats };
 })(globalThis);

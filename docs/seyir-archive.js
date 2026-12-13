@@ -169,7 +169,9 @@
     if (!file.size || file.size > MAX_FILE) throw Error('Yedek dosyası boş veya 512 MB sınırını aşıyor.');
     try {
       const header = await file.slice(0, HEADER_SIZE).arrayBuffer();
-      if (new TextDecoder().decode(header.slice(0, 8)) !== MAGIC) return await unpackLegacy(file);
+      const magic = new TextDecoder().decode(header.slice(0, 8));
+      if (magic === 'TAMGAYK1') throw Error('Bu SEYİR yedeği şifreli. TAMGA uygulamasında arşiv kilidi açıkken içe aktarın.');
+      if (magic !== MAGIC) return await unpackLegacy(file);
       if (header.byteLength !== HEADER_SIZE) throw invalid();
       const size = new DataView(header).getUint32(8);
       let offset = HEADER_SIZE + size;
