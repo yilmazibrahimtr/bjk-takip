@@ -49,7 +49,7 @@ object TamgaWidgetData {
         if (json.length > 160_000) return
         val update = runCatching { JSONObject(json) }.getOrNull() ?: return
         val snapshot = get(context)
-        for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor")) {
+        for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "onayTur", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor")) {
             if (update.has(key)) snapshot.put(key, update.get(key))
         }
         // Older snapshots included medication names. Only a daily count is needed here.
@@ -57,23 +57,30 @@ object TamgaWidgetData {
         snapshot.put("upd", System.currentTimeMillis())
         preferences(context).edit().putString("snap", snapshot.toString()).apply()
         updateAll(context)
+        TamgaAlarm.planla(context)
     }
 
     internal fun monthState(context: Context, id: Int): MonthWidgetState {
         val prefs = preferences(context)
         val month = runCatching { YearMonth.parse(prefs.getString("month:$id", null)) }.getOrNull()
-        return MonthWidgetState(month, prefs.getInt("filters:$id", MonthWidgetState.ALL))
+        // 2.14: 8 düğmeli filtre "kfilters"; eski üç düğmeli seçim bir kez çevrilir.
+        val filters = if (prefs.contains("kfilters:$id")) prefs.getInt("kfilters:$id", Program.ALL)
+            else if (prefs.contains("filters:$id")) Program.fromLegacy(prefs.getInt("filters:$id", 7)) else Program.ALL
+        return MonthWidgetState(month, filters)
     }
 
     internal fun saveMonthState(context: Context, id: Int, state: MonthWidgetState) {
-        preferences(context).edit().putString("month:$id", state.month?.toString()).putInt("filters:$id", state.filters).apply()
+        preferences(context).edit().putString("month:$id", state.month?.toString()).putInt("kfilters:$id", state.filters).apply()
     }
 
     internal fun deleteMonthStates(context: Context, ids: IntArray) {
         val edit = preferences(context).edit()
-        for (id in ids) edit.remove("month:$id").remove("filters:$id")
+        for (id in ids) edit.remove("month:$id").remove("filters:$id").remove("kfilters:$id").remove("mac:$id")
         edit.apply()
     }
+
+    internal fun macMode(context: Context, id: Int) = preferences(context).getString("mac:$id", "ikisi") ?: "ikisi"
+    internal fun saveMacMode(context: Context, id: Int, mode: String) = preferences(context).edit().putString("mac:$id", mode).apply()
 
     internal fun providers(): List<TamgaHomeWidget> = listOf(
         BugunWidget(), GarajSaglikWidget(), HizliWidget(), DefterdarWidget(), MacGunuWidget(), SaatlerWidget()
@@ -149,29 +156,17 @@ private fun eventTime(event: JSONObject?, today: LocalDate): String {
     return if (time.isEmpty()) label else "$label · $time"
 }
 
-internal data class MonthWidgetState(val month: YearMonth? = null, val filters: Int = ALL) {
-    fun shows(kind: String): Boolean = filters and when (kind) {
-        "embassy" -> EMBASSY
-        "football", "basketball" -> SPORTS
-        else -> PERSONAL
-    } != 0
+internal data class MonthWidgetState(val month: YearMonth? = null, val filters: Int = Program.ALL) {
+    fun showsChip(chip: String): Boolean = filters and Program.bit(chip) != 0
 
-    fun after(action: String, current: YearMonth): MonthWidgetState = when (action) {
-        "prev", "next" -> {
+    fun after(action: String, current: YearMonth): MonthWidgetState = when {
+        action == "prev" || action == "next" -> {
             val next = (month ?: current).plusMonths(if (action == "prev") -1 else 1)
             if (next.year in 1900..2200) copy(month = next.takeUnless { it == current }) else this
         }
-        "personal" -> copy(filters = filters xor PERSONAL)
-        "embassy" -> copy(filters = filters xor EMBASSY)
-        "sports" -> copy(filters = filters xor SPORTS)
+        action == "all" -> copy(filters = Program.ALL)
+        action.startsWith("k:") -> copy(filters = filters xor Program.bit(action.removePrefix("k:")))
         else -> this
-    }
-
-    companion object {
-        const val PERSONAL = 1
-        const val EMBASSY = 2
-        const val SPORTS = 4
-        const val ALL = PERSONAL or EMBASSY or SPORTS
     }
 }
 
@@ -214,32 +209,37 @@ class BugunWidget : TamgaHomeWidget() {
         setOnClickPendingIntent(viewId, pending)
     }
 
-    private fun RemoteViews.filter(context: Context, view: Int, widget: Int, action: String, title: String, active: Boolean) {
-        text(view, if (active) "✓ $title" else title)
-        setInt(view, "setBackgroundResource", if (active) R.drawable.tw_kart_focus else R.drawable.tw_filter_chip)
-        setTextColor(view, if (active) 0xFFD8BA86.toInt() else 0xFFC5CDD6.toInt())
-        setContentDescription(view, "$title, " + if (active) "açık" else "kapalı")
-        command(context, view, widget, action)
-    }
+    // 3B simgeli filtre düğmesi; sağ üstte o ayki kayıt sayısı. Kapalı düğme soluk görünür.
+    private fun chipView(context: Context, widget: Int, chip: Program.Chip, active: Boolean, count: Int) =
+        RemoteViews(context.packageName, R.layout.widget_ay_chip).apply {
+            setImageViewResource(R.id.chip_simge, chip.icon)
+            setInt(R.id.chip_simge, "setImageAlpha", if (active) 255 else 70)
+            setInt(R.id.chip, "setBackgroundResource", if (active) R.drawable.tw_kart_focus else R.drawable.tw_filter_chip)
+            setTextViewText(R.id.chip_say, if (count > 0) count.toString() else "")
+            setContentDescription(R.id.chip, "${chip.label}, $count kayıt, " + if (active) "gösteriliyor" else "gizli")
+            command(context, R.id.chip, widget, "k:" + chip.key)
+        }
 
     internal fun monthViews(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int, state: MonthWidgetState): RemoteViews {
         val today = LocalDate.now(seoul)
         val selected = state.month ?: YearMonth.from(today)
         val first = selected.atDay(1)
-        val rows = listOf("ayRandevu", "aySpor").flatMap { key ->
+        val monthRows = listOf("ayRandevu", "aySpor").flatMap { key ->
             val array = data.optJSONArray(key)
             (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it) }
-        }.filter { state.shows(it.line("kind")) && day(it.line("date"))?.let { date -> YearMonth.from(date) == selected } == true }
+        }.filter { day(it.line("date"))?.let { date -> YearMonth.from(date) == selected } == true }
+        val counts = monthRows.groupingBy { Program.chipOf(it) }.eachCount()
+        val rows = monthRows.filter { state.showsChip(Program.chipOf(it)) }
             .sortedWith(compareBy({ it.line("date") < today.toString() }, { it.line("date") }, { it.line("time") }))
+        val baglam = Program.baglam(data, java.time.ZonedDateTime.now(seoul), hidden)
         return RemoteViews(context.packageName, R.layout.widget_bugun).apply {
             text(R.id.ay_baslik, first.format(DateTimeFormatter.ofPattern("MMMM yyyy", turkish)).replaceFirstChar { it.titlecase(turkish) })
             link(context, R.id.tw_root, 7100, "ajanda/takvim?ay=" + first.toString().take(7))
             link(context, R.id.ay_baslik, 7101, "ajanda/takvim?ay=$selected")
             command(context, R.id.ay_onceki, id, "prev")
             command(context, R.id.ay_sonraki, id, "next")
-            filter(context, R.id.ay_kisisel, id, "personal", "Kişisel", state.shows("appointment"))
-            filter(context, R.id.ay_buyukelcilik, id, "embassy", "Büyükelçilik", state.shows("embassy"))
-            filter(context, R.id.ay_spor, id, "sports", "Spor", state.shows("football"))
+            removeAllViews(R.id.ay_filters)
+            for (chip in Program.CHIPS) addView(R.id.ay_filters, chipView(context, id, chip, state.showsChip(chip.key), counts[chip.key] ?: 0))
             removeAllViews(R.id.ay_gunler)
             removeAllViews(R.id.ay_etkinlikler)
             val offset = first.dayOfWeek.value - 1
@@ -248,7 +248,16 @@ class BugunWidget : TamgaHomeWidget() {
             // Taller variants reveal category filters, then the full calendar when it fits.
             val showFilters = height >= 135
             visible(R.id.ay_filters, showFilters)
-            val chrome = 16 + 5 + 36 + (if (showFilters) 30 else 0)
+            val showBaglam = baglam != null && height >= 118
+            visible(R.id.ay_baglam, showBaglam)
+            if (baglam != null) {
+                setImageViewResource(R.id.ay_baglam_simge, baglam.icon)
+                text(R.id.ay_baglam_ust, baglam.ust)
+                text(R.id.ay_baglam_alt, baglam.alt)
+                setContentDescription(R.id.ay_baglam, baglam.ust + ", " + baglam.alt)
+                link(context, R.id.ay_baglam, 7105, baglam.route.takeIf { calendarRoute.matches(it) || sportsRoute.matches(it) || it == "finans/onay" || it.startsWith("ajanda/takvim?gun=") } ?: "otag")
+            }
+            val chrome = 16 + 5 + 36 + (if (showFilters) 34 else 0) + (if (showBaglam) 44 else 0)
             val calendarSize = (weeks + 1) * 20
             val showCalendar = height >= chrome + calendarSize + 6
             visible(R.id.ay_gunler, showCalendar)
@@ -285,7 +294,7 @@ class BugunWidget : TamgaHomeWidget() {
             val limit = (space / 38).coerceIn(0, 10)
             text(R.id.ay_ozet, when {
                 rows.isNotEmpty() -> "${rows.size} etkinlik · ${minOf(limit, rows.size)} gösteriliyor"
-                state.filters == 0 -> "Tüm filtreler kapalı"
+                state.filters == 0 -> "Tüm filtreler kapalı · bir simgeye dokun"
                 data.has("ayRandevu") || data.has("aySpor") -> "Bu ay seçilen filtrelerde kayıt yok"
                 else -> "Programı almak için TAMGA’yı aç"
             })
@@ -294,19 +303,21 @@ class BugunWidget : TamgaHomeWidget() {
                 val kind = event.line("kind")
                 val sport = kind == "football" || kind == "basketball"
                 val eventView = RemoteViews(context.packageName, R.layout.widget_ay_etkinlik).apply {
+                    val chip = Program.chipOf(event)
+                    val org = event.line("org")
                     val icon = when {
-                        kind == "football" -> R.drawable.tw_art_football
-                        kind == "basketball" -> R.drawable.tw_art_basketball
-                        kind == "embassy" && !hidden -> R.drawable.tw_art_embassy
-                        else -> R.drawable.tw_art_appointment
+                        kind == "football" || kind == "basketball" -> Program.orgIcon(org)
+                            ?: if (kind == "football") R.drawable.tw_kat_futbol else R.drawable.tw_kat_basketbol
+                        hidden -> R.drawable.tw_art_appointment
+                        else -> Program.CHIPS.firstOrNull { it.key == chip }?.icon ?: R.drawable.tw_kat_sahsi
                     }
                     setImageViewResource(R.id.ay_simge, icon)
                     text(R.id.ay_ad, if (!sport && hidden) "Randevu" else event.line("title", "Etkinlik"))
-                    val label = when (kind) {
-                        "football" -> "Futbol"
-                        "basketball" -> "Basketbol"
-                        "embassy" -> if (hidden) "Randevu" else "Büyükelçilik"
-                        else -> "Randevu"
+                    val label = when {
+                        kind == "football" -> listOf("Futbol", Program.orgAd(org)).filter { it.isNotEmpty() }.joinToString(" · ")
+                        kind == "basketball" -> listOf("Basketbol", Program.orgAd(org)).filter { it.isNotEmpty() }.joinToString(" · ")
+                        hidden -> "Randevu"
+                        else -> Program.CHIPS.firstOrNull { it.key == chip }?.label ?: "Randevu"
                     }
                     text(R.id.ay_zaman, listOfNotNull(day(date)?.format(dateSmall), event.line("time").ifEmpty { null }, label).joinToString(" · "))
                     val route = event.line("route").takeIf { (sport && sportsRoute.matches(it)) || (!hidden && calendarRoute.matches(it)) }
@@ -399,13 +410,17 @@ class DefterdarWidget : TamgaHomeWidget() {
                 setTextViewTextSize(R.id.d_next, android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
             }
             text(R.id.d_count, if (pending < 0) "—" else number(pending))
-            text(R.id.d_label, "Onay bekleyen")
+            // 2.14: onay kuyruğunun tür dağılımı ve vergi iadesi son günü
+            val dagilim = Program.onayDagilim(data)
+            text(R.id.d_label, if (pending > 0 && dagilim.isNotEmpty()) dagilim else "Onay bekleyen")
+            val vergi = Program.vergiSonGun(today)
             text(R.id.d_status, when {
+                vergi != null -> "● VERGİ İADESİ SON GÜN " + vergi.format(dateSmall).uppercase(turkish)
                 pending < 0 -> "VERİ BEKLENİYOR"
                 pending == 0 -> "✓ İŞLEMLER TAMAM"
                 else -> "● İŞLEM GEREKİYOR"
             })
-            setTextColor(R.id.d_status, if (pending > 0) 0xFFD8BA86.toInt() else 0xFFA5AEB8.toInt())
+            setTextColor(R.id.d_status, if (pending > 0 || vergi != null) 0xFFD8BA86.toInt() else 0xFFA5AEB8.toInt())
             visible(R.id.d_status, height >= 118)
             text(R.id.d_next, if (hidden) "Düzenli ödemeler" else next.line("title", "Düzenli ödemeler"))
             text(R.id.d_date, if (next != null) eventTime(next, today) + " · " +
@@ -420,7 +435,29 @@ class DefterdarWidget : TamgaHomeWidget() {
 }
 
 class MacGunuWidget : TamgaHomeWidget() {
-    override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews {
+    private val actionName = "com.tamga.otag.action.MAC_WIDGET"
+    private val modes = listOf("ikisi", "futbol", "basketbol")
+
+    // Başlığa dokununca dal filtresi döner: İkisi → Futbol → Basketbol. Seçim widget başına saklanır.
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != actionName) { super.onReceive(context, intent); return }
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val manager = AppWidgetManager.getInstance(context)
+        if (id !in manager.getAppWidgetIds(ComponentName(context, MacGunuWidget::class.java))) return
+        val current = TamgaWidgetData.macMode(context, id)
+        TamgaWidgetData.saveMacMode(context, id, modes[(modes.indexOf(current) + 1).mod(modes.size)])
+        onUpdate(context, manager, intArrayOf(id))
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) = TamgaWidgetData.deleteMonthStates(context, ids)
+
+    override fun viewsForId(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int) =
+        macViews(context, data, height, id, TamgaWidgetData.macMode(context, id))
+
+    override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int) =
+        macViews(context, data, height, AppWidgetManager.INVALID_APPWIDGET_ID, "ikisi")
+
+    private fun macViews(context: Context, data: JSONObject, height: Int, id: Int, mode: String): RemoteViews {
         val now = Instant.now()
         val today = LocalDate.now(seoul)
         return RemoteViews(context.packageName, if (height >= 190) R.layout.widget_mac_large else R.layout.widget_mac).apply {
@@ -431,8 +468,30 @@ class MacGunuWidget : TamgaHomeWidget() {
                 setTextViewTextSize(R.id.m_f_saat, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
                 setTextViewTextSize(R.id.m_b_saat, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
             }
+            val header = Intent(context, MacGunuWidget::class.java).setAction(actionName)
+                .setData(Uri.Builder().scheme("tamga-widget").authority("mac").appendPath(id.toString()).build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            setOnClickPendingIntent(R.id.tw_header, PendingIntent.getBroadcast(context, 7590 + id.coerceAtLeast(0) % 1000, header,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            text(R.id.m_baslik, "SIRADAKİ MAÇLAR  ·  " + when (mode) { "futbol" -> "FUTBOL"; "basketbol" -> "BASKETBOL"; else -> "İKİSİ" } + "  ▾")
+            if (mode != "ikisi") visible(R.id.tw_header, true)
+            visible(R.id.m_f, mode != "basketbol")
+            visible(R.id.m_b, mode != "futbol")
+            val spor = Program.olaylar(data).filter { it.isSport && !it.date.isBefore(today) }
             fun match(key: String, sport: String, panel: Int, name: Int, stamp: Int, request: Int) {
                 val event = data.optJSONObject(key).takeIf { isCurrent(it, now, today) }
+                val icon = if (sport == "f") R.id.m_f_ikon else R.id.m_b_ikon
+                setImageViewResource(icon, Program.orgIcon(event.line("org"))
+                    ?: if (sport == "f") R.drawable.tw_kat_futbol else R.drawable.tw_kat_basketbol)
+                // Tek dal seçiliyken genişleyen kartta bir sonraki maç da görünür.
+                val sonra = if (sport == "f") R.id.m_f_sonra else R.id.m_b_sonra
+                val kind = if (sport == "f") "football" else "basketball"
+                val second = spor.filter { it.sport == kind && it.title != event.line("title") }.firstOrNull {
+                    it.date.toString() > event.line("date", today.toString())
+                }
+                visible(sonra, mode != "ikisi" && second != null)
+                if (second != null) text(sonra, "Sonra: ${second.title} · ${second.date.format(dateSmall)}" +
+                    Program.orgAd(second.org).let { if (it.isEmpty()) "" else " · $it" })
                 val kickoff = event?.optLong("kickoff") ?: 0
                 val label = when {
                     event == null -> "Fikstürü aç"
@@ -449,7 +508,8 @@ class MacGunuWidget : TamgaHomeWidget() {
                     else -> eventTime(event, today) + " · Saat belirsiz"
                 }
                 text(name, event.line("title", "Sıradaki maç"))
-                text(stamp, label)
+                val org = Program.orgAd(event.line("org"))
+                text(stamp, if (event != null && org.isNotEmpty() && height >= 125) "$label · $org" else label)
                 val route = event.line("route").takeIf { sportsRoute.matches(it) && it.startsWith("$sport-") } ?: "$sport-fikstur"
                 link(context, panel, request, route)
             }

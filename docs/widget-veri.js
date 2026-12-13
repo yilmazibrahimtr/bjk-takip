@@ -7,6 +7,16 @@
   const datePattern = /^\d{4}-\d{2}-\d{2}$/;
   const short = value => String(value || '').trim().slice(0, 80);
   const tamga = root.TAMGA ||= {};
+  // 2.14: widget'lar 7 takvim kategorisini ve organizasyon logolarını tanır.
+  const katApi = () => tamga.takvimKat || (typeof require === 'function' ? require('./takvim-kategori.js') : null);
+  function katAnahtar(row) {
+    const api = katApi(); if (!api) return 'sahsi';
+    if (api.norm(row.category) === 'buyukelcilik') return 'buyukelci'; // eski genel "Büyükelçilik" kategorisi
+    const ad = api.guncelle(row.category || '', { title: row.title, place: row.place, note: row.note, source: row.source });
+    return api.bul(ad)?.simge || 'sahsi';
+  }
+  const ORG_ANAHTAR = { 'img/lig/superlig.png': 'superlig', 'img/lig/uel.png': 'uel', 'img/lig/tbf.png': 'tbf', 'img/lig/euroleague.png': 'euroleague' };
+  const orgAnahtar = (org, sport) => ORG_ANAHTAR[katApi()?.orgBul(org, sport)?.logo] || '';
 
   function nextAppointment(list, now) {
     const today = seoul.format(now), time = clock.format(now);
@@ -29,7 +39,7 @@
       if (date < today || (expiry && expiry < +now)) return [];
       return [{
         sport: match.sport, title: short(tamga.sports?.clubDisplayName(match.opp) || match.opp),
-        date, epoch: expiry, kickoff: match.timed ? kickoff : 0, route: match.route,
+        date, epoch: expiry, kickoff: match.timed ? kickoff : 0, route: match.route, org: orgAnahtar(match.org, match.sport),
       }];
     }).sort((a, b) => a.date.localeCompare(b.date) || (a.kickoff || Infinity) - (b.kickoff || Infinity));
     return { futbol: rows.find(row => row.sport === 'f') || null, basketbol: rows.find(row => row.sport === 'b') || null };
@@ -38,9 +48,9 @@
   function monthAppointments(rows, today) {
     const month = today?.slice(0, 7);
     return rows.filter(row => row.title && datePattern.test(row.due) && (!month || row.due.startsWith(month + '-'))).map(row => {
-      const category = String(row.category || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
-      return { title: short(row.title), date: row.due, time: row.time || '', route: row.route,
-        kind: category === 'buyukelcilik' ? 'embassy' : 'appointment' };
+      const kat = katAnahtar(row);
+      return { title: short(row.title), date: row.due, time: row.time || '', end: row.end || '', place: short(row.place).slice(0, 50),
+        route: row.route, kat, kind: ['buyukelci', 'birlikte', 'elcilik', 'atase'].includes(kat) ? 'embassy' : 'appointment' };
     }).slice(0, 400);
   }
 
@@ -54,7 +64,7 @@
       if (!datePattern.test(date) || (month && !date.startsWith(month + '-'))) return [];
       return [{ title: short(tamga.sports?.clubDisplayName(match.opp) || match.opp),
         date, time: match.timed ? clock.format(kickoff) : '', route: match.route || match.sport + '-fikstur',
-        kind: match.sport === 'f' ? 'football' : 'basketball' }];
+        kind: match.sport === 'f' ? 'football' : 'basketball', org: orgAnahtar(match.org, match.sport) }];
     }).slice(0, 500);
   }
 
@@ -103,7 +113,7 @@
       android.setWidgetData(JSON.stringify({ gun: today, saglik: health(today) }));
       await Promise.all([
         publish(summaryRead, result => result && {
-          onay: result.pending ?? null,
+          onay: result.pending ?? null, onayTur: result.turler || {},
           ...(result.calendarLoaded ? { ajanda: nextAppointment(result.appointments || [], now),
             ayRandevu: monthAppointments(result.monthAppointments || []) } : {}),
         }),
@@ -124,7 +134,7 @@
 
   root.bjkEylem = action => String(action).startsWith('boru-') && tamga.boruMotor ? tamga.boruMotor.eylem(action) : root.BJKP?.eylem(action);
   tamga.widget = { gonder };
-  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames };
+  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar };
   if (!root.document) return;
   setTimeout(() => gonder(true), 6000);
   root.addEventListener('hashchange', () => setTimeout(() => gonder(false), 3000));

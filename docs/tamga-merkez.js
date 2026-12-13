@@ -3,6 +3,12 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.14', '2026-12-13', [
+      'Widget’lar: “TAMGA · Program” 7 takvim kategorisini 3B simgelerle gösterir; widget’taki simgelere dokunarak kategori açılıp kapanır, seçim her widget için ayrı saklanır. Ana ekrana koyarken Tümü / Görev / Aile ve sağlık / Spor seçilir; basılı tutup “Yeniden yapılandır” ile değişir.',
+      'Proaktif kart: Program widget’ının tepesinde sıradaki iş, yola çıkış saati ve kalan süre, bugünkü maç, yarının ilk işi ya da bekleyen onaylar.',
+      'Telefon bildirimi: yola çıkış (30 dk önce), elçiliğe ziyaretçi (15 dk önce) ve maç (1 saat önce). Ayar ekranından kapatılabilir.',
+      'Maç günü: organizasyon logoları; başlığa dokununca İkisi / Futbol / Basketbol, tek dalda bir sonraki maç da görünür. Defterdar: onay kuyruğu tür dağılımı ve vergi iadesi son günü uyarısı.',
+    ]],
     ['2.13', '2026-12-13', [
       'YURT › Devlet kapısı: Türkiye (e-Devlet, GİB, MHRS, e-Nabız, Mevzuat, UYAP…) ve Kore (정부24, 홈택스, HiKorea, 건강보험, 112/119…) resmî site ve uygulamaları tek yerde; ülke seçimi, arama, grup grup kartlar.',
       'Kore listesi Pickle’dan alındı; her kurumda İngilizce desteği, giriş yöntemi ve diplomat notu gösterilir. Şifreler TAMGA’da tutulmaz, telefonun şifre yöneticisi parmak iziyle doldurur.',

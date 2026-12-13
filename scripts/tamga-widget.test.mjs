@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { nextAppointment, nextGames, monthAppointments, monthGames } from '../docs/widget-veri.js';
+import { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar } from '../docs/widget-veri.js';
 
 const android = new URL('../android/app/src/main/', import.meta.url);
 const read = relative => readFile(new URL(relative, android), 'utf8');
@@ -39,14 +39,36 @@ test('month widget keeps categories and sports within the selected Seoul month',
     { title: 'Sonraki ay', due: '2027-01-01' },
   ], '2026-12-11');
   assert.deepEqual(rows.map(row => row.kind), ['embassy', 'appointment']);
+  assert.deepEqual(rows.map(row => row.kat), ['buyukelci', 'sahsi']);
   const matches = monthGames([
     { sport: 'f', opp: 'İlk maç', date: '2026-11-30T15:00:00Z', timed: true },
     { sport: 'b', opp: 'Son maç', date: '2026-12-31T15:00:00Z', timed: true },
     { sport: 'b', opp: 'Basketbol', date: '2026-12-20', timed: false },
   ], '2026-12-11');
   assert.deepEqual(matches.map(row => [row.kind, row.date]), [['football', '2026-12-01'], ['basketball', '2026-12-20']]);
+  assert.deepEqual(monthGames([{ sport: 'f', opp: 'A', date: '2026-12-02', org: 'UEFA Avrupa Ligi' }, { sport: 'b', opp: 'B', date: '2026-12-03', org: 'Turkish Airlines EuroLeague' }], '2026-12-11').map(row => row.org), ['uel', 'euroleague']);
   assert.deepEqual(monthAppointments([{ title: 'Önceki', due: '2026-11-02' }, { title: 'Sonraki', due: '2027-01-02' }]).map(row => row.date), ['2026-11-02', '2027-01-02']);
   assert.equal(monthGames([{ sport: 'f', opp: 'Sonraki', date: '2027-01-02', timed: false }])[0].date, '2027-01-02');
+});
+
+test('widget rows carry the 7 calendar categories for icons and filters', () => {
+  const cases = [['Büyükelçi · dış program', 'buyukelci'], ['Büyükelçiyle birlikte', 'birlikte'], ['Elçiliğe ziyaretçi', 'elcilik'],
+    ['Ataşelik görevi', 'atase'], ['Şahsi plan', 'sahsi'], ['Doktor randevusu', 'doktor'], ['Gebelik · doktor', 'gebelik'], ['Gebelik / bebek', 'gebelik']];
+  for (const [category, kat] of cases) assert.equal(katAnahtar({ title: 'x', category }), kat, category);
+  assert.equal(katAnahtar({ title: 'Ev işi', category: 'Kullanıcı kategorisi' }), 'sahsi');
+});
+
+test('program widget offers filters, a setup screen and exact reminders', async () => {
+  const manifest = await read('AndroidManifest.xml');
+  assert.match(manifest, /ProgramConfigActivity/);
+  assert.match(manifest, /USE_EXACT_ALARM/);
+  assert.match(manifest, /TamgaAlarmReceiver/);
+  const xml = await read('res/xml/tw_bugun.xml');
+  assert.match(xml, /android:configure="com\.bjk\.takip\.ProgramConfigActivity"/);
+  assert.match(xml, /reconfigurable/);
+  for (const kat of ['buyukelci', 'birlikte', 'elcilik', 'atase', 'sahsi', 'doktor', 'gebelik', 'futbol', 'basketbol']) {
+    await readFile(new URL('res/drawable-nodpi/tw_kat_' + kat + '.png', android));
+  }
 });
 
 test('all six widget providers have home-screen previews and device-only cached data', async () => {
