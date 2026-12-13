@@ -324,7 +324,7 @@
       return { ...o, d, id };
     }).sort((a, b) => b.d - a.d);
     const inst = objs(tk || []).list.filter(x => x['Kart'] && x['Kalan taksit'] !== '');
-    const dues = objs(od || []).list.filter(x => x['Kart'] && x['Durum'] !== 'Ödendi' && typeof x['Son ödeme tarihi'] === 'number').map(x => ({ ...x, d: serialDate(x['Son ödeme tarihi']) })).sort((a, b) => a.d - b.d);
+    const dues = objs(od || []).list.filter(x => x['Kart'] && !['Ödendi', 'Ara ödeme'].includes(x['Durum']) && typeof x['Son ödeme tarihi'] === 'number').map(x => ({ ...x, d: serialDate(x['Son ödeme tarihi']) })).sort((a, b) => a.d - b.d);
     STATE.fin = { cards, H, exp, inst, dues, inc: G.list.filter(x => x['Açıklama']), tryKrw, usdKrw, usdTry: +kv['1 USD = ? TL (canlı)'] || (usdKrw && tryKrw ? usdKrw / tryKrw : null), goals, budget, cats: l.slice(1).map(x => x[0]).filter(Boolean) };
     return STATE.fin;
   }

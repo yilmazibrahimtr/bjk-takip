@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.24', '2026-12-14', [
+      'Kart ödemeleri: Ödemeler sayfasında Durum “Ara ödeme” olan satırlar (limit açmak için erken ödeme gibi) ekstre tutarı, yaklaşan ödeme ve takvim kaydı sayılmaz; tahmini ekstre dönem harcamalarından hesaplanır.',
+    ]],
     ['2.23', '2026-12-14', [
       'Telefon faturasından başka karta taşınan abonelikler: fatura içi kalemin son ayı (`son`) girilebilir; sıradaki fatura tahmini ve Fatura widget’ı o aydan sonra bu kalemleri saymaz.',
       'Düzenli ödeme listesi yeni kart ve çekim günlerine göre güncellendi (içe aktarma dosyasıyla).',
