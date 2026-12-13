@@ -3,6 +3,12 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.26', '2026-12-14', [
+      'Veri güvenliği: SEYİR’in Drive yedeği artık şifreli (AES-256-GCM, anahtar şifreli arşivde; arşiv bir kez açılınca hazırlanır). Eski şifresiz SEYİR yedekleri okunmaya devam eder.',
+      'Drive yedeği yüklendikten sonra boyutu doğrulanır; dosyaya yalnız sayılar (kayıt, ziyaret, fotoğraf adedi) not edilir.',
+      'Eski yedekler kalıcı silinmez, Drive çöp kutusuna taşınır; son 7 yedeğe ek olarak son 12 ayın her birinden bir yedek tutulur. Yeni yedekteki kayıt sayısı birden yarıdan fazla düşerse hiçbir yedek budanmaz.',
+      'Yedek 3 gündür alınamadıysa ya da SEYİR şifresiz alındıysa OTAĞ göstergelerinde ve KASA › Yedekleme’de uyarı görünür.',
+    ]],
     ['2.25', '2026-12-14', [
       'VAKANÜVİS › Seul Radarı: Seul, Gyeonggi ve Incheon’daki bebek fuarları, maçlar, teknoloji ve moda etkinlikleri. Kategori çipleri (varsayılan Bebek & Fuar), biten etkinlikler gizlenir; başlamak üzere olanlar “D-3 / Yarın / Sürüyor” rozetiyle, öncelikli olanlar altın rozetle görünür. “Takvime ekle” BÖRÜ randevu formunu doldurur.',
     ]],

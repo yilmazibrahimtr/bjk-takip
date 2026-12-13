@@ -13,7 +13,7 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
 7. Drive'da "Gizli" / "Hizmete Özel" belgeler okunmaz, işlenmez. "3 - İşleme alma" klasörüne dokunulmaz.
 8. Her istekte önce ilgili modülün depodaki **mevcut durumunu** incele, değişikliği mevcut yapının üzerine kur. Teslimde: ne değişti, hangi testler geçti, telefonda neyin denenmesi gerektiği açıkça yazılır.
 
-9. Kullanıcıya hiçbir durumda uygulamayı kaldırmasını önerme. Kurulum hatası olursa önce hata metnini iste. Telefondaki şifreli arşiv ve SEYİR, `docs/yerel-yedek.js` ile günde bir kez kullanıcının Drive'ındaki "TAMGA Yedek" klasörüne yedeklenir (arşiv yedeği parolayla şifreli, son 7 kopya). Bu akışı bozma; yeni bir yerel veri deposu eklersen yedeğe dahil et.
+9. Kullanıcıya hiçbir durumda uygulamayı kaldırmasını önerme. Kurulum hatası olursa önce hata metnini iste. Telefondaki şifreli arşiv ve SEYİR, `docs/yerel-yedek.js` ile günde bir kez kullanıcının Drive'ındaki "TAMGA Yedek" klasörüne yedeklenir (arşiv yedeği parolayla şifreli; SEYİR 2.26'dan beri `docs/yedek-sifre.js` kabıyla şifreli, özel anahtar arşivde `sistem/yedek-anahtari`). Saklama: son 7 + son 12 ayın her birinden bir kopya; budama çöp kutusuna taşır, kalıcı silmez; kayıt sayısı yarıdan fazla düşerse budama durur. Bu akışı bozma; yeni bir yerel veri deposu eklersen yedeğe dahil et. Yedek biçimini değiştirirsen `scripts/yedek-guvenlik.test.mjs` geri yükleme provası geçmeli.
 
 ## 2. Mimari
 
