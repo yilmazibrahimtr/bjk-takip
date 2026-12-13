@@ -5,6 +5,9 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
@@ -49,9 +52,33 @@ object WidgetPrefs {
     }
 }
 
+/** Widget üstündeki filtre çubuğu: dal düğmesi + ‹ seçim ›. */
+data class Ctl(val spor: String, val label: String)
+
 abstract class ListWidget : AppWidgetProvider() {
     abstract fun build(ctx: Context, id: Int, j: JSONObject): Triple<String, String, List<Row>>
     open fun openHash(ctx: Context, id: Int): String = "f-maclar"
+    /** Ana ekranda filtre çubuğu; null ise gösterilmez. */
+    open fun controls(ctx: Context, id: Int, j: JSONObject): Ctl? = null
+    /** "sport" | "prev" | "next" dokunuşu. Seçim WidgetPrefs'e (widget başına) yazılır. */
+    open fun command(ctx: Context, id: Int, j: JSONObject, cmd: String) {}
+    open val imageDp = 24f
+
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action != ACTION) { super.onReceive(ctx, intent); return }
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val mgr = AppWidgetManager.getInstance(ctx)
+        if (id !in mgr.getAppWidgetIds(android.content.ComponentName(ctx, javaClass))) return
+        val j = WidgetData.json(ctx) ?: return
+        command(ctx, id, j, intent.getStringExtra("cmd").orEmpty())
+        render(ctx, mgr, id)
+    }
+
+    private fun RemoteViews.cmd(ctx: Context, view: Int, id: Int, cmd: String, n: Int) {
+        val i = Intent(ctx, this@ListWidget.javaClass).setAction(ACTION)
+            .setData(Uri.parse("bjk-widget://list/$id/$cmd")).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("cmd", cmd)
+        setOnClickPendingIntent(view, PendingIntent.getBroadcast(ctx, id * 4 + n, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+    }
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         for (id in ids) render(ctx, mgr, id)
@@ -72,6 +99,16 @@ abstract class ListWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.head_right, right)
             val bjk = WidgetData.bitmap(ctx, WidgetData.logoPath(j, "Beşiktaş"))
             if (bjk != null) { v.setImageViewBitmap(R.id.head_img, bjk); v.setViewVisibility(R.id.head_img, View.VISIBLE) }
+            val ctl = try { controls(ctx, id, j) } catch (e: Exception) { null }
+            v.setViewVisibility(R.id.ctrl, if (ctl == null) View.GONE else View.VISIBLE)
+            if (ctl != null) {
+                v.setTextViewText(R.id.ctrl_spor, ctl.spor)
+                v.setTextViewText(R.id.ctrl_label, ctl.label)
+                v.cmd(ctx, R.id.ctrl_spor, id, "sport", 0)
+                v.cmd(ctx, R.id.ctrl_prev, id, "prev", 1)
+                v.cmd(ctx, R.id.ctrl_label, id, "next", 2)
+                v.cmd(ctx, R.id.ctrl_next, id, "next", 3)
+            }
             v.setViewVisibility(R.id.empty, if (rows.isEmpty()) View.VISIBLE else View.GONE)
             if (rows.isEmpty()) v.setTextViewText(R.id.empty, "Gösterilecek bilgi yok")
             for (i in 0 until 8) {
@@ -81,6 +118,10 @@ abstract class ListWidget : AppWidgetProvider() {
                 v.setInt(ROW[i], "setBackgroundColor", if (r.highlight) 0x33FFFFFF else 0x00000000)
                 v.setViewVisibility(POS[i], if (r.pos == null) View.GONE else View.VISIBLE)
                 if (r.pos != null) v.setTextViewText(POS[i], r.pos)
+                if (Build.VERSION.SDK_INT >= 31) {
+                    v.setViewLayoutWidth(IMG[i], imageDp, TypedValue.COMPLEX_UNIT_DIP)
+                    v.setViewLayoutHeight(IMG[i], imageDp, TypedValue.COMPLEX_UNIT_DIP)
+                }
                 val bmp = WidgetData.bitmap(ctx, r.img)
                 if (bmp != null) { v.setImageViewBitmap(IMG[i], bmp); v.setViewVisibility(IMG[i], View.VISIBLE) }
                 else v.setViewVisibility(IMG[i], if (r.img != null) View.INVISIBLE else View.GONE)
@@ -101,6 +142,9 @@ abstract class ListWidget : AppWidgetProvider() {
     }
 
     companion object {
+        const val ACTION = "com.tamga.otag.action.LIST_WIDGET"
+        fun spor(s: String) = when (s) { "basketbol" -> "🏀 Basketbol"; "ikisi" -> "⚽🏀 İkisi"; else -> "⚽ Futbol" }
+        fun <T> cycle(list: List<T>, cur: T, step: Int): T = if (list.isEmpty()) cur else list[((list.indexOf(cur).coerceAtLeast(0) + step) % list.size + list.size) % list.size]
         val ROW = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5, R.id.row6, R.id.row7)
         val POS = intArrayOf(R.id.r0_pos, R.id.r1_pos, R.id.r2_pos, R.id.r3_pos, R.id.r4_pos, R.id.r5_pos, R.id.r6_pos, R.id.r7_pos)
         val IMG = intArrayOf(R.id.r0_img, R.id.r1_img, R.id.r2_img, R.id.r3_img, R.id.r4_img, R.id.r5_img, R.id.r6_img, R.id.r7_img)
@@ -115,6 +159,15 @@ abstract class ListWidget : AppWidgetProvider() {
 
 /** Fikstür: sıradaki maçlar + son sonuçlar. Ayar: dal (futbol/basketbol/ikisi), kapsam (tümü/lig/avrupa). */
 class FixtureWidget : ListWidget() {
+    private val scopes = listOf("tumu" to "Tüm maçlar", "lig" to "Yalnız lig", "avrupa" to "Yalnız Avrupa")
+    override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
+        val scope = WidgetPrefs.get(ctx, id, "scope", "tumu")
+        return Ctl(spor(WidgetPrefs.get(ctx, id, "sport", "futbol")), scopes.firstOrNull { it.first == scope }?.second ?: "Tüm maçlar")
+    }
+    override fun command(ctx: Context, id: Int, j: JSONObject, cmd: String) {
+        if (cmd == "sport") WidgetPrefs.put(ctx, id, mapOf("sport" to cycle(listOf("futbol", "basketbol", "ikisi"), WidgetPrefs.get(ctx, id, "sport", "futbol"), 1)))
+        else WidgetPrefs.put(ctx, id, mapOf("scope" to cycle(scopes.map { it.first }, WidgetPrefs.get(ctx, id, "scope", "tumu"), if (cmd == "prev") -1 else 1)))
+    }
     override fun openHash(ctx: Context, id: Int) = if (WidgetPrefs.get(ctx, id, "sport", "futbol") == "basketbol") "b-fikstur" else "f-fikstur"
     override fun build(ctx: Context, id: Int, j: JSONObject): Triple<String, String, List<Row>> {
         val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
@@ -139,13 +192,26 @@ class FixtureWidget : ListWidget() {
         }
         next.sortBy { it.first }; res.sortByDescending { it.first }
         val rows = next.map { it.second } + res.map { it.second }
-        val scopeName = when (scope) { "lig" -> " · Lig"; "avrupa" -> " · Avrupa"; else -> "" }
-        return Triple("Fikstür · " + Fmt.sport(sport) + scopeName, if (next.isEmpty()) "sıradaki maç bilgisi yok" else "", rows.take(8))
+        return Triple("Fikstür", if (next.isEmpty()) "sıradaki maç bilgisi yok" else "", rows.take(8))
     }
 }
 
 /** Puan durumu. Ayar: dal + tablo sırası. */
 class TableWidget : ListWidget() {
+    override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
+        val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
+        val tables = arr(j.optJSONObject(sport)?.optJSONArray("tables"))
+        val t = tables.getOrNull(minOf(WidgetPrefs.get(ctx, id, "table", "0").toIntOrNull() ?: 0, tables.size - 1).coerceAtLeast(0))
+        return Ctl(spor(sport), t?.optString("name") ?: "Tablo yok")
+    }
+    override fun command(ctx: Context, id: Int, j: JSONObject, cmd: String) {
+        val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
+        if (cmd == "sport") { WidgetPrefs.put(ctx, id, mapOf("sport" to if (sport == "futbol") "basketbol" else "futbol", "table" to "0")); return }
+        val n = arr(j.optJSONObject(sport)?.optJSONArray("tables")).size
+        if (n == 0) return
+        val cur = (WidgetPrefs.get(ctx, id, "table", "0").toIntOrNull() ?: 0).coerceIn(0, n - 1)
+        WidgetPrefs.put(ctx, id, mapOf("table" to (((cur + if (cmd == "prev") -1 else 1) % n + n) % n).toString()))
+    }
     override fun openHash(ctx: Context, id: Int) = if (WidgetPrefs.get(ctx, id, "sport", "futbol") == "basketbol") "b-puan" else "f-puan"
     override fun build(ctx: Context, id: Int, j: JSONObject): Triple<String, String, List<Row>> {
         val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
@@ -169,11 +235,35 @@ class TableWidget : ListWidget() {
 
 /** Sezonun enleri. Ayar: dal + kategori. */
 class LeadersWidget : ListWidget() {
+    override val imageDp = 32f
+    private fun cats(j: JSONObject, sport: String): List<String> =
+        j.optJSONObject(sport)?.optJSONObject("leaders")?.keys()?.asSequence()?.toList() ?: emptyList()
+    private fun cat(ctx: Context, id: Int, j: JSONObject, sport: String): String {
+        val list = cats(j, sport)
+        val saved = WidgetPrefs.get(ctx, id, "cat", if (sport == "futbol") "gol" else "sayi")
+        return if (saved in list || list.isEmpty()) saved else list.first()
+    }
+    override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
+        val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
+        val c = cat(ctx, id, j, sport)
+        val list = cats(j, sport)
+        val label = j.optJSONObject(sport)?.optJSONObject("leaders")?.optJSONObject(c)?.optString("label") ?: "Kategori"
+        return Ctl(spor(sport), if (list.size > 1) "$label  (${list.indexOf(c) + 1}/${list.size})" else label)
+    }
+    override fun command(ctx: Context, id: Int, j: JSONObject, cmd: String) {
+        val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
+        if (cmd == "sport") {
+            val other = if (sport == "futbol") "basketbol" else "futbol"
+            WidgetPrefs.put(ctx, id, mapOf("sport" to other, "cat" to (cats(j, other).firstOrNull() ?: "")))
+            return
+        }
+        WidgetPrefs.put(ctx, id, mapOf("cat" to cycle(cats(j, sport), cat(ctx, id, j, sport), if (cmd == "prev") -1 else 1)))
+    }
     override fun openHash(ctx: Context, id: Int) = if (WidgetPrefs.get(ctx, id, "sport", "futbol") == "basketbol") "b-kadro" else "f-kadro"
     override fun build(ctx: Context, id: Int, j: JSONObject): Triple<String, String, List<Row>> {
         val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
-        val cat = WidgetPrefs.get(ctx, id, "cat", if (sport == "futbol") "gol" else "sayi")
-        val board = j.optJSONObject(sport)?.optJSONObject("leaders")?.optJSONObject(cat)
+        val secili = cat(ctx, id, j, sport)
+        val board = j.optJSONObject(sport)?.optJSONObject("leaders")?.optJSONObject(secili)
             ?: return Triple("Sezonun enleri", "", emptyList())
         val rows = arr(board.optJSONArray("rows")).mapIndexed { i, r ->
             val avg = if (r.isNull("avg")) null else r.optDouble("avg")
@@ -181,6 +271,6 @@ class LeadersWidget : ListWidget() {
             val photo = r.optString("photo"); val img = if (photo.isNotEmpty() && photo != "null") photo else ""
             Row(pos = (i + 1).toString(), img = img, title = r.optString("name"), sub = sub, value = Fmt.num(r.optDouble("v")), highlight = i == 0)
         }
-        return Triple(board.optString("label") + " · " + Fmt.sport(sport), j.optJSONObject(sport)?.optString("season") ?: "", rows)
+        return Triple("Sezonun enleri", j.optJSONObject(sport)?.optString("season") ?: "", rows)
     }
 }

@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.15', '2026-12-13', [
+      'Sezonun enleri: oyuncu fotoğrafları görünür. Widget’ın üstünden dal (Futbol/Basketbol) ve ‹ kategori › seçilir; her kategori için ayrı widget gerekmez. Fikstür (dal + Tüm/Lig/Avrupa) ve Puan durumu (dal + tablo) da aynı çubuğu kullanır.',
+      'Fikstür ve puan durumunda eksik takım logoları düzeldi: göreli resim yolları artık doğru adresten indiriliyor, indirilene kadar uygulamanın içindeki kopya gösteriliyor.',
+      'Garaj ve sağlık: sağ üstte ⟳ yenile düğmesi; adım ve uyku Health Connect’ten, km yolculuk kaydından hemen okunur, son yenileme saati düğmede yazar.',
+    ]],
     ['2.14', '2026-12-13', [
       'Widget’lar: “TAMGA · Program” 7 takvim kategorisini 3B simgelerle gösterir; widget’taki simgelere dokunarak kategori açılıp kapanır, seçim her widget için ayrı saklanır. Ana ekrana koyarken Tümü / Görev / Aile ve sağlık / Spor seçilir; basılı tutup “Yeniden yapılandır” ile değişir.',
       'Proaktif kart: Program widget’ının tepesinde sıradaki iş, yola çıkış saati ve kalan süre, bugünkü maç, yarının ilk işi ya da bekleyen onaylar.',

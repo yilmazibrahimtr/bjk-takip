@@ -72,7 +72,10 @@ class WidgetSmoke : Instrumentation() {
 
         val garage = widget(GarajSaglikWidget(), data, 240, 110)
         check(garage.findViewById<TextView>(R.id.g_km).text.endsWith(" km"))
-        clickable(garage, R.id.g_arac, R.id.g_saglik)
+        clickable(garage, R.id.g_arac, R.id.g_saglik, R.id.g_yenile)
+        val hc = JSONObject("{\"gun\":[{\"tarih\":\"$day\",\"adim\":5123}],\"uyku\":[{\"bas\":0,\"bit\":27000000,\"evre\":{\"uyanik\":10}}]}")
+        val health = WidgetYenileActivity.saglik(hc, today)
+        check(health.optLong("adim") == 5123L && health.optString("uyku") == "7 sa 20 dk uyku") { health.toString() }
         val finance = widget(DefterdarWidget(), data, 240, 110)
         check(finance.findViewById<TextView>(R.id.d_count).text.toString() == "3")
         clickable(finance, R.id.d_onay, R.id.d_duzenli)
@@ -113,7 +116,7 @@ class WidgetSmoke : Instrumentation() {
                 check((car.findViewById<View>(R.id.tw_hero) != null) == largeMode)
                 check((money.findViewById<View>(R.id.tw_hero) != null) == largeMode)
                 check((sport.findViewById<View>(R.id.tw_hero) != null) == largeMode)
-                clickable(car, R.id.g_arac, R.id.g_saglik)
+                clickable(car, R.id.g_arac, R.id.g_saglik, R.id.g_yenile)
                 clickable(money, R.id.d_onay, R.id.d_duzenli)
                 clickable(sport, R.id.m_f, R.id.m_b)
                 if (largeMode) {

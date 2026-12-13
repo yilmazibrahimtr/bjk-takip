@@ -8,7 +8,9 @@
         android:layout_marginBottom="3dp" />
 <LinearLayout android:id="@+id/tw_header" android:layout_width="match_parent" android:layout_height="26dp" android:orientation="horizontal" android:gravity="center_vertical">
   <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="8dp" android:src="@drawable/tw_art_arac" android:importantForAccessibility="no" />
-  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="GARAJ  /  SAĞLIK" android:textSize="12sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+  <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="GARAJ  /  SAĞLIK" android:textSize="12sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+  <!-- 2.15: yenile (adım/uyku Health Connect'ten, km yolculuk kaydından hemen okunur) -->
+  <TextView android:id="@+id/g_yenile" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="40dp" android:paddingHorizontal="8dp" android:gravity="center" android:background="@drawable/tw_filter_chip" android:text="⟳" android:textSize="13sp" android:textColor="@color/tw_accent" android:maxLines="1" android:contentDescription="Garaj ve sağlık verilerini yenile" />
 </LinearLayout>
 <LinearLayout android:id="@+id/tw_hero" android:layout_width="match_parent" android:layout_height="77dp" android:layout_marginTop="6dp" android:layout_marginBottom="7dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/tw_kart_focus" android:padding="8dp">
   <ImageView android:id="@+id/g_hero_art" android:layout_width="108dp" android:layout_height="58dp" android:src="@drawable/tw_torres_photo" android:scaleType="fitCenter" android:layout_marginEnd="10dp" android:importantForAccessibility="no" />

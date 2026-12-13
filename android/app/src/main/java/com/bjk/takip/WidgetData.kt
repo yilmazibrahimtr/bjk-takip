@@ -25,7 +25,9 @@ object WidgetData {
         return n.replace(Regex("[^a-z0-9]"), "")
     }
 
-    fun absUrl(p: String): String = if (p.startsWith("http")) p else Config.SITE + p.trimStart('/')
+    // Göreli yollar Pages'e göre çözülür. (Eskiden uygulamanın iç adresine ekleniyordu; o adres
+    // indirilemediği için oyuncu fotoğrafları ve göreli logolar widget'ta hiç görünmüyordu.)
+    fun absUrl(p: String): String = if (p.startsWith("http")) p else Config.PAGES + p.trimStart('/')
 
     private fun file(ctx: Context, url: String): File {
         val dir = File(ctx.filesDir, "img"); dir.mkdirs()
@@ -47,12 +49,19 @@ object WidgetData {
     fun bitmap(ctx: Context, path: String?): Bitmap? {
         if (path.isNullOrEmpty()) return null
         val f = file(ctx, absUrl(path))
-        if (!f.exists()) return null
+        val bytes: ByteArray = try {
+            when {
+                f.exists() && f.length() > 0 -> f.readBytes()
+                // İndirilmemişse APK içindeki kopya (docs/ derlemede assets'e kopyalanır): çevrimdışı da görünür.
+                !path.startsWith("http") -> ctx.assets.open(path.trimStart('/')).use { it.readBytes() }
+                else -> return null
+            }
+        } catch (e: Exception) { return null }
         return try {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(f.path, o)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
             var s = 1; while (o.outWidth / (s * 2) >= 96) s *= 2
-            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = s })
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s })
         } catch (e: Exception) { null }
     }
 

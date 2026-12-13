@@ -49,6 +49,10 @@ object TamgaWidgetData {
         if (json.length > 160_000) return
         val update = runCatching { JSONObject(json) }.getOrNull() ?: return
         val snapshot = get(context)
+        // Widget'taki ⟳ ile telefondan okunan adım, uygulamanın daha eski önbelleğiyle ezilmesin.
+        val oldHealth = snapshot.optJSONObject("saglik"); val newHealth = update.optJSONObject("saglik")
+        if (oldHealth != null && newHealth != null && oldHealth.optString("date") == newHealth.optString("date") &&
+            oldHealth.optLong("adim", -1) > newHealth.optLong("adim", -1)) newHealth.put("adim", oldHealth.optLong("adim"))
         for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "onayTur", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor")) {
             if (update.has(key)) snapshot.put(key, update.get(key))
         }
@@ -78,6 +82,12 @@ object TamgaWidgetData {
         for (id in ids) edit.remove("month:$id").remove("filters:$id").remove("kfilters:$id").remove("mac:$id")
         edit.apply()
     }
+
+    fun markRefreshed(context: Context) {
+        preferences(context).edit().putLong("garaj:yenilendi", System.currentTimeMillis()).apply()
+        updateAll(context)
+    }
+    internal fun refreshedAt(context: Context) = preferences(context).getLong("garaj:yenilendi", 0)
 
     internal fun macMode(context: Context, id: Int) = preferences(context).getString("mac:$id", "ikisi") ?: "ikisi"
     internal fun saveMacMode(context: Context, id: Int, mode: String) = preferences(context).edit().putString("mac:$id", mode).apply()
@@ -346,7 +356,14 @@ class GarajSaglikWidget : TamgaHomeWidget() {
         } else "— km"
         val steps = health?.optInt("adim", -1)?.takeIf { it >= 0 && health.line("date") == LocalDate.now(seoul).toString() }
         return RemoteViews(context.packageName, if (height >= 190) R.layout.widget_garaj_large else R.layout.widget_garaj).apply {
-            visible(R.id.tw_header, height >= 125)
+            // 2.15: yenile düğmesi için başlık hep görünür; dar widget'ta inceltilir.
+            visible(R.id.tw_header, true)
+            if (height < 125 && android.os.Build.VERSION.SDK_INT >= 31) setViewLayoutHeight(R.id.tw_header, 20f, android.util.TypedValue.COMPLEX_UNIT_DIP)
+            val refreshed = TamgaWidgetData.refreshedAt(context).takeIf { it > 0 && System.currentTimeMillis() - it < 12 * 3600_000L }
+            text(R.id.g_yenile, refreshed?.let { "⟳ " + DateTimeFormatter.ofPattern("HH:mm").withZone(seoul).format(Instant.ofEpochMilli(it)) } ?: "⟳")
+            setOnClickPendingIntent(R.id.g_yenile, PendingIntent.getActivity(context, 7209,
+                Intent(context, WidgetYenileActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             if (height >= 190) {
                 val model = car.line("ad", "Araç").trim()
                 val isTorres = model.contains("torres", ignoreCase = true)
