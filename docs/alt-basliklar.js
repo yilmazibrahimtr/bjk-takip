@@ -145,7 +145,7 @@
       kutuphane: ['Kütüphane ve araştırma', 'local', local([name('Eser veya araştırma başlığı'), pick('kind', 'Tür', ['Kitap', 'Makale', 'Film', 'Dizi', 'Araştırma']), field('author', 'Yazar veya yapımcı'), date(), pick('status', 'Durum', ['Listede', 'Devam ediyor', 'Tamamlandı']), number('rating', 'Puan / 10', { min: 0, max: 10 }), url('Kaynak'), note()])],
       kore: ['Kore yaşam rehberi', 'life', 'kore'],
     } },
-    kunye: { title: 'YURT', sections: {
+    kunye: { title: 'ACUN', sections: {
       ogrenim: ['Öğrenim', 'local', local([name('Okul'), pick('level', 'Düzey', ['İlköğretim', 'İlkokul', 'Ortaokul', 'Lise', 'Ön lisans', 'Lisans', 'Meslek eğitimi', 'Yüksek lisans', 'Doktora', 'Diğer']),
         field('dept', 'Bölüm / program'), field('lang', 'Eğitim dili'), field('place', 'Şehir / ülke'), field('date', 'Başlangıç', 'donem'), field('end', 'Mezuniyet', 'donem'), field('grade', 'Derece / not'), note('Tez, burs, başarılar')])],
       rutbe: ['Rütbeler', 'local', local([pick('title', 'Rütbe', ['Komiser Yardımcısı', 'Komiser', 'Başkomiser', 'Emniyet Amiri', 'Emniyet Müdürü (4. sınıf)', 'Emniyet Müdürü (3. sınıf)', 'Emniyet Müdürü (2. sınıf)', 'Emniyet Müdürü (1. sınıf)', 'Emniyet Müdürü (sınıf üstü)']),

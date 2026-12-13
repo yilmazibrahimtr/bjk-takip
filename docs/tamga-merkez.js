@@ -3,6 +3,12 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.27', '2026-12-14', [
+      'Menü sadeleşti: YURT ikiye ayrıldı. ACUN kariyer kayıtlarını (Öğrenim, Rütbeler, Görev ve atamalar, Yurt dışı ve özel görevler, Eğitimler, Koordinatörlükler, Toplantılar), YADİGÂR yaşam arşivini (Yaşam akışı, Seyir, Kasa, Devlet kapısı, Notlar) tutar.',
+      'Aldığım ve Verdiğim eğitimler “Eğitimler”de, Görev yerleri “Görev ve atamalar”da sekme olarak birleşti. Kayıtlar ve adresler değişmedi.',
+      'Seul Radarı OTAĞ’da, Vakanüvis’in yanında ayrı başlık.',
+      'Çekmecede yalnız bulunduğun bölüm açık; diğerleri başlıktaki okla açılıp kapanır.',
+    ]],
     ['2.26', '2026-12-14', [
       'Veri güvenliği: SEYİR’in Drive yedeği artık şifreli (AES-256-GCM, anahtar şifreli arşivde; arşiv bir kez açılınca hazırlanır). Eski şifresiz SEYİR yedekleri okunmaya devam eder.',
       'Drive yedeği yüklendikten sonra boyutu doğrulanır; dosyaya yalnız sayılar (kayıt, ziyaret, fotoğraf adedi) not edilir.',
@@ -195,7 +201,7 @@
     ['AİLE', 'ocak', 'ocak', '#dcb3d7', 'Aile ve yaşam'],
     ['KASA', 'kasa', 'kasa', '#83c7b5', 'Belgeler ve süreler'],
     ['NOTLAR', 'notlar', 'notlar', '#b5c878', 'Notlar ve rehber'],
-    ['YURT', 'kunye', 'kunye', '#9db4c8', 'Kariyer ve zaman çizelgesi'],
+    ['ACUN', 'kunye', 'kunye', '#9db4c8', 'Kariyer ve zaman çizelgesi'],
     ['BÖRÜ AI', 'bilge', 'bilge', '#c8b1eb', 'Asistan ve mesleki araçlar'],
     ['ULAK', 'ulak', 'ulak', '#c9869f', 'Mesajlar ve aramalar'],
   ];

@@ -87,7 +87,7 @@ test('keeps existing subsections reachable while shortening the primary navigati
     }
     return Object.entries(module.sections).filter(([section]) => menu.includes(`data-go="${id}/${section}"`));
   });
-  assert.equal(accessible.length, 32);
+  assert.equal(accessible.length, 31);
   assert.match(content.secondaryNavigation('seyahat', 'ziyaretler'), /data-go="seyahat\/yedek"/);
   assert.match(content.secondaryNavigation('arac', 'gecmis'), /data-go="arac\/gecmis" aria-current="page"/);
   assert.doesNotMatch(content.secondaryNavigation('kasa', 'belgeler'), /kasa\/tarayici/);

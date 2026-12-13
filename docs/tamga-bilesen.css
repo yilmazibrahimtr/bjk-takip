@@ -1991,7 +1991,7 @@ div.boru-uyari{padding-left:12px}
 :root[data-theme="light"] .cekmece-x { background: #1119360f; color: var(--fg, #111936); }
 :root[data-theme="light"] .cekmece-ana { color: var(--fg, #111936); }
 :root[data-theme="light"] .cekmece-ana img { filter: drop-shadow(0 2px 3px #11193633); }
-:root[data-theme="light"] .cekmece-etkin > .cekmece-ana span { color: var(--active, #293cbe); }
+:root[data-theme="light"] .cekmece-etkin .cekmece-ana span { color: var(--active, #293cbe); }
 :root[data-theme="light"] .cekmece-alt { border-left-color: color-mix(in srgb, var(--active, #293cbe) 30%, transparent); }
 :root[data-theme="light"] .cekmece-alt button { color: var(--subtle, #4e5874); }
 :root[data-theme="light"] .cekmece-alt button[aria-current="page"] { background: var(--surface-soft, #e8edfb); color: var(--active, #293cbe); font-weight: 700; box-shadow: inset 3px 0 0 var(--active, #293cbe); }
@@ -2006,7 +2006,14 @@ div.boru-uyari{padding-left:12px}
 .cekmece-ana { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 8px; border: 0; border-radius: 12px; background: none; color: var(--merkez-ink, #f2efe8); text-align: left; }
 .cekmece-ana img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 2px 3px #0008); }
 .cekmece-ana span { font: 800 .9rem/1 var(--merkez-font, system-ui); letter-spacing: .1em; }
-.cekmece-etkin > .cekmece-ana span { color: var(--altin, #e1d0a6); }
+.cekmece-etkin .cekmece-ana span { color: var(--altin, #e1d0a6); }
+.cekmece-baslik { display: flex; align-items: center; gap: 2px; }
+.cekmece-baslik .cekmece-ana { flex: 1; min-width: 0; }
+.cekmece-katla { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--merkez-dim, #b8bfd2); }
+.cekmece-katla span { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .18s; }
+.cekmece-bolum.kapali .cekmece-katla span { transform: rotate(-45deg); }
+.cekmece-bolum.kapali .cekmece-alt { display: none; }
+.cekmece-katla:focus-visible, .cekmece-ana:focus-visible { outline: 2px solid var(--altin, #c9a24d); outline-offset: 1px; }
 .cekmece-alt { display: grid; gap: 1px; margin: 2px 0 4px 25px; padding-left: 14px; border-left: 1.5px solid color-mix(in srgb, var(--altin, #c9a24d) 35%, transparent); }
 .cekmece-alt button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 5px 10px; border: 0; border-radius: 10px; background: none; color: var(--merkez-dim, #b8bfd2); font: 600 .86rem/1.2 var(--merkez-font, system-ui); text-align: left; }
 .cekmece-alt button[aria-current="page"] { background: var(--gece-bordo-koyu, #3a1420); color: var(--fg, #f4efe4); box-shadow: inset 3px 0 0 var(--active, #c9a24d); }
@@ -2182,3 +2189,7 @@ i.otag5-ikon img { width: 26px; height: 26px; object-fit: contain; }
 .radar-rozet.sicak { background: color-mix(in srgb, var(--yakut, #c0392b) 85%, transparent); color: #fff; }
 .radar-kart .inline { margin-top: 8px; gap: 6px; flex-wrap: wrap; }
 .radar-kart a.btn { text-decoration: none; }
+
+/* 2.27 · Çekmecede birleşen kardeş sayfalar (Eğitimler: Aldığım/Verdiğim · Görev ve atamalar/Görev yerleri) */
+.kardes-sekme { display: flex; gap: 6px; margin: 2px 0 12px; }
+.kardes-sekme .chip[aria-selected="true"] { background: var(--altin, #c9a24d); border-color: transparent; color: #17130b; }

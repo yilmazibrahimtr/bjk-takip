@@ -75,8 +75,8 @@
   };
   const HEDEF = {
     fis: 'DEFTERDAR · Onay kuyruğu', yakit: 'GARAJ · Yakıt ve DEFTERDAR', tahlil: 'SAĞLIK · Tahliller', gebelik: 'OCAK · Gebelik ve kontroller',
-    randevu: 'VAKANÜVİS · Takvim', kunye: 'YURT · Kariyer', not: 'YURT · Notlar',
-    'tablo-harcama': 'DEFTERDAR · Onay kuyruğu', 'tablo-tahlil': 'SAĞLIK · Tahliller', 'tablo-yakit': 'GARAJ · Yakıt', 'tablo-kunye': 'YURT · Kariyer',
+    randevu: 'VAKANÜVİS · Takvim', kunye: 'ACUN · Kariyer', not: 'YADİGÂR · Notlar',
+    'tablo-harcama': 'DEFTERDAR · Onay kuyruğu', 'tablo-tahlil': 'SAĞLIK · Tahliller', 'tablo-yakit': 'GARAJ · Yakıt', 'tablo-kunye': 'ACUN · Kariyer',
   };
 
   // ---------- Alan çıkarıcılar (kurallı, modelden bağımsız) ----------
@@ -1020,7 +1020,7 @@
         const tur = deger(f, 'kayitTur'), v = { title: deger(f, 'baslik'), org: deger(f, 'kurum'), place: deger(f, 'yer'), kapsam: deger(f, 'kapsam'), audience: tur === 'egitimler' ? '' : deger(f, 'kime'), date: deger(f, 'tarih'), end: deger(f, 'bitis'), note: deger(f, 'not') };
         if (!['egitimler', 'verdigim', 'koordinator'].includes(tur) || !v.title || !isoMu(v.date)) throw Error('Kayıt türü, başlık ve başlangıç tarihi gerekli.');
         const values = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
-        out.push([await arsiveYaz('kunye/' + tur, values, t.anahtar) ? 'YURT’a eklendi; Yaşam akışında da görünür.' : 'Bu kayıt YURT’ta zaten var.', 'kunye/' + tur]);
+        out.push([await arsiveYaz('kunye/' + tur, values, t.anahtar) ? 'ACUN’a eklendi; Yaşam akışında da görünür.' : 'Bu kayıt ACUN’da zaten var.', 'kunye/' + tur]);
         break;
       }
       case 'not': {

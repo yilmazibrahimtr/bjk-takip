@@ -47,7 +47,7 @@
 
   async function kaydet(name, sport, file) {
     const A = archive();
-    if (!A?.unlocked?.()) throw Error('Logoyu saklamak için önce şifreli arşivi aç (YURT ya da OCAK’tan).');
+    if (!A?.unlocked?.()) throw Error('Logoyu saklamak için önce şifreli arşivi aç (YADİGÂR › Kasa ya da OCAK’tan).');
     const logo = await kucult(file), k = anahtar(name, sport);
     const onceki = (await A.list(true)).find(r => r.scope === SCOPE && r.values?.anahtar === k);
     await A.save({ scope: SCOPE, values: { title: name, anahtar: k, spor: { p: 'Oyuncu', b: 'Basketbol', k: 'Takvim simgesi', o: 'Organizasyon', e: 'Okul' }[sport] || 'Futbol', logo } }, onceki || null, { encrypted: true });

@@ -31,7 +31,7 @@
   }
 
   const frequentSections = {
-    ajanda: ['takvim', 'radar', 'gorevler', 'uyarilar'],
+    ajanda: ['takvim', 'gorevler', 'uyarilar'],
     finans: ['odemeler', 'harcamalar', 'duzenli'],
     arac: ['guncel', 'giderler', 'bakim'],
     saglik: ['program', 'ilaclar', 'tahliller'],
@@ -1057,11 +1057,17 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
         <button type="submit" class="btn">Arşivi geri yükle</button>${status}</form></div>`;
   }
 
+  // 2.27: çekmecede tek satırda birleşen kardeş sayfalar arasında sekme
+  const KARDES_SEKME = { kunye: [[['egitimler', 'Aldığım'], ['verdigim', 'Verdiğim']], [['meslek', 'Görev ve atamalar'], ['yerler', 'Görev yerleri']]] };
+  function kardesSekme(module, id) {
+    const grup = (KARDES_SEKME[module] || []).find(g => g.some(([x]) => x === id));
+    return grup ? `<div class="kardes-sekme" role="tablist">${grup.map(([x, ad]) => `<button type="button" role="tab" class="chip" data-go="${module}/${x}" aria-selected="${x === id}"${x === id ? ' aria-current="page"' : ''}>${esc(ad)}</button>`).join('')}</div>` : '';
+  }
   async function render(module, id) {
     const entry = definition(module, id);
     if (!entry) return '';
     const [title, kind, spec] = entry;
-    const head = heading(module, title);
+    const head = heading(module, title) + kardesSekme(module, id);
     const ctx = { entry, module, id, key: route(module, id) };
     if (kind === 'ulak') return head + root.TAMGA.ulak.view(id);
     if (kind === 'news') return root.BJKP.gundem('bulten');
