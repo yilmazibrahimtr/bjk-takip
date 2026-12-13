@@ -94,7 +94,7 @@ object TamgaWidgetData {
     internal fun saveMacMode(context: Context, id: Int, mode: String) = preferences(context).edit().putString("mac:$id", mode).apply()
 
     internal fun providers(): List<TamgaHomeWidget> = listOf(
-        BugunWidget(), GarajSaglikWidget(), HizliWidget(), DefterdarWidget(), MacGunuWidget(), SaatlerWidget()
+        BugunWidget(), GarajSaglikWidget(), HizliWidget(), DefterdarWidget(), MacGunuWidget(), SaatlerWidget(), FaturaWidget()
     )
 
     fun updateAll(context: Context) {

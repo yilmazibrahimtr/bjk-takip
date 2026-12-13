@@ -134,6 +134,11 @@ test('all six widget providers have home-screen previews and device-only cached 
     assert.ok(xml.includes('android:widgetCategory="home_screen"'));
     assert.match(await read('res/layout/widget_' + key + '.xml'), /@drawable\/tw_bg/);
   }
+  // 2.19 telefon faturası widget'ı: kendi obsidyen zemini, aynı önbellek
+  assert.ok(manifest.includes('android:name=".FaturaWidget" android:exported="false"'));
+  assert.ok((await read('res/xml/tw_fatura.xml')).includes('android:previewLayout="@layout/widget_fatura"'));
+  assert.match(await read('res/layout/widget_fatura.xml'), /@drawable\/tw_bg_obsidyen/);
+  assert.match(await read('java/com/bjk/takip/TamgaWidgets.kt'), /FaturaWidget\(\)/);
   assert.match(await read('res/xml/tamga_backup_rules.xml'), /domain="sharedpref" path="tamga_widget.xml"/);
   const backup = await read('res/xml/tamga_data_extraction_rules.xml');
   assert.equal((backup.match(/domain="sharedpref" path="tamga_widget.xml"/g) || []).length, 2);

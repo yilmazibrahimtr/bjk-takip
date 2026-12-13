@@ -32,6 +32,13 @@
     if (row.simge && !GENEL.includes(row.simge)) return 'simge';
     if (row.durum && !Object.hasOwn(DURUM, row.durum)) return 'durum';
     if (!tarih(row.ilk) || !tarih(row.bitis)) return 'tarih';
+    // 2.19 fatura ayrıntısı (telefon faturası gibi): tarife, aylık geçmiş, fatura içi kalemler, cihaz taksiti
+    const ay = v => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+    if (!metin(row.tarife, 60)) return 'tarife';
+    if (row.icinde !== undefined && !(typeof row.icinde === 'string' && /^[a-z0-9-]{1,40}$/.test(row.icinde))) return 'içinde';
+    if (row.gecmis !== undefined && !(Array.isArray(row.gecmis) && row.gecmis.length <= 36 && row.gecmis.every(g => g && ay(g.ay) && tutarOk(g.tutar) && Number.isSafeInteger(g.tutar)))) return 'geçmiş';
+    if (row.icerik !== undefined && !(Array.isArray(row.icerik) && row.icerik.length <= 12 && row.icerik.every(k => k && metin(k.ad, 60) && k.ad && Number.isSafeInteger(k.tutar) && tutarOk(k.tutar) && (k.ay === undefined || ay(k.ay))))) return 'içerik';
+    if (row.taksit !== undefined && row.taksit !== null && !(Number.isSafeInteger(row.taksit.aylik) && tutarOk(row.taksit.aylik) && ay(row.taksit.bitis) && metin(row.taksit.ad, 40))) return 'taksit';
     return '';
   }
   function temiz(row) {
@@ -39,6 +46,11 @@
     for (const k of ['tutar', 'tutarMin', 'tutarMax']) if (Number.isSafeInteger(row[k])) out[k] = row[k];
     for (const k of ['kaynak', 'gunNot', 'not', 'simge', 'ilk', 'bitis']) if (row[k]) out[k] = row[k];
     if (row.paket?.length) out.paket = [...row.paket];
+    if (row.tarife) out.tarife = row.tarife;
+    if (row.icinde) out.icinde = row.icinde;
+    if (row.gecmis?.length) out.gecmis = row.gecmis.map(g => ({ ay: g.ay, tutar: g.tutar })).sort((a, b) => a.ay.localeCompare(b.ay)).filter((g, i, a) => i === a.length - 1 || a[i + 1].ay !== g.ay);
+    if (row.icerik?.length) out.icerik = row.icerik.map(k => ({ ad: k.ad, tutar: k.tutar, ...(k.ay ? { ay: k.ay } : {}) }));
+    if (row.taksit) out.taksit = { aylik: row.taksit.aylik, bitis: row.taksit.bitis, ...(row.taksit.ad ? { ad: row.taksit.ad } : {}) };
     return out;
   }
   function normalize(input) {
@@ -66,7 +78,7 @@
   }
   const tutarYaz = i => Number.isSafeInteger(i.tutar) ? fmt.format(i.tutar) + ' ₩'
     : Number.isSafeInteger(i.tutarMin) ? `${fmt.format(i.tutarMin)}–${fmt.format(i.tutarMax ?? i.tutarMin)} ₩` : '—';
-  const ortalama = i => Number.isSafeInteger(i.tutar) ? i.tutar : Number.isSafeInteger(i.tutarMin) ? Math.round((i.tutarMin + (i.tutarMax ?? i.tutarMin)) / 2) : 0;
+  const ortalama = i => i.gecmis?.length ? Math.round(i.gecmis.reduce((t, g) => t + g.tutar, 0) / i.gecmis.length) : Number.isSafeInteger(i.tutar) ? i.tutar : Number.isSafeInteger(i.tutarMin) ? Math.round((i.tutarMin + (i.tutarMax ?? i.tutarMin)) / 2) : 0;
   const gunYaz = i => (i.gun === 'son' ? 'ayın son günü' : `her ayın ${i.gun}'${['1', '5', '8', '11', '15', '18', '21', '25', '28', '31'].includes(String(i.gun)) ? 'i' : ['2', '7', '12', '17', '20', '22', '27', '30'].includes(String(i.gun)) ? 'si' : ['3', '4', '13', '14', '23', '24'].includes(String(i.gun)) ? 'ü' : ['6', '16', '26'].includes(String(i.gun)) ? 'sı' : ['9', '10', '19', '29'].includes(String(i.gun)) ? 'u' : ''}`) + (i.gunNot ? ` (${i.gunNot})` : '');
   const kisaTarih = d => d ? `${+d.slice(8)} ${AYLAR[+d.slice(5, 7) - 1]}` : '';
   const kalanGun = (d, bugun = seoul()) => Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(bugun + 'T00:00:00Z')) / 864e5);
@@ -107,6 +119,26 @@
   }
 
   const durumUI = { filtre: 'hepsi', duzenle: '', ekle: false };
+  let liste_son = [];
+  const ayAdi = a => `${AYLAR[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}`;
+  /** Fatura: son ay, ortalama, fark, taksitte kalan ay (widget ile aynı hesap). */
+  function fatura(i, bugun = seoul()) {
+    if (!i?.gecmis?.length) return null;
+    const son = i.gecmis.at(-1), ort = Math.round(i.gecmis.reduce((t, g) => t + g.tutar, 0) / i.gecmis.length);
+    const abone = (i.icerik || []).reduce((t, k) => t + k.tutar, 0);
+    const sondaAbone = (i.icerik || []).filter(k => !k.ay || k.ay <= son.ay).reduce((t, k) => t + k.tutar, 0);
+    const taksit = i.taksit?.aylik || 0;
+    const baz = Math.max(0, son.tutar - sondaAbone);
+    const kalan = i.taksit ? Math.max(0, (+i.taksit.bitis.slice(0, 4) - +bugun.slice(0, 4)) * 12 + (+i.taksit.bitis.slice(5, 7) - +bugun.slice(5, 7)) + 1) : null;
+    return { son, ort, fark: son.tutar - ort, abone, taksit, tarife: Math.max(0, baz - taksit), tahmin: baz + abone, kalan };
+  }
+  function faturaOzet(i) {
+    const f = fatura(i); if (!f) return '';
+    const isaret = f.fark > 0 ? '+' : '−';
+    return `<small>${esc(i.tarife ? i.tarife + ' · ' : '')}son fatura ${esc(ayAdi(f.son.ay))}: <b>${fmt.format(f.son.tutar)} ₩</b> · ${i.gecmis.length} ay ort. ${fmt.format(f.ort)} ₩ (${isaret}${fmt.format(Math.abs(f.fark))})</small>
+      ${f.abone ? `<small>İçindeki abonelikler ${fmt.format(f.abone)} ₩/ay · sonraki fatura tahmini ~${fmt.format(f.tahmin)} ₩</small>` : ''}
+      <small>${i.taksit ? `${esc(i.taksit.ad || 'Cihaz taksiti')} ${fmt.format(f.taksit)} ₩/ay · ${f.kalan} ay kaldı · bitiş ${esc(ayAdi(i.taksit.bitis))}` : 'Cihaz taksiti girilmedi (Düzenle’den ekleyin)'}</small>`;
+  }
   function satir(i, bugun) {
     const n = sonraki(i, bugun), k = n ? kalanGun(n, bugun) : null;
     const yakin = k !== null && k <= 3;
@@ -115,6 +147,8 @@
       <div class="dl-govde"><b>${esc(i.ad)}</b>
         <small>${esc(i.kaynak || '')}${i.kaynak ? ' · ' : ''}${esc(gunYaz(i))}</small>
         ${i.durum === 'kontrol' ? `<small class="dl-uyari">Kontrol et${i.not ? ': ' + esc(i.not) : ''}</small>` : i.not ? `<small class="mute">${esc(i.not)}</small>` : ''}
+        ${i.icinde ? `<small class="mute">Ödeme ${esc((liste_son || []).find(x => x.id === i.icinde)?.ad || 'başka bir faturanın')} içinde; toplama ayrıca eklenmez</small>` : ''}
+        ${faturaOzet(i)}
         ${i.durum === 'iptal' ? `<small class="mute">İptal edildi${i.bitis ? ' · erişim ' + esc(kisaTarih(i.bitis)) + ' ' + i.bitis.slice(0, 4) + '’e kadar' : ''}</small>` : ''}
       </div>
       <div class="dl-sag"><b>${esc(tutarYaz(i))}</b>${n ? `<small>${esc(kisaTarih(n))}${k === 0 ? ' · bugün' : k === 1 ? ' · yarın' : ` · ${k} gün`}</small>` : ''}
@@ -132,6 +166,14 @@
       <label>Hesap / kart (numara yazmayın) <input name="kaynak" maxlength="120" value="${esc(i?.kaynak)}" placeholder="Ör. Woori hesabı · otomatik tahsilat"></label>
       <label>Gün notu <input name="gunNot" maxlength="80" value="${esc(i?.gunNot)}" placeholder="Ör. hafta sonuysa 11–12'si"></label>
       <label>Not <input name="not" maxlength="240" value="${esc(i?.not)}"></label>
+      ${i?.gecmis || i?.tur === 'ev' ? `<fieldset class="dl-fatura"><legend>Fatura ayrıntısı (isteğe bağlı)</legend>
+        <label>Tarife <input name="tarife" maxlength="60" value="${esc(i?.tarife)}"></label>
+        <div class="sel2"><label>Yeni fatura ayı <input name="yeniAy" type="month" value=""></label>
+          <label>Tutar (₩) <input name="yeniTutar" inputmode="numeric" maxlength="12"></label></div>
+        <div class="sel2"><label>Cihaz taksiti (₩/ay) <input name="taksitAylik" inputmode="numeric" maxlength="10" value="${i?.taksit ? i.taksit.aylik : ''}"></label>
+          <label>Taksit bitişi <input name="taksitBitis" type="month" value="${esc(i?.taksit?.bitis || '')}"></label></div>
+        ${i?.gecmis?.length ? `<small class="mute">Kayıtlı ${i.gecmis.length} ay: ${i.gecmis.map(g => esc(ayAdi(g.ay)) + ' ' + fmt.format(g.tutar)).join(' · ')}</small>` : ''}
+      </fieldset>` : ''}
       <label>Simge: telefondaki uygulama <input name="paket" list="dl-uygulamalar" maxlength="100" value="${esc(i?.paket?.[0] || '')}" placeholder="Uygulama adı ya da boş"></label>
       <datalist id="dl-uygulamalar">${apps.map(a => `<option value="${esc(a.p)}">${esc(a.l)}</option>`).join('')}</datalist>
       <div class="inline"><button class="btn" type="submit">${i ? 'Kaydet' : 'Ekle'}</button>
@@ -145,9 +187,10 @@
     if (!a?.available?.()) return '<p class="small mute">Şifreli arşiv bu bağlantıda kullanılamıyor.</p>';
     if (!a.unlocked()) return '<p class="small">Liste şifreli arşivde. Yukarıdaki “Abonelikler ve ekstre ödemeleri” bölümünden arşivin kilidini açın.</p>';
     const items = await liste(), bugun = seoul();
-    const aktif = items.filter(i => i.durum !== 'iptal');
+    liste_son = items;
+    const aktif = items.filter(i => i.durum !== 'iptal' && !i.icinde);
     const aylik = aktif.filter(i => i.tur !== 'kart').reduce((t, i) => t + ortalama(i), 0);
-    const aboneAylik = aktif.filter(i => i.tur === 'abonelik').reduce((t, i) => t + ortalama(i), 0);
+    const aboneAylik = items.filter(i => i.durum !== 'iptal' && i.tur === 'abonelik').reduce((t, i) => t + ortalama(i), 0);
     const goster = items.filter(i => durumUI.filtre === 'hepsi' || i.tur === durumUI.filtre)
       .sort((x, y) => (sonraki(x, bugun) || '9999').localeCompare(sonraki(y, bugun) || '9999'));
     const gruplar = durumUI.filtre === 'hepsi' ? Object.keys(TURLER) : [durumUI.filtre];
@@ -217,6 +260,13 @@
           gun: gunHam === 'son' ? 'son' : Number(gunHam), kaynak: String(d.get('kaynak') || '').trim(), gunNot: String(d.get('gunNot') || '').trim(),
           not: String(d.get('not') || '').trim(), paket: paket ? [paket, ...(eski?.paket || []).filter(p => p !== paket)].slice(0, 4) : (eski?.paket || []) };
         if (tutarHam) { row.tutar = Number(tutarHam); delete row.tutarMin; delete row.tutarMax; }
+        if (d.has('tarife')) {
+          const tarife = String(d.get('tarife') || '').trim(); if (tarife) row.tarife = tarife; else delete row.tarife;
+          const yAy = String(d.get('yeniAy') || ''), yT = String(d.get('yeniTutar') || '').replace(/[^\d]/g, '');
+          if (yAy && yT) { row.gecmis = [...(row.gecmis || []).filter(g => g.ay !== yAy), { ay: yAy, tutar: Number(yT) }]; row.tutar = Number(yT); }
+          const tA = String(d.get('taksitAylik') || '').replace(/[^\d]/g, ''), tB = String(d.get('taksitBitis') || '');
+          if (tA && tB) row.taksit = { ...(row.taksit || {}), aylik: Number(tA), bitis: tB }; else if (!tA && !tB) delete row.taksit;
+        }
         const hata = dogrula(row); if (hata) throw Error('Geçersiz alan: ' + hata + '. Kart/hesap numarası yazmayın.');
         await kaydet([...mevcut.filter(i => i.id !== row.id), row], k);
         durumUI.ekle = false; durumUI.duzenle = ''; durumYaz(eski ? 'Kaydedildi.' : 'Eklendi.');
@@ -244,10 +294,11 @@
     const a = archive(); if (!a?.unlocked?.()) return null;
     const items = await liste();
     return items.map(i => ({ id: i.id, ad: i.ad, tur: i.tur, tutar: tutarYaz(i), ort: ortalama(i), kaynak: i.kaynak || '', gun: i.gun,
-      gunNot: i.gunNot || '', ilk: i.ilk || '', durum: i.durum, paket: i.paket || [], simge: i.simge || VARSAYILAN_SIMGE[i.tur] }));
+      gunNot: i.gunNot || '', ilk: i.ilk || '', durum: i.durum, paket: i.paket || [], simge: i.simge || VARSAYILAN_SIMGE[i.tur],
+      icinde: i.icinde || '', tarife: i.tarife || '', gecmis: i.gecmis || [], icerik: i.icerik || [], taksit: i.taksit || null }));
   }
 
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.duzenliListe = { panel, afterRoute, gundem, widgetVeri, sonraki, normalize };
-  if (typeof module === 'object' && module.exports) module.exports = { sonraki, normalize, dogrula, FORMAT };
+  if (typeof module === 'object' && module.exports) module.exports = { sonraki, normalize, dogrula, fatura, FORMAT };
 })(typeof window !== 'undefined' ? window : globalThis);

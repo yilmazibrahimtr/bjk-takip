@@ -64,6 +64,7 @@ class WidgetSmoke : Instrumentation() {
         check(month.findViewById<TextView>(R.id.ay_baglam_ust).text.startsWith("Bugün"))
         verifyMonthControls(data, YearMonth.from(today))
         verifyProactive()
+        verifyBill()
         // 2.16: uzun başlık kesilmeden ikinci satıra geçer.
         val uzun = JSONObject().put("ayRandevu", org.json.JSONArray().put(JSONObject().put("date", day).put("kat", "birlikte")
             .put("title", "Büyükelçi ile Kore Ulusal Polis Teşkilatı yıl sonu resepsiyonu ve çalışma yemeği")))
@@ -180,6 +181,18 @@ class WidgetSmoke : Instrumentation() {
         check(TamgaWidgetData.monthState(targetContext, 76).filters == Program.SPOR)
         TamgaWidgetData.deleteMonthStates(targetContext, intArrayOf(76))
         check(Program.fromLegacy(7) == Program.ALL)
+    }
+
+    private fun verifyBill() {
+        // 2.19: docs/duzenli-liste.test.mjs ile aynı örnek, aynı sonuç
+        val item = JSONObject("{\"gecmis\":[{\"ay\":\"2026-09\",\"tutar\":100000},{\"ay\":\"2026-10\",\"tutar\":80000}]," +
+            "\"icerik\":[{\"ad\":\"A\",\"tutar\":30000,\"ay\":\"2026-11\"}],\"taksit\":{\"aylik\":20000,\"bitis\":\"2027-06\"}}")
+        val f = FaturaWidget.hesapla(item, LocalDate.of(2026, 12, 13))!!
+        check(f.son == 80000L && f.ort == 90000L && f.tarife == 60000L && f.tahmin == 110000L && f.kalan == 7) { f.toString() }
+        val data = JSONObject().put("duzenli", org.json.JSONArray().put(item.put("id", "tel").put("ad", "Telefon").put("tarife", "T").put("kaynak", "Kart").put("gun", 12)))
+        val bill = mount(FaturaWidget().viewsForId(targetContext, data, false, 120, 91), 300, 130)
+        check(bill.findViewById<TextView>(R.id.f_tutar).text.toString().startsWith("80")) { bill.findViewById<TextView>(R.id.f_tutar).text.toString() }
+        check(bill.findViewById<TextView>(R.id.f_taksit).text.toString().contains("7 ay kaldı"))
     }
 
     private fun verifyProactive() {

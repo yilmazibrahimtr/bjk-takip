@@ -22,3 +22,18 @@ test('import file is validated and refuses card or account numbers', () => {
   assert.throws(() => normalize({ format: 'baska', items: [] }), /TAMGA/);
   assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'a', ad: 'A', tur: 'ev', gun: 1 }, { id: 'a', ad: 'B', tur: 'ev', gun: 2 }] }), /yinelenen/);
 });
+
+test('phone bill: last bill vs average, subscriptions inside the bill and device instalment countdown', async () => {
+  const { fatura } = require('../docs/duzenli-liste.js');
+  const [skt] = normalize({ format: FORMAT, items: [{ id: 'tel', ad: 'Telefon', tur: 'ev', gun: 12, tarife: 'Tarife A',
+    gecmis: [{ ay: '2026-09', tutar: 100000 }, { ay: '2026-10', tutar: 80000 }],
+    icerik: [{ ad: 'Abonelik', tutar: 30000, ay: '2026-11' }], taksit: { aylik: 20000, bitis: '2027-06' } }] });
+  const f = fatura(skt, '2026-12-13');
+  assert.equal(f.son.tutar, 80000);
+  assert.equal(f.ort, 90000);
+  assert.equal(f.fark, -10000);
+  assert.equal(f.tarife, 60000);          // 80.000 − 20.000 taksit (abonelik henüz bu faturada yok)
+  assert.equal(f.tahmin, 110000);         // sonraki fatura: 80.000 + 30.000 abonelik
+  assert.equal(f.kalan, 7);               // Aralık 2026 … Haziran 2027
+  assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'x', ad: 'X', tur: 'ev', gun: 1, taksit: { aylik: 1, bitis: '2027-13' } }] }), /taksit/);
+});

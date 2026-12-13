@@ -7,6 +7,7 @@
       'DEFTERDAR › Düzenli ödemeler: “Düzenli ödeme listesi” — abonelikler, kira, faturalar, sigorta ve kart borçları; hangi hesap/kartla, ayın hangi günü, bir sonraki ödeme ve aylık sabit gider toplamı. Liste şifreli arşivde durur, günlük yedeğe girer; .json dosyasıyla aktarılır, elle eklenir ve düzenlenir.',
       'Yaklaşan düzenli ödemeler takvim gündeminde görünür.',
       'Yeni widget “TAMGA · Düzenli ödemeler”: telefondaki uygulamaların kendi simgeleriyle (yoksa TAMGA’nın 3B simgeleri), tür filtresi ve ‹ ay ›; 3 gün içindeki ödemeler vurgulu.',
+      'Yeni widget “TAMGA · Telefon faturası” (4×2, obsidyen ve altın): son fatura ve ortalamadan fark, aylık mini grafik, sonraki faturanın dağılımı (tarife ve diğer · cihaz taksiti · abonelikler), taksitin bitişine kalan ay. Fatura geçmişi, tarife ve taksit listede kaydın “Düzenle” formundan güncellenir; faturanın içinden ödenen abonelikler toplama iki kez girmez.',
     ]],
     ['2.18', '2026-12-13', [
       'Yeni widget “TAMGA · Lig merkezi”: Süper Lig, Avrupa Ligi, EuroLeague ve BSL’deki bütün takımlar ve oyuncular. Üstte dal · turnuva · ‹ kategori ›; futbolda 24 oyuncu kategorisi (gol, asist, reyting, xG, kilit pas, kurtarış, koşu…) ve 8 takım tablosu, basketbolda maç başı oyuncu ortalamaları ve takım tabloları (puan durumu, sayı farkı, üçlük…).',

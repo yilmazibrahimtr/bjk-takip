@@ -8,6 +8,8 @@
     <string name="widget_table_name">TAMGA · Puan durumu</string>
     <string name="widget_table_desc">Seçtiğiniz ligin puan tablosu</string>
     <string name="widget_leaders_name">TAMGA · Sezonun enleri</string>
+    <string name="widget_fatura_name">TAMGA · Telefon faturası</string>
+    <string name="widget_fatura_desc">Son fatura ve ortalama, fatura dağılımı, cihaz taksitinin bitişine kalan ay</string>
     <string name="widget_odeme_name">TAMGA · Düzenli ödemeler</string>
     <string name="widget_odeme_desc">Abonelikler, kira, faturalar ve kart ödemeleri: uygulama simgeleriyle, ayın gününe göre</string>
     <string name="widget_lig_name">TAMGA · Lig merkezi</string>
