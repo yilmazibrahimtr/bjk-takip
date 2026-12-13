@@ -53,7 +53,7 @@ object TamgaWidgetData {
         val oldHealth = snapshot.optJSONObject("saglik"); val newHealth = update.optJSONObject("saglik")
         if (oldHealth != null && newHealth != null && oldHealth.optString("date") == newHealth.optString("date") &&
             oldHealth.optLong("adim", -1) > newHealth.optLong("adim", -1)) newHealth.put("adim", oldHealth.optLong("adim"))
-        for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "onayTur", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor", "liderler", "lig")) {
+        for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "onayTur", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor", "liderler", "lig", "duzenli")) {
             if (update.has(key)) snapshot.put(key, update.get(key))
         }
         // Older snapshots included medication names. Only a daily count is needed here.
@@ -62,7 +62,7 @@ object TamgaWidgetData {
         preferences(context).edit().putString("snap", snapshot.toString()).apply()
         updateAll(context)
         TamgaAlarm.planla(context)
-        if (update.has("liderler") || update.has("lig")) runCatching { WidgetWorker.refreshAll(context) }
+        if (update.has("liderler") || update.has("lig") || update.has("duzenli")) runCatching { WidgetWorker.refreshAll(context) }
     }
 
     internal fun monthState(context: Context, id: Int): MonthWidgetState {

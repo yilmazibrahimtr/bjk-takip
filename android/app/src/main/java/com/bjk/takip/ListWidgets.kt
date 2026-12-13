@@ -19,7 +19,9 @@ import java.util.TimeZone
 /** Ortak satır: sıra no, resim, başlık, alt satır, değer, sonuç rozeti. */
 data class Row(
     val pos: String? = null, val img: String? = null, val title: String, val sub: String? = null,
-    val value: String? = null, val badge: String? = null, val highlight: Boolean = false
+    val value: String? = null, val badge: String? = null, val highlight: Boolean = false,
+    /** 2.19: hazır simge (telefondaki uygulamanın simgesi) ya da TAMGA çizimi; img'den önce gelir. */
+    val bmp: android.graphics.Bitmap? = null, val iconRes: Int? = null
 )
 
 object Fmt {
@@ -63,13 +65,16 @@ abstract class ListWidget : AppWidgetProvider() {
     /** "sport" | "prev" | "next" dokunuşu. Seçim WidgetPrefs'e (widget başına) yazılır. */
     open fun command(ctx: Context, id: Int, j: JSONObject, cmd: String) {}
     open val imageDp = 24f
+    /** widget.json olmadan da çalışan widget'lar (ör. Düzenli ödemeler) false döner. */
+    open val needsWidgetJson = true
+    open fun headBitmap(ctx: Context, j: JSONObject): android.graphics.Bitmap? = WidgetData.bitmap(ctx, WidgetData.logoPath(j, "Beşiktaş"))
 
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action != ACTION) { super.onReceive(ctx, intent); return }
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val mgr = AppWidgetManager.getInstance(ctx)
         if (id !in mgr.getAppWidgetIds(android.content.ComponentName(ctx, javaClass))) return
-        val j = WidgetData.json(ctx) ?: return
+        val j = WidgetData.json(ctx) ?: if (needsWidgetJson) return else JSONObject()
         command(ctx, id, j, intent.getStringExtra("cmd").orEmpty())
         render(ctx, mgr, id)
     }
@@ -88,7 +93,7 @@ abstract class ListWidget : AppWidgetProvider() {
 
     fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
         val v = RemoteViews(ctx.packageName, R.layout.widget_list)
-        val j = WidgetData.json(ctx)
+        val j = WidgetData.json(ctx) ?: if (needsWidgetJson) null else JSONObject()
         if (j == null) {
             v.setTextViewText(R.id.head, "Kafkas Kartalı")
             v.setViewVisibility(R.id.empty, View.VISIBLE)
@@ -97,7 +102,7 @@ abstract class ListWidget : AppWidgetProvider() {
             val (title, right, rows) = try { build(ctx, id, j) } catch (e: Exception) { Triple("Kafkas Kartalı", "", listOf(Row(title = "Veri okunamadı"))) }
             v.setTextViewText(R.id.head, title)
             v.setTextViewText(R.id.head_right, right)
-            val bjk = WidgetData.bitmap(ctx, WidgetData.logoPath(j, "Beşiktaş"))
+            val bjk = try { headBitmap(ctx, j) } catch (e: Exception) { null }
             if (bjk != null) { v.setImageViewBitmap(R.id.head_img, bjk); v.setViewVisibility(R.id.head_img, View.VISIBLE) }
             val ctl = try { controls(ctx, id, j) } catch (e: Exception) { null }
             v.setViewVisibility(R.id.ctrl, if (ctl == null) View.GONE else View.VISIBLE)
@@ -124,9 +129,11 @@ abstract class ListWidget : AppWidgetProvider() {
                     v.setViewLayoutWidth(IMG[i], imageDp, TypedValue.COMPLEX_UNIT_DIP)
                     v.setViewLayoutHeight(IMG[i], imageDp, TypedValue.COMPLEX_UNIT_DIP)
                 }
-                val bmp = WidgetData.bitmap(ctx, r.img)
+                if (r.bmp == null && r.iconRes != null) { v.setImageViewResource(IMG[i], r.iconRes); v.setViewVisibility(IMG[i], View.VISIBLE) } else {
+                val bmp = r.bmp ?: WidgetData.bitmap(ctx, r.img)
                 if (bmp != null) { v.setImageViewBitmap(IMG[i], bmp); v.setViewVisibility(IMG[i], View.VISIBLE) }
                 else v.setViewVisibility(IMG[i], if (r.img != null) View.INVISIBLE else View.GONE)
+                }
                 v.setTextViewText(TITLE[i], r.title)
                 v.setViewVisibility(SUB[i], if (r.sub.isNullOrEmpty()) View.GONE else View.VISIBLE)
                 if (!r.sub.isNullOrEmpty()) v.setTextViewText(SUB[i], r.sub)

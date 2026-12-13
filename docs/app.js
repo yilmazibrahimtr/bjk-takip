@@ -277,6 +277,7 @@ async function render() {
     if (seyir) window.TAMGA?.seyir?.after?.();
     window.TAMGA.divan20?.afterRoute(state.view);
     window.TAMGA.bankStatement?.afterRoute(state.view);
+    window.TAMGA.duzenliListe?.afterRoute(state.view);
     const radar = ['transfer', 'radaroyuncu'].includes(state.view) ? el.querySelector?.('[data-radar-lookup]') : null;
     if (radar) window.TAMGA.radarSearch?.after(radar);
   }

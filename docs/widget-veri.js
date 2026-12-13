@@ -345,6 +345,7 @@
           const sonuc = data && liderler(data.f, data.b);
           return sonuc && { liderler: sonuc };
         }),
+        publish(Promise.resolve(tamga.duzenliListe?.widgetVeri?.()), items => items && { duzenli: items }),
         publish(Promise.resolve(tamga.ligVeri?.()), data => {
           const sonuc = data && ligMerkezi(data.f, data.b);
           return sonuc && { lig: sonuc };

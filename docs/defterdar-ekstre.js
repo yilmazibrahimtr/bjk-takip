@@ -97,17 +97,21 @@
     } catch { return ''; }
     if (!archive.unlocked()) return day ? '' : agendaLocked();
     const today = seoulDate.format();
-    const upcoming = rows.filter(row => day ? row.on === day : row.on >= today).sort((a, b) => a.on.localeCompare(b.on));
+    // 2.19: Düzenli ödeme listesindeki (kira, fatura, sigorta, abonelik) yaklaşan ödemeler de gündeme girer.
+    const liste = await root.TAMGA.duzenliListe?.gundem({ day }).catch(() => []) || [];
+    const ayni = (a, b) => a.on === b.on && a.name.toLocaleLowerCase('tr-TR').replace(/\s+/g, '') === b.name.toLocaleLowerCase('tr-TR').replace(/\s+/g, '');
+    const merged = [...rows, ...liste.filter(x => !rows.some(r => ayni(r, x)))];
+    const upcoming = merged.filter(row => day ? row.on === day : row.on >= today).sort((a, b) => a.on.localeCompare(b.on));
     if (!upcoming.length) return '';
     const masked = root.TAMGA.hub?.preferences().privatePreview === true;
     const groups = [
-      [day ? 'Abonelik ödemeleri' : 'Yaklaşan abonelik ödemeleri', 'upcoming', 4, 'Abonelik ödemesi'],
+      [day ? 'Düzenli ödemeler' : 'Yaklaşan düzenli ödemeler', 'upcoming', 5, 'Düzenli ödeme'],
       [day ? 'Erişim bitişleri' : 'Yaklaşan erişim bitişleri', 'ending', 2, 'Erişim bitişi'],
     ];
     return groups.map(([label, status, limit, privateLabel]) => {
       const group = upcoming.filter(row => row.status === status);
       if (!group.length) return '';
-      const items = (compact ? group.slice(0, limit) : group).map(row => `<li><button type="button" data-go="${financeRoute}${esc(row.id)}">
+      const items = (compact ? group.slice(0, limit) : group).map(row => `<li><button type="button" data-go="${String(row.id).startsWith('dl:') ? 'finans/duzenli' : financeRoute + esc(row.id)}">
         <span><strong>${esc(masked ? 'Finans hatırlatması' : row.name)}</strong><small>${date(row.on)} · ${privateLabel}</small></span>
         ${!masked && row.amount !== null ? `<b>${money(row.amount)}</b>` : '<span aria-hidden="true">↗</span>'}
       </button></li>`).join('');

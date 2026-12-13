@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.19', '2026-12-13', [
+      'DEFTERDAR › Düzenli ödemeler: “Düzenli ödeme listesi” — abonelikler, kira, faturalar, sigorta ve kart borçları; hangi hesap/kartla, ayın hangi günü, bir sonraki ödeme ve aylık sabit gider toplamı. Liste şifreli arşivde durur, günlük yedeğe girer; .json dosyasıyla aktarılır, elle eklenir ve düzenlenir.',
+      'Yaklaşan düzenli ödemeler takvim gündeminde görünür.',
+      'Yeni widget “TAMGA · Düzenli ödemeler”: telefondaki uygulamaların kendi simgeleriyle (yoksa TAMGA’nın 3B simgeleri), tür filtresi ve ‹ ay ›; 3 gün içindeki ödemeler vurgulu.',
+    ]],
     ['2.18', '2026-12-13', [
       'Yeni widget “TAMGA · Lig merkezi”: Süper Lig, Avrupa Ligi, EuroLeague ve BSL’deki bütün takımlar ve oyuncular. Üstte dal · turnuva · ‹ kategori ›; futbolda 24 oyuncu kategorisi (gol, asist, reyting, xG, kilit pas, kurtarış, koşu…) ve 8 takım tablosu, basketbolda maç başı oyuncu ortalamaları ve takım tabloları (puan durumu, sayı farkı, üçlük…).',
       'Satırlarda takım logosu; Beşiktaş vurgulu, ilk 8’de değilse gerçek sırasıyla listenin sonunda gösterilir. Logo eşleştirmesi Türkçe kulüp adlarını da tanır (Marsilya, Olympiakos, Salzburg…).',

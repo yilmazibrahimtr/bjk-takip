@@ -111,6 +111,72 @@ const M = {
     key.traverse(o => { if (o.isMesh) o.castShadow = true; }); at(key, 1.1, 0.95, 1.0, 0.2, -0.3, -0.9); g.add(key);
     g.rotation.y = -0.45; return { g, cam: [3.0, 2.6, 5.0], look: [0, 1.2, 0] };
   },
+  ev() { // kira: ev ve anahtar
+    const g = new THREE.Group();
+    g.add(at(rbox(1.7, 1.2, 1.4, 0.08, clay(0xf3ede2, 0.6)), 0, 0.6, 0));
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.9, 4), clay(0xc0392b, 0.5)); roof.castShadow = true; at(roof, 0, 1.65, 0, 0, Math.PI / 4, 0); g.add(roof);
+    g.add(at(rbox(0.42, 0.7, 0.08, 0.04, clay(0x7a4a2a, 0.5)), 0, 0.36, 0.72));
+    for (const x of [-0.55, 0.55]) g.add(at(rbox(0.36, 0.36, 0.06, 0.03, glass(0xbfe3ff, 0.8)), x, 0.75, 0.72));
+    const key = new THREE.Group(), km = gold();
+    key.add(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.065, 16, 32), km)); key.add(at(cyl(0.05, 0.05, 0.8, km, 16), 0, -0.58, 0));
+    key.add(at(rbox(0.2, 0.08, 0.06, 0.02, km), 0.1, -0.86, 0)); key.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    at(key, 1.15, 0.85, 0.9, 0.2, -0.3, -0.7); g.add(key);
+    g.rotation.y = -0.45; return { g, cam: [2.2, 1.9, 3.3], look: [0.1, 0.95, 0] };
+  },
+  apartman() { // aidat / yönetim: apartman bloğu
+    const g = new THREE.Group();
+    g.add(at(rbox(1.3, 2.4, 1.1, 0.06, clay(0xdfe6ee, 0.6)), 0, 1.2, 0));
+    for (let r = 0; r < 5; r++) for (const x of [-0.32, 0.32]) g.add(at(rbox(0.34, 0.26, 0.05, 0.02, glass(0x9fd0ff, 0.85)), x, 0.45 + r * 0.42, 0.56));
+    g.add(at(rbox(1.0, 1.4, 0.9, 0.06, clay(0xc9d3e0, 0.6)), -1.05, 0.7, 0.1));
+    for (let r = 0; r < 3; r++) g.add(at(rbox(0.3, 0.24, 0.05, 0.02, glass(0x9fd0ff, 0.85)), -1.05, 0.35 + r * 0.38, 0.56));
+    g.add(at(rbox(0.36, 0.5, 0.05, 0.02, clay(0x2f6db5, 0.4)), 0, 0.25, 0.57));
+    g.rotation.y = -0.35; return { g, cam: [2.4, 2.4, 5.0], look: [-0.3, 1.1, 0] };
+  },
+  gaz() { // doğalgaz: alev
+    const g = new THREE.Group();
+    g.add(at(cyl(0.9, 1.0, 0.35, clay(0x3d4652, 0.4, 0.3)), 0, 0.18, 0));
+    const fl = (r, h, c, y) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 48, 1, false), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.55, roughness: 0.4 })); m.castShadow = true; return at(m, 0, y, 0); };
+    const pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40; const y = t * 2.0; const r = 0.62 * Math.sin(Math.PI * Math.pow(t, 0.62)) * (1 - 0.15 * t); pts.push(new THREE.Vector2(Math.max(r, 0.001), y)); }
+    const lathe = (sc, c, ei, y) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 64), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: ei, roughness: 0.35 })); m.scale.set(sc, sc, sc); m.castShadow = true; return at(m, 0, y, 0); };
+    const f1 = lathe(1, 0x2f7dff, 0.45, 0.38); f1.rotation.z = 0.05; g.add(f1);
+    g.add(lathe(0.62, 0x7cc4ff, 0.6, 0.4)); g.add(lathe(0.34, 0xfff1b8, 0.8, 0.42));
+    return { g, cam: [0, 1.5, 4.0], look: [0, 1.05, 0] };
+  },
+  internet() { // internet / TV: modem ve dalgalar
+    const g = new THREE.Group();
+    g.add(at(rbox(2.0, 0.45, 1.2, 0.12, gloss(0xf2f4f7)), 0, 0.25, 0));
+    for (let i = 0; i < 5; i++) g.add(at(sph(0.05, new THREE.MeshStandardMaterial({ color: 0x35d07f, emissive: 0x35d07f, emissiveIntensity: 0.8 })), -0.6 + i * 0.3, 0.32, 0.61));
+    for (const x of [-0.75, 0.75]) g.add(at(cyl(0.05, 0.05, 1.0, clay(0x2b2f36, 0.5)), x, 0.95, -0.4));
+    for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.35 + i * 0.28, 0.06, 12, 48, Math.PI / 2), clay(0x2f6db5, 0.35)); t.castShadow = true; at(t, 0, 0.95, 0, 0, 0, Math.PI / 4); g.add(t); }
+    return { g, cam: [0.8, 2.0, 4.4], look: [0, 0.8, 0] };
+  },
+  sigorta() { // kalkan ve onay işareti
+    const g = new THREE.Group();
+    const sh = new THREE.Shape(); sh.moveTo(0, 1.2); sh.bezierCurveTo(0.6, 1.0, 0.9, 1.0, 0.95, 0.95); sh.bezierCurveTo(0.95, 0.1, 0.6, -0.5, 0, -0.9); sh.bezierCurveTo(-0.6, -0.5, -0.95, 0.1, -0.95, 0.95); sh.bezierCurveTo(-0.9, 1.0, -0.6, 1.0, 0, 1.2);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 6 });
+    const m = new THREE.Mesh(geo, gloss(0x1f8a5b)); m.castShadow = true; at(m, 0, 1.0, -0.15); g.add(m);
+    const ck = new THREE.Group(), w = clay(0xffffff, 0.4);
+    ck.add(at(rbox(0.22, 0.6, 0.12, 0.05, w), -0.18, -0.05, 0, 0, 0, 0.75)); ck.add(at(rbox(0.22, 1.0, 0.12, 0.05, w), 0.22, 0.12, 0, 0, 0, -0.65));
+    ck.traverse(o => { if (o.isMesh) o.castShadow = true; }); at(ck, 0, 1.05, 0.28); g.add(ck);
+    return { g, cam: [0.6, 1.3, 4.2], look: [0, 1.0, 0] };
+  },
+  kart() { // kredi kartı
+    const g = new THREE.Group();
+    const c2 = at(rbox(2.0, 1.25, 0.08, 0.1, gloss(0x2b3a55)), 0.3, 0.9, -0.3, 0, 0, 0.18); g.add(c2);
+    const c1 = at(rbox(2.0, 1.25, 0.08, 0.1, gloss(0xd4a73c, 0.2)), 0, 0.75, 0.1, 0, 0, -0.08); g.add(c1);
+    g.add(at(rbox(0.36, 0.28, 0.04, 0.04, gold()), -0.55, 0.85, 0.16, 0, 0, -0.08));
+    g.add(at(rbox(1.7, 0.16, 0.03, 0.02, clay(0x1b1f27, 0.5)), 0.03, 0.42, 0.15, 0, 0, -0.08));
+    return { g, cam: [0.3, 1.4, 3.6], look: [0.1, 0.8, 0] };
+  },
+  abonelik() { // takvim ve döngü oku
+    const g = new THREE.Group();
+    g.add(at(rbox(1.6, 1.6, 0.25, 0.12, clay(0xffffff, 0.5)), 0, 1.0, 0));
+    g.add(at(rbox(1.6, 0.42, 0.27, 0.12, clay(0xc0392b, 0.5)), 0, 1.6, 0.01));
+    for (const x of [-0.45, 0.45]) g.add(at(cyl(0.06, 0.06, 0.35, silver()), x, 1.85, 0.05));
+    const t = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 16, 48, Math.PI * 1.6), clay(0x2f6db5, 0.35)); t.castShadow = true; at(t, 0, 0.88, 0.2); g.add(t);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.32, 24), clay(0x2f6db5, 0.35)); head.castShadow = true; at(head, 0.42, 0.78, 0.2, 0, 0, Math.PI); g.add(head);
+    g.rotation.y = -0.3; return { g, cam: [1.2, 1.5, 4.0], look: [0, 1.0, 0] };
+  },
   atase() { // polis şapkası, altın arma
     const g = new THREE.Group(), navy = clay(0x16213d, 0.75);
     g.add(at(cyl(1.15, 0.92, 0.42, navy, 64), 0, 0.72, 0));

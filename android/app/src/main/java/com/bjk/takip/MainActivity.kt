@@ -201,6 +201,24 @@ class MainActivity : Activity() {
             }
         }
 
+        /** 2.19 Düzenli ödemeler: telefonda kurulu uygulamanın simgesi (PNG data URL), kurulu değilse boş. */
+        @JavascriptInterface
+        fun appIcon(pkg: String): String {
+            if (!Regex("^[A-Za-z][\\w.]{2,100}$").matches(pkg)) return ""
+            val b = UygulamaSimge.bitmap(this@MainActivity, listOf(pkg), 96) ?: return ""
+            val out = java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            return "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+        }
+
+        /** Ana ekranda görünen uygulamalar (ad + paket), düzenli ödemeye simge seçmek için. */
+        @JavascriptInterface
+        fun launcherApps(): String = try {
+            val pm = packageManager
+            val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+            org.json.JSONArray(list.map { org.json.JSONObject().put("p", it.first).put("l", it.second) }).toString()
+        } catch (e: Exception) { "[]" }
+
         /** Onay anı: kısa dokunsal geri bildirim (izin gerektirmez). */
         @JavascriptInterface
         fun haptic() {

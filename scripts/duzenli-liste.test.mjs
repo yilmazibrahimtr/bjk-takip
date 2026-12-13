@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { sonraki, normalize, FORMAT } = require('../docs/duzenli-liste.js');
+
+test('next payment date follows the day of month, month length and first payment', () => {
+  assert.equal(sonraki({ gun: 24, durum: 'aktif' }, '2026-12-13'), '2026-12-24');
+  assert.equal(sonraki({ gun: 10, durum: 'aktif' }, '2026-12-13'), '2027-01-10');
+  assert.equal(sonraki({ gun: 'son', durum: 'aktif' }, '2027-02-03'), '2027-02-28');
+  assert.equal(sonraki({ gun: 31, durum: 'aktif' }, '2026-11-05'), '2026-11-30');
+  assert.equal(sonraki({ gun: 6, durum: 'aktif', ilk: '2027-01-06' }, '2026-12-13'), '2027-01-06');
+  assert.equal(sonraki({ gun: 13, durum: 'aktif' }, '2026-12-13'), '2026-12-13');
+  assert.equal(sonraki({ gun: 23, durum: 'iptal' }, '2026-12-13'), '');
+});
+
+test('import file is validated and refuses card or account numbers', () => {
+  const ok = normalize({ format: FORMAT, items: [{ id: 'kira', ad: 'Kira', tur: 'ev', tutar: 1650000, gun: 10, kaynak: 'Woori hesabı', simge: 'ev' }] });
+  assert.equal(ok[0].durum, 'aktif');
+  assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'x', ad: 'Kart', tur: 'kart', gun: 5, kaynak: '1234 5678 9012 3456' }] }), /geçersiz/);
+  assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'x', ad: 'A', tur: 'ev', gun: 32 }] }), /gün/);
+  assert.throws(() => normalize({ format: 'baska', items: [] }), /TAMGA/);
+  assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'a', ad: 'A', tur: 'ev', gun: 1 }, { id: 'a', ad: 'B', tur: 'ev', gun: 2 }] }), /yinelenen/);
+});

@@ -56,7 +56,7 @@ class WidgetWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
             for (id in mgr.getAppWidgetIds(ComponentName(ctx, BjkWidget::class.java))) BjkWidget.render(ctx, mgr, id)
             val list: List<Pair<Class<out ListWidget>, ListWidget>> = listOf(
                 FixtureWidget::class.java to FixtureWidget(), TableWidget::class.java to TableWidget(), LeadersWidget::class.java to LeadersWidget(),
-                LigWidget::class.java to LigWidget())
+                LigWidget::class.java to LigWidget(), OdemeWidget::class.java to OdemeWidget())
             for ((cls, w) in list) for (id in mgr.getAppWidgetIds(ComponentName(ctx, cls))) w.render(ctx, mgr, id)
         }
     }
