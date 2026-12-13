@@ -144,3 +144,14 @@ test('kart dökümü: uzun özetin altındaki başlık ve işyeri sütunu bulunu
   const t2 = motor.tabloTani([{ ad: 'S', rows: [['거래일시', '거래처명칭', '거래금액'], ['2026-12-12', '쿠팡이츠', '27,000']] }]);
   assert.equal(t2.satirlar[0].aciklama, '쿠팡이츠');
 });
+
+test('TAMGA biçimli kart CSV’si: İşletme, Saat ve kategori eşleşir', () => {
+  const csv = 'Tarih,Saat,Tutar,İşletme,İşletme Numarası,Kategori,Kart\n2026-12-12,19:59,57000,아노브 이태원,551-85-01601,Restoran,Lotte Card\n2026-12-12,18:57,220000,블링크안경원,113-22-32794,Gözlük / Sağlık,Lotte Card\n';
+  const t = motor.tabloTani(motor.csvOku(csv));
+  assert.equal(t.tur, 'tablo-harcama');
+  assert.deepEqual(t.satirlar.map(r => [r.aciklama, r.saat]), [['아노브 이태원', '19:59'], ['블링크안경원', '18:57']]);
+  const kat = ['Restoran / kafe', 'Market / gıda', 'Sağlık', 'Diğer'];
+  assert.equal(motor.kategoriEsle('Restoran', kat), 'Restoran / kafe');
+  assert.equal(motor.kategoriEsle('Gözlük / Sağlık', kat), 'Sağlık');
+  assert.equal(motor.kategoriEsle('Online Alışveriş', kat), '');
+});

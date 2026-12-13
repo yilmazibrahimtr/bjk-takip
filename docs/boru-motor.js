@@ -468,7 +468,8 @@
   const BASLIK = {
     tarih: /^(?:tarih|date|일\s*자|거래\s*일\s*(?:자|시)?|이용\s*일\s*(?:자|시)?|승인\s*일\s*(?:자|시)?|결제\s*일|날\s*짜|검사\s*일|dönem)/i,
     tutar: /(?:tutar|amount|금\s*액|이용\s*금액|결제\s*금액|승인\s*금액|fiyat|price|합\s*계)/i,
-    aciklama: /(?:açıklama|işyeri|description|merchant|가맹점|이용\s*처|이용\s*가맹점|내\s*용|적\s*요|상\s*호|başlık|title|istasyon|station|주유소)/i,
+    aciklama: /(?:açıklama|işyeri|^işletme$|^işletme\s*adı|^satıcı|^firma|^mağaza|description|merchant|가맹점|이용\s*처|이용\s*가맹점|내\s*용|적\s*요|상\s*호|başlık|title|istasyon|station|주유소)/i,
+    saat: /^(?:saat|time|시\s*간|이용\s*시\s*간|승인\s*시\s*간)$/i,
     kart: /(?:^kart|card|카드)/i,
     kategori: /(?:kategori|category|업\s*종)/i,
     para: /(?:para\s*birimi|currency|통\s*화)/i,
@@ -521,7 +522,7 @@
         if (tutar <= 0) { atlanan.push('İptal / iade satırı (eksi tutar)'); continue; }
         satirlar_.push(en.tur === 'tablo-yakit'
           ? { tarih, tutar, litre: sayi(al(r, 'litre')) || '', istasyon: aciklama, km: sayi(al(r, 'km')) || '' }
-          : { tarih, tutar, aciklama: aciklama.slice(0, 120) || 'Harcama', kart: String(al(r, 'kart') || '').trim(), kategori: String(al(r, 'kategori') || '').trim(), para: /^(KRW|TRY|USD|EUR)$/i.test(String(al(r, 'para')).trim()) ? String(al(r, 'para')).trim().toUpperCase() : '' });
+          : { tarih, tutar, aciklama: aciklama.slice(0, 120) || 'Harcama', saat: (/^(\d{1,2}):(\d{2})/.exec(String(al(r, 'saat') || '')) || [''])[0].padStart(5, '0').replace(/^0+$/, ''), kart: String(al(r, 'kart') || '').trim(), kategori: String(al(r, 'kategori') || '').trim(), para: /^(KRW|TRY|USD|EUR)$/i.test(String(al(r, 'para')).trim()) ? String(al(r, 'para')).trim().toUpperCase() : '' });
       } else if (en.tur === 'tablo-tahlil') {
         const test = String(al(r, 'test') || '').trim(), deger = al(r, 'deger');
         if (!test || deger === '' || deger == null) { atlanan.push('Test veya değer boş'); continue; }
@@ -662,6 +663,16 @@
           ${inp('Etiket', 'etiket', 'text', a.etiket, 'maxlength="30"')}`;
       default: return tabloAlanlari(t);
     }
+  }
+  // Tablodaki kategori ("Restoran", "Eczane / Sağlık") TAMGA kategorisine ("Restoran / kafe", "Sağlık") yaklaştırılır
+  const KAT_ES = [[/restoran|yemek|kafe|cafe|fırın|bakery|식당|카페/i, 'Restoran / kafe'], [/market|gıda|grocery|마트/i, 'Market / gıda'], [/eczane|hastane|sağlık|gözlük|약국|병원|안경/i, 'Sağlık'],
+    [/otopark|araç|yakıt|주차|주유/i, 'Araç (bakım, otopark, otoyol)'], [/taksi|ulaşım|taxi|metro|버스/i, 'Ulaşım (taksi, metro, tren)'], [/giyim|clothing|의류/i, 'Giyim'], [/abonelik|subscription|fatura/i, 'Faturalar ve abonelikler']];
+  function kategoriEsle(v, liste = []) {
+    const n = norm(v); if (!n || !liste.length) return '';
+    const tam = liste.find(k => norm(k) === n); if (tam) return tam;
+    const parca = liste.find(k => norm(k).split(/\s*\/\s*|\s+/)[0] === n.split(/\s*\/\s*|\s+/)[0]); if (parca) return parca;
+    const es = KAT_ES.find(([re]) => re.test(v));
+    return es && liste.includes(es[1]) ? es[1] : '';
   }
   function tabloAlanlari(t) {
     const o = S.secenek || { kartlar: [] }, R = t.alanlar.satirlar, fazla = R.length > 25 ? `<p class="small mute">…ve ${R.length - 25} satır daha.</p>` : '';
@@ -1006,7 +1017,7 @@
       case 'tablo-harcama': {
         const kart = deger(f, 'kart');
         const items = await Promise.all(t.alanlar.satirlar.map(async r => ({ id: 'boru-t-' + (await ozet([r.tarih, r.tutar, r.aciklama, r.kart].join('|'))).slice(0, 16), date: r.tarih, title: r.aciklama, amount: r.tutar,
-          currency: r.para || 'KRW', card: kart || (S.secenek?.kartlar || []).find(k => norm(k) === norm(r.kart)) || '', category: (S.secenek?.kategoriler || []).find(k => norm(k) === norm(r.kategori)) || '' })));
+          currency: r.para || 'KRW', time: r.saat || '', card: kart || (S.secenek?.kartlar || []).find(k => norm(k) === norm(r.kart)) || '', category: kategoriEsle(r.kategori, S.secenek?.kategoriler) })));
         const r = await P.boruOnayToplu(items);
         out.push([`${r.eklenen} harcama onay kuyruğuna eklendi${r.zaten ? `, ${r.zaten} tanesi Harcamalar’da ya da kuyrukta zaten olduğu için atlandı` : ''}.`, 'finans/onay']);
         break;
@@ -1107,5 +1118,5 @@
   });
 
   tamga.boruMotor = { panel, metin, paylasilan, bos, eylem, takvimEsitle };
-  if (typeof module === 'object') module.exports = { gebelikTestAnaliz, randevuKategori, hizliCoz, saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
+  if (typeof module === 'object') module.exports = { kategoriEsle, gebelikTestAnaliz, randevuKategori, hizliCoz, saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
 })(typeof window === 'undefined' ? globalThis : window);

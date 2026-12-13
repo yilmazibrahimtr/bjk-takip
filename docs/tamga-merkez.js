@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.12', '2026-12-13', [
+      'BÖRÜ harcama tablolarında “İşletme” sütunu işyeri olarak okunur; saat ve tablodaki kategori de (“Restoran” → Restoran / kafe gibi) onay kuyruğuna taşınır.',
+    ]],
     ['2.11', '2026-12-13', [
       'BÖRÜ kart dökümü (Excel/CSV) okuması düzeltildi: başlık satırı uzun özetin altında olsa da bulunur, işyeri adı her satıra yazılır.',
       'Tablodan gelen harcamalar Harcamalar’da ya da onay kuyruğunda zaten varsa (aynı kart, aynı tutar, ±1 gün; fişle bölünmüş kayıtların toplamı dahil) tekrar eklenmez.',
