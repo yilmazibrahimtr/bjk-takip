@@ -493,13 +493,16 @@
   function tabloTani(sayfalar) {
     let en = null;
     for (const s of sayfalar) {
-      for (let i = 0; i < Math.min(12, s.rows.length); i++) {
+      // Kart şirketlerinin dökümlerinde başlık satırı uzun bir özetin altında olabilir: ilk 40 satıra bakılır
+      for (let i = 0; i < Math.min(40, s.rows.length); i++) {
         const h = s.rows[i].map(x => String(x || '').trim());
+        if (h.filter(Boolean).length < 2) continue;
         const kol = {};
-        for (const [k, re] of Object.entries(BASLIK)) { const j = h.findIndex((x, n) => x && re.test(x) && !Object.values(kol).includes(n)); if (j >= 0) kol[k] = j; }
+        for (const [k, re] of Object.entries(BASLIK)) { const j = h.findIndex((x, n) => x && x.length <= 30 && re.test(x) && !Object.values(kol).includes(n)); if (j >= 0) kol[k] = j; }
         const tur = kol.test != null && kol.deger != null ? 'tablo-tahlil' : kol.litre != null && kol.tutar != null ? 'tablo-yakit'
           : kol.kunyeTur != null ? 'tablo-kunye' : kol.tarih != null && kol.tutar != null ? 'tablo-harcama' : '';
-        const puan = Object.keys(kol).length + (tur ? 10 : 0);
+        // Harcama tablosunda işyeri sütunu bulunan başlık satırı her zaman öne geçer
+        const puan = Object.keys(kol).length + (tur ? 10 : 0) + (tur === 'tablo-harcama' && kol.aciklama != null ? 5 : 0);
         if (!en || puan > en.puan) en = { tur, kol, sayfa: s.ad, basliklar: h.filter(Boolean), veri: s.rows.slice(i + 1), puan };
       }
     }
@@ -509,7 +512,11 @@
     for (const r of en.veri) {
       if (!r.some(x => String(x ?? '').trim())) continue;
       if (en.tur === 'tablo-harcama' || en.tur === 'tablo-yakit') {
-        const tarih = tabloTarih(al(r, 'tarih')), tutar = sayi(al(r, 'tutar')), aciklama = String(al(r, 'aciklama') || '').trim();
+        const tarih = tabloTarih(al(r, 'tarih')), tutar = sayi(al(r, 'tutar'));
+        // İşyeri sütunu bulunamadıysa satırdaki en uzun, sayı ya da tarih olmayan metin işyeri sayılır
+        const kullanilan = new Set(Object.values(k));
+        const aciklama = String(al(r, 'aciklama') || r.map((x, n) => kullanilan.has(n) ? '' : String(x ?? '').trim())
+          .filter(x => x && /[\p{L}]{2}/u.test(x) && !/^(?:일시불|할부|승인|취소|정상|국내|해외|KRW|원|[\d\s:.,/-]+)$/i.test(x)).sort((a, b) => b.length - a.length)[0] || '').trim();
         if (!tarih || !Number.isFinite(tutar)) { if (!/합\s*계|소\s*계|total|toplam/i.test(r.join(' '))) atlanan.push('Tarih veya tutar okunamadı'); continue; }
         if (tutar <= 0) { atlanan.push('İptal / iade satırı (eksi tutar)'); continue; }
         satirlar_.push(en.tur === 'tablo-yakit'
@@ -1001,7 +1008,7 @@
         const items = await Promise.all(t.alanlar.satirlar.map(async r => ({ id: 'boru-t-' + (await ozet([r.tarih, r.tutar, r.aciklama, r.kart].join('|'))).slice(0, 16), date: r.tarih, title: r.aciklama, amount: r.tutar,
           currency: r.para || 'KRW', card: kart || (S.secenek?.kartlar || []).find(k => norm(k) === norm(r.kart)) || '', category: (S.secenek?.kategoriler || []).find(k => norm(k) === norm(r.kategori)) || '' })));
         const r = await P.boruOnayToplu(items);
-        out.push([`${r.eklenen} harcama onay kuyruğuna eklendi${r.zaten ? `, ${r.zaten} tanesi zaten vardı` : ''}. Onayda Harcamalar’daki kayıtlarla eşleştirilir.`, 'finans/onay']);
+        out.push([`${r.eklenen} harcama onay kuyruğuna eklendi${r.zaten ? `, ${r.zaten} tanesi Harcamalar’da ya da kuyrukta zaten olduğu için atlandı` : ''}.`, 'finans/onay']);
         break;
       }
       case 'tablo-tahlil': {

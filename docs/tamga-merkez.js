@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.11', '2026-12-13', [
+      'BÖRÜ kart dökümü (Excel/CSV) okuması düzeltildi: başlık satırı uzun özetin altında olsa da bulunur, işyeri adı her satıra yazılır.',
+      'Tablodan gelen harcamalar Harcamalar’da ya da onay kuyruğunda zaten varsa (aynı kart, aynı tutar, ±1 gün; fişle bölünmüş kayıtların toplamı dahil) tekrar eklenmez.',
+    ]],
     ['2.10', '2026-12-13', [
       'Görev ve atamalarda görev süresince taşıdığın bütün rütbeler (ör. Komiser Yardımcısı → Komiser → Başkomiser) apoletleriyle birlikte; aynısı Görev yerleri ve Yaşam akışında.',
       'Görev yerleri kartları eşit yükseklikte ve yeni tasarımda: konum, kurum, unvan, rütbeler, dönem ve süre.',

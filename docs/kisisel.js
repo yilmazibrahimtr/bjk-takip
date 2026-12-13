@@ -1091,10 +1091,28 @@
       .sort((a, b) => a.d - b.d).forEach(e => ogren.set(String(e['Açıklama / işyeri']), { kategori: e['Kategori'], kart: e['Kart / hesap'] || '' }));
     return { kartlar: F.cards.filter(c => c['Durum'] !== 'Kapalı').map(c => c['Kart / hesap']).filter(Boolean), kategoriler: (F.cats || []).filter(Boolean), ogren: [...ogren].slice(-600) };
   }
+  // Tablodan gelen harcamalar: aynı kart, aynı tutar, ±1 gün içinde Harcamalar'da ya da kuyrukta zaten varsa eklenmez.
+  // Fişle kalemlere bölünmüş kayıtlar (aynı gün, aynı kart, aynı işyeri) toplamıyla da karşılaştırılır.
   async function boruOnayToplu(items) {
-    const [rows] = await read(IDS.fin, [ONAY_RANGE]);
-    const queue = objs(rows), ids = new Set(queue.list.map(o => String(o['ID'])));
-    const yeni = items.filter(x => !ids.has(x.id));
+    const [rows, hr] = await read(IDS.fin, [ONAY_RANGE, 'Harcamalar!A1:O1501']);
+    const queue = objs(rows), ids = new Set(queue.list.map(o => String(o['ID']))), H = objs(hr);
+    const gun = v => { const d = boruIso(v); return d ? Date.parse(d + 'T00:00:00Z') / 864e5 : NaN; };
+    const tut = v => typeof v === 'number' ? v : +String(v || '').replace(/\./g, '').replace(',', '.') || 0;
+    const kartAyni = (a, b) => !a || !b || boruKey(a) === boruKey(b);
+    const mevcut = [
+      ...H.list.map(o => ({ g: gun(o['Tarih']), t: tut(o['Tutar (kart para birimi)'] || o['Tutar']), k: o['Kart / hesap'], a: o['Açıklama / işyeri'] })),
+      ...queue.list.filter(o => !/reddedildi|iptal/i.test(o['Durum'] || '')).map(o => ({ g: gun(o['Tarih']), t: tut(o['Tutar']), k: o['Kaynak hesap'], a: o['Açıklama'] })),
+    ].filter(x => Number.isFinite(x.g) && x.t > 0);
+    const gruplar = new Map();
+    mevcut.forEach(x => { const k = [x.g, boruKey(x.k), boruKey(x.a)].join('|'); gruplar.set(k, { ...x, t: (gruplar.get(k)?.t || 0) + x.t }); });
+    const adaylar = [...mevcut, ...gruplar.values()];
+    const kullanildi = new Set();
+    const mukerrer = x => {
+      const g = gun(x.date), i = adaylar.findIndex((m, n) => !kullanildi.has(n) && Math.abs(m.g - g) <= 1 && Math.abs(m.t - x.amount) < 1 && kartAyni(m.k, x.card));
+      if (i < 0) return false;
+      kullanildi.add(i); return true;
+    };
+    const yeni = items.filter(x => !ids.has(x.id) && !mukerrer(x));
     if (!['ID', 'Tarih', 'Tür', 'Açıklama', 'Tutar', 'Para birimi', 'Durum', 'Kaynak'].every(k => queue.h.includes(k))) throw Error('Onay kuyruğunda zorunlu sütunlar bulunamadı.');
     const targets = rowsAfter(queue.list, 'ID', yeni.length);
     if (targets.some(r => r > 500)) throw Error('Onay kuyruğunda bu kadar satır için yer yok; önce bekleyenleri onayla.');

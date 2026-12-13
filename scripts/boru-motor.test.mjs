@@ -132,3 +132,15 @@ test('gebelik tarama testi raporu analiz edilir', () => {
   assert.equal(motor.gebelikCoz(metin).baslik, 'NIPT sonucu');
   assert.equal(motor.gebelikTestAnaliz('Quad test\nDown syndrome: High risk 1:120').yuksek, true);
 });
+
+test('kart dökümü: uzun özetin altındaki başlık ve işyeri sütunu bulunur', () => {
+  const ozet = Array.from({ length: 14 }, (_, i) => [i === 2 ? '결제일' : '', i === 2 ? '2026-12-15' : '', i === 3 ? '결제금액' : '', i === 3 ? '1,514,100' : '']);
+  const rows = [...ozet, ['이용일자', '이용카드', '이용가맹점', '이용금액', '할부'],
+    ['2026.12.12', '본인 123', '스타벅스 이촌점', '10,530', '일시불'], ['2026.12.13', '본인 123', '이마트24 서빙고', '18,000', '일시불']];
+  const t = motor.tabloTani([{ ad: 'Sayfa1', rows }]);
+  assert.equal(t.tur, 'tablo-harcama');
+  assert.deepEqual(t.satirlar.map(r => r.aciklama), ['스타벅스 이촌점', '이마트24 서빙고']);
+  // İşyeri başlığı tanınmasa bile metin sütunundan alınır
+  const t2 = motor.tabloTani([{ ad: 'S', rows: [['거래일시', '거래처명칭', '거래금액'], ['2026-12-12', '쿠팡이츠', '27,000']] }]);
+  assert.equal(t2.satirlar[0].aciklama, '쿠팡이츠');
+});
