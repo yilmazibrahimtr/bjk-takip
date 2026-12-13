@@ -57,9 +57,13 @@ class WidgetSmoke : Instrumentation() {
         val month = widget(BugunWidget(), data, 280, 440)
         check(month.findViewById<LinearLayout>(R.id.ay_gunler).childCount >= 5)
         val large = month.findViewById<LinearLayout>(R.id.ay_etkinlikler)
-        check(large.childCount == 4)
-        clickable(month, R.id.ay_onceki, R.id.ay_sonraki, R.id.ay_kisisel, R.id.ay_buyukelcilik, R.id.ay_spor)
+        // 2.14: proaktif kart yer kapladığı için 4x4'te en az 3 kayıt görünür.
+        check(large.childCount >= 3)
+        check(month.findViewById<LinearLayout>(R.id.ay_filters).childCount == Program.CHIPS.size)
+        clickable(month, R.id.ay_onceki, R.id.ay_sonraki, R.id.chip, R.id.ay_baglam)
+        check(month.findViewById<TextView>(R.id.ay_baglam_ust).text.startsWith("Bugün"))
         verifyMonthControls(data, YearMonth.from(today))
+        verifyProactive()
         check(large.getChildAt(0).findViewById<View>(R.id.ay_kayit).hasOnClickListeners())
         val smallMonth = widget(BugunWidget(), data, 220, 120)
         check(smallMonth.findViewById<LinearLayout>(R.id.ay_etkinlikler).childCount < large.childCount)
@@ -77,6 +81,7 @@ class WidgetSmoke : Instrumentation() {
         clickable(widget(HizliWidget(), data, 120, 54), R.id.h_fis, R.id.h_harcama)
         val matches = widget(MacGunuWidget(), data, 240, 110)
         check(matches.findViewById<TextView>(R.id.m_f_ad).text.toString() == "Deneme takımı")
+        check(matches.findViewById<android.widget.ImageView>(R.id.m_f_ikon).drawable != null)
         clickable(matches, R.id.m_f, R.id.m_b)
         clickable(widget(SaatlerWidget(), data, 180, 112), R.id.tw_root)
 
@@ -139,9 +144,12 @@ class WidgetSmoke : Instrumentation() {
         check(prev.month == current.minusMonths(1))
         check(next.month == current.plusMonths(1))
         check(prev.after("next", current) == initial)
-        val onlySports = initial.after("personal", current).after("embassy", current)
-        val onlyEmbassy = initial.after("personal", current).after("sports", current)
-        val onlyPersonal = initial.after("embassy", current).after("sports", current)
+        val onlySports = MonthWidgetState(filters = Program.SPOR)
+        val onlyEmbassy = MonthWidgetState(filters = Program.GOREV)
+        val onlyPersonal = MonthWidgetState(filters = Program.AILE)
+        check(!initial.after("k:spor", current).showsChip("spor"))
+        check(initial.after("k:spor", current).after("k:spor", current) == initial)
+        check(MonthWidgetState(filters = 0).after("all", current) == initial)
         val states = listOf(prev to "Önceki ay", next to "Sonraki ay", onlyEmbassy to "Deneme randevusu", onlyPersonal to "Kişisel görüşme")
         for ((state, expected) in states) {
             val view = mount(provider.monthViews(targetContext, data, false, 440, 74, state), 280, 440)
@@ -150,8 +158,8 @@ class WidgetSmoke : Instrumentation() {
         }
         val sports = mount(provider.monthViews(targetContext, data, false, 440, 74, onlySports), 280, 440)
         check(sports.findViewById<LinearLayout>(R.id.ay_etkinlikler).childCount == 2)
-        val none = mount(provider.monthViews(targetContext, data, false, 440, 74, onlySports.after("sports", current)), 280, 440)
-        check(none.findViewById<TextView>(R.id.ay_ozet).text.toString() == "Tüm filtreler kapalı")
+        val none = mount(provider.monthViews(targetContext, data, false, 440, 74, onlySports.after("k:spor", current)), 280, 440)
+        check(none.findViewById<TextView>(R.id.ay_ozet).text.toString().startsWith("Tüm filtreler kapalı"))
 
         TamgaWidgetData.saveMonthState(targetContext, 74, prev)
         TamgaWidgetData.saveMonthState(targetContext, 75, onlySports)
@@ -159,6 +167,30 @@ class WidgetSmoke : Instrumentation() {
         check(TamgaWidgetData.monthState(targetContext, 75) == onlySports)
         TamgaWidgetData.deleteMonthStates(targetContext, intArrayOf(74, 75))
         check(TamgaWidgetData.monthState(targetContext, 74) == initial)
+        // 2.13'ten kalan üç düğmeli seçim yeni düğmelere çevrilir.
+        targetContext.getSharedPreferences("tamga_widget", 0).edit().putInt("filters:76", 4).commit()
+        check(TamgaWidgetData.monthState(targetContext, 76).filters == Program.SPOR)
+        TamgaWidgetData.deleteMonthStates(targetContext, intArrayOf(76))
+        check(Program.fromLegacy(7) == Program.ALL)
+    }
+
+    private fun verifyProactive() {
+        val zone = ZoneId.of("Asia/Seoul")
+        val now = java.time.ZonedDateTime.of(2027, 3, 10, 12, 0, 0, 0, zone)
+        val data = JSONObject().put("onay", 2).put("onayTur", JSONObject().put("Harcama", 2))
+            .put("ayRandevu", org.json.JSONArray().put(JSONObject().put("date", "2027-03-10").put("time", "14:00")
+                .put("title", "Resepsiyon").put("kat", "birlikte").put("kind", "embassy")))
+        val card = Program.baglam(data, now, false)!!
+        check(card.ust == "14:00 · Resepsiyon") { card.ust }
+        check(card.alt.startsWith("Yola çıkış 13:30")) { card.alt }
+        check(card.icon == R.drawable.tw_kat_birlikte)
+        val reminders = Program.hatirlatmalar(data, now, false)
+        check(reminders.size == 1 && reminders[0].at == now.withHour(13).withMinute(30)) { reminders.toString() }
+        val empty = JSONObject().put("onay", 2).put("onayTur", JSONObject().put("Harcama", 2))
+        check(Program.baglam(empty, now, false)!!.alt == "2 harcama")
+        check(Program.vergiSonGun(LocalDate.of(2027, 4, 1)) == LocalDate.of(2027, 4, 15))
+        check(Program.vergiSonGun(LocalDate.of(2026, 12, 30)) == null)
+        check(Program.vergiSonGun(LocalDate.of(2027, 3, 1)) == null)
     }
 
     private fun widget(provider: TamgaHomeWidget, data: JSONObject, w: Int, h: Int, hidden: Boolean = false): View =
