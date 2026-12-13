@@ -89,6 +89,7 @@
     } },
     ajanda: { title: 'VAKANÜVİS', sections: {
       takvim: ['Takvim ve randevular', 'calendar'],
+      radar: ['Seul Radarı', 'seulRadar'],
       bugun: ['Bugün', 'today', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true })])],
       gorevler: ['Görevler', 'life', 'gorevler'],
       uyarilar: ['Hatırlatmalar', 'alerts', local([name('Hatırlatma'), field('due', 'Tarih', 'date', { required: true }), field('time', 'Saat', 'time'), pick('status', 'Durum', ['Açık', 'Tamamlandı']), note()])],

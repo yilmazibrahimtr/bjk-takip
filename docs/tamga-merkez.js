@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.25', '2026-12-14', [
+      'VAKANÜVİS › Seul Radarı: Seul, Gyeonggi ve Incheon’daki bebek fuarları, maçlar, teknoloji ve moda etkinlikleri. Kategori çipleri (varsayılan Bebek & Fuar), biten etkinlikler gizlenir; başlamak üzere olanlar “D-3 / Yarın / Sürüyor” rozetiyle, öncelikli olanlar altın rozetle görünür. “Takvime ekle” BÖRÜ randevu formunu doldurur.',
+    ]],
     ['2.24', '2026-12-14', [
       'Kart ödemeleri: Ödemeler sayfasında Durum “Ara ödeme” olan satırlar (limit açmak için erken ödeme gibi) ekstre tutarı, yaklaşan ödeme ve takvim kaydı sayılmaz; tahmini ekstre dönem harcamalarından hesaplanır.',
     ]],

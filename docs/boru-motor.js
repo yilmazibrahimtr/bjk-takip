@@ -839,6 +839,13 @@
     ciz();
     bosAc(tur).catch(hata);
   }
+  // Dışarıdan doldurulmuş form (ör. Seul Radarı › Takvime ekle)
+  function ac(tur, dolu = {}) {
+    S.asama = 'okunuyor'; S.mesaj = 'Form hazırlanıyor…'; S.taslak = null; S.sonuc = null;
+    if (!/^#ekle\b/.test(root.location?.hash || '')) root.bjkNavigate?.('ekle');
+    ciz();
+    bosAc(tur, dolu).catch(hata);
+  }
   // Widget ve kısayollardan gelen eylemler
   function eylem(ad) {
     if (!/^#ekle\b/.test(root.location?.hash || '')) root.bjkNavigate?.('ekle');
@@ -1126,6 +1133,6 @@
     }
   });
 
-  tamga.boruMotor = { panel, metin, paylasilan, bos, eylem, takvimEsitle };
+  tamga.boruMotor = { panel, metin, paylasilan, bos, ac, eylem, takvimEsitle };
   if (typeof module === 'object') module.exports = { kategoriEsle, gebelikTestAnaliz, randevuKategori, hizliCoz, saticiOgren, sayi, tarihler, saatler, fisCoz, yakitCoz, tahlilCoz, gebelikCoz, kunyeCoz, siniflandir, birlestir, vergiDegerlendir, tabloTani, csvOku, xlsxOku, metinCoz, modelOku, tahlilSatirOku, temizle };
 })(typeof window === 'undefined' ? globalThis : window);

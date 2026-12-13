@@ -87,7 +87,7 @@ test('keeps existing subsections reachable while shortening the primary navigati
     }
     return Object.entries(module.sections).filter(([section]) => menu.includes(`data-go="${id}/${section}"`));
   });
-  assert.equal(accessible.length, 31);
+  assert.equal(accessible.length, 32);
   assert.match(content.secondaryNavigation('seyahat', 'ziyaretler'), /data-go="seyahat\/yedek"/);
   assert.match(content.secondaryNavigation('arac', 'gecmis'), /data-go="arac\/gecmis" aria-current="page"/);
   assert.doesNotMatch(content.secondaryNavigation('kasa', 'belgeler'), /kasa\/tarayici/);
@@ -95,7 +95,7 @@ test('keeps existing subsections reachable while shortening the primary navigati
   // Varlıklar ve projeksiyon menüde ayrı görünmez ama rotaları korunur.
   assert.deepEqual(Object.entries(contentPlan.modules.finans.sections).filter(([s]) => content.navigation('finans', 'odemeler').includes(`data-go="finans/${s}"`)).map(([, v]) => v[0]), ['Bu ay', 'Harcamalar', 'Düzenli ödemeler']);
   assert.equal(content.defaultSection('finans'), 'odemeler');
-  assert.deepEqual(Array.from(content.sectionLinks('ajanda'), ([route]) => route), ['ajanda/takvim', 'ajanda/gorevler', 'ajanda/uyarilar']);
+  assert.deepEqual(Array.from(content.sectionLinks('ajanda'), ([route]) => route), ['ajanda/takvim', 'ajanda/radar', 'ajanda/gorevler', 'ajanda/uyarilar']);
   assert.ok(content.definition('finans', 'varliklar'));
   assert.equal(content.definition('arac', 'surusler')[0], 'Sürüşler');
   assert.equal(content.definition('bilge', 'dokumantasyon')[2].files, true);
