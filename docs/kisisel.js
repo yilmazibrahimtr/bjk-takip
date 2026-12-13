@@ -2998,6 +2998,8 @@
   // ---------- OTAĞ · yalnız dikkat isteyen küçük göstergeler ve AHVAL tek satırı ----------
   async function otagGostergeler() {
     const out = [];
+    // 2.26: Drive yedeği 3 gündür alınamadıysa ya da şifresiz alındıysa en üstte uyar
+    try { const y = window.TAMGA?.yedek?.saglik?.(); if (y) out.push(y); } catch (e) { }
     const F = STATE.fin || (TOKEN || sheetsReadToken ? await loadFin().catch(() => null) : null);
     if (F) {
       const m0 = monthStart(0), spent = sumK(spendIn(F, m0), F), inc = incomeKrw(F), goal = goalKrw(F);

@@ -1,12 +1,15 @@
 /* TAMGA · Otomatik Drive yedeği
    - Şifreli yerel arşiv (.tamgayerel) günde bir kez kullanıcının kendi Drive'ındaki "TAMGA Yedek" klasörüne yüklenir.
      Dosya arşiv parolasıyla şifrelidir; Google dahil kimse içeriği okuyamaz. Yedek almak için arşivin açık olması gerekmez.
-   - SEYİR arşivi (.tamgaseyir) aynı klasöre ayrıca yüklenir.
-   - Her türden son 7 yedek tutulur, eskiler silinir.
+   - SEYİR arşivi (.tamgaseyir) aynı klasöre ayrıca yüklenir. 2.26'dan itibaren yedek-sifre.js ile şifrelenir
+     (anahtar arşivde; arşiv bir kez açılınca hazırlanır). Anahtar henüz yoksa eskisi gibi şifresiz yüklenir ve uyarı gösterilir.
+   - 2.26: yükleme sonrası boyut doğrulanır; Drive appProperties'e yalnız sayılar yazılır (kayıt/fotoğraf adedi, şifreli mi).
+   - Budama: her türden son 7 yedek + son 12 ayın her birinden bir yedek tutulur; eskiler kalıcı silinmez, Drive çöp kutusuna
+     taşınır (30 gün geri alınabilir). Yeni yedek öncekilere göre çok küçükse (veri kaybı belirtisi) hiçbir yedek budanmaz.
    - Uygulama yeniden kurulduğunda "Arşiv oluştur" ekranında Drive'daki yedekten geri yükleme sunulur. */
 (function (root) {
   'use strict';
-  const KLASOR = 'TAMGA Yedek', LS = 'tamga:yedek:v1', ARALIK = 20 * 3600e3, SAKLA = 7;
+  const KLASOR = 'TAMGA Yedek', LS = 'tamga:yedek:v1', ARALIK = 20 * 3600e3, SAKLA = 7, AYLIK = 12, SURUM = '2.26';
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const durum = () => { try { return JSON.parse(root.localStorage.getItem(LS) || '{}'); } catch (e) { return {}; } };
   const yaz = o => { try { root.localStorage.setItem(LS, JSON.stringify({ ...durum(), ...o })); } catch (e) { } };
@@ -46,28 +49,54 @@
   }
 
   // Büyük dosyalar için kesintiye dayanıklı (resumable) yükleme
-  async function yukle(t, ad, blob, klasorId) {
+  async function yukle(t, ad, blob, klasorId, ozellik = {}) {
+    const appProperties = Object.fromEntries(Object.entries({ tamga: '1', surum: SURUM, ...ozellik }).map(([k, v]) => [k, String(v)]));
     const r = await api(t, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) },
-      body: JSON.stringify({ name: ad, parents: [klasorId], mimeType: 'application/octet-stream' }) });
+      body: JSON.stringify({ name: ad, parents: [klasorId], mimeType: 'application/octet-stream', appProperties }) });
     const yer = r.headers.get('Location');
     if (!yer) throw Error('Drive yükleme adresi alınamadı.');
     const p = await fetch(yer, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
     if (!p.ok) throw Error('Drive yüklemesi tamamlanamadı (' + p.status + ').');
-    return (await p.json()).id;
+    const id = (await p.json()).id;
+    // Yükleme doğrulaması: Drive'daki boyut gönderilenle aynı olmalı
+    const m = await (await api(t, `https://www.googleapis.com/drive/v3/files/${id}?fields=id,size`)).json();
+    if (+m.size !== blob.size) throw Error(`Drive'a yüklenen ${ad} eksik görünüyor (${m.size} / ${blob.size} bayt).`);
+    return id;
   }
 
   async function listele(t, klasorId) {
-    const r = await api(t, `https://www.googleapis.com/drive/v3/files?q=${q(`'${klasorId}' in parents and trashed=false`)}&orderBy=createdTime desc&pageSize=100&fields=files(id,name,size,createdTime)`);
+    const r = await api(t, `https://www.googleapis.com/drive/v3/files?q=${q(`'${klasorId}' in parents and trashed=false`)}&orderBy=createdTime desc&pageSize=200&fields=files(id,name,size,createdTime,appProperties)`);
     return ((await r.json()).files || []).map(f => ({ ...f, tur: /\.tamgaseyir$/i.test(f.name) ? 'seyir' : /\.tamgayerel$/i.test(f.name) ? 'yerel' : '' })).filter(f => f.tur);
   }
 
-  async function budama(t, dosyalar) {
+  /** Budanacak yedekleri seçer (saf işlev, test edilir). dosyalar: yeniden eskiye. Dönüş: { sil: [...], durdu: 'neden' | '' } */
+  function budamaPlani(dosyalar, { sakla = SAKLA, aylik = AYLIK } = {}) {
+    const sil = [];
     for (const tur of ['yerel', 'seyir']) {
-      for (const f of dosyalar.filter(x => x.tur === tur).slice(SAKLA)) {
-        try { await api(t, `https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'DELETE' }); } catch (e) { }
-      }
+      const liste = dosyalar.filter(x => x.tur === tur).sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
+      if (!liste.length) continue;
+      // Veri kaybı belirtisi: en yeni yedekteki kayıt sayısı, sayısı bilinen önceki yedeklerin en büyüğünün yarısından azsa budama yapılmaz
+      const sayi = f => { const v = +(f.appProperties?.kayit ?? f.appProperties?.ziyaret); return Number.isFinite(v) ? v : null; };
+      const yeni = sayi(liste[0]), enCok = Math.max(0, ...liste.slice(1).map(sayi).filter(v => v !== null));
+      if (yeni !== null && enCok >= 4 && yeni < enCok / 2) return { sil: [], durdu: `${tur === 'yerel' ? 'Arşiv' : 'SEYİR'} yedeğindeki kayıt sayısı birden düştü (${yeni} / ${enCok}); eski yedekler korunuyor` };
+      const tut = new Set(liste.slice(0, sakla).map(f => f.id));
+      // Ay çapası: her ayın en eski yedeği; son `aylik` ay için tutulur
+      const capa = new Map();
+      for (const f of liste) capa.set(String(f.createdTime).slice(0, 7), f.id);
+      [...capa.keys()].sort().reverse().slice(0, aylik).forEach(ay => tut.add(capa.get(ay)));
+      sil.push(...liste.filter(f => !tut.has(f.id)));
     }
+    return { sil, durdu: '' };
+  }
+
+  async function budama(t, dosyalar) {
+    const plan = budamaPlani(dosyalar);
+    // Kalıcı silme yok: Drive çöp kutusuna taşınır (30 gün içinde geri alınabilir)
+    for (const f of plan.sil) {
+      try { await api(t, `https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); } catch (e) { }
+    }
+    return plan;
   }
 
   let calisiyor = null;
@@ -81,18 +110,27 @@
       try {
         const t = await token(etkilesimli);
         const kid = await klasor(t);
-        const gun = ymd(), sonuc = { son: Date.now(), hata: '' };
+        const gun = ymd(), sonuc = { son: Date.now(), hata: '', uyari: '' };
         const yerel = await A.exportBackup();
-        await yukle(t, `TAMGA-YEREL-${gun}.tamgayerel`, yerel, kid);
-        sonuc.yerelBoyut = yerel.size;
-        const S = root.TAMGA.seyirStore, SA = root.TAMGA.seyirArchive;
+        const say = A.stats ? await A.stats().catch(() => null) : null;
+        await yukle(t, `TAMGA-YEREL-${gun}.tamgayerel`, yerel, kid, { tur: 'yerel', sifreli: 1, ...(say ? { kayit: say.kayit, ek: say.ek } : {}) });
+        sonuc.yerelBoyut = yerel.size; sonuc.yerelKayit = say?.kayit ?? null;
+        const S = root.TAMGA.seyirStore, SA = root.TAMGA.seyirArchive, YS = root.TAMGA.yedekSifre;
         const geziler = S ? await S.listTrips().catch(() => []) : [];
         if (S && SA && geziler.length) {
-          const paket = SA.pack(await S.snapshot());
-          await yukle(t, `TAMGA-SEYIR-${gun}.tamgaseyir`, paket, kid);
-          sonuc.seyirBoyut = paket.size; sonuc.seyirSayi = geziler.length;
+          const anlik = await S.snapshot();
+          let paket = SA.pack(anlik), sifreli = false;
+          if (YS) {
+            if (A.unlocked?.()) await YS.anahtarHazirla(A).catch(() => null);
+            const acik = await YS.acikAnahtar().catch(() => null);
+            if (acik) { paket = await YS.sifrele(paket, acik.key, acik.kid, { tur: 'seyir', icerik: 'TAMGASY2', uygulama: SURUM }); sifreli = true; }
+          }
+          await yukle(t, `TAMGA-SEYIR-${gun}.tamgaseyir`, paket, kid, { tur: 'seyir', sifreli: sifreli ? 1 : 0, ziyaret: anlik.trips.length, foto: anlik.photos.length });
+          sonuc.seyirBoyut = paket.size; sonuc.seyirSayi = geziler.length; sonuc.seyirFoto = anlik.photos.length; sonuc.seyirSifreli = sifreli;
+          if (!sifreli) sonuc.uyari = 'SEYİR yedeği bu sefer şifresiz alındı: şifreleme anahtarı, arşivin kilidi bir kez açıldığında hazırlanır.';
         }
-        await budama(t, await listele(t, kid));
+        const plan = await budama(t, await listele(t, kid));
+        if (plan.durdu) sonuc.uyari = [sonuc.uyari, plan.durdu].filter(Boolean).join(' · ');
         yaz(sonuc);
         return sonuc;
       } catch (e) {
@@ -112,11 +150,13 @@
   // ---------- Arayüz ----------
   function durumKarti() {
     const d = durum();
-    const satir = d.son ? `Son yedek: <b>${esc(zaman(d.son))}</b> · arşiv ${esc(boyut(d.yerelBoyut || 0))}${d.seyirBoyut ? ` · SEYİR ${esc(boyut(d.seyirBoyut))} (${d.seyirSayi} ziyaret)` : ''}` : 'Henüz Drive yedeği alınmadı.';
+    const satir = d.son ? `Son yedek: <b>${esc(zaman(d.son))}</b> · arşiv ${esc(boyut(d.yerelBoyut || 0))}${d.yerelKayit != null ? ` (${d.yerelKayit} kayıt)` : ''}${d.seyirBoyut ? ` · SEYİR ${esc(boyut(d.seyirBoyut))} (${d.seyirSayi} ziyaret${d.seyirFoto != null ? `, ${d.seyirFoto} fotoğraf` : ''}${d.seyirSifreli ? ', şifreli' : d.seyirSifreli === false ? ', şifresiz' : ''})` : ''}` : 'Henüz Drive yedeği alınmadı.';
+    const s = saglik();
     const hata = d.hata && (!d.son || (d.hataZaman || 0) > d.son) ? `<p class="small neg">Son deneme başarısız: ${esc(d.hata)}</p>` : '';
+    const uyari = [d.uyari, s && s.kod === 'eski' ? s.alt.split(':')[0] + '.' : ''].filter(Boolean).map(u => `<p class="small neg">${esc(u)}</p>`).join('');
     return `<div class="card yedek-drive" data-yedek-kart><h3>Otomatik Drive yedeği</h3>
-      <p class="small mute">Şifreli arşiv ve SEYİR, günde bir kez Google Drive'ındaki “${KLASOR}” klasörüne kendiliğinden yedeklenir. Arşiv yedeği parolanla şifrelidir; son ${SAKLA} yedek saklanır.</p>
-      <p class="small">${satir}</p>${hata}
+      <p class="small mute">Şifreli arşiv ve SEYİR, günde bir kez Google Drive'ındaki “${KLASOR}” klasörüne kendiliğinden yedeklenir. Arşiv ve SEYİR yedekleri şifrelidir. Son ${SAKLA} yedek ve son ${AYLIK} ayın her birinden bir yedek saklanır; eskiler Drive çöp kutusuna taşınır (30 gün geri alınabilir).</p>
+      <p class="small">${satir}</p>${hata}${uyari}
       <div class="inline"><button type="button" class="btn" data-yedek="simdi">Şimdi Drive'a yedekle</button><button type="button" class="btn ghost" data-yedek="liste">Yedekleri göster</button></div>
       <p class="small" role="status" data-yedek-durum></p><div data-yedek-liste></div></div>`;
   }
@@ -174,7 +214,7 @@
         const n = await archive().restoreBackup(blob, f.elements.parola.value);
         bildir(kart, `${n} kayıt geri yüklendi. Arşiv açıldı.`);
       } else {
-        const veri = await root.TAMGA.seyirArchive.unpack(blob);
+        const veri = root.TAMGA.yedekSifre ? await root.TAMGA.yedekSifre.seyirAc(blob) : await root.TAMGA.seyirArchive.unpack(blob);
         const r = await root.TAMGA.seyirStore.merge(veri);
         bildir(kart, `${r.trips} seyahat ve ${r.photos} fotoğraf eklendi; ${r.kept} mevcut seyahat korundu.`);
       }
@@ -190,6 +230,17 @@
     setInterval(dene, 3600e3);
   }
 
+  /** OTAĞ göstergesi için yedek sağlığı: sorun yoksa null. */
+  function saglik(simdi = Date.now()) {
+    const d = durum();
+    if (!d.son && !d.hata) return null;
+    const gun = d.son ? Math.floor((simdi - d.son) / 864e5) : null;
+    if (d.son == null || gun >= 3) return { kod: 'eski', baslik: 'Drive yedeği', deger: d.son ? gun + ' gün' : 'yok', alt: d.son ? `Son başarılı yedek ${gun} gün önce${d.hata ? ': ' + d.hata : ''}` : 'Henüz başarılı yedek yok', rota: 'kasa/yedekleme', seviye: gun >= 7 || !d.son ? 'kritik' : 'uyari' };
+    if (d.uyari) return { kod: 'uyari', baslik: 'Drive yedeği', deger: '!', alt: d.uyari, rota: 'kasa/yedekleme', seviye: 'uyari' };
+    return null;
+  }
+
   root.TAMGA ||= {};
-  root.TAMGA.yedek = { yedekle, durum, durumKarti, geriYukleKarti, listeHtml };
+  root.TAMGA.yedek = { yedekle, durum, durumKarti, geriYukleKarti, listeHtml, saglik, budamaPlani };
+  if (typeof module === 'object' && module.exports) module.exports = { budamaPlani };
 })(typeof window !== 'undefined' ? window : globalThis);
