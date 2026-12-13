@@ -43,13 +43,16 @@ class FaturaWidget : TamgaHomeWidget() {
             val g = item.optJSONArray("gecmis") ?: return null
             val icerik = item.optJSONArray("icerik")
             val kalemler = (0 until (icerik?.length() ?: 0)).mapNotNull { icerik!!.optJSONObject(it) }
-            fun aboneAy(a: String) = kalemler.filter { it.optString("ay").let { k -> k.isEmpty() || k <= a } }.sumOf { it.optLong("tutar") }
+            fun aboneAy(a: String) = kalemler.filter { k -> k.optString("ay").let { it.isEmpty() || it <= a } && k.optString("son").let { it.isEmpty() || a <= it } }.sumOf { it.optLong("tutar") }
             val tum = (0 until g.length()).mapNotNull { g.optJSONObject(it) }.sortedBy { it.optString("ay") }
                 .map { it.optString("ay") to if (aboneHaric) (it.optLong("tutar") - aboneAy(it.optString("ay"))).coerceAtLeast(0) else it.optLong("tutar") }
             if (tum.isEmpty()) return null
             val ay = if (pencere > 0) tum.takeLast(pencere) else tum
             val (sonAy, son) = ay.last()
-            val abone = if (aboneHaric) 0L else kalemler.sumOf { it.optLong("tutar") }
+            // Sıradaki fatura ayı: bu ayın ödeme günü geçtiyse gelecek ay (taşınan aboneliklerin `son` ayı için)
+            val gun = item.optString("gun").let { if (it == "son") 31 else it.toIntOrNull() ?: 31 }
+            val gelecek = if (bugun.dayOfMonth > gun) bugun.plusMonths(1) else bugun
+            val abone = if (aboneHaric) 0L else aboneAy("%04d-%02d".format(gelecek.year, gelecek.monthValue))
             val sondaAbone = if (aboneHaric) 0L else aboneAy(sonAy)
             val t = item.optJSONObject("taksit")
             val taksit = t?.optLong("aylik", 0L) ?: 0L

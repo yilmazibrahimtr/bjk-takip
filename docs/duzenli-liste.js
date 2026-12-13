@@ -42,7 +42,7 @@
     if (!metin(row.oneri, 200)) return 'öneri';
     if (row.icinde !== undefined && !(typeof row.icinde === 'string' && /^[a-z0-9-]{1,40}$/.test(row.icinde))) return 'içinde';
     if (row.gecmis !== undefined && !(Array.isArray(row.gecmis) && row.gecmis.length <= 36 && row.gecmis.every(g => g && ay(g.ay) && tutarOk(g.tutar) && Number.isSafeInteger(g.tutar)))) return 'geçmiş';
-    if (row.icerik !== undefined && !(Array.isArray(row.icerik) && row.icerik.length <= 12 && row.icerik.every(k => k && metin(k.ad, 60) && k.ad && Number.isSafeInteger(k.tutar) && tutarOk(k.tutar) && (k.ay === undefined || ay(k.ay))))) return 'içerik';
+    if (row.icerik !== undefined && !(Array.isArray(row.icerik) && row.icerik.length <= 12 && row.icerik.every(k => k && metin(k.ad, 60) && k.ad && Number.isSafeInteger(k.tutar) && tutarOk(k.tutar) && (k.ay === undefined || ay(k.ay)) && (k.son === undefined || ay(k.son))))) return 'içerik';
     // Taahhüt / cihaz taksiti: bitiş ayı şart; aylık tutar ve başlangıç ayı isteğe bağlı
     if (row.taksit !== undefined && row.taksit !== null && !((row.taksit.aylik === undefined || row.taksit.aylik === null || (Number.isSafeInteger(row.taksit.aylik) && tutarOk(row.taksit.aylik))) &&
       ay(row.taksit.bitis) && (row.taksit.baslangic === undefined || (ay(row.taksit.baslangic) && row.taksit.baslangic <= row.taksit.bitis)) && metin(row.taksit.ad, 40))) return 'taksit';
@@ -60,7 +60,7 @@
     if (row.oneri) out.oneri = row.oneri;
     if (row.icinde) out.icinde = row.icinde;
     if (row.gecmis?.length) out.gecmis = row.gecmis.map(g => ({ ay: g.ay, tutar: g.tutar })).sort((a, b) => a.ay.localeCompare(b.ay)).filter((g, i, a) => i === a.length - 1 || a[i + 1].ay !== g.ay);
-    if (row.icerik?.length) out.icerik = row.icerik.map(k => ({ ad: k.ad, tutar: k.tutar, ...(k.ay ? { ay: k.ay } : {}) }));
+    if (row.icerik?.length) out.icerik = row.icerik.map(k => ({ ad: k.ad, tutar: k.tutar, ...(k.ay ? { ay: k.ay } : {}), ...(k.son ? { son: k.son } : {}) }));
     if (row.taksit) out.taksit = { ...(Number.isSafeInteger(row.taksit.aylik) && row.taksit.aylik > 0 ? { aylik: row.taksit.aylik } : {}), bitis: row.taksit.bitis,
       ...(row.taksit.baslangic ? { baslangic: row.taksit.baslangic } : {}), ...(row.taksit.ad ? { ad: row.taksit.ad } : {}) };
     return out;
@@ -173,16 +173,19 @@
   }
   const ayAdi = a => `${AYLAR[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}`;
   /** Fatura: son ay, ortalama, fark, taksitte kalan ay (widget ile aynı hesap). */
+  const ayEkle = (a, n) => { const t = +a.slice(0, 4) * 12 + +a.slice(5, 7) - 1 + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
   const ayFark = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
   /** Fatura özeti (widget'taki FaturaWidget.hesapla ile aynı). pencere: son N ay (0 = tümü); aboneHaric: fatura içi abonelikler düşülür. */
   function fatura(i, bugun = seoul(), { pencere = 0, aboneHaric = false } = {}) {
     if (!i?.gecmis?.length) return null;
     const icerik = i.icerik || [];
-    const aboneAy = a => icerik.filter(k => !k.ay || k.ay <= a).reduce((t, k) => t + k.tutar, 0);
+    // 2.23: kalemin `son` ayı (faturadan çıkıp başka karta taşınan abonelik) sonrasında sayılmaz
+    const aboneAy = a => icerik.filter(k => (!k.ay || k.ay <= a) && (!k.son || a <= k.son)).reduce((t, k) => t + k.tutar, 0);
     const tum = i.gecmis.map(g => ({ ay: g.ay, tutar: aboneHaric ? Math.max(0, g.tutar - aboneAy(g.ay)) : g.tutar }));
     const gecmis = pencere > 0 ? tum.slice(-pencere) : tum;
     const son = gecmis.at(-1), ort = Math.round(gecmis.reduce((t, g) => t + g.tutar, 0) / gecmis.length);
-    const abone = aboneHaric ? 0 : icerik.reduce((t, k) => t + k.tutar, 0);
+    const gun = i.gun === 'son' ? 31 : +i.gun || 31, gelecek = +bugun.slice(8, 10) > gun ? ayEkle(bugun.slice(0, 7), 1) : bugun.slice(0, 7);
+    const abone = aboneHaric ? 0 : aboneAy(gelecek);
     const sondaAbone = aboneHaric ? 0 : aboneAy(son.ay);
     const taksit = i.taksit?.aylik || 0;
     const baz = Math.max(0, son.tutar - sondaAbone);

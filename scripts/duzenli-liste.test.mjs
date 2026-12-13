@@ -61,3 +61,13 @@ test('statement merchant names are matched to the recurring payment', () => {
   assert.equal(eslesen('microsoft store', items)?.id, 'ms');
   assert.equal(eslesen('MICROSOFT AZURE', items), null);
 });
+
+test('subscriptions moved out of the phone bill stop counting after their last bill month', () => {
+  const { fatura } = require('../docs/duzenli-liste.js');
+  const [skt] = normalize({ format: FORMAT, items: [{ id: 'tel', ad: 'Telefon', tur: 'ev', gun: 11,
+    gecmis: [{ ay: '2026-11', tutar: 130000 }], icerik: [{ ad: 'A', tutar: 30000, ay: '2026-11', son: '2026-12' }] }] });
+  assert.equal(fatura(skt, '2026-12-05').abone, 30000);   // Aralık faturası hâlâ içeriyor
+  assert.equal(fatura(skt, '2026-12-14').abone, 0);       // sıradaki (Ocak) faturada yok
+  assert.equal(fatura(skt, '2026-12-14').tahmin, 100000);
+  assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'x', ad: 'X', tur: 'ev', gun: 1, icerik: [{ ad: 'A', tutar: 1, son: '2026-13' }] }] }), /içerik/);
+});

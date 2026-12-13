@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.23', '2026-12-14', [
+      'Telefon faturasından başka karta taşınan abonelikler: fatura içi kalemin son ayı (`son`) girilebilir; sıradaki fatura tahmini ve Fatura widget’ı o aydan sonra bu kalemleri saymaz.',
+      'Düzenli ödeme listesi yeni kart ve çekim günlerine göre güncellendi (içe aktarma dosyasıyla).',
+    ]],
     ['2.22', '2026-12-14', [
       'Kart borcu ödemeleri: her kartın kesim ve son ödeme gününe göre sıradaki ekstrenin dönemi ve “Tahmini ekstre” (dönemdeki onaylı kart harcamaları + süren taksitler; Ödemeler sayfasında kesinleşmişse o tutar). Kapanmış dönemden sonra işleyen dönemin harcaması da görünür. Kart ödemeleri takvimdeki yaklaşan ödeme radarına girer.',
       'Düzenli ödemelerde “Öneri” satırı (hangi ödeme hangi kartta daha avantajlı) ve taksitlerde ödenen/kalan ay. İçe aktarma dosyası eski kayıtları kaldırabilir (ör. çift Hyundai Card).',
