@@ -37,3 +37,19 @@ test('phone bill: last bill vs average, subscriptions inside the bill and device
   assert.equal(f.kalan, 7);               // Aralık 2026 … Haziran 2027
   assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'x', ad: 'X', tur: 'ev', gun: 1, taksit: { aylik: 1, bitis: '2027-13' } }] }), /taksit/);
 });
+
+test('24-month commitment from the first bill, without a monthly instalment amount; window and subscription filters', () => {
+  const { fatura } = require('../docs/duzenli-liste.js');
+  const [skt] = normalize({ format: FORMAT, items: [{ id: 'tel', ad: 'Telefon', tur: 'ev', gun: 12,
+    gecmis: [{ ay: '2026-02', tutar: 100000 }, { ay: '2026-11', tutar: 140000 }, { ay: '2026-10', tutar: 90000 }],
+    icerik: [{ ad: 'A', tutar: 30000, ay: '2026-11' }], taksit: { baslangic: '2026-02', bitis: '2028-01' } }] });
+  const f = fatura(skt, '2026-12-13');
+  assert.deepEqual([f.toplamAy, f.kalan, f.gecen, f.taksit], [24, 14, 10, 0]);
+  assert.equal(f.ort, 110000);
+  const son2 = fatura(skt, '2026-12-13', { pencere: 2 });
+  assert.equal(son2.ort, 115000);                      // Eki 90.000 + Kas 140.000
+  const haric = fatura(skt, '2026-12-13', { aboneHaric: true });
+  assert.equal(haric.son.tutar, 110000);               // Kasım faturası − 30.000 abonelik
+  assert.equal(haric.abone, 0);
+  assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'x', ad: 'X', tur: 'ev', gun: 1, taksit: { baslangic: '2028-02', bitis: '2028-01' } }] }), /taksit/);
+});

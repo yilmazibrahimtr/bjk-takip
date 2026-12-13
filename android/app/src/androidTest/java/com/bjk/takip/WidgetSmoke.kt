@@ -193,6 +193,17 @@ class WidgetSmoke : Instrumentation() {
         val bill = mount(FaturaWidget().viewsForId(targetContext, data, false, 120, 91), 300, 130)
         check(bill.findViewById<TextView>(R.id.f_tutar).text.toString().startsWith("80")) { bill.findViewById<TextView>(R.id.f_tutar).text.toString() }
         check(bill.findViewById<TextView>(R.id.f_taksit).text.toString().contains("7 ay kaldı"))
+        // 2.20: 24 aylık taahhüt (tutarsız), dönem ve abonelik filtresi — duzenli-liste.test.mjs ile aynı örnek
+        val tel = JSONObject("{\"gecmis\":[{\"ay\":\"2026-02\",\"tutar\":100000},{\"ay\":\"2026-11\",\"tutar\":140000},{\"ay\":\"2026-10\",\"tutar\":90000}]," +
+            "\"icerik\":[{\"ad\":\"A\",\"tutar\":30000,\"ay\":\"2026-11\"}],\"taksit\":{\"baslangic\":\"2026-02\",\"bitis\":\"2028-01\"}}")
+        val g = FaturaWidget.hesapla(tel, LocalDate.of(2026, 12, 13))!!
+        check(g.toplamAy == 24 && g.kalan == 14 && g.gecen == 10 && g.taksit == 0L && g.ort == 110000L) { g.toString() }
+        check(FaturaWidget.hesapla(tel, LocalDate.of(2026, 12, 13), 2)!!.ort == 115000L)
+        check(FaturaWidget.hesapla(tel, LocalDate.of(2026, 12, 13), 0, true)!!.son == 110000L)
+        val odeme = OdemeWidget()
+        check(odeme.kaynakGrup("Woori hesabı · otomatik transfer") == "Woori" && odeme.kaynakGrup("SKT faturası · Google Play") == "SKT faturası" && odeme.kaynakGrup("") == "Diğer")
+        val ilk = JSONObject().put("gun", "son").put("ilk", "2027-01-06")
+        check(odeme.gunu(ilk, java.time.YearMonth.of(2026, 12)) == null && odeme.gunu(JSONObject().put("gun", 31), java.time.YearMonth.of(2027, 2)) == LocalDate.of(2027, 2, 28))
     }
 
     private fun verifyProactive() {

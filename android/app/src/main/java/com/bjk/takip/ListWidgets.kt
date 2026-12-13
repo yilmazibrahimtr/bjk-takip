@@ -67,6 +67,8 @@ abstract class ListWidget : AppWidgetProvider() {
     open val imageDp = 24f
     /** widget.json olmadan da çalışan widget'lar (ör. Düzenli ödemeler) false döner. */
     open val needsWidgetJson = true
+    /** Ortadaki etikete dokunuş komutu (varsayılan: sonraki seçim). */
+    open val labelCmd = "next"
     open fun headBitmap(ctx: Context, j: JSONObject): android.graphics.Bitmap? = WidgetData.bitmap(ctx, WidgetData.logoPath(j, "Beşiktaş"))
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -113,7 +115,7 @@ abstract class ListWidget : AppWidgetProvider() {
                 if (ctl.tur != null) { v.setTextViewText(R.id.ctrl_tur, ctl.tur); v.cmd(ctx, R.id.ctrl_tur, id, "tur", 4) }
                 v.cmd(ctx, R.id.ctrl_spor, id, "sport", 0)
                 v.cmd(ctx, R.id.ctrl_prev, id, "prev", 1)
-                v.cmd(ctx, R.id.ctrl_label, id, "next", 2)
+                v.cmd(ctx, R.id.ctrl_label, id, labelCmd, 2)
                 v.cmd(ctx, R.id.ctrl_next, id, "next", 3)
             }
             v.setViewVisibility(R.id.empty, if (rows.isEmpty()) View.VISIBLE else View.GONE)

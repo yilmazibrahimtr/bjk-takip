@@ -38,7 +38,9 @@
     if (row.icinde !== undefined && !(typeof row.icinde === 'string' && /^[a-z0-9-]{1,40}$/.test(row.icinde))) return 'içinde';
     if (row.gecmis !== undefined && !(Array.isArray(row.gecmis) && row.gecmis.length <= 36 && row.gecmis.every(g => g && ay(g.ay) && tutarOk(g.tutar) && Number.isSafeInteger(g.tutar)))) return 'geçmiş';
     if (row.icerik !== undefined && !(Array.isArray(row.icerik) && row.icerik.length <= 12 && row.icerik.every(k => k && metin(k.ad, 60) && k.ad && Number.isSafeInteger(k.tutar) && tutarOk(k.tutar) && (k.ay === undefined || ay(k.ay))))) return 'içerik';
-    if (row.taksit !== undefined && row.taksit !== null && !(Number.isSafeInteger(row.taksit.aylik) && tutarOk(row.taksit.aylik) && ay(row.taksit.bitis) && metin(row.taksit.ad, 40))) return 'taksit';
+    // Taahhüt / cihaz taksiti: bitiş ayı şart; aylık tutar ve başlangıç ayı isteğe bağlı
+    if (row.taksit !== undefined && row.taksit !== null && !((row.taksit.aylik === undefined || row.taksit.aylik === null || (Number.isSafeInteger(row.taksit.aylik) && tutarOk(row.taksit.aylik))) &&
+      ay(row.taksit.bitis) && (row.taksit.baslangic === undefined || (ay(row.taksit.baslangic) && row.taksit.baslangic <= row.taksit.bitis)) && metin(row.taksit.ad, 40))) return 'taksit';
     return '';
   }
   function temiz(row) {
@@ -50,7 +52,8 @@
     if (row.icinde) out.icinde = row.icinde;
     if (row.gecmis?.length) out.gecmis = row.gecmis.map(g => ({ ay: g.ay, tutar: g.tutar })).sort((a, b) => a.ay.localeCompare(b.ay)).filter((g, i, a) => i === a.length - 1 || a[i + 1].ay !== g.ay);
     if (row.icerik?.length) out.icerik = row.icerik.map(k => ({ ad: k.ad, tutar: k.tutar, ...(k.ay ? { ay: k.ay } : {}) }));
-    if (row.taksit) out.taksit = { aylik: row.taksit.aylik, bitis: row.taksit.bitis, ...(row.taksit.ad ? { ad: row.taksit.ad } : {}) };
+    if (row.taksit) out.taksit = { ...(Number.isSafeInteger(row.taksit.aylik) && row.taksit.aylik > 0 ? { aylik: row.taksit.aylik } : {}), bitis: row.taksit.bitis,
+      ...(row.taksit.baslangic ? { baslangic: row.taksit.baslangic } : {}), ...(row.taksit.ad ? { ad: row.taksit.ad } : {}) };
     return out;
   }
   function normalize(input) {
@@ -122,22 +125,33 @@
   let liste_son = [];
   const ayAdi = a => `${AYLAR[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}`;
   /** Fatura: son ay, ortalama, fark, taksitte kalan ay (widget ile aynı hesap). */
-  function fatura(i, bugun = seoul()) {
+  const ayFark = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
+  /** Fatura özeti (widget'taki FaturaWidget.hesapla ile aynı). pencere: son N ay (0 = tümü); aboneHaric: fatura içi abonelikler düşülür. */
+  function fatura(i, bugun = seoul(), { pencere = 0, aboneHaric = false } = {}) {
     if (!i?.gecmis?.length) return null;
-    const son = i.gecmis.at(-1), ort = Math.round(i.gecmis.reduce((t, g) => t + g.tutar, 0) / i.gecmis.length);
-    const abone = (i.icerik || []).reduce((t, k) => t + k.tutar, 0);
-    const sondaAbone = (i.icerik || []).filter(k => !k.ay || k.ay <= son.ay).reduce((t, k) => t + k.tutar, 0);
+    const icerik = i.icerik || [];
+    const aboneAy = a => icerik.filter(k => !k.ay || k.ay <= a).reduce((t, k) => t + k.tutar, 0);
+    const tum = i.gecmis.map(g => ({ ay: g.ay, tutar: aboneHaric ? Math.max(0, g.tutar - aboneAy(g.ay)) : g.tutar }));
+    const gecmis = pencere > 0 ? tum.slice(-pencere) : tum;
+    const son = gecmis.at(-1), ort = Math.round(gecmis.reduce((t, g) => t + g.tutar, 0) / gecmis.length);
+    const abone = aboneHaric ? 0 : icerik.reduce((t, k) => t + k.tutar, 0);
+    const sondaAbone = aboneHaric ? 0 : aboneAy(son.ay);
     const taksit = i.taksit?.aylik || 0;
     const baz = Math.max(0, son.tutar - sondaAbone);
-    const kalan = i.taksit ? Math.max(0, (+i.taksit.bitis.slice(0, 4) - +bugun.slice(0, 4)) * 12 + (+i.taksit.bitis.slice(5, 7) - +bugun.slice(5, 7)) + 1) : null;
-    return { son, ort, fark: son.tutar - ort, abone, taksit, tarife: Math.max(0, baz - taksit), tahmin: baz + abone, kalan };
+    const bu = bugun.slice(0, 7);
+    const kalan = i.taksit ? Math.max(0, ayFark(bu, i.taksit.bitis) + 1) : null;
+    const toplamAy = i.taksit?.baslangic ? ayFark(i.taksit.baslangic, i.taksit.bitis) + 1 : null;
+    return { son, ort, fark: son.tutar - ort, abone, taksit, tarife: Math.max(0, baz - taksit), tahmin: baz + abone, kalan, toplamAy,
+      gecen: toplamAy !== null ? Math.min(toplamAy, toplamAy - kalan) : null, gecmis };
   }
+  const taksitYaz = (i, f) => !i.taksit ? 'Taahhüt / cihaz taksiti girilmedi (Düzenle’den ekleyin)'
+    : `${i.taksit.ad || (i.taksit.aylik ? 'Cihaz taksiti' : 'Taahhüt')}${i.taksit.aylik ? ' ' + fmt.format(i.taksit.aylik) + ' ₩/ay' : ''}${f.toplamAy ? ` · ${f.toplamAy} ay, ${f.gecen}/${f.toplamAy} tamam` : ''} · ${f.kalan ? f.kalan + ' ay kaldı' : 'bitti'} · bitiş ${ayAdi(i.taksit.bitis)}`;
   function faturaOzet(i) {
     const f = fatura(i); if (!f) return '';
     const isaret = f.fark > 0 ? '+' : '−';
     return `<small>${esc(i.tarife ? i.tarife + ' · ' : '')}son fatura ${esc(ayAdi(f.son.ay))}: <b>${fmt.format(f.son.tutar)} ₩</b> · ${i.gecmis.length} ay ort. ${fmt.format(f.ort)} ₩ (${isaret}${fmt.format(Math.abs(f.fark))})</small>
       ${f.abone ? `<small>İçindeki abonelikler ${fmt.format(f.abone)} ₩/ay · sonraki fatura tahmini ~${fmt.format(f.tahmin)} ₩</small>` : ''}
-      <small>${i.taksit ? `${esc(i.taksit.ad || 'Cihaz taksiti')} ${fmt.format(f.taksit)} ₩/ay · ${f.kalan} ay kaldı · bitiş ${esc(ayAdi(i.taksit.bitis))}` : 'Cihaz taksiti girilmedi (Düzenle’den ekleyin)'}</small>`;
+      <small>${esc(taksitYaz(i, f))}</small>`;
   }
   function satir(i, bugun) {
     const n = sonraki(i, bugun), k = n ? kalanGun(n, bugun) : null;
@@ -170,8 +184,10 @@
         <label>Tarife <input name="tarife" maxlength="60" value="${esc(i?.tarife)}"></label>
         <div class="sel2"><label>Yeni fatura ayı <input name="yeniAy" type="month" value=""></label>
           <label>Tutar (₩) <input name="yeniTutar" inputmode="numeric" maxlength="12"></label></div>
-        <div class="sel2"><label>Cihaz taksiti (₩/ay) <input name="taksitAylik" inputmode="numeric" maxlength="10" value="${i?.taksit ? i.taksit.aylik : ''}"></label>
-          <label>Taksit bitişi <input name="taksitBitis" type="month" value="${esc(i?.taksit?.bitis || '')}"></label></div>
+        <div class="sel2"><label>Taahhüt başlangıcı (ilk fatura) <input name="taksitBaslangic" type="month" value="${esc(i?.taksit?.baslangic || '')}"></label>
+          <label>Süre (ay) <input name="taksitSure" inputmode="numeric" maxlength="2" value="${i?.taksit?.baslangic ? ayFark(i.taksit.baslangic, i.taksit.bitis) + 1 : ''}"></label></div>
+        <div class="sel2"><label>Cihaz taksiti (₩/ay, isteğe bağlı) <input name="taksitAylik" inputmode="numeric" maxlength="10" value="${i?.taksit?.aylik || ''}"></label>
+          <label>ya da bitiş ayı <input name="taksitBitis" type="month" value="${esc(i?.taksit?.bitis || '')}"></label></div>
         ${i?.gecmis?.length ? `<small class="mute">Kayıtlı ${i.gecmis.length} ay: ${i.gecmis.map(g => esc(ayAdi(g.ay)) + ' ' + fmt.format(g.tutar)).join(' · ')}</small>` : ''}
       </fieldset>` : ''}
       <label>Simge: telefondaki uygulama <input name="paket" list="dl-uygulamalar" maxlength="100" value="${esc(i?.paket?.[0] || '')}" placeholder="Uygulama adı ya da boş"></label>
@@ -264,8 +280,13 @@
           const tarife = String(d.get('tarife') || '').trim(); if (tarife) row.tarife = tarife; else delete row.tarife;
           const yAy = String(d.get('yeniAy') || ''), yT = String(d.get('yeniTutar') || '').replace(/[^\d]/g, '');
           if (yAy && yT) { row.gecmis = [...(row.gecmis || []).filter(g => g.ay !== yAy), { ay: yAy, tutar: Number(yT) }]; row.tutar = Number(yT); }
-          const tA = String(d.get('taksitAylik') || '').replace(/[^\d]/g, ''), tB = String(d.get('taksitBitis') || '');
-          if (tA && tB) row.taksit = { ...(row.taksit || {}), aylik: Number(tA), bitis: tB }; else if (!tA && !tB) delete row.taksit;
+          const tA = String(d.get('taksitAylik') || '').replace(/[^\d]/g, ''), tBas = String(d.get('taksitBaslangic') || '');
+          const tSure = Number(String(d.get('taksitSure') || '').replace(/[^\d]/g, ''));
+          let tB = String(d.get('taksitBitis') || '');
+          if (tBas && tSure >= 1 && tSure <= 60) { const n = +tBas.slice(0, 4) * 12 + (+tBas.slice(5, 7) - 1) + tSure - 1; tB = `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}`; }
+          if (tB) row.taksit = { ad: row.taksit?.ad, bitis: tB, ...(tBas ? { baslangic: tBas } : {}), ...(tA ? { aylik: Number(tA) } : {}) };
+          else if (!tA && !tBas) delete row.taksit;
+          if (row.taksit && !row.taksit.ad) delete row.taksit.ad;
         }
         const hata = dogrula(row); if (hata) throw Error('Geçersiz alan: ' + hata + '. Kart/hesap numarası yazmayın.');
         await kaydet([...mevcut.filter(i => i.id !== row.id), row], k);

@@ -9,6 +9,15 @@
         <TextView android:id="@+id/f_gun" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="#8F8A7E" android:textSize="10sp" android:maxLines="1" />
     </LinearLayout>
+    <!-- 2.20 filtre: dönem (Tümü / son 3·6·12 ay) · abonelik dahil/hariç · (birden çok fatura varsa) fatura seçimi -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="20dp" android:orientation="horizontal" android:layout_marginTop="4dp">
+        <TextView android:id="@+id/f_donem" android:layout_width="wrap_content" android:layout_height="match_parent" android:paddingHorizontal="8dp"
+            android:gravity="center" android:background="@drawable/tw_kart_focus" android:textColor="#C4A459" android:textSize="10sp" android:maxLines="1" />
+        <TextView android:id="@+id/f_abone" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="5dp" android:paddingHorizontal="8dp"
+            android:gravity="center" android:background="@drawable/tw_filter_chip" android:textColor="#E8E2D2" android:textSize="10sp" android:maxLines="1" />
+        <TextView android:id="@+id/f_sec" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="5dp" android:paddingHorizontal="8dp"
+            android:gravity="center" android:background="@drawable/tw_filter_chip" android:textColor="#E8E2D2" android:textSize="10sp" android:maxLines="1" android:visibility="gone" />
+    </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom" android:layout_marginTop="2dp">
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
             <TextView android:id="@+id/f_tutar" android:layout_width="wrap_content" android:layout_height="wrap_content"

@@ -28,31 +28,38 @@ class FaturaWidget : TamgaHomeWidget() {
     private val action = "com.tamga.otag.action.FATURA_WIDGET"
     private val gold = Color.parseColor("#C4A459")
     private val zone = ZoneId.of("Asia/Seoul")
+    private val pencereler = listOf(0, 3, 6, 12)
     private val aylar = listOf("Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara")
 
     data class Fatura(val son: Long, val sonAy: String, val ort: Long, val abone: Long, val taksit: Long,
-                      val tarife: Long, val tahmin: Long, val kalan: Int?, val gecmis: List<Long>)
+                      val tarife: Long, val tahmin: Long, val kalan: Int?, val gecmis: List<Long>,
+                      val toplamAy: Int? = null, val gecen: Int? = null)
 
     companion object {
-        /** docs/duzenli-liste.js fatura() ile aynı hesap. */
-        internal fun hesapla(item: JSONObject, bugun: LocalDate): Fatura? {
+        private fun ayFark(a: String, b: String) = (b.take(4).toInt() - a.take(4).toInt()) * 12 + (b.substring(5, 7).toInt() - a.substring(5, 7).toInt())
+
+        /** docs/duzenli-liste.js fatura() ile aynı hesap. pencere: son N ay (0 = tümü); aboneHaric: fatura içi abonelikler düşülür. */
+        internal fun hesapla(item: JSONObject, bugun: LocalDate, pencere: Int = 0, aboneHaric: Boolean = false): Fatura? {
             val g = item.optJSONArray("gecmis") ?: return null
-            val ay = (0 until g.length()).mapNotNull { g.optJSONObject(it) }.sortedBy { it.optString("ay") }
-            if (ay.isEmpty()) return null
-            val son = ay.last()
-            val sonAy = son.optString("ay")
             val icerik = item.optJSONArray("icerik")
             val kalemler = (0 until (icerik?.length() ?: 0)).mapNotNull { icerik!!.optJSONObject(it) }
-            val abone = kalemler.sumOf { it.optLong("tutar") }
-            val sondaAbone = kalemler.filter { it.optString("ay").let { a -> a.isEmpty() || a <= sonAy } }.sumOf { it.optLong("tutar") }
+            fun aboneAy(a: String) = kalemler.filter { it.optString("ay").let { k -> k.isEmpty() || k <= a } }.sumOf { it.optLong("tutar") }
+            val tum = (0 until g.length()).mapNotNull { g.optJSONObject(it) }.sortedBy { it.optString("ay") }
+                .map { it.optString("ay") to if (aboneHaric) (it.optLong("tutar") - aboneAy(it.optString("ay"))).coerceAtLeast(0) else it.optLong("tutar") }
+            if (tum.isEmpty()) return null
+            val ay = if (pencere > 0) tum.takeLast(pencere) else tum
+            val (sonAy, son) = ay.last()
+            val abone = if (aboneHaric) 0L else kalemler.sumOf { it.optLong("tutar") }
+            val sondaAbone = if (aboneHaric) 0L else aboneAy(sonAy)
             val t = item.optJSONObject("taksit")
-            val taksit = t?.optLong("aylik") ?: 0L
-            val baz = (son.optLong("tutar") - sondaAbone).coerceAtLeast(0)
-            val kalan = t?.optString("bitis")?.takeIf { it.length == 7 }?.let {
-                ((it.take(4).toInt() - bugun.year) * 12 + (it.substring(5).toInt() - bugun.monthValue) + 1).coerceAtLeast(0)
-            }
-            return Fatura(son.optLong("tutar"), sonAy, ay.sumOf { it.optLong("tutar") } / ay.size, abone, taksit,
-                (baz - taksit).coerceAtLeast(0), baz + abone, kalan, ay.map { it.optLong("tutar") })
+            val taksit = t?.optLong("aylik", 0L) ?: 0L
+            val baz = (son - sondaAbone).coerceAtLeast(0)
+            val bu = "%04d-%02d".format(bugun.year, bugun.monthValue)
+            val bitis = t?.optString("bitis")?.takeIf { it.length == 7 }
+            val kalan = bitis?.let { (ayFark(bu, it) + 1).coerceAtLeast(0) }
+            val toplamAy = t?.optString("baslangic")?.takeIf { it.length == 7 && bitis != null }?.let { ayFark(it, bitis!!) + 1 }
+            return Fatura(son, sonAy, ay.sumOf { it.second } / ay.size, abone, taksit, (baz - taksit).coerceAtLeast(0), baz + abone, kalan,
+                ay.map { it.second }, toplamAy, toplamAy?.let { tt -> minOf(tt, tt - (kalan ?: 0)) })
         }
     }
 
@@ -68,10 +75,14 @@ class FaturaWidget : TamgaHomeWidget() {
         val manager = AppWidgetManager.getInstance(context)
         if (id !in manager.getAppWidgetIds(ComponentName(context, FaturaWidget::class.java))) return
         val list = faturalar(TamgaWidgetData.get(context))
-        if (list.size > 1) {
-            val prefs = context.getSharedPreferences("tamga_widget", Context.MODE_PRIVATE)
-            val cur = list.indexOfFirst { it.optString("id") == prefs.getString("fatura:$id", "") }.coerceAtLeast(0)
-            prefs.edit().putString("fatura:$id", list[(cur + 1) % list.size].optString("id")).apply()
+        val prefs = context.getSharedPreferences("tamga_widget", Context.MODE_PRIVATE)
+        when (intent.getStringExtra("cmd")) {
+            "donem" -> prefs.edit().putInt("fdonem:$id", pencereler[(pencereler.indexOf(prefs.getInt("fdonem:$id", 0)).coerceAtLeast(0) + 1) % pencereler.size]).apply()
+            "abone" -> prefs.edit().putBoolean("fabone:$id", !prefs.getBoolean("fabone:$id", false)).apply()
+            else -> if (list.size > 1) {
+                val cur = list.indexOfFirst { it.optString("id") == prefs.getString("fatura:$id", "") }.coerceAtLeast(0)
+                prefs.edit().putString("fatura:$id", list[(cur + 1) % list.size].optString("id")).apply()
+            }
         }
         onUpdate(context, manager, intArrayOf(id))
     }
@@ -80,13 +91,19 @@ class FaturaWidget : TamgaHomeWidget() {
         val list = faturalar(data)
         val secili = context.getSharedPreferences("tamga_widget", Context.MODE_PRIVATE).getString("fatura:$id", "")
         val item = list.firstOrNull { it.optString("id") == secili } ?: list.firstOrNull()
-        val views = render(context, item, hidden)
-        if (list.size > 1) {
+        val prefs = context.getSharedPreferences("tamga_widget", Context.MODE_PRIVATE)
+        val pencere = prefs.getInt("fdonem:$id", 0)
+        val haric = prefs.getBoolean("fabone:$id", false)
+        val views = render(context, item, hidden, pencere, haric)
+        fun cmd(view: Int, c: String, n: Int) {
             val i = Intent(context, FaturaWidget::class.java).setAction(action)
-                .setData(Uri.parse("tamga-widget://fatura/$id")).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            views.setOnClickPendingIntent(R.id.f_baslik, PendingIntent.getBroadcast(context, 7700 + id % 1000, i,
+                .setData(Uri.parse("tamga-widget://fatura/$id/$c")).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("cmd", c)
+            views.setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, 7700 + (id % 1000) * 4 + n, i,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
+        cmd(R.id.f_donem, "donem", 0); cmd(R.id.f_abone, "abone", 1)
+        views.setViewVisibility(R.id.f_sec, if (list.size > 1) android.view.View.VISIBLE else android.view.View.GONE)
+        if (list.size > 1) { views.setTextViewText(R.id.f_sec, "Fatura ${list.indexOf(item) + 1}/${list.size} ▸"); cmd(R.id.f_sec, "sec", 2); cmd(R.id.f_baslik, "sec", 3) }
         return views
     }
 
@@ -96,10 +113,12 @@ class FaturaWidget : TamgaHomeWidget() {
     private fun ayAdi(a: String) = if (a.length == 7) aylar[a.substring(5).toInt() - 1] + " " + a.take(4) else a
     private fun para(v: Long) = number(v) + " ₩"
 
-    private fun render(context: Context, item: JSONObject?, hidden: Boolean): RemoteViews = RemoteViews(context.packageName, R.layout.widget_fatura).apply {
+    private fun render(context: Context, item: JSONObject?, hidden: Boolean, pencere: Int = 0, haric: Boolean = false): RemoteViews = RemoteViews(context.packageName, R.layout.widget_fatura).apply {
         link(context, R.id.f_root, 7290, "finans/duzenli")
         val bugun = LocalDate.now(zone)
-        val f = item?.let { hesapla(it, bugun) }
+        val f = item?.let { hesapla(it, bugun, pencere, haric) }
+        text(R.id.f_donem, (if (pencere == 0) "Tüm aylar" else "Son $pencere ay") + " ▾")
+        text(R.id.f_abone, if (haric) "Abonelik hariç" else "Abonelik dahil")
         if (item == null || f == null) {
             setImageViewResource(R.id.f_simge, R.drawable.tw_odeme_internet)
             text(R.id.f_baslik, "Telefon faturası")
@@ -126,7 +145,7 @@ class FaturaWidget : TamgaHomeWidget() {
         text(R.id.f_tutar, para(f.son))
         val fark = f.son - f.ort
         val yuzde = if (f.ort > 0) Math.round(fark * 100.0 / f.ort) else 0
-        text(R.id.f_fark, "${ayAdi(f.sonAy)} · ${f.gecmis.size} ay ort. ${para(f.ort)} · ${if (fark >= 0) "+" else "−"}${number(kotlin.math.abs(fark))} (${if (yuzde >= 0) "+" else "−"}%${kotlin.math.abs(yuzde)})")
+        text(R.id.f_fark, "${ayAdi(f.sonAy)} · ${if (pencere == 0) "${f.gecmis.size} ay" else "son ${f.gecmis.size} ay"} ort. ${para(f.ort)} · ${if (fark >= 0) "+" else "−"}${number(kotlin.math.abs(fark))} (${if (yuzde >= 0) "+" else "−"}%${kotlin.math.abs(yuzde)})")
         setTextColor(R.id.f_fark, if (fark <= 0) Color.parseColor("#7FC79A") else Color.parseColor("#E08A7A"))
         setImageViewBitmap(R.id.f_spark, spark(f.gecmis))
         setImageViewBitmap(R.id.f_cubuk, cubuk(listOf(f.tarife to gold, f.taksit to Color.parseColor("#7D6A3A"), f.abone to Color.parseColor("#6C8FE0"))))
@@ -134,9 +153,12 @@ class FaturaWidget : TamgaHomeWidget() {
             if (f.abone > 0) "Abonelik ${number(f.abone)}" else null)
         text(R.id.f_cubuk_etiket, parcalar.joinToString(" · ") + if (f.abone > 0 && f.tahmin != f.son) "  →  sonraki ~${para(f.tahmin)}" else "")
         val t = item.optJSONObject("taksit")
-        text(R.id.f_taksit, if (t == null) "Cihaz taksiti girilmedi · dokunup ekleyin"
-            else "${t.optString("ad").ifBlank { "Cihaz taksiti" }} ${para(f.taksit)}/ay · " +
-                (if ((f.kalan ?: 0) <= 0) "bitti" else "${f.kalan} ay kaldı · bitiş ${ayAdi(t.optString("bitis"))}"))
+        text(R.id.f_taksit, if (t == null) "Taahhüt / cihaz taksiti girilmedi · dokunup ekleyin"
+            else listOfNotNull(
+                t.optString("ad").ifBlank { if (f.taksit > 0) "Cihaz taksiti" else "Taahhüt" } + if (f.taksit > 0) " ${para(f.taksit)}/ay" else "",
+                f.toplamAy?.let { "${f.gecen}/$it ay" },
+                if ((f.kalan ?: 0) <= 0) "bitti" else "${f.kalan} ay kaldı",
+                "bitiş ${ayAdi(t.optString("bitis"))}").joinToString(" · "))
     }
 
     /** Dağılım çubuğu: yuvarlak uçlu, oranlı parçalar. */

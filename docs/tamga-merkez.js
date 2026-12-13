@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.20', '2026-12-13', [
+      'Düzenli ödemeler widget’ında filtre: tür (Tümü / Abonelikler / Ev ve faturalar / Sigorta / Kart borcu), hesap ya da kart (Woori, Samsung Card, SKT faturası…), ‹ ay › ve ortadaki etikete dokununca yalnız yaklaşan ödemeler. Seçimler widget başına saklanır; faturanın içinden ödenen abonelikler toplama iki kez girmez.',
+      'Telefon faturası: taahhüt (ilk faturadan itibaren süre) aylık tutar olmadan da girilebilir; widget “10/24 ay · 14 ay kaldı · bitiş Oca 2028” gösterir. Widget’ta dönem (tüm aylar / son 3·6·12 ay) ve abonelik dahil/hariç filtresi.',
+    ]],
     ['2.19', '2026-12-13', [
       'DEFTERDAR › Düzenli ödemeler: “Düzenli ödeme listesi” — abonelikler, kira, faturalar, sigorta ve kart borçları; hangi hesap/kartla, ayın hangi günü, bir sonraki ödeme ve aylık sabit gider toplamı. Liste şifreli arşivde durur, günlük yedeğe girer; .json dosyasıyla aktarılır, elle eklenir ve düzenlenir.',
       'Yaklaşan düzenli ödemeler takvim gündeminde görünür.',

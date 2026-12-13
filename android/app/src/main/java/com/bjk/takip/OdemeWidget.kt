@@ -41,6 +41,19 @@ internal object UygulamaSimge {
 class OdemeWidget : ListWidget() {
     override val needsWidgetJson = false
     override val imageDp = 28f
+    override val labelCmd = "yaklasan"
+
+    /** Hesap/kart grubu: "Woori hesabı · otomatik" → "Woori", "SKT faturası · Google Play" → "SKT faturası". */
+    internal fun kaynakGrup(k: String): String {
+        val bas = k.substringBefore(" ·").trim()
+        return when {
+            bas.isEmpty() -> "Diğer"
+            bas.startsWith("Woori", true) -> "Woori"
+            else -> bas
+        }
+    }
+    private fun kaynaklar(ctx: Context): List<String> =
+        listOf("hepsi") + items(ctx).filter { it.optString("durum") != "iptal" }.map { kaynakGrup(it.optString("kaynak")) }.distinct().sorted()
     private val zone = ZoneId.of("Asia/Seoul")
     private val turler = listOf("hepsi" to "Tümü", "abonelik" to "Abonelikler", "ev" to "Ev ve faturalar", "sigorta" to "Sigorta", "kart" to "Kart borcu")
     private val tr = Locale.forLanguageTag("tr-TR")
@@ -64,9 +77,13 @@ class OdemeWidget : ListWidget() {
     override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
         val tur = WidgetPrefs.get(ctx, id, "tur", "hepsi")
         val ym = ay(ctx, id)
-        val toplam = satirlar(ctx, id).sumOf { it.second.optLong("ort") }
+        val toplam = satirlar(ctx, id).filter { it.second.optString("icinde").isEmpty() }.sumOf { it.second.optLong("ort") }
         val ayAdi = ym.month.getDisplayName(TextStyle.FULL, tr).replaceFirstChar { it.titlecase(tr) }
-        return Ctl(turler.firstOrNull { it.first == tur }?.second ?: "Tümü", "$ayAdi ${ym.year} · ${kisa(toplam)}")
+        val kaynak = WidgetPrefs.get(ctx, id, "kaynak", "hepsi")
+        val yaklasan = WidgetPrefs.get(ctx, id, "yaklasan", "0") == "1"
+        return Ctl(turler.firstOrNull { it.first == tur }?.second ?: "Tümü",
+            "$ayAdi ${ym.year} · ${kisa(toplam)}" + if (yaklasan) " · yaklaşanlar" else "",
+            if (kaynak == "hepsi") "Tüm hesaplar" else kaynak)
     }
     private fun kisa(v: Long) = when {
         v >= 1_000_000 -> String.format(tr, "%.2f M ₩", v / 1_000_000.0)
@@ -76,6 +93,8 @@ class OdemeWidget : ListWidget() {
     override fun command(ctx: Context, id: Int, j: JSONObject, cmd: String) {
         when (cmd) {
             "sport" -> WidgetPrefs.put(ctx, id, mapOf("tur" to cycle(turler.map { it.first }, WidgetPrefs.get(ctx, id, "tur", "hepsi"), 1)))
+            "tur" -> WidgetPrefs.put(ctx, id, mapOf("kaynak" to cycle(kaynaklar(ctx), WidgetPrefs.get(ctx, id, "kaynak", "hepsi"), 1)))
+            "yaklasan" -> WidgetPrefs.put(ctx, id, mapOf("yaklasan" to if (WidgetPrefs.get(ctx, id, "yaklasan", "0") == "1") "0" else "1"))
             else -> {
                 val cur = WidgetPrefs.get(ctx, id, "ay", "0").toIntOrNull() ?: 0
                 WidgetPrefs.put(ctx, id, mapOf("ay" to (cur + if (cmd == "prev") -1 else 1).coerceIn(-1, 11).toString()))
@@ -87,9 +106,14 @@ class OdemeWidget : ListWidget() {
 
     private fun satirlar(ctx: Context, id: Int): List<Pair<LocalDate, JSONObject>> {
         val tur = WidgetPrefs.get(ctx, id, "tur", "hepsi")
+        val kaynak = WidgetPrefs.get(ctx, id, "kaynak", "hepsi")
+        val yaklasan = WidgetPrefs.get(ctx, id, "yaklasan", "0") == "1"
         val ym = ay(ctx, id)
-        return items(ctx).filter { it.optString("durum") != "iptal" && (tur == "hepsi" || it.optString("tur") == tur) }
+        val today = LocalDate.now(zone)
+        return items(ctx).filter { it.optString("durum") != "iptal" && (tur == "hepsi" || it.optString("tur") == tur) &&
+                (kaynak == "hepsi" || kaynakGrup(it.optString("kaynak")) == kaynak) }
             .mapNotNull { i -> gunu(i, ym)?.let { it to i } }
+            .filter { !yaklasan || !it.first.isBefore(today) }
     }
 
     override fun build(ctx: Context, id: Int, j: JSONObject): Triple<String, String, List<Row>> {
@@ -99,7 +123,7 @@ class OdemeWidget : ListWidget() {
         val rows = satirlar(ctx, id)
         // Bu ay: önce yaklaşanlar, sonra geçenler. Diğer aylar: gün sırası.
         val sirali = rows.sortedWith(compareBy({ it.first.isBefore(today) }, { it.first }))
-        val kalan = rows.filter { !it.first.isBefore(today) }.sumOf { it.second.optLong("ort") }
+        val kalan = rows.filter { !it.first.isBefore(today) && it.second.optString("icinde").isEmpty() }.sumOf { it.second.optLong("ort") }
         val out = sirali.take(8).map { (d, i) ->
             val gecti = d.isBefore(today)
             val k = java.time.temporal.ChronoUnit.DAYS.between(today, d)
