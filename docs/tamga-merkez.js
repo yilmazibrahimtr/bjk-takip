@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.17', '2026-12-13', [
+      'Sezonun enleri widget’ı: dal düğmesinin yanında turnuva düğmesi (Tümü / Süper Lig / Avrupa Ligi · Tümü / EuroLeague / BSL). Liderler maç maç veriden uygulamada hesaplanır.',
+      'Ortalamalar: basketbolda sayı, ribaund, asist, PIR, top çalma, blok ve süre maç başı; üçlük ve futbolda pas isabeti yüzde. Futbolda maç puanı, şut, top kazanma, koşu ve kurtarış maç başı; gol, asist, xG toplam (yanında 90 dakikadaki oranı). Ortalamada takım maçlarının en az %30’unda oynamış olmak gerekir.',
+    ]],
     ['2.16', '2026-12-13', [
       'Program widget’ı: uzun randevu başlıkları kesilmez, ikinci satıra geçer; proaktif kartın başlığı da iki satıra sığar. Widget genişliğine göre kaç kaydın sığacağı yeniden hesaplanır.',
     ]],

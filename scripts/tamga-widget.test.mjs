@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar } from '../docs/widget-veri.js';
+import { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler } from '../docs/widget-veri.js';
 
 const android = new URL('../android/app/src/main/', import.meta.url);
 const read = relative => readFile(new URL(relative, android), 'utf8');
@@ -69,6 +69,33 @@ test('program widget offers filters, a setup screen and exact reminders', async 
   for (const kat of ['buyukelci', 'birlikte', 'elcilik', 'atase', 'sahsi', 'doktor', 'gebelik', 'futbol', 'basketbol']) {
     await readFile(new URL('res/drawable-nodpi/tw_kat_' + kat + '.png', android));
   }
+});
+
+test('season leaders are split by tournament and use per-game averages where sensible', () => {
+  const g = (sn, tur, dk, sayi, ast, p3, d3) => ({ 'S.N.': sn, TURNUVA: tur, Dakika: dk, 'Sayı': sayi, AST: ast, Total: 2, PIR: sayi, '3P İsabet': p3, '3P Deneme': d3, STL: 0, 'Blocks F': 0 });
+  const basket = { season: '2026-27', matches: [{ no: 1, org: 'EuroLeague' }, { no: 2, org: 'BSL' }, { no: 3, org: 'EuroLeague' }],
+    players: [
+      { name: 'A Oyuncu', photo: 'img/a.png', games: [g(1, 'Regular Season Round 1', '30:00', 20, 5, 4, 8), g(2, 'Regular Season Week 1', '25:00', 10, 1, 2, 5), g(3, 'Regular Season Round 2', '28:00', 30, 7, 5, 9)] },
+      { name: 'B Oyuncu', photo: '', games: [g(1, 'x', '20:00', 12, 9, 1, 2), g(2, 'x', 'DNP', 0, 0, 0, 0), g(3, 'x', '22:00', 14, 9, 0, 1)] },
+    ] };
+  const r = liderler(null, basket).basketbol;
+  assert.deepEqual(r.kapsam.map(k => k[0]), ['tum', 'EuroLeague', 'BSL']);
+  assert.equal(r.tablo.tum.sayi[0].ad, 'A Oyuncu');
+  assert.equal(r.tablo.tum.sayi[0].v, '20,0');            // 60 sayı / 3 maç
+  assert.equal(r.tablo.tum.sayi[1].v, '13,0');            // DNP sayılmaz: 26 / 2
+  assert.equal(r.tablo.EuroLeague.asist[0].ad, 'B Oyuncu'); // 9,0 > 6,0
+  assert.equal(r.tablo.tum.ucluk[0].v, '%50');            // 11/22, en az 15 deneme
+  assert.equal(r.tablo.tum.ucluk.length, 1);
+  const futbol = { season: '2026-27', matches: [{ date: '2026-08-01', Organizasyon: 'Süper Lig' }, { date: '2026-08-05', Organizasyon: 'Avrupa Ligi' }],
+    players: [{ name: 'Dušan Vlahović', photo: 'img/v.png' }],
+    details: { '2026-08-01': { players: [{ name: 'Dusan Vlahovic', s: { Dakika: 90, Gol: 2, Asist: 0 } }, { name: 'Yedek', s: { Dakika: 0 } }] },
+      '2026-08-05': { players: [{ name: 'Dusan Vlahovic', s: { Dakika: 45, Gol: 1, Asist: 1 } }] } } };
+  const f = liderler(futbol, null).futbol;
+  assert.equal(f.tablo.tum.gol[0].ad, 'Dušan Vlahović');
+  assert.equal(f.tablo.tum.gol[0].foto, 'img/v.png');
+  assert.equal(f.tablo.tum.gol[0].v, '3');
+  assert.equal(f.tablo['Süper Lig'].gol[0].v, '2');
+  assert.equal(f.tablo.tum.gol.length, 1);
 });
 
 test('all six widget providers have home-screen previews and device-only cached data', async () => {

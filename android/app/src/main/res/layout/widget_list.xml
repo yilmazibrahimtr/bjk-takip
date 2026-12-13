@@ -17,6 +17,9 @@
         <TextView android:id="@+id/ctrl_spor" android:layout_width="wrap_content" android:layout_height="match_parent"
             android:paddingHorizontal="10dp" android:gravity="center" android:background="@drawable/tw_kart_focus"
             android:textColor="#D8BA86" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" />
+        <TextView android:id="@+id/ctrl_tur" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:layout_marginStart="4dp" android:paddingHorizontal="9dp" android:gravity="center" android:background="@drawable/tw_filter_chip"
+            android:textColor="#F0F1F2" android:textSize="11sp" android:maxLines="1" android:visibility="gone" />
         <TextView android:id="@+id/ctrl_prev" android:layout_width="34dp" android:layout_height="match_parent"
             android:gravity="center" android:text="‹" android:textColor="#D8BA86" android:textSize="22sp" android:contentDescription="Önceki" />
         <TextView android:id="@+id/ctrl_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"

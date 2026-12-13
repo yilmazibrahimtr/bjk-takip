@@ -53,7 +53,7 @@ object WidgetPrefs {
 }
 
 /** Widget üstündeki filtre çubuğu: dal düğmesi + ‹ seçim ›. */
-data class Ctl(val spor: String, val label: String)
+data class Ctl(val spor: String, val label: String, val tur: String? = null)
 
 abstract class ListWidget : AppWidgetProvider() {
     abstract fun build(ctx: Context, id: Int, j: JSONObject): Triple<String, String, List<Row>>
@@ -77,7 +77,7 @@ abstract class ListWidget : AppWidgetProvider() {
     private fun RemoteViews.cmd(ctx: Context, view: Int, id: Int, cmd: String, n: Int) {
         val i = Intent(ctx, this@ListWidget.javaClass).setAction(ACTION)
             .setData(Uri.parse("bjk-widget://list/$id/$cmd")).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("cmd", cmd)
-        setOnClickPendingIntent(view, PendingIntent.getBroadcast(ctx, id * 4 + n, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        setOnClickPendingIntent(view, PendingIntent.getBroadcast(ctx, id * 5 + n, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     }
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
@@ -104,6 +104,8 @@ abstract class ListWidget : AppWidgetProvider() {
             if (ctl != null) {
                 v.setTextViewText(R.id.ctrl_spor, ctl.spor)
                 v.setTextViewText(R.id.ctrl_label, ctl.label)
+                v.setViewVisibility(R.id.ctrl_tur, if (ctl.tur == null) View.GONE else View.VISIBLE)
+                if (ctl.tur != null) { v.setTextViewText(R.id.ctrl_tur, ctl.tur); v.cmd(ctx, R.id.ctrl_tur, id, "tur", 4) }
                 v.cmd(ctx, R.id.ctrl_spor, id, "sport", 0)
                 v.cmd(ctx, R.id.ctrl_prev, id, "prev", 1)
                 v.cmd(ctx, R.id.ctrl_label, id, "next", 2)
@@ -233,36 +235,63 @@ class TableWidget : ListWidget() {
     }
 }
 
-/** Sezonun enleri. Ayar: dal + kategori. */
+/**
+ * Sezonun enleri. 2.17: uygulama maç maç veriden turnuvaya göre ve ortalamalı liderleri hesaplayıp
+ * TAMGA widget önbelleğine ("liderler") yazar; widget onu kullanır. Yoksa eski widget.json tablosu.
+ * Üstte: dal · turnuva (Tüm kulvarlar / tek tek) · ‹ kategori ›. Seçim widget başına saklanır.
+ */
 class LeadersWidget : ListWidget() {
     override val imageDp = 32f
-    private fun cats(j: JSONObject, sport: String): List<String> =
+    private fun tamga(ctx: Context, sport: String): JSONObject? = TamgaWidgetData.get(ctx).optJSONObject("liderler")?.optJSONObject(sport)
+    private fun pairs(a: JSONArray?): List<Pair<String, String>> =
+        (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONArray(it)?.let { p -> p.optString(0) to p.optString(1) } }
+    private fun legacyCats(j: JSONObject, sport: String): List<String> =
         j.optJSONObject(sport)?.optJSONObject("leaders")?.keys()?.asSequence()?.toList() ?: emptyList()
+    private fun cats(ctx: Context, j: JSONObject, sport: String): List<Pair<String, String>> = tamga(ctx, sport)?.let { pairs(it.optJSONArray("kat")) }
+        ?: legacyCats(j, sport).map { it to (j.optJSONObject(sport)?.optJSONObject("leaders")?.optJSONObject(it)?.optString("label") ?: it) }
+    private fun scopes(ctx: Context, sport: String) = tamga(ctx, sport)?.let { pairs(it.optJSONArray("kapsam")) } ?: emptyList()
     private fun cat(ctx: Context, id: Int, j: JSONObject, sport: String): String {
-        val list = cats(j, sport)
+        val list = cats(ctx, j, sport).map { it.first }
         val saved = WidgetPrefs.get(ctx, id, "cat", if (sport == "futbol") "gol" else "sayi")
+        return if (saved in list || list.isEmpty()) saved else list.first()
+    }
+    private fun scope(ctx: Context, id: Int, sport: String): String {
+        val list = scopes(ctx, sport).map { it.first }
+        val saved = WidgetPrefs.get(ctx, id, "tur", "tum")
         return if (saved in list || list.isEmpty()) saved else list.first()
     }
     override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
         val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
         val c = cat(ctx, id, j, sport)
-        val list = cats(j, sport)
-        val label = j.optJSONObject(sport)?.optJSONObject("leaders")?.optJSONObject(c)?.optString("label") ?: "Kategori"
-        return Ctl(spor(sport), if (list.size > 1) "$label  (${list.indexOf(c) + 1}/${list.size})" else label)
+        val list = cats(ctx, j, sport)
+        val label = list.firstOrNull { it.first == c }?.second ?: "Kategori"
+        val sc = scopes(ctx, sport)
+        val tur = if (sc.isEmpty()) null else sc.firstOrNull { it.first == scope(ctx, id, sport) }?.second?.let { if (it == "Tüm kulvarlar") "Tümü" else it }
+        return Ctl(spor(sport), if (list.size > 1) "$label  ${list.indexOfFirst { it.first == c } + 1}/${list.size}" else label, tur)
     }
     override fun command(ctx: Context, id: Int, j: JSONObject, cmd: String) {
         val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
-        if (cmd == "sport") {
-            val other = if (sport == "futbol") "basketbol" else "futbol"
-            WidgetPrefs.put(ctx, id, mapOf("sport" to other, "cat" to (cats(j, other).firstOrNull() ?: "")))
-            return
+        when (cmd) {
+            "sport" -> {
+                val other = if (sport == "futbol") "basketbol" else "futbol"
+                WidgetPrefs.put(ctx, id, mapOf("sport" to other, "cat" to (cats(ctx, j, other).firstOrNull()?.first ?: ""), "tur" to "tum"))
+            }
+            "tur" -> WidgetPrefs.put(ctx, id, mapOf("tur" to cycle(scopes(ctx, sport).map { it.first }, scope(ctx, id, sport), 1)))
+            else -> WidgetPrefs.put(ctx, id, mapOf("cat" to cycle(cats(ctx, j, sport).map { it.first }, cat(ctx, id, j, sport), if (cmd == "prev") -1 else 1)))
         }
-        WidgetPrefs.put(ctx, id, mapOf("cat" to cycle(cats(j, sport), cat(ctx, id, j, sport), if (cmd == "prev") -1 else 1)))
     }
     override fun openHash(ctx: Context, id: Int) = if (WidgetPrefs.get(ctx, id, "sport", "futbol") == "basketbol") "b-kadro" else "f-kadro"
     override fun build(ctx: Context, id: Int, j: JSONObject): Triple<String, String, List<Row>> {
         val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
         val secili = cat(ctx, id, j, sport)
+        val t = tamga(ctx, sport)
+        if (t != null) {
+            val rows = arr(t.optJSONObject("tablo")?.optJSONObject(scope(ctx, id, sport))?.optJSONArray(secili)).mapIndexed { i, r ->
+                Row(pos = (i + 1).toString(), img = r.optString("foto"), title = r.optString("ad"), sub = r.optString("alt"),
+                    value = r.optString("v"), highlight = i == 0)
+            }
+            return Triple("Sezonun enleri", t.optString("sezon"), rows)
+        }
         val board = j.optJSONObject(sport)?.optJSONObject("leaders")?.optJSONObject(secili)
             ?: return Triple("Sezonun enleri", "", emptyList())
         val rows = arr(board.optJSONArray("rows")).mapIndexed { i, r ->

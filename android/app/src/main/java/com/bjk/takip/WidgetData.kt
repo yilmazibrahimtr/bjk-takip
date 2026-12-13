@@ -77,6 +77,15 @@ object WidgetData {
                 for (i in 0 until rows.length()) { val p = rows.optJSONObject(i)?.optString("photo") ?: ""; if (p.isNotEmpty() && p != "null") urls.add(absUrl(p)) }
             }
         }
+        // 2.17: uygulamanın hesapladığı liderlerdeki oyuncu fotoğrafları
+        TamgaWidgetData.get(ctx).optJSONObject("liderler")?.let { l ->
+            for (sp in listOf("futbol", "basketbol")) {
+                val tablo = l.optJSONObject(sp)?.optJSONObject("tablo") ?: continue
+                for (k in tablo.keys()) { val kats = tablo.optJSONObject(k) ?: continue
+                    for (c in kats.keys()) { val rows = kats.optJSONArray(c) ?: continue
+                        for (i in 0 until rows.length()) { val p = rows.optJSONObject(i)?.optString("foto").orEmpty(); if (p.isNotEmpty()) urls.add(absUrl(p)) } } }
+            }
+        }
         for (u in urls) {
             val f = file(ctx, u)
             if (f.exists() && f.length() > 0) continue

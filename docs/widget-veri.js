@@ -90,6 +90,127 @@
     };
   }
 
+  // ---------- 2.17 · Sezonun enleri widget'ı: turnuvaya göre, ortalamalı liderler ----------
+  // Futbol: details[tarih].players[].s (FotMob maç istatistiği) + matches[].Organizasyon.
+  // Basketbol: players[].games[] (maç maç kutu skor; S.N. = maç no) + matches[].org.
+  // mod: 'ort' maç başı ortalama · 'top' toplam · 'yuzde' oran. Ortalamalarda en az maç şartı aranır.
+  const isimKey = v => String(v || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i').replace(/[^a-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  function isimBul(players, ad) {
+    const t = isimKey(ad), j = t.join(' ');
+    return players.find(p => isimKey(p.name).join(' ') === j) ||
+      players.find(p => { const q = isimKey(p.name); const [a, b] = q.length <= t.length ? [q, t] : [t, q]; return a.length > 1 && a.every(x => b.includes(x)); });
+  }
+  const sayi = v => (typeof v === 'number' && Number.isFinite(v) ? v : Number(String(v ?? '').replace(',', '.')) || 0);
+  const ondalik = (v, n = 1) => v.toLocaleString('tr-TR', { minimumFractionDigits: n, maximumFractionDigits: n });
+  const dakikaOku = v => { const m = /^(\d+):(\d{2})$/.exec(String(v || '')); return m ? +m[1] + +m[2] / 60 : sayi(v); };
+
+  const F_KAT = [
+    { k: 'gol', ad: 'Gol', mod: 'top', al: s => s['Gol'] },
+    { k: 'asist', ad: 'Asist', mod: 'top', al: s => s['Asist'] },
+    { k: 'golasist', ad: 'Gol + asist', mod: 'top', al: s => sayi(s['Gol']) + sayi(s['Asist']) },
+    { k: 'puan', ad: 'Maç puanı ort.', mod: 'ort', al: s => s['Maç puanı (kaynağa göre)'], ondalik: 2 },
+    { k: 'sut', ad: 'Şut · maç başı', mod: 'ort', al: s => s['Toplam Şut'] },
+    { k: 'xg', ad: 'Gol beklentisi (xG)', mod: 'top', al: s => s['Gol Beklentisi (xG)'], ondalik: 2 },
+    { k: 'pas', ad: 'Pas isabeti', mod: 'yuzde', pay: s => s['İsabetli Pas'], payda: s => s['Toplam pas'], enAz: 150 },
+    { k: 'topkazanma', ad: 'Top kazanma · maç başı', mod: 'ort', al: s => s['Top kazanma'] },
+    { k: 'kosu', ad: 'Koşu (km) · maç başı', mod: 'ort', al: s => s['Koşu Mesafesi (km)'] },
+    { k: 'kurtaris', ad: 'Kurtarış · maç başı', mod: 'ort', al: s => s['Kurtarış sayısı'] },
+    { k: 'dakika', ad: 'Süre (dk)', mod: 'top', al: s => s['Dakika'] },
+  ];
+  const B_KAT = [
+    { k: 'sayi', ad: 'Sayı · maç başı', mod: 'ort', al: g => g['Sayı'] },
+    { k: 'ribaund', ad: 'Ribaund · maç başı', mod: 'ort', al: g => g['Total'] },
+    { k: 'asist', ad: 'Asist · maç başı', mod: 'ort', al: g => g['AST'] },
+    { k: 'pir', ad: 'PIR · maç başı', mod: 'ort', al: g => g['PIR'] },
+    { k: 'ucluk', ad: 'Üçlük isabeti', mod: 'yuzde', pay: g => g['3P İsabet'], payda: g => g['3P Deneme'], enAz: 15 },
+    { k: 'topcalma', ad: 'Top çalma · maç başı', mod: 'ort', al: g => g['STL'] },
+    { k: 'blok', ad: 'Blok · maç başı', mod: 'ort', al: g => g['Blocks F'] },
+    { k: 'dakika', ad: 'Süre (dk) · maç başı', mod: 'ort', al: g => dakikaOku(g['Dakika']) },
+  ];
+
+  // kayitlar: [{ ad, foto, turnuva, s }] (oyuncunun oynadığı her maç bir kayıt)
+  function liderTablo(kayitlar, katlar, macSayisi) {
+    const turnuvalar = [...new Set(kayitlar.map(r => r.turnuva).filter(Boolean))];
+    const kapsamlar = [['tum', 'Tüm kulvarlar', () => true], ...turnuvalar.map(t => [t, t, r => r.turnuva === t])];
+    const tablo = {};
+    for (const [kk, , uy] of kapsamlar) {
+      const secili = kayitlar.filter(uy);
+      const oyuncular = new Map();
+      for (const r of secili) { if (!oyuncular.has(r.ad)) oyuncular.set(r.ad, { foto: r.foto, maclar: [] }); oyuncular.get(r.ad).maclar.push(r.s); }
+      const takimMac = macSayisi(kk);
+      const enAzMac = Math.max(2, Math.ceil(takimMac * 0.3));
+      tablo[kk] = {};
+      for (const kat of katlar) {
+        const satirlar = [];
+        for (const [ad, o] of oyuncular) {
+          const n = o.maclar.length;
+          if (kat.mod === 'yuzde') {
+            const pay = o.maclar.reduce((t, s) => t + sayi(kat.pay(s)), 0), payda = o.maclar.reduce((t, s) => t + sayi(kat.payda(s)), 0);
+            if (payda < kat.enAz || payda <= 0) continue;
+            satirlar.push({ ad, foto: o.foto, d: pay / payda, v: '%' + Math.round(pay / payda * 100), alt: `${Math.round(pay)}/${Math.round(payda)} · ${n} maç` });
+            continue;
+          }
+          const degerler = o.maclar.map(s => kat.al(s)).filter(v => v !== undefined && v !== null && v !== '');
+          if (!degerler.length) continue;
+          const top = degerler.reduce((t, v) => t + sayi(v), 0);
+          if (kat.mod === 'ort') {
+            if (degerler.length < enAzMac) continue;
+            const ort = top / degerler.length;
+            if (ort <= 0) continue;
+            satirlar.push({ ad, foto: o.foto, d: ort, v: ondalik(ort, kat.ondalik || 1), alt: kat.k === 'puan' ? `${degerler.length} maç` : `toplam ${ondalik(top, top % 1 ? 1 : 0)} · ${degerler.length} maç` });
+          } else {
+            if (top <= 0) continue;
+            const dk = o.maclar.reduce((t, s) => t + sayi(s['Dakika']), 0);
+            const per90 = dk >= 90 && kat.k !== 'dakika' ? ` · 90 dk'da ${ondalik(top / dk * 90, 2)}` : '';
+            satirlar.push({ ad, foto: o.foto, d: top, v: ondalik(top, kat.ondalik && top % 1 ? kat.ondalik : 0), alt: `${n} maç${per90}` });
+          }
+        }
+        satirlar.sort((a, b) => b.d - a.d);
+        tablo[kk][kat.k] = satirlar.slice(0, 8).map(({ ad, foto, v, alt }) => ({ ad, foto: foto || '', v, alt }));
+      }
+    }
+    return { kapsam: kapsamlar.map(([k, ad]) => [k, ad]), kat: katlar.map(k => [k.k, k.ad]), tablo };
+  }
+
+  function futbolLiderler(data) {
+    if (!data?.details || !data?.matches) return null;
+    const org = new Map(data.matches.map(m => [m.date, m['Organizasyon'] || '']));
+    const players = data.players || [];
+    const kayitlar = [];
+    for (const [tarih, mac] of Object.entries(data.details)) {
+      for (const pl of mac.players || []) {
+        if (!(sayi(pl.s?.['Dakika']) > 0)) continue;
+        const p = isimBul(players, pl.name);
+        kayitlar.push({ ad: p?.name || pl.name, foto: p?.photo || '', turnuva: org.get(tarih) || '', s: pl.s });
+      }
+    }
+    const say = k => k === 'tum' ? Object.keys(data.details).length : Object.keys(data.details).filter(t => org.get(t) === k).length;
+    return kayitlar.length ? liderTablo(kayitlar, F_KAT, say) : null;
+  }
+
+  function basketbolLiderler(data) {
+    if (!data?.players || !data?.matches) return null;
+    const org = new Map(data.matches.map(m => [+m.no, m.org === 'BSL' ? 'BSL' : m.org || '']));
+    const tahmin = t => /week/i.test(t) ? 'BSL' : /round/i.test(t) ? 'EuroLeague' : '';
+    const kayitlar = [];
+    for (const p of data.players) {
+      for (const g of p.games || []) {
+        if (!(dakikaOku(g['Dakika']) > 0)) continue;
+        kayitlar.push({ ad: p.name, foto: p.photo || '', turnuva: org.get(+g['S.N.']) || tahmin(g['TURNUVA']), s: g });
+      }
+    }
+    const say = k => k === 'tum' ? data.matches.length : data.matches.filter(m => (m.org || '') === k).length;
+    return kayitlar.length ? liderTablo(kayitlar, B_KAT, say) : null;
+  }
+
+  function liderler(futbol, basketbol) {
+    const out = {};
+    const f = futbolLiderler(futbol), b = basketbolLiderler(basketbol);
+    if (f) out.futbol = { ...f, sezon: futbol.season || '' };
+    if (b) out.basketbol = { ...b, sezon: basketbol.season || '' };
+    return Object.keys(out).length ? out : null;
+  }
+
   let updated = 0;
   let running = false;
   let queued = false;
@@ -120,6 +241,10 @@
         publish(medicationCount(today), data => tamga.localArchive?.unlocked() ? data : { ilacAdet: 0, ilacKilitli: data.ilacKilitli }),
         publish(summaryRead.catch(() => null).then(() => root.BJKP?.widgetArac(true)), car => car && { arac: car }),
         publish(tamga.bankStatement?.widgetNext(), item => ({ abonelik: tamga.localArchive?.unlocked() ? item ?? null : null })),
+        publish(Promise.resolve(tamga.sporVeri?.()), data => {
+          const sonuc = data && liderler(data.f, data.b);
+          return sonuc && { liderler: sonuc };
+        }),
         publish(tamga.matchFeed?.(), fixtures => fixtures && {
           ...nextGames(fixtures, now), aySpor: monthGames(fixtures),
         }),
@@ -134,7 +259,7 @@
 
   root.bjkEylem = action => String(action).startsWith('boru-') && tamga.boruMotor ? tamga.boruMotor.eylem(action) : root.BJKP?.eylem(action);
   tamga.widget = { gonder };
-  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar };
+  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler };
   if (!root.document) return;
   setTimeout(() => gonder(true), 6000);
   root.addEventListener('hashchange', () => setTimeout(() => gonder(false), 3000));

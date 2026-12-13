@@ -1216,6 +1216,11 @@ window.TAMGA.nextMatches = async function () {
   return out;
 };
 
+// 2.17: Sezonun enleri widget'ı için sezon verisi (widget-veri.js liderleri turnuvaya göre hesaplar)
+window.TAMGA.sporVeri = async function () {
+  const [f, b] = await Promise.allSettled([ensureData('f'), ensureData('b')]);
+  return { f: f.status === 'fulfilled' ? f.value : null, b: b.status === 'fulfilled' ? b.value : null };
+};
 window.TAMGA.matchFeed = async function () {
   const live = new Set(['LIVE', 'IN', '1H', 'HT', '2H', 'ET', 'BT', 'P', 'Q1', 'Q2', 'Q3', 'Q4', 'OT']);
   const unavailable = new Set(['CANC', 'ABD', 'PST', 'SUSP', 'INT']);
