@@ -183,7 +183,7 @@
   function panel(mode = 'statement') {
     const selection = mode === 'payments' ? selectedSubscriptionRoute() : '';
     const target = selection ? ` data-ekstre-selection="${selection}"` : '';
-    return `<details class="card fin-ekstre" data-ekstre="${mode}"${mode === 'payments' ? ' open' : ''}${target}><summary>${mode === 'payments' ? 'Abonelikler ve ekstre ödemeleri' : 'Banka ve kart ekstresi'}</summary>
+    return `<details class="card fin-ekstre" data-ekstre="${mode}"${selection ? ' open' : ''}${target}><summary>${mode === 'payments' ? 'Ekstre aktarımı ve abonelik takvimi' : 'Banka ve kart ekstresi'}</summary>
       <p class="small mute">İşlemler bu cihazın şifreli arşivine kaydedilir. Harcama ve gelir toplamların ekstre aktarımından etkilenmez.</p>
       <div data-ekstre-view></div><p class="small" role="status" data-ekstre-status></p></details>`;
   }

@@ -202,6 +202,10 @@ class WidgetSmoke : Instrumentation() {
         check(FaturaWidget.hesapla(tel, LocalDate.of(2026, 12, 13), 0, true)!!.son == 110000L)
         val odeme = OdemeWidget()
         check(odeme.kaynakGrup("Woori hesabı · otomatik transfer") == "Woori" && odeme.kaynakGrup("SKT faturası · Google Play") == "SKT faturası" && odeme.kaynakGrup("") == "Diğer")
+        // 2.28: üç ödeme sınıfı (docs/duzenli-liste.js sinifOf ile aynı)
+        check(odeme.sinif(JSONObject().put("tur", "kart")) == "kart" && odeme.sinif(JSONObject().put("tur", "abonelik")) == "dijital" &&
+            odeme.sinif(JSONObject().put("tur", "sigorta")) == "ev" && odeme.sinif(JSONObject().put("tur", "ev")) == "ev" &&
+            odeme.sinif(JSONObject().put("tur", "ev").put("sinif", "dijital")) == "dijital")
         val ilk = JSONObject().put("gun", "son").put("ilk", "2027-01-06")
         check(odeme.gunu(ilk, java.time.YearMonth.of(2026, 12)) == null && odeme.gunu(JSONObject().put("gun", 31), java.time.YearMonth.of(2027, 2)) == LocalDate.of(2027, 2, 28))
     }

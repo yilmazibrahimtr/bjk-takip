@@ -3,6 +3,12 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.28', '2026-12-14', [
+      'Düzenli ödemeler sadeleşti: üç ödeme türü sekmesi. Ev ve faturalar (kira, aidat, enerji, iletişim, sigortalar), Kart ödemeleri (kredi kartı borçları), Dijital hizmetler (kartlardan her ay kesilen abonelikler). Her sekmede ödeme sayısı ve aylık toplam.',
+      'Her satırda solda ayın günü, altında ödeme kanalı / kartı; liste ayın gününe göre sıralı. Fatura geçmişi, ekstre tahmini ve öneriler “Ayrıntı”da; iptal edilenler ayrı katlanır.',
+      'Düzenli ödemeler widget’ı aynı üç sınıfla: başlıktaki düğme sınıfı değiştirir, ‹ › ay; satırda gün, kanal/kart ve tutar.',
+      'Ekstre aktarımı ve eski abonelik takvimi listenin altına, kapalı olarak taşındı.',
+    ]],
     ['2.27', '2026-12-14', [
       'Menü sadeleşti: YURT ikiye ayrıldı. ACUN kariyer kayıtlarını (Öğrenim, Rütbeler, Görev ve atamalar, Yurt dışı ve özel görevler, Eğitimler, Koordinatörlükler, Toplantılar), YADİGÂR yaşam arşivini (Yaşam akışı, Seyir, Kasa, Devlet kapısı, Notlar) tutar.',
       'Aldığım ve Verdiğim eğitimler “Eğitimler”de, Görev yerleri “Görev ve atamalar”da sekme olarak birleşti. Kayıtlar ve adresler değişmedi.',

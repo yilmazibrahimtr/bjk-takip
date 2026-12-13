@@ -8,6 +8,11 @@
   const scope = 'finans/duzenli-liste';
   const FORMAT = 'tamga-duzenli-odemeler-v1';
   const TURLER = { abonelik: 'Abonelikler', ev: 'Ev ve faturalar', sigorta: 'Sigorta', kart: 'Kart borcu ödemeleri', diger: 'Diğer' };
+  // 2.28: ekranda ve widget'ta üç ödeme sınıfı (kayıttaki `tur` değişmez, sınıf ondan türetilir)
+  const SINIF = { ev: 'Ev ve faturalar', kart: 'Kart ödemeleri', dijital: 'Dijital hizmetler' };
+  const SINIF_NOT = { ev: 'Kira, aidat, enerji, iletişim ve sigortalar', kart: 'Kredi kartı borçlarının son ödeme günleri', dijital: 'Kartlardan her ay kendiliğinden kesilen abonelikler' };
+  const sinifOf = i => i.tur === 'kart' ? 'kart' : i.tur === 'abonelik' ? 'dijital' : 'ev';
+  const gunSira = i => i.gun === 'son' ? 31 : Number.isInteger(i.gun) ? i.gun : 32;
   const DURUM = { aktif: 'Düzenli', kontrol: 'Kontrol et', iptal: 'İptal edildi' };
   // Uygulaması olmayan kalemler için TAMGA'nın kendi 3B simgeleri (img/odeme)
   const GENEL = ['ev', 'apartman', 'gaz', 'internet', 'sigorta', 'kart', 'abonelik'];
@@ -138,7 +143,7 @@
     return uygulamaListesi;
   }
 
-  const durumUI = { filtre: 'hepsi', duzenle: '', ekle: false };
+  const durumUI = { sinif: 'ev', duzenle: '', ekle: false };
   let liste_son = [];
   let sonCekim = new Map();
   // Kart dönemleri (DEFTERDAR Kartlar + Harcamalar + Ödemeler); Google girişi yoksa boş kalır.
@@ -204,29 +209,38 @@
       ${f.abone ? `<small>İçindeki abonelikler ${fmt.format(f.abone)} ₩/ay · sonraki fatura tahmini ~${fmt.format(f.tahmin)} ₩</small>` : ''}
       <small>${esc(taksitYaz(i, f))}</small>`;
   }
+  // Satır: ayın günü (sol rozet) · ad · kanal/kart · tutar ve sıradaki tarih. Ayrıntılar katlanır.
   function satir(i, bugun) {
-    const n = sonraki(i, bugun), k = n ? kalanGun(n, bugun) : null;
+    const n = i.durum === 'iptal' ? null : sonraki(i, bugun), k = n ? kalanGun(n, bugun) : null;
     const yakin = k !== null && k <= 3;
+    const son = i.gun === 'son';
+    const tutar = i.tur === 'kart' && ekstre(i) ? (ekstre(i).kesin ? '' : '~') + fmt.format(ekstre(i).tutar) + ' ₩' : tutarYaz(i);
+    const ayrinti = [
+      i.gunNot ? `<small>Gün notu: ${esc(i.gunNot)}</small>` : '',
+      i.not ? `<small>${esc(i.not)}</small>` : '',
+      i.icinde ? `<small>Ödeme ${esc((liste_son || []).find(x => x.id === i.icinde)?.ad || 'başka bir faturanın')} içinde; toplama ayrıca eklenmez</small>` : '',
+      faturaOzet(i), taksitHtml(i), i.tur === 'kart' ? ekstreHtml(i) : '',
+      i.oneri ? `<small class="dl-oneri">Öneri: ${esc(i.oneri)}</small>` : '',
+      i.isyeri?.length ? `<small>Ekstrede: ${esc(i.isyeri.join(', '))}${sonCekim.get(i.id) ? ` · son çekim ${esc(kisaTarih(sonCekim.get(i.id).at.slice(0, 10)))} ${fmt.format(sonCekim.get(i.id).debit)} ₩` : ''}</small>` : '',
+      i.durum === 'iptal' ? `<small>İptal edildi${i.bitis ? ' · erişim ' + esc(kisaTarih(i.bitis)) + ' ' + i.bitis.slice(0, 4) + '’e kadar' : ''}</small>` : '',
+    ].filter(x => x && x.trim()).join('');
+    const duzenle = `<button type="button" class="chip" data-dl="duzenle" data-v="${esc(i.id)}">Düzenle</button>`;
     return `<article class="dl-satir${i.durum === 'iptal' ? ' iptal' : ''}${yakin ? ' yakin' : ''}">
+      <div class="dl-gun" aria-label="${son ? 'Ayın son günü' : 'Ayın ' + esc(i.gun) + '. günü'}"><b>${son ? 'Son' : esc(i.gun)}</b><small>${son ? 'gün' : 'ayın'}</small></div>
       ${simgeHtml(i)}
       <div class="dl-govde"><b>${esc(i.ad)}</b>
-        <small>${esc(i.kaynak || '')}${i.kaynak ? ' · ' : ''}${esc(gunYaz(i))}</small>
-        ${i.durum === 'kontrol' ? `<small class="dl-uyari">Kontrol et${i.not ? ': ' + esc(i.not) : ''}</small>` : i.not ? `<small class="mute">${esc(i.not)}</small>` : ''}
-        ${i.icinde ? `<small class="mute">Ödeme ${esc((liste_son || []).find(x => x.id === i.icinde)?.ad || 'başka bir faturanın')} içinde; toplama ayrıca eklenmez</small>` : ''}
-        ${faturaOzet(i)}${taksitHtml(i)}${i.tur === 'kart' ? ekstreHtml(i) : ''}
-        ${i.oneri ? `<small class="dl-oneri">Öneri: ${esc(i.oneri)}</small>` : ''}
-        ${i.isyeri?.length ? `<small class="mute">Ekstrede: ${esc(i.isyeri.join(', '))}${sonCekim.get(i.id) ? ` · son çekim ${esc(kisaTarih(sonCekim.get(i.id).at.slice(0, 10)))} ${fmt.format(sonCekim.get(i.id).debit)} ₩` : ''}</small>` : ''}
-        ${i.durum === 'iptal' ? `<small class="mute">İptal edildi${i.bitis ? ' · erişim ' + esc(kisaTarih(i.bitis)) + ' ' + i.bitis.slice(0, 4) + '’e kadar' : ''}</small>` : ''}
+        <span class="dl-kanal">${esc(i.kaynak || 'Kanal belirtilmedi')}</span>
+        ${i.durum === 'kontrol' ? '<small class="dl-uyari">Kontrol et</small>' : ''}
+        ${ayrinti ? `<details class="dl-ayrinti"><summary>Ayrıntı</summary>${ayrinti}${duzenle}</details>` : `<span class="dl-duzenle">${duzenle}</span>`}
       </div>
-      <div class="dl-sag"><b>${esc(i.tur === 'kart' && ekstre(i) ? (ekstre(i).kesin ? '' : '~') + fmt.format(ekstre(i).tutar) + ' ₩' : tutarYaz(i))}</b>${n ? `<small>${esc(kisaTarih(n))}${k === 0 ? ' · bugün' : k === 1 ? ' · yarın' : ` · ${k} gün`}</small>` : ''}
-        <span class="inline"><button type="button" class="chip" data-dl="duzenle" data-v="${esc(i.id)}">Düzenle</button></span></div>
+      <div class="dl-sag"><b>${esc(tutar)}</b>${n ? `<small>${esc(kisaTarih(n))}${k === 0 ? ' · bugün' : k === 1 ? ' · yarın' : k <= 7 ? ` · ${k} gün` : ''}</small>` : ''}</div>
     </article>`;
   }
   function form(i) {
     const apps = kuruluUygulamalar();
     return `<form class="dl-form" data-dl-form="${esc(i?.id || '')}">
       <label>Ad <input name="ad" required maxlength="80" value="${esc(i?.ad)}"></label>
-      <div class="sel2"><label>Tür <select name="tur">${Object.entries(TURLER).map(([k, v]) => `<option value="${k}"${(i?.tur || 'abonelik') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <div class="sel2"><label>Tür <select name="tur">${Object.entries(TURLER).map(([k, v]) => `<option value="${k}"${(i?.tur || { ev: 'ev', kart: 'kart', dijital: 'abonelik' }[durumUI.sinif]) === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Durum <select name="durum">${Object.entries(DURUM).map(([k, v]) => `<option value="${k}"${(i?.durum || 'aktif') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
       <div class="sel2"><label>Tutar (₩) <input name="tutar" inputmode="numeric" maxlength="12" value="${Number.isSafeInteger(i?.tutar) ? i.tutar : ''}" placeholder="${Number.isSafeInteger(i?.tutarMin) ? 'değişken: ' + esc(tutarYaz(i)) : ''}"></label>
         <label>Ayın günü <input name="gun" maxlength="3" required value="${esc(i?.gun ?? '')}" placeholder="1–31 ya da son"></label></div>
@@ -255,7 +269,7 @@
   async function icerik() {
     const a = archive();
     if (!a?.available?.()) return '<p class="small mute">Şifreli arşiv bu bağlantıda kullanılamıyor.</p>';
-    if (!a.unlocked()) return '<p class="small">Liste şifreli arşivde. Yukarıdaki “Abonelikler ve ekstre ödemeleri” bölümünden arşivin kilidini açın.</p>';
+    if (!a.unlocked()) return '<p class="small">Liste şifreli arşivde; görmek için arşivin kilidini açın.</p>' + (await root.TAMGA.content?.unlockCard?.() || '');
     const items = await liste(), bugun = seoul();
     liste_son = items;
     if (items.some(i => i.kart)) await kartDonemleri();
@@ -270,18 +284,21 @@
         }
       } catch { /* ekstre yoksa eşleşme gösterilmez */ }
     }
-    const aktif = items.filter(i => i.durum !== 'iptal' && !i.icinde);
-    const aylik = aktif.filter(i => i.tur !== 'kart').reduce((t, i) => t + ortalama(i), 0);
-    const aboneAylik = items.filter(i => i.durum !== 'iptal' && i.tur === 'abonelik').reduce((t, i) => t + ortalama(i), 0);
-    const goster = items.filter(i => durumUI.filtre === 'hepsi' || i.tur === durumUI.filtre)
-      .sort((x, y) => (sonraki(x, bugun) || '9999').localeCompare(sonraki(y, bugun) || '9999'));
-    const gruplar = durumUI.filtre === 'hepsi' ? Object.keys(TURLER) : [durumUI.filtre];
+    const toplam = c => items.filter(i => sinifOf(i) === c && i.durum !== 'iptal' && !i.icinde)
+      .reduce((t, i) => t + (i.tur === 'kart' ? (ekstre(i)?.tutar || 0) : ortalama(i)), 0);
+    const sayi = c => items.filter(i => sinifOf(i) === c && i.durum !== 'iptal').length;
+    const c = durumUI.sinif;
+    const sinifta = items.filter(i => sinifOf(i) === c).sort((x, y) => gunSira(x) - gunSira(y) || x.ad.localeCompare(y.ad, 'tr'));
+    const etkin = sinifta.filter(i => i.durum !== 'iptal'), iptal = sinifta.filter(i => i.durum === 'iptal');
     const duzenlenen = items.find(i => i.id === durumUI.duzenle);
-    return `${items.length ? `<p class="dl-ozet"><b>${fmt.format(aylik)} ₩</b> aylık sabit gider <small class="mute">(kart borçları hariç · abonelikler ${fmt.format(aboneAylik)} ₩)</small></p>` : ''}
-      <div class="dl-filtre">${[['hepsi', 'Tümü'], ...Object.entries(TURLER)].filter(([k]) => k === 'hepsi' || items.some(i => i.tur === k))
-        .map(([k, v]) => `<button type="button" class="chip${durumUI.filtre === k ? ' on' : ''}" data-dl="filtre" data-v="${k}">${esc(v)}</button>`).join('')}</div>
+    const sabit = toplam('ev') + toplam('dijital');
+    return `${items.length ? `<p class="dl-ozet"><b>${fmt.format(sabit)} ₩</b> aylık sabit gider <small class="mute">(ev ve faturalar ${fmt.format(toplam('ev'))} ₩ · dijital ${fmt.format(toplam('dijital'))} ₩ · kart borçları hariç)</small></p>` : ''}
+      <div class="dl-siniflar" role="tablist" aria-label="Ödeme türü">${Object.entries(SINIF).map(([k, ad]) =>
+        `<button type="button" role="tab" aria-selected="${k === c}" class="dl-sinif${k === c ? ' on' : ''}" data-dl="sinif" data-v="${k}"><b>${esc(ad)}</b><small>${sayi(k)} ödeme${toplam(k) ? ` · ${k === 'kart' ? '~' : ''}${fmt.format(toplam(k))} ₩` : ''}</small></button>`).join('')}</div>
+      <p class="small mute dl-sinif-not">${esc(SINIF_NOT[c])} · ayın gününe göre sıralı</p>
       ${duzenlenen ? form(duzenlenen) : durumUI.ekle ? form(null) : ''}
-      ${gruplar.map(g => { const s = goster.filter(i => i.tur === g); return s.length ? `<h4>${esc(TURLER[g])}</h4><div class="dl-liste">${s.map(i => satir(i, bugun)).join('')}</div>` : ''; }).join('')}
+      ${etkin.length ? `<div class="dl-liste">${etkin.map(i => satir(i, bugun)).join('')}</div>` : items.length ? '<p class="small mute">Bu sınıfta ödeme yok.</p>' : ''}
+      ${iptal.length ? `<details class="dl-iptaller"><summary>İptal edilenler (${iptal.length})</summary><div class="dl-liste">${iptal.map(i => satir(i, bugun)).join('')}</div></details>` : ''}
       ${items.length ? '' : '<p class="small mute">Henüz kayıt yok. Bir liste dosyası aktarın ya da elle ekleyin.</p>'}
       <div class="inline"><button type="button" class="btn ghost" data-dl="ekle">Elle ekle</button></div>
       <details class="dl-aktar"><summary>Liste dosyası aktar (.json)</summary>
@@ -306,7 +323,7 @@
   root.document.addEventListener('click', async e => {
     const b = e.target.closest('[data-dl]'); if (!b) return;
     const ne = b.dataset.dl;
-    if (ne === 'filtre') durumUI.filtre = b.dataset.v;
+    if (ne === 'sinif' && Object.hasOwn(SINIF, b.dataset.v)) durumUI.sinif = b.dataset.v;
     else if (ne === 'duzenle') { durumUI.duzenle = b.dataset.v; durumUI.ekle = false; }
     else if (ne === 'ekle') { durumUI.ekle = true; durumUI.duzenle = ''; }
     else if (ne === 'vazgec') { durumUI.ekle = false; durumUI.duzenle = ''; }
@@ -387,12 +404,12 @@
     if (items.some(i => i.kart)) await kartDonemleri();
     const kartTutar = i => { const e = ekstre(i); return e ? (e.kesin ? '' : '~') + fmt.format(e.tutar) + ' ₩' : tutarYaz(i); };
     return items.map(i => ({ id: i.id, ad: i.ad, tur: i.tur, tutar: i.tur === 'kart' ? kartTutar(i) : tutarYaz(i), ort: i.tur === 'kart' ? (ekstre(i)?.tutar || 0) : ortalama(i), kaynak: i.kaynak || '', gun: i.gun,
-      gunNot: i.gunNot || '', ilk: i.ilk || '', durum: i.durum, paket: i.paket || [], simge: i.simge || VARSAYILAN_SIMGE[i.tur],
+      gunNot: i.gunNot || '', ilk: i.ilk || '', durum: i.durum, paket: i.paket || [], simge: i.simge || VARSAYILAN_SIMGE[i.tur], sinif: sinifOf(i),
       icinde: i.icinde || '', tarife: i.tarife || '', gecmis: i.gecmis || [], icerik: i.icerik || [], taksit: i.taksit || null }));
   }
 
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.duzenliListe = { panel, afterRoute, gundem, widgetVeri, sonraki, normalize, eslesen,
     yukle: () => liste().catch(() => []) };
-  if (typeof module === 'object' && module.exports) module.exports = { sonraki, normalize, dogrula, fatura, eslesen, FORMAT };
+  if (typeof module === 'object' && module.exports) module.exports = { sonraki, normalize, dogrula, fatura, eslesen, sinifOf, gunSira, SINIF, FORMAT };
 })(typeof window !== 'undefined' ? window : globalThis);

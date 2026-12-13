@@ -71,3 +71,13 @@ test('subscriptions moved out of the phone bill stop counting after their last b
   assert.equal(fatura(skt, '2026-12-14').tahmin, 100000);
   assert.throws(() => normalize({ format: FORMAT, items: [{ id: 'x', ad: 'X', tur: 'ev', gun: 1, icerik: [{ ad: 'A', tutar: 1, son: '2026-13' }] }] }), /içerik/);
 });
+
+test('payments fall into three classes and sort by day of month', () => {
+  const { sinifOf, gunSira, SINIF } = require('../docs/duzenli-liste.js');
+  assert.deepEqual(Object.keys(SINIF), ['ev', 'kart', 'dijital']);
+  assert.equal(sinifOf({ tur: 'kart' }), 'kart');
+  assert.equal(sinifOf({ tur: 'abonelik' }), 'dijital');
+  for (const tur of ['ev', 'sigorta', 'diger']) assert.equal(sinifOf({ tur }), 'ev', tur);
+  const sirali = [{ gun: 'son' }, { gun: 4 }, { gun: 28 }, { gun: 10 }].sort((a, b) => gunSira(a) - gunSira(b)).map(i => i.gun);
+  assert.deepEqual(sirali, [4, 10, 28, 'son']);
+});

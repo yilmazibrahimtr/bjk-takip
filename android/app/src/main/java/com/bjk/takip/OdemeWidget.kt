@@ -36,12 +36,12 @@ internal object UygulamaSimge {
 /**
  * 2.19 · Düzenli ödemeler widget'ı. Veri: uygulama şifreli arşivdeki "Düzenli ödeme listesi"ni açıkken
  * widget önbelleğine ("duzenli") yazar. Satırda telefondaki uygulamanın simgesi, yoksa TAMGA'nın 3B simgesi.
- * Üstte: tür filtresi (Tümü / Abonelikler / Ev ve faturalar / Sigorta / Kart) · ‹ ay ›.
+ * 2.28: üç ödeme sınıfı (Ev ve faturalar · Kart ödemeleri · Dijital hizmetler, JS `sinifOf` ile aynı kural).
+ * Üstte: sınıf düğmesi · ‹ ay ›. Satır: ayın günü · ad · kanal/kart · tutar; gün sırasına göre.
  */
 class OdemeWidget : ListWidget() {
     override val needsWidgetJson = false
     override val imageDp = 28f
-    override val labelCmd = "yaklasan"
 
     /** Hesap/kart grubu: "Woori hesabı · otomatik" → "Woori", "SKT faturası · Google Play" → "SKT faturası". */
     internal fun kaynakGrup(k: String): String {
@@ -52,10 +52,12 @@ class OdemeWidget : ListWidget() {
             else -> bas
         }
     }
-    private fun kaynaklar(ctx: Context): List<String> =
-        listOf("hepsi") + items(ctx).filter { it.optString("durum") != "iptal" }.map { kaynakGrup(it.optString("kaynak")) }.distinct().sorted()
+    /** Ödeme sınıfı: kart → kart, abonelik → dijital, diğer her şey (kira, aidat, faturalar, sigorta) → ev. */
+    internal fun sinif(item: JSONObject): String = item.optString("sinif").ifBlank {
+        when (item.optString("tur")) { "kart" -> "kart"; "abonelik" -> "dijital"; else -> "ev" }
+    }
     private val zone = ZoneId.of("Asia/Seoul")
-    private val turler = listOf("hepsi" to "Tümü", "abonelik" to "Abonelikler", "ev" to "Ev ve faturalar", "sigorta" to "Sigorta", "kart" to "Kart borcu")
+    internal val siniflar = listOf("ev" to "Ev ve faturalar", "kart" to "Kart ödemeleri", "dijital" to "Dijital hizmetler", "hepsi" to "Tümü")
     private val tr = Locale.forLanguageTag("tr-TR")
 
     private fun items(ctx: Context): List<JSONObject> {
@@ -64,6 +66,7 @@ class OdemeWidget : ListWidget() {
     }
     private fun ay(ctx: Context, id: Int): YearMonth =
         YearMonth.now(zone).plusMonths((WidgetPrefs.get(ctx, id, "ay", "0").toIntOrNull() ?: 0).toLong())
+    private fun secili(ctx: Context, id: Int) = WidgetPrefs.get(ctx, id, "sinif", "ev").takeIf { s -> siniflar.any { it.first == s } } ?: "ev"
 
     /** O aydaki ödeme günü; "son" ayın son günü, 31 kısa ayda sona kayar. İlk ödemeden önceyse null. */
     internal fun gunu(item: JSONObject, ym: YearMonth): LocalDate? {
@@ -75,15 +78,11 @@ class OdemeWidget : ListWidget() {
     }
 
     override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
-        val tur = WidgetPrefs.get(ctx, id, "tur", "hepsi")
         val ym = ay(ctx, id)
-        val toplam = satirlar(ctx, id).filter { it.second.optString("icinde").isEmpty() && it.second.optString("tur") != "kart" }.sumOf { it.second.optLong("ort") }
+        // Tümü: kart borçları zaten harcamaların toplamı olduğu için sayılmaz (çift sayım olmasın)
+        val toplam = satirlar(ctx, id).filter { sayilir(ctx, id, it.second) }.sumOf { it.second.optLong("ort") }
         val ayAdi = ym.month.getDisplayName(TextStyle.FULL, tr).replaceFirstChar { it.titlecase(tr) }
-        val kaynak = WidgetPrefs.get(ctx, id, "kaynak", "hepsi")
-        val yaklasan = WidgetPrefs.get(ctx, id, "yaklasan", "0") == "1"
-        return Ctl(turler.firstOrNull { it.first == tur }?.second ?: "Tümü",
-            "$ayAdi ${ym.year} · ${kisa(toplam)}" + if (yaklasan) " · yaklaşanlar" else "",
-            if (kaynak == "hepsi") "Tüm hesaplar" else kaynak)
+        return Ctl(siniflar.first { it.first == secili(ctx, id) }.second, "$ayAdi ${ym.year} · ${kisa(toplam)}")
     }
     private fun kisa(v: Long) = when {
         v >= 1_000_000 -> String.format(tr, "%.2f M ₩", v / 1_000_000.0)
@@ -92,9 +91,7 @@ class OdemeWidget : ListWidget() {
     }
     override fun command(ctx: Context, id: Int, j: JSONObject, cmd: String) {
         when (cmd) {
-            "sport" -> WidgetPrefs.put(ctx, id, mapOf("tur" to cycle(turler.map { it.first }, WidgetPrefs.get(ctx, id, "tur", "hepsi"), 1)))
-            "tur" -> WidgetPrefs.put(ctx, id, mapOf("kaynak" to cycle(kaynaklar(ctx), WidgetPrefs.get(ctx, id, "kaynak", "hepsi"), 1)))
-            "yaklasan" -> WidgetPrefs.put(ctx, id, mapOf("yaklasan" to if (WidgetPrefs.get(ctx, id, "yaklasan", "0") == "1") "0" else "1"))
+            "sport" -> WidgetPrefs.put(ctx, id, mapOf("sinif" to cycle(siniflar.map { it.first }, secili(ctx, id), 1)))
             else -> {
                 val cur = WidgetPrefs.get(ctx, id, "ay", "0").toIntOrNull() ?: 0
                 WidgetPrefs.put(ctx, id, mapOf("ay" to (cur + if (cmd == "prev") -1 else 1).coerceIn(-1, 11).toString()))
@@ -104,36 +101,34 @@ class OdemeWidget : ListWidget() {
     override fun openHash(ctx: Context, id: Int) = "finans/duzenli"
     override fun headBitmap(ctx: Context, j: JSONObject): Bitmap? = null
 
+    private fun sayilir(ctx: Context, id: Int, i: JSONObject) = i.optString("icinde").isEmpty() && (secili(ctx, id) != "hepsi" || sinif(i) != "kart")
     private fun satirlar(ctx: Context, id: Int): List<Pair<LocalDate, JSONObject>> {
-        val tur = WidgetPrefs.get(ctx, id, "tur", "hepsi")
-        val kaynak = WidgetPrefs.get(ctx, id, "kaynak", "hepsi")
-        val yaklasan = WidgetPrefs.get(ctx, id, "yaklasan", "0") == "1"
+        val c = secili(ctx, id)
         val ym = ay(ctx, id)
-        val today = LocalDate.now(zone)
-        return items(ctx).filter { it.optString("durum") != "iptal" && (tur == "hepsi" || it.optString("tur") == tur) &&
-                (kaynak == "hepsi" || kaynakGrup(it.optString("kaynak")) == kaynak) }
+        return items(ctx).filter { it.optString("durum") != "iptal" && (c == "hepsi" || sinif(it) == c) }
             .mapNotNull { i -> gunu(i, ym)?.let { it to i } }
-            .filter { !yaklasan || !it.first.isBefore(today) }
     }
 
     override fun build(ctx: Context, id: Int, j: JSONObject): Triple<String, String, List<Row>> {
         val list = items(ctx)
         if (list.isEmpty()) return Triple("Düzenli ödemeler", "", listOf(Row(title = "Listeyi DEFTERDAR › Düzenli ödemeler’den ekleyin, sonra TAMGA’yı arşiv açıkken bir kez açın")))
         val today = LocalDate.now(zone)
-        val rows = satirlar(ctx, id)
-        // Bu ay: önce yaklaşanlar, sonra geçenler. Diğer aylar: gün sırası.
-        val sirali = rows.sortedWith(compareBy({ it.first.isBefore(today) }, { it.first }))
-        val kalan = rows.filter { !it.first.isBefore(today) && it.second.optString("icinde").isEmpty() && it.second.optString("tur") != "kart" }.sumOf { it.second.optLong("ort") }
+        val rows = satirlar(ctx, id).sortedWith(compareBy({ it.first }, { it.second.optString("ad") }))
+        val buAy = YearMonth.from(today) == ay(ctx, id)
+        val kalan = rows.filter { !it.first.isBefore(today) && sayilir(ctx, id, it.second) }.sumOf { it.second.optLong("ort") }
+        // Bu ay: geçenler sona; liste ayın günü sırasıyla okunur
+        val sirali = if (buAy) rows.sortedBy { it.first.isBefore(today) } else rows
         val out = sirali.take(8).map { (d, i) ->
             val gecti = d.isBefore(today)
             val k = java.time.temporal.ChronoUnit.DAYS.between(today, d)
-            val when_ = when { gecti -> "✓ geçti"; k == 0L -> "bugün"; k == 1L -> "yarın"; k <= 7 -> "$k gün"; else -> "" }
-            val sub = listOf(when_, i.optString("kaynak"), i.optString("gunNot")).filter { it.isNotBlank() }.joinToString(" · ")
+            val ne = when { gecti -> "✓ ödendi"; k == 0L -> "bugün"; k == 1L -> "yarın"; k <= 7 -> "$k gün"; else -> "" }
+            val sub = listOf(i.optString("kaynak").ifBlank { "kanal belirtilmedi" }, ne).filter { it.isNotBlank() }.joinToString(" · ")
             val pk = i.optJSONArray("paket")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
             Row(pos = d.dayOfMonth.toString(), title = i.optString("ad"), sub = sub, value = i.optString("tutar"),
                 highlight = !gecti && k <= 3, bmp = UygulamaSimge.bitmap(ctx, pk), iconRes = simge(i.optString("simge")))
-        }
-        return Triple("Düzenli ödemeler", if (kalan > 0 && YearMonth.from(today) == ay(ctx, id)) "kalan ${kisa(kalan)}" else "", out)
+        }.ifEmpty { listOf(Row(title = "Bu sınıfta bu ay ödeme yok")) }
+        val baslik = siniflar.first { it.first == secili(ctx, id) }.second.let { if (it == "Tümü") "Düzenli ödemeler" else it }
+        return Triple(baslik, if (kalan > 0 && buAy) "kalan ${kisa(kalan)}" else "", out)
     }
 
     private fun simge(s: String) = when (s) {

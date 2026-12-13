@@ -1558,7 +1558,8 @@
     if (section === 'onay') section = 'hesaplar';
     const archive = window.TAMGA.bankStatement;
     if (section === 'duzenli' || (section === 'harcamalar' && archive?.selectedSubscriptionRoute())) {
-      return heading + '<h2>Düzenli ödemeler</h2>' + (archive?.panel('payments') || '') + (window.TAMGA.duzenliListe?.panel() || '') + autoPaymentPanel(STATE.fin);
+      // 2.28: önce üç sınıflı düzenli ödeme listesi; ekstre aktarımı ve eski kayıtlar altta, kapalı
+      return heading + '<h2>Düzenli ödemeler</h2>' + (window.TAMGA.duzenliListe?.panel() || '') + (archive?.panel('payments') || '') + autoPaymentPanel(STATE.fin);
     }
     const statement = section === 'harcamalar' ? archive?.panel() || '' : '';
     const paymentsLink = '<button type="button" class="btn ghost" data-go="finans/duzenli">Düzenli ödemeleri aç</button>';
