@@ -11,6 +11,7 @@ const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'docs', 'data');
 const TAMGA_DRIVE = process.env.TAMGA_SPORT_DRIVE === '1';
 const SOURCES = JSON.parse(fs.readFileSync(path.join(ROOT, TAMGA_DRIVE ? 'tamga-spor-sources.json' : 'sources.json'), 'utf8'));
+const FOOTBALL_DETAILS = TAMGA_DRIVE ? JSON.parse(fs.readFileSync(path.join(ROOT, 'kaynak', 'tamga-futbol-mac-detaylari.json'), 'utf8')) : [];
 const API_KEY = process.env.API_SPORTS_KEY || '';
 const FORCE_API = /^(1|true)$/i.test(process.env.FORCE_API || '');
 const API_EVERY_H = 6;
@@ -202,6 +203,30 @@ function apiLogos(sport, apiData, logos) {
   for (const f of apiData.teamFixtures || []) { add(f.home.id, f.home.name); add(f.away.id, f.away.name); }
 }
 
+function addFootballDetails(data) {
+  if (data.sport !== 'futbol' || !data.details) return false;
+  let changed = false;
+  for (const entry of FOOTBALL_DETAILS) {
+    if (entry.season !== data.season) continue;
+    const matches = data.matches.filter(m => m.date === entry.date && norm(m.Rakip) === norm(entry.opponent) && m.Skor === entry.score);
+    if (matches.length !== 1) continue;
+    const previous = data.details[entry.date];
+    if (previous?.team?.length && previous.sourceUrl !== entry.sourceUrl) continue;
+    const oldPlayers = new Map((previous?.players || []).map(player => [norm(player.name), player]));
+    const detail = {
+      sheet: 'Maç raporu', source: entry.source, sourceUrl: entry.sourceUrl, venue: entry.venue, team: entry.team,
+      players: entry.players.map(player => {
+        const old = oldPlayers.get(norm(player.name));
+        return { ...old, ...player, name: old?.name || player.name, s: { ...old?.s, ...player.s } };
+      })
+    };
+    if (stable(previous) === stable(detail)) continue;
+    data.details[entry.date] = detail;
+    changed = true;
+  }
+  return changed;
+}
+
 (async () => {
   const { preservePlayerPhotos } = await import('./oyuncu-gorsel.mjs');
   const meta = readJSON('api-meta.json') || {};
@@ -213,7 +238,13 @@ function apiLogos(sport, apiData, logos) {
       const { buf, modified } = await download(id);
       // Drive'daki kopya, en son işlenen sürümden eskiyse (yedekleme gecikmesi) eski veriyi koru
       const known = fs.readdirSync(OUT).filter(f => /^(futbol|basketbol)-.*\.json$/.test(f)).map(f => readJSON(f)).filter(x => x && x.source === id && x.matches && x.matches.length).sort((a, b) => (a.updated < b.updated ? 1 : -1))[0];
-      if (known && modified && known.updated && modified < known.updated) {
+      const lastWorkbook = known?.workbookModified || known?.updated;
+      if (modified && lastWorkbook && modified < lastWorkbook) {
+        if (addFootballDetails(known)) {
+          known.workbookModified = lastWorkbook;
+          known.updated = new Date().toISOString();
+          writeIfChanged(`${known.sport}-${known.season || 'sezon'}.json`, known);
+        }
         index.seasons[known.sport].push({ season: known.season, file: `${known.sport}-${known.season || 'sezon'}.json`, updated: known.updated, matches: known.matches.length, players: known.players.length });
         if (!current[known.sport] || (known.season || '') > (current[known.sport].season || '')) current[known.sport] = known;
         JSON.stringify(known).replace(/img\/([0-9a-f]+-\d+\.png)/g, (_, f) => { usedImgs.add(f); return _; });
@@ -247,7 +278,13 @@ function apiLogos(sport, apiData, logos) {
       const prev = readJSON(file);
       if (TAMGA_DRIVE && prev?.matches?.length > d.matches.length) throw new Error('Excel, yayınlanmış maç sayısının gerisinde.');
       preservePlayerPhotos(prev, d);
-      if (prev && prev.hash === d.hash) d.updated = prev.updated;
+      const hasSupplement = addFootballDetails(d);
+      if (hasSupplement && modified) d.workbookModified = modified;
+      if (prev?.hash === d.hash) {
+        d.updated = hasSupplement && stable(prev.details) !== stable(d.details) ? new Date().toISOString() : prev.updated;
+      } else if (hasSupplement) {
+        d.updated = new Date().toISOString();
+      }
       writeIfChanged(file, d);
       index.seasons[d.sport].push({ season: d.season, file, updated: d.updated, matches: d.matches.length, players: d.players.length });
       if (!current[d.sport] || (d.season || '') > (current[d.sport].season || '')) current[d.sport] = d;

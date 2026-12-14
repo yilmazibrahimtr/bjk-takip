@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/tamga-spor-drive.yml
       - tamga-spor-sources.json
+      - kaynak/tamga-futbol-mac-detaylari.json
       - kaynak/istek/tamga-spor-drive.json
   workflow_dispatch:
 
