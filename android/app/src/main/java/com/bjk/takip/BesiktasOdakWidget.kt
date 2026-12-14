@@ -1,0 +1,205 @@
+package com.bjk.takip
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+/**
+ * Beşiktaş'a özel iki bağımsız widget.
+ * Veriler yalnız uygulamanın var olan sezon JSON'larından üretilen bjk anlık görüntüsünden okunur.
+ * Her widget ID'sinin filtreleri bağımsızdır; önceki list widget'larına dokunulmaz.
+ */
+abstract class BesiktasOdakWidget : AppWidgetProvider() {
+    protected abstract val oyuncu: Boolean
+    private val action = "com.tamga.otag.BJK_ODAK"
+
+    private fun pref(c: Context, id: Int, key: String, default: String) =
+        WidgetPrefs.get(c, id, "bjkodak." + key, default)
+    private fun save(c: Context, id: Int, key: String, value: String) =
+        WidgetPrefs.put(c, id, mapOf("bjkodak." + key to value))
+    private fun items(a: JSONArray?): List<JSONObject> =
+        (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }
+    private fun sports(c: Context, id: Int) = pref(c,id,"sport","f")
+    private fun source(c: Context, id: Int): JSONObject =
+        TamgaWidgetData.get(c).optJSONObject("bjk")?.optJSONObject(sports(c,id)) ?: JSONObject()
+    private fun competition(c: Context,id:Int) = pref(c,id,"scope","tum")
+    private fun mode(c: Context,id:Int) = pref(c,id,"mode","genel")
+    private fun stats(c: Context,id:Int) = pref(c,id,"metric","0").toIntOrNull()?.coerceIn(0,99) ?: 0
+    private fun index(c: Context,id:Int,key:String) = pref(c,id,key,"0").toIntOrNull()?.coerceAtLeast(0) ?: 0
+    private fun fit(c:Context,id:Int, arr:List<JSONObject>) : List<JSONObject> {
+        val scope=competition(c,id)
+        if(scope=="tum") return arr
+        return arr.filter {
+            val s=it.optString("o").lowercase(Locale.forLanguageTag("tr-TR"))
+            if(sports(c,id)=="f") if(scope=="lig") "lig" in s && "avrupa" !in s else "avrupa" in s || "uefa" in s
+            else if(scope=="lig") "bsl" in s || "süper" in s else "euroleague" in s || "euro" in s
+        }
+    }
+    private fun cats(c: Context,id:Int): List<Pair<String,String>> {
+        val football=sports(c,id)=="f"
+        return if(oyuncu) {
+            if(football) listOf("g" to "Gol","a" to "Asist","su" to "Şut","si" to "İsabetli şut",
+                "pas" to "Pas","pi" to "İsabetli pas","dk" to "Dakika","pu" to "Maç puanı",
+                "top" to "Top kazanma","ku" to "Kurtarış")
+            else listOf("g" to "Sayı","reb" to "Ribaund","ast" to "Asist","u" to "Üçlük",
+                "stl" to "Top çalma","kay" to "Top kaybı","pir" to "PIR","dk" to "Dakika","blok" to "Blok")
+        } else {
+            if(football) listOf("g" to "Atılan gol","y" to "Yenilen gol","su" to "Şut",
+                "si" to "İsabetli şut","pas" to "Pas","pi" to "İsabetli pas",
+                "kor" to "Korner","top" to "Top kazanma")
+            else listOf("g" to "Atılan sayı","y" to "Yenilen sayı","reb" to "Ribaund",
+                "ast" to "Asist","u" to "Üçlük","stl" to "Top çalma",
+                "kay" to "Top kaybı","pir" to "PIR")
+        }
+    }
+    private fun sum(rows:List<JSONObject>):JSONObject {
+        val result=JSONObject()
+        for(row in rows) for(k in row.keys()) result.put(k,result.optDouble(k,0.0)+row.optDouble(k,0.0))
+        return result
+    }
+    private fun number(v: Double):String = if(v.isNaN() || v.isInfinite()) "—"
+        else if(v==v.toLong().toDouble()) v.toLong().toString()
+        else String.format(Locale.forLanguageTag("tr-TR"),"%.1f",v)
+    private fun timeStamp(d:String) = if(d.length>=10) d.substring(8,10)+"."+d.substring(5,7)+"."+d.substring(0,4) else d
+    private fun cmdIntent(c:Context,id:Int,cmd:String):PendingIntent {
+        val intent=Intent(c, javaClass).setAction(action)
+            .setData(Uri.parse("tamga-bjk-odak://"+javaClass.simpleName+"/"+id+"/"+cmd))
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("cmd",cmd)
+        return PendingIntent.getBroadcast(c,0,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+    override fun onReceive(context:Context,intent:Intent) {
+        if(intent.action!=action) { super.onReceive(context,intent); return }
+        val mgr=AppWidgetManager.getInstance(context)
+        val id=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1)
+        if(id !in mgr.getAppWidgetIds(ComponentName(context,javaClass))) return
+        val cmd=intent.getStringExtra("cmd").orEmpty()
+        val oldSport=sports(context,id)
+        when(cmd) {
+            "sport" -> {
+                save(context,id,"sport",if(oldSport=="f")"b" else "f")
+                save(context,id,"scope","tum");save(context,id,"player","0")
+                save(context,id,"match","0");save(context,id,"metric","0")
+            }
+            "mode" -> { save(context,id,"mode",if(mode(context,id)=="genel")"mac" else "genel");save(context,id,"match","0") }
+            "scope" -> { val a=listOf("tum","lig","avrupa");save(context,id,"scope",a[(a.indexOf(competition(context,id))+1).rem(a.size)]);save(context,id,"match","0") }
+            "metric" -> save(context,id,"metric",((stats(context,id)+1)%cats(context,id).size).toString())
+            "prev","next" -> {
+                val data=source(context,id)
+                val rows=fit(context,id,items(data.optJSONArray("maclar")))
+                val people=items(data.optJSONArray("oyuncular"))
+                val key=if(oyuncu && mode(context,id)=="genel") "player" else "match"
+                val selected=if(key=="player") people.size else if(oyuncu) {
+                    val person=people.getOrNull(index(context,id,"player").coerceIn(0,(people.size-1).coerceAtLeast(0)))
+                    val valid=rows.map { it.optString("d") }.toSet()
+                    items(person?.optJSONArray("ms")).count { g -> items(data.optJSONArray("maclar")).getOrNull(g.optInt("i",-1))?.optString("d") in valid }
+                } else rows.size
+                if(selected>0) {
+                    val step=if(cmd=="prev") -1 else 1
+                    save(context,id,key,((index(context,id,key)+step+selected)%selected).toString())
+                }
+            }
+        }
+        render(context,mgr,id)
+    }
+    override fun onUpdate(context:Context,mgr:AppWidgetManager,ids:IntArray) {
+        for(id in ids) render(context,mgr,id)
+    }
+    override fun onAppWidgetOptionsChanged(context:Context,mgr:AppWidgetManager,id:Int,options:Bundle?) {
+        render(context,mgr,id)
+    }
+    private fun render(c:Context,mgr:AppWidgetManager,id:Int) {
+        val views=RemoteViews(c.packageName,R.layout.widget_bjk_odak)
+        val opt=mgr.getAppWidgetOptions(id)
+        val width=opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,250)
+        val height=opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,180)
+        val data=source(c,id)
+        val football=sports(c,id)=="f"
+        val general=mode(c,id)=="genel"
+        val allMatches=items(data.optJSONArray("maclar"))
+        val matches=fit(c,id,allMatches)
+        val people=items(data.optJSONArray("oyuncular"))
+        val metrics=cats(c,id)
+        val cat=metrics[stats(c,id)%metrics.size]
+        val scope=when(competition(c,id)) { "lig" -> if(football)"Süper Lig" else "BSL"; "avrupa" -> if(football)"Avrupa Ligi" else "EuroLeague"; else -> "Tüm kulvarlar" }
+        views.setTextViewText(R.id.bjk_header,if(oyuncu)"BEŞİKTAŞ · OYUNCU" else "BEŞİKTAŞ · TAKIM")
+        views.setTextViewText(R.id.bjk_sport,if(football)"⚽ FUTBOL" else "🏀 BASKETBOL")
+        views.setTextViewText(R.id.bjk_mode,if(general)"GENEL" else "MAÇ MAÇ")
+        views.setTextViewText(R.id.bjk_scope,scope)
+        views.setTextViewText(R.id.bjk_metric,cat.second+" ↻")
+        val match:JSONObject?
+        val values:JSONObject
+        val title:String
+        val sub:String
+        val selection:String
+        val extra:String
+        if(oyuncu) {
+            val p=people.getOrNull(index(c,id,"player").coerceIn(0,(people.size-1).coerceAtLeast(0)))
+            val validDates=matches.map{it.optString("d")}.toSet()
+            val games=items(p?.optJSONArray("ms")).mapNotNull { g ->
+                allMatches.getOrNull(g.optInt("i",-1))?.let{m->if(m.optString("d") in validDates) m to g.optJSONObject("s") else null}
+            }.sortedByDescending{it.first.optString("d")}
+            val selected=games.getOrNull(index(c,id,"match").coerceIn(0,(games.size-1).coerceAtLeast(0)))
+            match=if(general)null else selected?.first
+            values=if(general) sum(games.mapNotNull { it.second }) else selected?.second?:JSONObject()
+            title=p?.optString("n")?.takeIf{it.isNotBlank()} ?:"Oyuncu verisi bekleniyor"
+            selection=if(general) (p?.optString("n")?:"Oyuncu seç") else selected?.first?.let {timeStamp(it.optString("d"))+" · "+it.optString("r")} ?:"Maç yok"
+            sub=if(general) scope+" · "+games.size+" maç" else match?.let{timeStamp(it.optString("d"))+" · "+it.optString("o")+" · "+it.optString("r")} ?: "Maç verisi yok"
+            extra=if(general)"Oyuncu seçimi: ‹ › · Maçları görmek için GENEL'e dokun" else "Maç seçimi: ‹ › · Oyuncuyu değiştirmek için GENEL'e dön"
+            p?.optString("ph")?.let{ photo ->
+                val bmp=WidgetData.bitmap(c,photo)
+                if(bmp!=null){views.setImageViewBitmap(R.id.bjk_photo,bmp);views.setViewVisibility(R.id.bjk_photo,View.VISIBLE)}
+            }
+        } else {
+            match=if(general)null else matches.getOrNull(index(c,id,"match").coerceIn(0,(matches.size-1).coerceAtLeast(0)))
+            values=if(general)sum(matches.mapNotNull{it.optJSONObject("s")}) else match?.optJSONObject("s")?:JSONObject()
+            title=if(general) "Beşiktaş · Sezon" else "Beşiktaş - "+(match?.optString("r")?:"Maç yok")
+            selection=if(general) "Sezon toplamı · "+matches.size+" maç" else match?.let{timeStamp(it.optString("d"))+" · "+it.optString("r")} ?: "Maç verisi yok"
+            sub=if(general)scope+" · "+matches.size+" maç" else match?.let{
+                timeStamp(it.optString("d"))+" · "+it.optString("o")+" · "+(if(it.optBoolean("h"))"İç saha" else "Deplasman")+" · "+it.optString("sc")
+            } ?:"Maç verisi yok"
+            extra=if(general)"Genel istatistik · Kategoriye dokunarak değiştir" else "Maçlar arasında ‹ › ile dolaş · Kategoriye dokun"
+        }
+        val raw=values.opt(cat.first)
+        val value=if(raw is Number) number(raw.toDouble()) else "—"
+        views.setTextViewText(R.id.bjk_selection,selection)
+        views.setTextViewText(R.id.bjk_name,title)
+        views.setTextViewText(R.id.bjk_sub,sub)
+        views.setTextViewText(R.id.bjk_value,cat.second+": "+value)
+        val updated=TamgaWidgetData.get(c).optJSONObject("bjk")?.optString("at").orEmpty()
+        views.setTextViewText(R.id.bjk_extra,extra+(if(updated.length>=10)" · Veri: "+timeStamp(updated.take(10)) else ""))
+        views.setViewVisibility(R.id.bjk_extra,if(height>=225)View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.bjk_header_row,if(height>=165)View.VISIBLE else View.GONE)
+        if(width in 1..225) {
+            views.setTextViewTextSize(R.id.bjk_sport,TypedValue.COMPLEX_UNIT_SP,9f)
+            views.setTextViewTextSize(R.id.bjk_scope,TypedValue.COMPLEX_UNIT_SP,9f)
+            views.setTextViewTextSize(R.id.bjk_selection,TypedValue.COMPLEX_UNIT_SP,10f)
+            views.setTextViewTextSize(R.id.bjk_metric,TypedValue.COMPLEX_UNIT_SP,10f)
+        }
+        val logo=WidgetData.bitmap(c,WidgetData.logoPath(WidgetData.json(c),"Beşiktaş",if(football)"futbol" else "basketbol"))
+        if(logo!=null)views.setImageViewBitmap(R.id.bjk_logo,logo)
+        for((view,command) in listOf(
+            R.id.bjk_sport to "sport",R.id.bjk_mode to "mode",R.id.bjk_scope to "scope",
+            R.id.bjk_prev to "prev",R.id.bjk_next to "next",R.id.bjk_selection to "next",
+            R.id.bjk_metric to "metric"
+        )) views.setOnClickPendingIntent(view,cmdIntent(c,id,command))
+        val route=if(football) {if(oyuncu)"f-kadro" else "f-maclar"} else {if(oyuncu)"b-kadro" else "b-fikstur"}
+        val open=Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra("hash",route)
+        views.setOnClickPendingIntent(R.id.bjk_root,PendingIntent.getActivity(c,id,open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        mgr.updateAppWidget(id,views)
+    }
+}
+
+class BesiktasTakimWidget: BesiktasOdakWidget() {override val oyuncu=false}
+class BesiktasOyuncuWidget: BesiktasOdakWidget() {override val oyuncu=true}

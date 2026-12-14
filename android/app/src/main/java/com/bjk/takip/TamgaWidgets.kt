@@ -53,7 +53,7 @@ object TamgaWidgetData {
         val oldHealth = snapshot.optJSONObject("saglik"); val newHealth = update.optJSONObject("saglik")
         if (oldHealth != null && newHealth != null && oldHealth.optString("date") == newHealth.optString("date") &&
             oldHealth.optLong("adim", -1) > newHealth.optLong("adim", -1)) newHealth.put("adim", oldHealth.optLong("adim"))
-        for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "onayTur", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor", "liderler", "lig", "duzenli")) {
+        for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "onayTur", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor", "liderler", "lig", "duzenli", "bjk")) {
             if (update.has(key)) snapshot.put(key, update.get(key))
         }
         // Older snapshots included medication names. Only a daily count is needed here.
@@ -100,6 +100,10 @@ object TamgaWidgetData {
     fun updateAll(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
         for (provider in providers()) {
+            val ids = manager.getAppWidgetIds(ComponentName(context, provider.javaClass))
+            if (ids.isNotEmpty()) provider.onUpdate(context, manager, ids)
+        }
+        for (provider in listOf(BesiktasTakimWidget(), BesiktasOyuncuWidget())) {
             val ids = manager.getAppWidgetIds(ComponentName(context, provider.javaClass))
             if (ids.isNotEmpty()) provider.onUpdate(context, manager, ids)
         }

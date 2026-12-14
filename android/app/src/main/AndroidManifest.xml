@@ -123,6 +123,14 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_odeme" />
         </receiver>
+        <receiver android:name=".BesiktasTakimWidget" android:exported="false" android:label="TAMGA · Beşiktaş Takım">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_bjk_takim" />
+        </receiver>
+        <receiver android:name=".BesiktasOyuncuWidget" android:exported="false" android:label="TAMGA · Beşiktaş Oyuncu">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_bjk_oyuncu" />
+        </receiver>
         <receiver android:name=".LigWidget" android:exported="false" android:label="@string/widget_lig_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lig" />

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bjk_root" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:padding="8dp" android:background="@drawable/widget_bg">
+    <TextView android:layout_width="match_parent" android:layout_height="2dp"
+        android:background="@drawable/tw_signature" android:layout_marginBottom="3dp" />
+    <LinearLayout android:id="@+id/bjk_header_row" android:orientation="horizontal"
+        android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <ImageView android:id="@+id/bjk_logo" android:layout_width="23dp"
+            android:layout_height="23dp" android:contentDescription="Beşiktaş arması"
+            android:layout_marginEnd="5dp" />
+        <TextView android:id="@+id/bjk_header" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textColor="#D8BA86"
+            android:textSize="12sp" android:textStyle="bold" android:maxLines="2"
+            android:breakStrategy="high_quality" />
+    </LinearLayout>
+    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="center_vertical"
+        android:layout_marginTop="3dp" android:layout_marginBottom="3dp">
+        <TextView android:id="@+id/bjk_sport" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:minHeight="29dp"
+            android:gravity="center" android:padding="3dp"
+            android:background="@drawable/tw_kart_focus" android:textColor="#D8BA86"
+            android:textStyle="bold" android:textSize="10sp" android:maxLines="2" />
+        <TextView android:id="@+id/bjk_mode" android:layout_width="0dp" android:layout_weight="0.75"
+            android:layout_height="wrap_content" android:minHeight="29dp" android:layout_marginStart="3dp"
+            android:gravity="center" android:padding="3dp"
+            android:background="@drawable/tw_filter_chip" android:textColor="#F0F1F2"
+            android:textSize="10sp" android:maxLines="2" />
+        <TextView android:id="@+id/bjk_scope" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:minHeight="29dp" android:layout_marginStart="3dp"
+            android:gravity="center" android:padding="3dp"
+            android:background="@drawable/tw_filter_chip" android:textColor="#F0F1F2"
+            android:textSize="10sp" android:maxLines="2" />
+    </LinearLayout>
+    <LinearLayout android:orientation="horizontal" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="center_vertical" android:minHeight="31dp">
+        <TextView android:id="@+id/bjk_prev" android:layout_width="26dp" android:layout_height="31dp"
+            android:text="‹" android:textColor="#D8BA86" android:textSize="23sp" android:gravity="center"
+            android:contentDescription="Önceki maç veya oyuncu" />
+        <TextView android:id="@+id/bjk_selection" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:minHeight="30dp" android:gravity="center"
+            android:background="@drawable/tw_filter_chip" android:textColor="#F0F1F2"
+            android:textSize="11sp" android:maxLines="2" android:breakStrategy="high_quality"
+            android:padding="3dp" />
+        <TextView android:id="@+id/bjk_next" android:layout_width="26dp" android:layout_height="31dp"
+            android:text="›" android:textColor="#D8BA86" android:textSize="23sp" android:gravity="center"
+            android:contentDescription="Sonraki maç veya oyuncu" />
+        <TextView android:id="@+id/bjk_metric" android:layout_width="0dp" android:layout_weight="0.9"
+            android:layout_height="wrap_content" android:minHeight="30dp" android:gravity="center"
+            android:background="@drawable/tw_kart_focus" android:textColor="#D8BA86"
+            android:textSize="10sp" android:maxLines="2" android:breakStrategy="high_quality"
+            android:padding="3dp" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical"
+        android:paddingStart="4dp" android:paddingEnd="4dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/bjk_photo" android:layout_width="35dp" android:layout_height="35dp"
+                android:visibility="gone" android:layout_marginEnd="6dp" />
+            <TextView android:id="@+id/bjk_name" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textColor="#F0F1F2"
+                android:textStyle="bold" android:textSize="13sp" android:maxLines="2"
+                android:breakStrategy="high_quality" />
+        </LinearLayout>
+        <TextView android:id="@+id/bjk_sub" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="#A5AEB8"
+            android:textSize="10sp" android:maxLines="3" android:breakStrategy="high_quality" />
+        <TextView android:id="@+id/bjk_value" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="#D8BA86"
+            android:textStyle="bold" android:textSize="15sp" android:maxLines="2" />
+        <TextView android:id="@+id/bjk_extra" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="#A5AEB8"
+            android:textSize="9sp" android:maxLines="3" android:visibility="gone"/>
+    </LinearLayout>
+</LinearLayout>

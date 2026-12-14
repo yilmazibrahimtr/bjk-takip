@@ -320,6 +320,70 @@
     return Object.keys(out).length ? out : null;
   }
 
+
+  // Beşiktaş odak widget'ları: mevcut sezon dosyalarından yalın, kişisel veri içermeyen özet.
+  function besiktasWidget(f, b) {
+    const say = x => { const n = Number(x); return Number.isFinite(n) ? n : 0; };
+    const dar = (o, keys) => Object.fromEntries(Object.entries(keys).filter(([,v]) => o?.[v] !== undefined && o[v] !== '').map(([k,v]) => [k, say(o[v])]));
+    const fTakim = {
+      g: 'Atılan', y: 'Yenilen', su: 'Toplam Şut', si: 'İsabetli Şut',
+      pas: 'Toplam pas', pi: 'İsabetli Pas', kor: 'Korner', top: 'Top kazanma'
+    };
+    const fOyuncu = {
+      g: 'Gol', a: 'Asist', su: 'Toplam Şut', si: 'İsabetli Şut',
+      pas: 'Toplam pas', pi: 'İsabetli Pas', dk: 'Dakika',
+      pu: 'Maç puanı (kaynağa göre)', top: 'Top kazanma', ku: 'Kurtarış sayısı'
+    };
+    const bTakim = {
+      g: 'Atılan sayı', y: 'Yenilen sayı', reb: 'Ribaund',
+      ast: 'Asist', u: '3S isabet', ud: '3S deneme',
+      stl: 'Top çalma', kay: 'Top kaybı', pir: 'PIR'
+    };
+    const bOyuncu = {
+      g: 'Sayı', reb: 'Total', ast: 'AST',
+      u: '3P İsabet', ud: '3P Deneme', stl: 'STL',
+      kay: 'TO', pir: 'PIR', dk: 'Dakika', blok: 'Blocks F'
+    };
+    const futbol = { maclar: [], oyuncular: [] };
+    if (f?.matches?.length) {
+      const maclar = f.matches.filter(m => m.date).slice().sort((a,b) => b.date.localeCompare(a.date));
+      futbol.maclar = maclar.map(m => ({
+        d:m.date, r:m.Rakip || '', o:m.Organizasyon || '',
+        sc:m.Skor || '', h:/iç/i.test(m.Saha || ''),
+        s:{ ...dar(f.details?.[m.date]?.team, fTakim),
+          g:say(m['Atılan']), y:say(m['Yenilen']) }
+      }));
+      const ids = new Map(futbol.maclar.map((m,i) => [m.d,i]));
+      const foto = new Map((f.players || []).map(p => [p.name,p.photo || '']));
+      const oyuncular = new Map();
+      for (const [date, detail] of Object.entries(f.details || {})) {
+        const i = ids.get(date); if (i === undefined) continue;
+        for (const p of detail.players || []) {
+          if (say(p.s?.Dakika) <= 0) continue;
+          if (!oyuncular.has(p.name)) oyuncular.set(p.name, {n:p.name, ph:foto.get(p.name) || '', ms:[]});
+          oyuncular.get(p.name).ms.push({i, s:dar(p.s, fOyuncu)});
+        }
+      }
+      futbol.oyuncular = [...oyuncular.values()].sort((a,b) => a.n.localeCompare(b.n, 'tr'));
+    }
+    const basketbol = {maclar:[],oyuncular:[]};
+    if (b?.matches?.length) {
+      const maclar = b.matches.filter(m => m.date).slice().sort((a,c) => c.date.localeCompare(a.date));
+      basketbol.maclar = maclar.map(m => ({
+        d:m.date, r:m.rival || '', o:m.org || '',
+        sc:m.pts != null && m.opp != null ? String(m.pts)+'-'+String(m.opp) : '',
+        h:!!m.bjkHome, s:dar(m.team,bTakim)
+      }));
+      const ids = new Map(maclar.map((m,i) => [Number(m.no),i]));
+      basketbol.oyuncular = (b.players || []).map(p => ({
+        n:p.name || '', ph:p.photo || '',
+        ms:(p.games || []).map(g => ({i:ids.get(Number(g['S.N.'])),s:dar(g,bOyuncu)}))
+          .filter(g => g.i !== undefined)
+      })).filter(p => p.n && p.ms.length).sort((a,c) => a.n.localeCompare(c.n,'tr'));
+    }
+    return {f:futbol,b:basketbol, at:new Date().toISOString()};
+  }
+
   let updated = 0;
   let running = false;
   let queued = false;
@@ -352,7 +416,8 @@
         publish(tamga.bankStatement?.widgetNext(), item => ({ abonelik: tamga.localArchive?.unlocked() ? item ?? null : null })),
         publish(Promise.resolve(tamga.sporVeri?.()), data => {
           const sonuc = data && liderler(data.f, data.b);
-          return sonuc && { liderler: sonuc };
+          const besiktas = data && besiktasWidget(data.f, data.b);
+          return sonuc || besiktas ? { ...(sonuc ? { liderler: sonuc } : {}), ...(besiktas ? { bjk: besiktas } : {}) } : null;
         }),
         publish(Promise.resolve(tamga.duzenliListe?.widgetVeri?.()), items => items && { duzenli: items }),
         publish(Promise.resolve(tamga.ligVeri?.()), data => {

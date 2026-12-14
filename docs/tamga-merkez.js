@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.38', '2026-12-14', [
+      'İki bağımsız Beşiktaş widget’ı: Takım ve Oyuncu. Futbol/basketbol, kulvar, sezon/maç, maç veya oyuncu ve istatistik filtresi; kapak ve iç ekran boyutlarına uygun çok satırlı yazılar.',
+      'Maç ve oyuncu istatistikleri mevcut sezon verilerinden çıkarılır. Her widget kendi filtrelerini saklar; eski widget’lar değişmez.',
+    ]],
     ['2.37', '2026-12-14', [
       'Çift saat widget’ına hava durumu eklendi: Seul ve İstanbul için hava simgesi, anlık sıcaklık ve günün en düşük / en yüksek değeri. 2×2 düzende şehir adının yanında simge ve derece görünür.',
       'Hava arka planda saatte bir yenilenir; uygulamayı açmak gerekmez. Kaynak Open-Meteo; yalnız iki şehrin merkez koordinatı gönderilir. Veri 6 saatten eskiyse “Hava güncel değil” yazar. Yığın widget’ındaki Çift saat sayfası da aynı veriyi kullanır.',
