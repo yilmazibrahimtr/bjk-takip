@@ -197,9 +197,53 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         views.setTextViewText(R.id.bjk_sub,sub)
         views.setTextViewText(R.id.bjk_value,cat.second+": "+value+(if(narrow)" ↻" else ""))
         views.setViewVisibility(R.id.bjk_metric,if(narrow)View.GONE else View.VISIBLE)
+
+        if(!general) {
+            views.setViewVisibility(R.id.bjk_detail,View.GONE)
+            views.setViewVisibility(R.id.bjk_compare,View.VISIBLE)
+            val rivalName=match?.optString("r")?.takeIf{it.isNotBlank()}?:"Rakip"
+            views.setTextViewText(R.id.bjk_compare_left,if(oyuncu)title else "BEŞİKTAŞ")
+            views.setTextViewText(R.id.bjk_compare_right,if(oyuncu && !football)rivalName+" · lider" else rivalName)
+            val rival=match?.optJSONObject("vs")?:JSONObject()
+            val leaders=match?.optJSONObject("leaders")?:JSONObject()
+            val rows=intArrayOf(R.id.bjk_cmp_row0,R.id.bjk_cmp_row1,R.id.bjk_cmp_row2,R.id.bjk_cmp_row3,R.id.bjk_cmp_row4,R.id.bjk_cmp_row5)
+            val labels=intArrayOf(R.id.bjk_cmp_name0,R.id.bjk_cmp_name1,R.id.bjk_cmp_name2,R.id.bjk_cmp_name3,R.id.bjk_cmp_name4,R.id.bjk_cmp_name5)
+            val left=intArrayOf(R.id.bjk_cmp_l0,R.id.bjk_cmp_l1,R.id.bjk_cmp_l2,R.id.bjk_cmp_l3,R.id.bjk_cmp_l4,R.id.bjk_cmp_l5)
+            val right=intArrayOf(R.id.bjk_cmp_r0,R.id.bjk_cmp_r1,R.id.bjk_cmp_r2,R.id.bjk_cmp_r3,R.id.bjk_cmp_r4,R.id.bjk_cmp_r5)
+            val lb=intArrayOf(R.id.bjk_cmp_lb0,R.id.bjk_cmp_lb1,R.id.bjk_cmp_lb2,R.id.bjk_cmp_lb3,R.id.bjk_cmp_lb4,R.id.bjk_cmp_lb5)
+            val rb=intArrayOf(R.id.bjk_cmp_rb0,R.id.bjk_cmp_rb1,R.id.bjk_cmp_rb2,R.id.bjk_cmp_rb3,R.id.bjk_cmp_rb4,R.id.bjk_cmp_rb5)
+            val count=when {height>=390->6;height>=315->5;height>=255->4;height>=215->3;height>=175->2;else->1}.coerceAtMost(metrics.size)
+            val start=stats(c,id)%metrics.size
+            for(i in rows.indices) {
+                views.setViewVisibility(rows[i],if(i<count)View.VISIBLE else View.GONE)
+                if(i>=count)continue
+                val (key,label)=metrics[(start+i)%metrics.size]
+                val a=values.opt(key) as? Number
+                // Basketbolda rakip oyuncu için yalnız "leadersAway" maç liderleri mevcut.
+                // Futbolda rakip oyuncu yerine rakip takım istatistiği karşılaştırılır.
+                val leader=if(oyuncu && !football)leaders.optJSONObject(key) else null
+                val b=(if(leader!=null)leader.opt("v") else rival.opt(key)) as? Number
+                val metricName=if(leader!=null && leader.optString("n").isNotBlank()) label+" · "+leader.optString("n") else label
+                views.setTextViewText(labels[i],metricName)
+                views.setTextViewText(left[i],a?.let{number(it.toDouble())}?:"—")
+                views.setTextViewText(right[i],b?.let{number(it.toDouble())}?:"—")
+                val av=a?.toDouble()?.coerceAtLeast(0.0)?:0.0
+                val bv=b?.toDouble()?.coerceAtLeast(0.0)?:0.0
+                val maximum=maxOf(av,bv,0.001)
+                views.setProgressBar(lb[i],100,if(a==null)0 else (av/maximum*100).toInt().coerceIn(0,100),false)
+                views.setProgressBar(rb[i],100,if(b==null)0 else (bv/maximum*100).toInt().coerceIn(0,100),false)
+            }
+            views.setTextViewText(R.id.bjk_metric,if(narrow)"↻" else "İstatistik "+(start+1)+"/"+metrics.size+" ↻")
+            views.setViewVisibility(R.id.bjk_metric,View.VISIBLE)
+            views.setTextViewTextSize(R.id.bjk_metric,TypedValue.COMPLEX_UNIT_SP,10f)
+        } else {
+            views.setViewVisibility(R.id.bjk_detail,View.VISIBLE)
+            views.setViewVisibility(R.id.bjk_compare,View.GONE)
+        }
+
         val updated=TamgaWidgetData.get(c).optJSONObject("bjk")?.optString("at").orEmpty()
         views.setTextViewText(R.id.bjk_extra,extra+(if(updated.length>=10)" · Veri: "+timeStamp(updated.take(10)) else ""))
-        views.setViewVisibility(R.id.bjk_extra,if(height>=225)View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.bjk_extra,if(general && height>=225)View.VISIBLE else View.GONE)
         // Çok alçak widgetta oyuncu fotoğrafı metin satırlarını ezmesin.
         if(height<185)views.setViewVisibility(R.id.bjk_photo,View.GONE)
         views.setViewVisibility(R.id.bjk_header_row,if(height>=185)View.VISIBLE else View.GONE)
