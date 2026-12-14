@@ -384,9 +384,9 @@ summary.c3stats:focus-visible{outline-offset:-3px}
 .tamga-splash[hidden]{display:none}
 .tamga-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
 .tamga-splash-inner{display:flex;flex-direction:column;align-items:center;width:min(86vw,420px)}
-.tamga-emblem{position:relative;width:min(78vw,360px);aspect-ratio:1;filter:drop-shadow(0 18px 28px #000a)}
-.tamga-emblem-full{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.tamga-shard{position:absolute;inset:0;background:url(img/tamga-amblem.png) center/100% 100% no-repeat;opacity:0;will-change:transform,opacity;
+.tamga-emblem{position:relative;width:min(78vw,360px);aspect-ratio:1}
+.tamga-emblem-full{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 18px 28px #000a)}
+.tamga-shard{position:absolute;background:url(img/tamga-amblem.png) no-repeat;opacity:0;will-change:transform,opacity;backface-visibility:hidden;
   transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(.55)}
 .tamga-yazi{display:block;width:100%;height:auto;margin-top:clamp(10px,3vh,26px);opacity:0}
 .tamga-sheen{position:absolute;inset:0;pointer-events:none;opacity:0;
@@ -407,7 +407,7 @@ summary.c3stats:focus-visible{outline-offset:-3px}
 @keyframes tamga-fade{to{opacity:1}}
 @keyframes tamga-fade-out{to{opacity:0}}
 @keyframes tamga-sheen{0%{opacity:1;background-position:-150% 0}100%{opacity:1;background-position:150% 0}}
-@keyframes tamga-rise{from{opacity:0;transform:translateY(14px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+@keyframes tamga-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.tamga-shard,.tamga-sheen{display:none}.tamga-emblem-full,.tamga-yazi{animation:none!important;opacity:1}}
 
 /* OTAĞ ve Spor menüsü */

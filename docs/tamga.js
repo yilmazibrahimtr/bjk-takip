@@ -24,10 +24,20 @@
   const emblem=document.getElementById('tamga-emblem');
   if (emblem && !short){
     const frag=document.createDocumentFragment();
+    // 2.33: her parça yalnız kendi karesi kadar katman (eskiden 61 tam boy katman → telefonda takılma).
+    // Arka plan görseli kareye göre kaydırılır; görünüm aynıdır.
     SHARDS.forEach(poly=>{
+      const pts=poly.split(',').map(p=>p.trim().split(/\s+/).map(v=>parseFloat(v)/100));
+      const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+      const x=Math.min(...xs), y=Math.min(...ys), w=Math.max(...xs)-x, h=Math.max(...ys)-y;
+      if(!(w>0&&h>0))return;
+      const pct=v=>(v*100).toFixed(3)+'%';
       const el=document.createElement('span');
       el.className='tamga-shard';
-      el.style.clipPath='polygon('+poly+')';
+      el.style.left=pct(x); el.style.top=pct(y); el.style.width=pct(w); el.style.height=pct(h);
+      el.style.backgroundSize=pct(1/w)+' '+pct(1/h);
+      el.style.backgroundPosition=(w<1?pct(x/(1-w)):'0%')+' '+(h<1?pct(y/(1-h)):'0%');
+      el.style.clipPath='polygon('+pts.map(p=>pct((p[0]-x)/w)+' '+pct((p[1]-y)/h)).join(', ')+')';
       const ang=Math.random()*Math.PI*2, dist=60+Math.random()*90;
       el.style.setProperty('--dx',(Math.cos(ang)*dist).toFixed(1)+'vmin');
       el.style.setProperty('--dy',(Math.sin(ang)*dist).toFixed(1)+'vmin');
@@ -48,5 +58,5 @@
   }
   const skip=document.getElementById('tamga-skip');
   if(skip)skip.addEventListener('click',dismiss);
-  window.setTimeout(dismiss,short ? 900 : 4200);
+  window.setTimeout(dismiss,short ? 900 : 3600);
 })();

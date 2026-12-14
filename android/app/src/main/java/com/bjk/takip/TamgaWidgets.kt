@@ -342,10 +342,11 @@ class BugunWidget : TamgaHomeWidget() {
                         hidden -> "Randevu"
                         else -> Program.CHIPS.firstOrNull { it.key == chip }?.label ?: "Randevu"
                     }
-                    val zaman = listOfNotNull(day(date)?.format(dateSmall), event.line("time").ifEmpty { null }, label).joinToString(" · ")
-                    // 2.32: maçlarda stadyum/salon ayrı satırda
-                    val yer = if (sport) event.line("venue") else ""
-                    text(R.id.ay_zaman, if (yer.isNotEmpty()) "$zaman\n$yer" else zaman)
+                    // 2.33: saat 🕒 (bitiş varsa aralık), yer 📍 ayrı satırda; maçta stadyum/salon, randevuda yer (gizli kipte yer yazılmaz)
+                    val saat = event.line("time").let { t -> if (t.isEmpty()) null else "🕒 " + t + event.line("end").let { e -> if (e.isNotEmpty() && !sport) "–$e" else "" } }
+                    val zaman = listOfNotNull(day(date)?.format(dateSmall), saat, label).joinToString(" · ")
+                    val yer = if (sport) event.line("venue") else if (hidden) "" else event.line("place")
+                    text(R.id.ay_zaman, if (yer.isNotEmpty()) "$zaman\n📍 $yer" else zaman)
                     val route = event.line("route").takeIf { (sport && sportsRoute.matches(it)) || (!hidden && calendarRoute.matches(it)) }
                         ?: "ajanda/takvim?gun=$date"
                     link(context, R.id.ay_kayit, 7150 + index, route)

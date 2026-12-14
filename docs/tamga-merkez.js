@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.33', '2026-12-14', [
+      'Program (takvim) widget’ı: her kaydın yeri 📍 ile ayrı satırda (randevularda yer, maçlarda stadyum/salon); saat 🕒 ile, bitiş saati varsa aralık olarak (14:00–15:00). Gizli kipte yer gösterilmez.',
+      'Açılış animasyonu hafifledi: amblem parçaları artık her biri tam ekran boyutunda ayrı katman değil, kendi karesi kadar; gölge ve bulanıklık filtreleri animasyondan çıkarıldı. Görünüm aynı, süre 4,2 sn’den 3,6 sn’ye indi.',
+    ]],
     ['2.32', '2026-12-14', [
       'Program (takvim) widget’ında maçlar iki takımla yazılır: ev sahibi önce (ör. Gaziantep FK - Beşiktaş, Beşiktaş Fuzul İstanbul - Armani Olimpia Milano). Altında tarih, saat ve organizasyon; bir alt satırda stadyum/salon. Uzun adlar 3 satıra kadar iner.',
     ]],
