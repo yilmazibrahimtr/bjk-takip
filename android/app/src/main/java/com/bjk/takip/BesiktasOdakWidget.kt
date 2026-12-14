@@ -149,6 +149,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val sub:String
         val selection:String
         val extra:String
+        var ratingCount=0
         if(oyuncu) {
             val p=people.getOrNull(index(c,id,"player").coerceIn(0,(people.size-1).coerceAtLeast(0)))
             val validDates=matches.map{it.optString("d")}.toSet()
@@ -158,6 +159,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             val selected=games.getOrNull(index(c,id,"match").coerceIn(0,(games.size-1).coerceAtLeast(0)))
             match=if(general)null else selected?.first
             values=if(general) sum(games.mapNotNull { it.second }) else selected?.second?:JSONObject()
+            ratingCount=games.count { it.second?.has("pu")==true }
             title=p?.optString("n")?.takeIf{it.isNotBlank()} ?:"Oyuncu verisi bekleniyor"
             selection=if(general) (p?.optString("n")?:"Oyuncu seç") else selected?.first?.let {timeStamp(it.optString("d"))+" · "+it.optString("r")} ?:"Maç yok"
             sub=if(general) scope+" · "+games.size+" maç" else match?.let{timeStamp(it.optString("d"))+" · "+it.optString("o")+" · "+it.optString("r")} ?: "Maç verisi yok"
@@ -177,27 +179,47 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             extra=if(general)"Genel istatistik · Kategoriye dokunarak değiştir" else "Maçlar arasında ‹ › ile dolaş · Kategoriye dokun"
         }
         val raw=values.opt(cat.first)
-        val value=if(raw is Number) number(raw.toDouble()) else "—"
-        views.setTextViewText(R.id.bjk_selection,selection)
+        val value=if(raw is Number) {
+            val n=if(oyuncu && general && football && cat.first=="pu" && ratingCount>0)
+                raw.toDouble()/ratingCount else raw.toDouble()
+            number(n)
+        } else "—"
+        val narrow=width in 1..225
+        // Dar ekranda filtrede maçın tarihini tekrarlama; tarihi alt metin zaten gösterir.
+        // Kategori düğmesinin yerini ana değere dokunma alır; oyuncu/maç etiketi iki satırda sığar.
+        val compactSelection=if(narrow) {
+            if(general && !oyuncu) "Sezon · "+matches.size+" maç"
+            else if(general) title
+            else match?.optString("r")?.takeIf{it.isNotBlank()} ?: "Maç yok"
+        } else selection
+        views.setTextViewText(R.id.bjk_selection,compactSelection)
         views.setTextViewText(R.id.bjk_name,title)
         views.setTextViewText(R.id.bjk_sub,sub)
-        views.setTextViewText(R.id.bjk_value,cat.second+": "+value)
+        views.setTextViewText(R.id.bjk_value,cat.second+": "+value+(if(narrow)" ↻" else ""))
+        views.setViewVisibility(R.id.bjk_metric,if(narrow)View.GONE else View.VISIBLE)
         val updated=TamgaWidgetData.get(c).optJSONObject("bjk")?.optString("at").orEmpty()
         views.setTextViewText(R.id.bjk_extra,extra+(if(updated.length>=10)" · Veri: "+timeStamp(updated.take(10)) else ""))
         views.setViewVisibility(R.id.bjk_extra,if(height>=225)View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.bjk_header_row,if(height>=165)View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.bjk_header_row,if(height>=185)View.VISIBLE else View.GONE)
         if(width in 1..225) {
             views.setTextViewTextSize(R.id.bjk_sport,TypedValue.COMPLEX_UNIT_SP,9f)
             views.setTextViewTextSize(R.id.bjk_scope,TypedValue.COMPLEX_UNIT_SP,9f)
             views.setTextViewTextSize(R.id.bjk_selection,TypedValue.COMPLEX_UNIT_SP,10f)
-            views.setTextViewTextSize(R.id.bjk_metric,TypedValue.COMPLEX_UNIT_SP,10f)
+            views.setTextViewTextSize(R.id.bjk_name,TypedValue.COMPLEX_UNIT_SP,11f)
+            views.setTextViewTextSize(R.id.bjk_sub,TypedValue.COMPLEX_UNIT_SP,9f)
+            views.setTextViewTextSize(R.id.bjk_value,TypedValue.COMPLEX_UNIT_SP,13f)
+        }
+        if(height in 1..170) {
+            views.setTextViewTextSize(R.id.bjk_name,TypedValue.COMPLEX_UNIT_SP,11f)
+            views.setTextViewTextSize(R.id.bjk_sub,TypedValue.COMPLEX_UNIT_SP,9f)
+            views.setTextViewTextSize(R.id.bjk_value,TypedValue.COMPLEX_UNIT_SP,12f)
         }
         val logo=WidgetData.bitmap(c,WidgetData.logoPath(WidgetData.json(c),"Beşiktaş",if(football)"futbol" else "basketbol"))
         if(logo!=null)views.setImageViewBitmap(R.id.bjk_logo,logo)
         for((view,command) in listOf(
             R.id.bjk_sport to "sport",R.id.bjk_mode to "mode",R.id.bjk_scope to "scope",
             R.id.bjk_prev to "prev",R.id.bjk_next to "next",R.id.bjk_selection to "next",
-            R.id.bjk_metric to "metric"
+            R.id.bjk_metric to "metric",R.id.bjk_value to "metric"
         )) views.setOnClickPendingIntent(view,cmdIntent(c,id,command))
         val route=if(football) {if(oyuncu)"f-kadro" else "f-maclar"} else {if(oyuncu)"b-kadro" else "b-fikstur"}
         val open=Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
