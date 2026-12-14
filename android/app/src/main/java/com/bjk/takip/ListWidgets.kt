@@ -69,6 +69,13 @@ abstract class ListWidget : AppWidgetProvider() {
     open val needsWidgetJson = true
     /** Ortadaki etikete dokunuş komutu (varsayılan: sonraki seçim). */
     open val labelCmd = "next"
+    /** 2.29: başlık ve alt yazı en çok iki satıra iner; widget yüksekliğine sığan kadar satır gösterilir. */
+    open val ikiSatir = false
+    /** Widget'ın dikey yüksekliği (dp); bilinmiyorsa 0. */
+    private fun yukseklik(mgr: AppWidgetManager, id: Int): Int =
+        mgr.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
+    /** İki satırlı düzende sığan satır sayısı: başlık + filtre çubuğu ≈ 76 dp, satır ≈ 46 dp. */
+    internal fun sigan(h: Int, ctrl: Boolean): Int = if (h <= 0) 4 else ((h - (if (ctrl) 76 else 44)) / 46).coerceIn(2, 8)
     open fun headBitmap(ctx: Context, j: JSONObject): android.graphics.Bitmap? = WidgetData.bitmap(ctx, WidgetData.logoPath(j, "Beşiktaş"))
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -87,6 +94,10 @@ abstract class ListWidget : AppWidgetProvider() {
         setOnClickPendingIntent(view, PendingIntent.getBroadcast(ctx, id * 5 + n, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     }
 
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, opts: android.os.Bundle?) {
+        render(ctx, mgr, id)
+    }
+
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         for (id in ids) render(ctx, mgr, id)
         WidgetWorker.schedule(ctx)
@@ -101,7 +112,11 @@ abstract class ListWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.empty, View.VISIBLE)
             v.setTextViewText(R.id.empty, "Veri indiriliyor… İnternet bağlantısını kontrol edin.")
         } else {
-            val (title, right, rows) = try { build(ctx, id, j) } catch (e: Exception) { Triple("Kafkas Kartalı", "", listOf(Row(title = "Veri okunamadı"))) }
+            val (title, right0, tum) = try { build(ctx, id, j) } catch (e: Exception) { Triple("Kafkas Kartalı", "", listOf(Row(title = "Veri okunamadı"))) }
+            val ctlVar = try { controls(ctx, id, j) != null } catch (e: Exception) { false }
+            val sinir = if (ikiSatir) sigan(yukseklik(mgr, id), ctlVar) else 8
+            val rows = tum.take(sinir)
+            val right = if (tum.size > sinir) listOf(right0, "+${tum.size - sinir}").filter { it.isNotBlank() }.joinToString(" · ") else right0
             v.setTextViewText(R.id.head, title)
             v.setTextViewText(R.id.head_right, right)
             val bjk = try { headBitmap(ctx, j) } catch (e: Exception) { null }
@@ -136,6 +151,7 @@ abstract class ListWidget : AppWidgetProvider() {
                 if (bmp != null) { v.setImageViewBitmap(IMG[i], bmp); v.setViewVisibility(IMG[i], View.VISIBLE) }
                 else v.setViewVisibility(IMG[i], if (r.img != null) View.INVISIBLE else View.GONE)
                 }
+                if (ikiSatir) { v.setInt(TITLE[i], "setMaxLines", 2); v.setInt(SUB[i], "setMaxLines", 2) }
                 v.setTextViewText(TITLE[i], r.title)
                 v.setViewVisibility(SUB[i], if (r.sub.isNullOrEmpty()) View.GONE else View.VISIBLE)
                 if (!r.sub.isNullOrEmpty()) v.setTextViewText(SUB[i], r.sub)

@@ -42,6 +42,7 @@ internal object UygulamaSimge {
 class OdemeWidget : ListWidget() {
     override val needsWidgetJson = false
     override val imageDp = 28f
+    override val ikiSatir = true
 
     /** Hesap/kart grubu: "Woori hesabı · otomatik" → "Woori", "SKT faturası · Google Play" → "SKT faturası". */
     internal fun kaynakGrup(k: String): String {
@@ -118,7 +119,7 @@ class OdemeWidget : ListWidget() {
         val kalan = rows.filter { !it.first.isBefore(today) && sayilir(ctx, id, it.second) }.sumOf { it.second.optLong("ort") }
         // Bu ay: geçenler sona; liste ayın günü sırasıyla okunur
         val sirali = if (buAy) rows.sortedBy { it.first.isBefore(today) } else rows
-        val out = sirali.take(8).map { (d, i) ->
+        val out = sirali.map { (d, i) ->
             val gecti = d.isBefore(today)
             val k = java.time.temporal.ChronoUnit.DAYS.between(today, d)
             val ne = when { gecti -> "✓ ödendi"; k == 0L -> "bugün"; k == 1L -> "yarın"; k <= 7 -> "$k gün"; else -> "" }

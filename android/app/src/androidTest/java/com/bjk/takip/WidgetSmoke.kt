@@ -202,6 +202,8 @@ class WidgetSmoke : Instrumentation() {
         check(FaturaWidget.hesapla(tel, LocalDate.of(2026, 12, 13), 0, true)!!.son == 110000L)
         val odeme = OdemeWidget()
         check(odeme.kaynakGrup("Woori hesabı · otomatik transfer") == "Woori" && odeme.kaynakGrup("SKT faturası · Google Play") == "SKT faturası" && odeme.kaynakGrup("") == "Diğer")
+        // 2.29: iki satırlı düzende yüksekliğe göre satır sayısı
+        check(odeme.sigan(0, true) == 4 && odeme.sigan(250, true) == 3 && odeme.sigan(500, true) == 9.coerceAtMost(8) && odeme.sigan(100, true) == 2)
         // 2.28: üç ödeme sınıfı (docs/duzenli-liste.js sinifOf ile aynı)
         check(odeme.sinif(JSONObject().put("tur", "kart")) == "kart" && odeme.sinif(JSONObject().put("tur", "abonelik")) == "dijital" &&
             odeme.sinif(JSONObject().put("tur", "sigorta")) == "ev" && odeme.sinif(JSONObject().put("tur", "ev")) == "ev" &&

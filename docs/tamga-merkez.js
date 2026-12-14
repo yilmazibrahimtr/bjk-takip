@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.29', '2026-12-14', [
+      'Düzenli ödemeler widget’ı: ödeme adı ve kanal/kart satırı gerektiğinde ikinci satıra iner, kesilmez. Widget yüksekliğine göre sığan kadar ödeme gösterilir; sığmayanların sayısı başlıkta (+N) yazar. Widget’ı büyütüp küçültünce düzen kendini yeniler.',
+    ]],
     ['2.28', '2026-12-14', [
       'Düzenli ödemeler sadeleşti: üç ödeme türü sekmesi. Ev ve faturalar (kira, aidat, enerji, iletişim, sigortalar), Kart ödemeleri (kredi kartı borçları), Dijital hizmetler (kartlardan her ay kesilen abonelikler). Her sekmede ödeme sayısı ve aylık toplam.',
       'Her satırda solda ayın günü, altında ödeme kanalı / kartı; liste ayın gününe göre sıralı. Fatura geçmişi, ekstre tahmini ve öneriler “Ayrıntı”da; iptal edilenler ayrı katlanır.',
