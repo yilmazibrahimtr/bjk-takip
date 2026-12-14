@@ -341,7 +341,7 @@
         'top kazanma':'top', 'top kapma':'top'
       };
       const out = {}, rival = {};
-      const extra={'topa sahip olma':'pos','topa sahip olma (%)':'pos','gol beklentisi (xg)':'xg','kaleci kurtarışı':'ku'};
+      const extra={'topa sahip olma':'pos','topa sahip olma (%)':'pos','gol beklentisi (xg)':'xg','kaleci kurtarışı':'ku','net gol fırsatı':'net','net fırsat':'net'};
       for(const row of rows) {
         const key=alan[String(row.k||'').toLocaleLowerCase('tr-TR')]||extra[String(row.k||'').toLocaleLowerCase('tr-TR')];
         if(!key)continue;
@@ -351,7 +351,7 @@
       return {bjk:out,rival};
     };
     const fOyuncu = {
-      g: 'Gol', a: 'Asist', su: 'Toplam Şut', si: 'İsabetli Şut',
+      g: 'Gol', a: 'Asist', xg: 'Gol Beklentisi (xG)', su: 'Toplam Şut', si: 'İsabetli Şut',
       pas: 'Toplam pas', pi: 'İsabetli Pas', dk: 'Dakika',
       pu: 'Maç puanı (kaynağa göre)', top: 'Top kazanma', ku: 'Kurtarış sayısı'
     };

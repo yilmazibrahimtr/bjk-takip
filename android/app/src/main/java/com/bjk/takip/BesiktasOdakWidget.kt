@@ -49,15 +49,16 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     private fun cats(c: Context,id:Int): List<Pair<String,String>> {
         val football=sports(c,id)=="f"
         return if(oyuncu) {
-            if(football) listOf("g" to "Gol","a" to "Asist","su" to "Şut","si" to "İsabetli şut",
+            if(football) listOf("g" to "Gol","a" to "Asist","xg" to "xG","su" to "Şut","si" to "İsabetli şut",
                 "pas" to "Pas","pi" to "İsabetli pas","dk" to "Dakika","pu" to "Maç puanı",
                 "top" to "Top kazanma","ku" to "Kurtarış")
             else listOf("g" to "Sayı","reb" to "Ribaund","ast" to "Asist","u" to "Üçlük",
                 "stl" to "Top çalma","kay" to "Top kaybı","pir" to "PIR","dk" to "Dakika","blok" to "Blok")
         } else {
-            if(football) listOf("g" to "Atılan gol","y" to "Yenilen gol","su" to "Şut",
-                "si" to "İsabetli şut","pas" to "Pas","pi" to "İsabetli pas",
-                "kor" to "Korner","top" to "Top kazanma")
+            if(football) listOf("pos" to "Topa sahip olma %","xg" to "Gol beklentisi (xG)",
+                "net" to "Net fırsat","su" to "Şut","si" to "İsabetli şut",
+                "kor" to "Korner","pas" to "Pas","pi" to "İsabetli pas",
+                "top" to "Top kazanma","ku" to "Kurtarış","g" to "Atılan gol","y" to "Yenilen gol")
             else listOf("g" to "Atılan sayı","y" to "Yenilen sayı","reb" to "Ribaund",
                 "ast" to "Asist","u" to "Üçlük","stl" to "Top çalma",
                 "kay" to "Top kaybı","pir" to "PIR")
@@ -229,7 +230,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 views.setTextViewText(right[i],b?.let{number(it.toDouble())}?:"—")
                 val av=a?.toDouble()?.coerceAtLeast(0.0)?:0.0
                 val bv=b?.toDouble()?.coerceAtLeast(0.0)?:0.0
-                val maximum=maxOf(av,bv,0.001)
+                val maximum=maxOf(av+bv,0.001)
                 views.setProgressBar(lb[i],100,if(a==null)0 else (av/maximum*100).toInt().coerceIn(0,100),false)
                 views.setProgressBar(rb[i],100,if(b==null)0 else (bv/maximum*100).toInt().coerceIn(0,100),false)
             }
