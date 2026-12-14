@@ -215,15 +215,20 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             val rb=intArrayOf(R.id.bjk_cmp_rb0,R.id.bjk_cmp_rb1,R.id.bjk_cmp_rb2,R.id.bjk_cmp_rb3,R.id.bjk_cmp_rb4,R.id.bjk_cmp_rb5)
             val count=when {height>=390->6;height>=315->5;height>=255->4;height>=215->3;height>=175->2;else->1}.coerceAtMost(metrics.size)
             val start=stats(c,id)%metrics.size
+            var visibleRival=false
             for(i in rows.indices) {
                 views.setViewVisibility(rows[i],if(i<count)View.VISIBLE else View.GONE)
                 if(i>=count)continue
                 val (key,label)=metrics[(start+i)%metrics.size]
                 val a=values.opt(key) as? Number
-                // Basketbolda rakip oyuncu için yalnız "leadersAway" maç liderleri mevcut.
-                // Futbolda rakip oyuncu yerine rakip takım istatistiği karşılaştırılır.
+                // Oyuncu ile rakip takımın toplamını karşılaştırmak yanıltıcıdır.
+                // Oyuncu görünümünde yalnız gerçek rakip oyuncu lider verisi varsa kıyasla.
                 val leader=if(oyuncu && !football)leaders.optJSONObject(key) else null
-                val b=(if(leader!=null)leader.opt("v") else rival.opt(key)) as? Number
+                val b=(if(oyuncu)leader?.opt("v") else rival.opt(key)) as? Number
+                // Rakip verisi yoksa iki boş taraf yerine yalnız Beşiktaş sütunu.
+                views.setViewVisibility(right[i],if(b==null)View.GONE else View.VISIBLE)
+                views.setViewVisibility(rb[i],if(b==null)View.GONE else View.VISIBLE)
+                if(b!=null) visibleRival=true
                 val metricName=if(leader!=null && leader.optString("n").isNotBlank()) label+" · "+leader.optString("n") else label
                 views.setTextViewText(labels[i],metricName)
                 views.setTextViewText(left[i],a?.let{number(it.toDouble())}?:"—")
@@ -234,6 +239,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 views.setProgressBar(lb[i],100,if(a==null)0 else (av/maximum*100).toInt().coerceIn(0,100),false)
                 views.setProgressBar(rb[i],100,if(b==null)0 else (bv/maximum*100).toInt().coerceIn(0,100),false)
             }
+            views.setViewVisibility(R.id.bjk_compare_right,if(visibleRival)View.VISIBLE else View.GONE)
             views.setTextViewText(R.id.bjk_metric,if(narrow)"↻" else "İstatistik "+(start+1)+"/"+metrics.size+" ↻")
             views.setViewVisibility(R.id.bjk_metric,View.VISIBLE)
             views.setTextViewTextSize(R.id.bjk_metric,TypedValue.COMPLEX_UNIT_SP,10f)
