@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.34', '2026-12-14', [
+      'Program (takvim) widget’ı sadeleşti: her bilgi kendi satırında. Ana metin; altında 📅 tarih ve 🕒 saat; altında 📍 yer (maçta stadyum/salon); en altta program türü. Alt metinler küçük puntoda; her satır sığmazsa alt satıra iner. Ay ızgarası, altında en az üç kayıt sığıyorsa gösterilir.',
+      'Açılış animasyonu yeniden yazıldı: amblem mühür gibi basılır, yazı altından yükselir. Yalnız iki katman ve ekran kartında çalışan hareketler kullanılır; uygulama yüklenirken takılmaz. Süre 2,3 sn.',
+    ]],
     ['2.33', '2026-12-14', [
       'Program (takvim) widget’ı: her kaydın yeri 📍 ile ayrı satırda (randevularda yer, maçlarda stadyum/salon); saat 🕒 ile, bitiş saati varsa aralık olarak (14:00–15:00). Gizli kipte yer gösterilmez.',
       'Açılış animasyonu hafifledi: amblem parçaları artık her biri tam ekran boyutunda ayrı katman değil, kendi karesi kadar; gölge ve bulanıklık filtreleri animasyondan çıkarıldı. Görünüm aynı, süre 4,2 sn’den 3,6 sn’ye indi.',

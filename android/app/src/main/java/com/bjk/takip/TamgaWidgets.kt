@@ -276,7 +276,8 @@ class BugunWidget : TamgaHomeWidget() {
             }
             val chrome = 16 + 5 + 36 + (if (showFilters) 34 else 0) + (if (showBaglam) (if (baglamTall) 60 else 44) else 0)
             val calendarSize = (weeks + 1) * 20
-            val showCalendar = height >= chrome + calendarSize + 6
+            // 2.34: ay ızgarası yalnız altında en az 3 kayıt (ya da kayıtların hepsi) sığıyorsa gösterilir
+            val showCalendar = height >= chrome + calendarSize + 6 + 18 + minOf(3, rows.size) * 42
             visible(R.id.ay_gunler, showCalendar)
             val used = chrome + (if (showCalendar) calendarSize else 0)
             val summaryFits = height >= used + 18 + 4
@@ -308,10 +309,13 @@ class BugunWidget : TamgaHomeWidget() {
                 }
             }
             val space = height - chrome - (if (showCalendar) calendarSize else 0) - (if (showSummary) 18 else 0)
-            // Her kaydın yüksekliği: tek satır 38dp, iki satıra geçen başlık 54dp.
+            // 2.34: kayıt yüksekliği = başlık (1–2 satır × 15dp) + tarih/saat 11 + yer 11 (varsa) + tür 10 + boşluk 6
             var limit = 0; var used2 = 0
             for (event in rows) {
-                val h = if (twoLines(if (hidden && event.line("kind") !in listOf("football", "basketball")) "Randevu" else event.line("title"))) 54 else 38
+                val spor = event.line("kind") in listOf("football", "basketball")
+                val baslik = if (twoLines(if (hidden && !spor) "Randevu" else event.line("title"))) 30 else 15
+                val yerVar = if (spor) event.line("venue").isNotEmpty() else !hidden && event.line("place").isNotEmpty()
+                val h = 6 + baslik + 11 + (if (yerVar) 11 else 0) + 10
                 if (used2 + h > space || limit >= 10) break
                 used2 += h; limit++
             }
@@ -342,11 +346,13 @@ class BugunWidget : TamgaHomeWidget() {
                         hidden -> "Randevu"
                         else -> Program.CHIPS.firstOrNull { it.key == chip }?.label ?: "Randevu"
                     }
-                    // 2.33: saat 🕒 (bitiş varsa aralık), yer 📍 ayrı satırda; maçta stadyum/salon, randevuda yer (gizli kipte yer yazılmaz)
-                    val saat = event.line("time").let { t -> if (t.isEmpty()) null else "🕒 " + t + event.line("end").let { e -> if (e.isNotEmpty() && !sport) "–$e" else "" } }
-                    val zaman = listOfNotNull(day(date)?.format(dateSmall), saat, label).joinToString(" · ")
+                    // 2.34: her bilgi kendi satırında — 📅 tarih  🕒 saat / 📍 yer / program türü (gizli kipte yer yok)
+                    val saat = event.line("time").let { t -> if (t.isEmpty()) "" else "   🕒 " + t + event.line("end").let { e -> if (e.isNotEmpty() && !sport) "–$e" else "" } }
+                    text(R.id.ay_zaman, "📅 " + (day(date)?.format(dateSmall) ?: date) + saat)
                     val yer = if (sport) event.line("venue") else if (hidden) "" else event.line("place")
-                    text(R.id.ay_zaman, if (yer.isNotEmpty()) "$zaman\n📍 $yer" else zaman)
+                    visible(R.id.ay_yer, yer.isNotEmpty())
+                    if (yer.isNotEmpty()) text(R.id.ay_yer, "📍 $yer")
+                    text(R.id.ay_tur, label)
                     val route = event.line("route").takeIf { (sport && sportsRoute.matches(it)) || (!hidden && calendarRoute.matches(it)) }
                         ?: "ajanda/takvim?gun=$date"
                     link(context, R.id.ay_kayit, 7150 + index, route)
