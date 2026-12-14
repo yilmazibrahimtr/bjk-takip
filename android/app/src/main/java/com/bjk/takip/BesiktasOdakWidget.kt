@@ -200,6 +200,8 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val updated=TamgaWidgetData.get(c).optJSONObject("bjk")?.optString("at").orEmpty()
         views.setTextViewText(R.id.bjk_extra,extra+(if(updated.length>=10)" · Veri: "+timeStamp(updated.take(10)) else ""))
         views.setViewVisibility(R.id.bjk_extra,if(height>=225)View.VISIBLE else View.GONE)
+        // Çok alçak widgetta oyuncu fotoğrafı metin satırlarını ezmesin.
+        if(height<185)views.setViewVisibility(R.id.bjk_photo,View.GONE)
         views.setViewVisibility(R.id.bjk_header_row,if(height>=185)View.VISIBLE else View.GONE)
         if(width in 1..225) {
             views.setTextViewTextSize(R.id.bjk_sport,TypedValue.COMPLEX_UNIT_SP,9f)

@@ -30,6 +30,7 @@ class WidgetSmoke : Instrumentation() {
     }
 
     private fun verifyWidgets() {
+        verifyBesiktasWrap()
         val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
         val day = today.toString()
         val previous = today.withDayOfMonth(1).minusMonths(1).toString()
@@ -286,6 +287,29 @@ class WidgetSmoke : Instrumentation() {
         check(Program.vergiSonGun(LocalDate.of(2027, 4, 1)) == LocalDate.of(2027, 4, 15))
         check(Program.vergiSonGun(LocalDate.of(2026, 12, 30)) == null)
         check(Program.vergiSonGun(LocalDate.of(2027, 3, 1)) == null)
+    }
+
+    /** Beşiktaş odak widget'larında dar boyda başlık, alt yazı ve filtreler çok satırlıdır. */
+    private fun verifyBesiktasWrap() {
+        val r = RemoteViews(targetContext.packageName, R.layout.widget_bjk_odak)
+        val longTitle = "Beşiktaş Fuzul İstanbul - Panathinaikos AKTOR Athens"
+        val longFilter = "Panathinaikos AKTOR Athens"
+        r.setTextViewText(R.id.bjk_name, longTitle)
+        r.setTextViewText(R.id.bjk_selection, longFilter)
+        r.setTextViewText(R.id.bjk_sub, "14 Aralık 2026 · EuroLeague · İç saha · 105-98")
+        r.setTextViewText(R.id.bjk_scope, "Tüm kulvarlar")
+        r.setTextViewText(R.id.bjk_sport, "Basketbol")
+        r.setTextViewText(R.id.bjk_metric, "İsabetli şut ↻")
+        val compact = mount(r, 180, 175)
+        for (id in intArrayOf(R.id.bjk_name, R.id.bjk_selection, R.id.bjk_sub,
+                R.id.bjk_scope, R.id.bjk_sport, R.id.bjk_metric)) {
+            val v = compact.findViewById<TextView>(id)
+            check(v.maxLines >= 2) { "Tek satır filtresi bulundu: " + id }
+            check(v.text.isNotBlank()) { "Boş etiket: " + id }
+        }
+        val full = mount(r, 290, 260)
+        check(full.findViewById<TextView>(R.id.bjk_name).text.toString() == longTitle)
+        check(full.findViewById<TextView>(R.id.bjk_selection).text.toString() == longFilter)
     }
 
     private fun widget(provider: TamgaHomeWidget, data: JSONObject, w: Int, h: Int, hidden: Boolean = false): View =
