@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.39', '2026-12-14', [
+      'Beşiktaş Takım ve Oyuncu widgetlarında Maç maç görünümü rakiple karşılıklı istatistik çubuklarına dönüştürüldü: yeşil Beşiktaş, mor rakip.',
+      'Futbolda maçın iki takımına ait şut, pas, korner, xG, topa sahip olma gibi veriler kullanılır. Basketbolda rakip takım skoru, oyuncu karşılaştırmasında ise kaydedilmiş rakip maç liderleri gösterilir.',
+      'Eksik rakip istatistikleri uydurulmaz ve — olarak görünür. Filtre ve widget boyutuna göre 1 ile 6 arasında istatistik satırı gösterilir.',
+    ]],
     ['2.38', '2026-12-14', [
       'İki bağımsız Beşiktaş widget’ı: Takım ve Oyuncu. Futbol/basketbol, kulvar, sezon/maç, maç veya oyuncu ve istatistik filtresi; kapak ve iç ekran boyutlarına uygun çok satırlı yazılar.',
       'Maç ve oyuncu istatistikleri mevcut sezon verilerinden çıkarılır. Her widget kendi filtrelerini saklar; eski widget’lar değişmez.',
