@@ -671,14 +671,32 @@ class MacGunuWidget : TamgaHomeWidget() {
 }
 
 class SaatlerWidget : TamgaHomeWidget() {
+    // 2.37: hava durumu arka planda saatte bir çekilir (HavaWorker); widget güncellenirken eskiyse yenisi istenir.
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        super.onUpdate(context, manager, ids)
+        runCatching { Hava.planla(context) }
+    }
+
     // 2.35 · 2×2: Seul ve İstanbul alt alta (widget_saatler_dar)
     override fun viewsForSize(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int, id: Int): RemoteViews =
-        if (dar(width)) RemoteViews(context.packageName, R.layout.widget_saatler_dar).apply { link(context, R.id.tw_root, 7601, "otag") }
+        if (dar(width)) RemoteViews(context.packageName, R.layout.widget_saatler_dar).apply {
+            link(context, R.id.tw_root, 7601, "otag")
+            havaYaz(context, kisa = true)
+        }
         else buildViews(context, data, hidden, height)
 
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int) =
         RemoteViews(context.packageName, R.layout.widget_saatler).apply {
             visible(R.id.tw_header, height >= 125)
             link(context, R.id.tw_root, 7601, "otag")
+            havaYaz(context, kisa = false)
         }
+
+    /** 2.37: her şehrin kartında simge, anlık sıcaklık ve günün en düşük / en yüksek değeri. Dar düzende yalnız simge + derece. */
+    private fun RemoteViews.havaYaz(context: Context, kisa: Boolean) {
+        for ((sehir, view) in listOf("seul" to R.id.s_seul_hava, "ist" to R.id.s_ist_hava)) {
+            val ozet = Hava.ozet(context, sehir)
+            text(view, if (!kisa) ozet else if (ozet.startsWith("Hava")) "" else ozet.substringBefore("  ·"))
+        }
+    }
 }

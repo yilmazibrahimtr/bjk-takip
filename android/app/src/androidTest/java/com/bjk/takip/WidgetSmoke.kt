@@ -129,6 +129,18 @@ class WidgetSmoke : Instrumentation() {
         val yiginGenis = mount(YiginWidget().views(targetContext, 0, 280, 160), 280, 160)
         check(yiginGenis.findViewById<TextView>(R.id.yg_ad).text.toString().startsWith("Program"))
         check(yiginGenis.findViewById<android.view.ViewGroup>(R.id.yg_sayfa).childCount == 1)
+        // 2.37: çift saatte hava durumu
+        check(Hava.simge(0, false) == "☀" && Hava.simge(0, true) == "☾" && Hava.simge(63, false) == "☔")
+        val havaJson = JSONObject("""{"current":{"temperature_2m":3.4,"weather_code":0,"is_day":1},"daily":{"temperature_2m_min":[-1.2],"temperature_2m_max":[6.6]}}""")
+        val cozulen = Hava.cozumle(havaJson)
+        check(cozulen.optInt("d") == 3 && cozulen.optInt("min") == -1 && cozulen.optInt("max") == 7)
+        Hava.kaydet(targetContext, JSONObject().put("t", System.currentTimeMillis()).put("seul", cozulen).put("ist", cozulen))
+        check(Hava.ozet(targetContext, "seul") == "☀ 3°  ·  -1° / 7°") { Hava.ozet(targetContext, "seul") }
+        check(Hava.ozet(targetContext, "seul", System.currentTimeMillis() + Hava.ESKI + 1) == "Hava güncel değil")
+        val saatGenis = widget(SaatlerWidget(), data, 250, 120)
+        check(saatGenis.findViewById<TextView>(R.id.s_ist_hava).text.toString().startsWith("☀ 3°"))
+        val saatDar = dar(SaatlerWidget())
+        check(saatDar.findViewById<TextView>(R.id.s_seul_hava).text.toString() == "☀ 3°")
         // geniş widget dar düzene geçmez
         check(mount(DefterdarWidget().viewsForSize(targetContext, data, false, 250, 110, 0), 250, 110).findViewById<View>(R.id.d_duzenli).visibility == View.VISIBLE)
 

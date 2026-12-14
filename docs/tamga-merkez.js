@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.37', '2026-12-14', [
+      'Çift saat widget’ına hava durumu eklendi: Seul ve İstanbul için hava simgesi, anlık sıcaklık ve günün en düşük / en yüksek değeri. 2×2 düzende şehir adının yanında simge ve derece görünür.',
+      'Hava arka planda saatte bir yenilenir; uygulamayı açmak gerekmez. Kaynak Open-Meteo; yalnız iki şehrin merkez koordinatı gönderilir. Veri 6 saatten eskiyse “Hava güncel değil” yazar. Yığın widget’ındaki Çift saat sayfası da aynı veriyi kullanır.',
+    ]],
     ['2.36', '2026-12-14', [
       'Yeni widget: TAMGA · Yığın. Ana ekran uygulamasında widget yığını olmasa da TAMGA widget’ları tek widget içinde üst üste durur; alttaki ‹ › ile ya da ortadaki ada dokunarak geçilir.',
       'Yığına girecek widget’lar ve sıraları widget ayarından seçilir (Program, BÖRÜ, Defterdar, Garaj, Çift saat, Maç günü, Fatura, Lig merkezi, Sezonun enleri, Düzenli ödemeler, Fikstür). Varsayılan: 2×2’de BÖRÜ · Defterdar · Garaj · Çift saat, 4×2’de Program · Lig merkezi · Sezonun enleri · Düzenli ödemeler · Fikstür.',
