@@ -30,7 +30,7 @@ class WidgetSmoke : Instrumentation() {
     }
 
     private fun verifyFollowups() {
-        val now = java.time.ZonedDateTime.of(2026, 12, 14, 10, 0, 0, Program.zone)
+        val now = java.time.LocalDate.of(2026, 12, 14).atTime(10, 0).atZone(Program.zone)
         val data = JSONObject("""
             {"ayRandevu":[
               {"title":"Geçmiş","date":"2026-12-14","time":"09:00","kat":"atase"},
