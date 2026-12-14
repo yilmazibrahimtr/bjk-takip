@@ -6,25 +6,25 @@
     <TextView android:layout_width="match_parent" android:layout_height="2dp"
         android:background="@drawable/tw_signature" android:importantForAccessibility="no"
         android:layout_marginBottom="3dp" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="4dp">
+    <LinearLayout android:id="@+id/head_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="4dp">
         <ImageView android:id="@+id/head_img" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:visibility="gone" />
         <TextView android:id="@+id/head" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:ellipsize="end" android:text="TAMGA   •   SPOR MERKEZİ" android:textColor="#D8BA86" android:textSize="14sp" android:textStyle="bold" />
         <TextView android:id="@+id/head_right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#A5AEB8" android:textSize="10sp" />
     </LinearLayout>
     <!-- Ana ekranda filtre: dal düğmesi ve ‹ seçim › (Sezonun enleri, Fikstür, Puan durumu) -->
-    <LinearLayout android:id="@+id/ctrl" android:layout_width="match_parent" android:layout_height="30dp"
+    <LinearLayout android:id="@+id/ctrl" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="30dp"
         android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="4dp" android:visibility="gone">
-        <TextView android:id="@+id/ctrl_spor" android:layout_width="wrap_content" android:layout_height="match_parent"
+        <TextView android:id="@+id/ctrl_spor" android:layout_width="wrap_content" android:layout_height="match_parent" android:minHeight="30dp"
             android:paddingHorizontal="10dp" android:gravity="center" android:background="@drawable/tw_kart_focus"
-            android:textColor="#D8BA86" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" />
-        <TextView android:id="@+id/ctrl_tur" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:textColor="#D8BA86" android:textSize="11sp" android:textStyle="bold" android:maxLines="2" android:lineSpacingMultiplier="0.9" android:paddingVertical="2dp" />
+        <TextView android:id="@+id/ctrl_tur" android:layout_width="wrap_content" android:layout_height="match_parent" android:minHeight="30dp"
             android:layout_marginStart="4dp" android:paddingHorizontal="9dp" android:gravity="center" android:background="@drawable/tw_filter_chip"
-            android:textColor="#F0F1F2" android:textSize="11sp" android:maxLines="1" android:visibility="gone" />
+            android:textColor="#F0F1F2" android:textSize="11sp" android:maxLines="2" android:lineSpacingMultiplier="0.9" android:paddingVertical="2dp" android:visibility="gone" />
         <TextView android:id="@+id/ctrl_prev" android:layout_width="34dp" android:layout_height="match_parent"
             android:gravity="center" android:text="‹" android:textColor="#D8BA86" android:textSize="22sp" android:contentDescription="Önceki" />
-        <TextView android:id="@+id/ctrl_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        <TextView android:id="@+id/ctrl_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:minHeight="30dp"
             android:gravity="center" android:background="@drawable/tw_filter_chip" android:textColor="#F0F1F2"
-            android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+            android:textSize="12sp" android:maxLines="2" android:lineSpacingMultiplier="0.9" android:paddingVertical="2dp" android:ellipsize="end" />
         <TextView android:id="@+id/ctrl_next" android:layout_width="34dp" android:layout_height="match_parent"
             android:gravity="center" android:text="›" android:textColor="#D8BA86" android:textSize="22sp" android:contentDescription="Sonraki" />
     </LinearLayout>

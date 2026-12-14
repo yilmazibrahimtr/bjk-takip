@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="225dp" android:minHeight="114dp" android:minResizeWidth="110dp" android:minResizeHeight="48dp"
-    android:targetCellWidth="4" android:targetCellHeight="2" android:resizeMode="horizontal|vertical"
+    android:minWidth="110dp" android:minHeight="110dp" android:minResizeWidth="110dp" android:minResizeHeight="48dp"
+    android:targetCellWidth="2" android:targetCellHeight="2" android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0" android:initialLayout="@layout/widget_hizli" android:previewLayout="@layout/widget_hizli"
     android:previewImage="@mipmap/tamga_ic" android:widgetCategory="home_screen"
     android:configure="com.bjk.takip.HizliConfigActivity" android:widgetFeatures="reconfigurable|configuration_optional" />

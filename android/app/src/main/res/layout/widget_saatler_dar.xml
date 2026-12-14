@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.35 · 2×2 çift saat: Seul ve İstanbul alt alta (widget yığınına sığar). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tw_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/tw_bg" android:padding="7dp">
+    <TextView android:layout_width="match_parent" android:layout_height="2dp"
+        android:background="@drawable/tw_signature" android:importantForAccessibility="no" android:layout_marginBottom="3dp" />
+    <LinearLayout android:id="@+id/s_seul" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingHorizontal="7dp" android:background="@drawable/tw_kart_focus">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SEUL" android:textSize="9sp"
+            android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        <TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:timeZone="Asia/Seoul"
+            android:format24Hour="HH:mm" android:format12Hour="HH:mm" android:textColor="@color/tw_text" android:fontFamily="sans-serif-condensed"
+            android:textStyle="bold" android:textSize="20sp" android:maxLines="1" android:includeFontPadding="false" />
+    </LinearLayout>
+    <TextView android:layout_width="1dp" android:layout_height="4dp" android:importantForAccessibility="no" />
+    <LinearLayout android:id="@+id/s_istanbul" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingHorizontal="7dp" android:background="@drawable/tw_kart">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="İSTANBUL" android:textSize="9sp"
+            android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        <TextClock android:layout_width="match_parent" android:layout_height="wrap_content" android:timeZone="Europe/Istanbul"
+            android:format24Hour="HH:mm" android:format12Hour="HH:mm" android:textColor="@color/tw_text" android:fontFamily="sans-serif-condensed"
+            android:textStyle="bold" android:textSize="20sp" android:maxLines="1" android:includeFontPadding="false" />
+    </LinearLayout>
+</LinearLayout>

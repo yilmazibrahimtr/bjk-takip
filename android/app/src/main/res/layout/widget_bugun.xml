@@ -34,6 +34,9 @@
     <!-- 2.14: kategori filtreleri (3B simge + o ayki sayı), widget başına saklanır -->
     <LinearLayout android:id="@+id/ay_filters" android:layout_width="match_parent" android:layout_height="34dp"
         android:orientation="horizontal" />
+    <!-- 2.35: dar widget'ta düğmelerin ikinci yarısı alt sıraya iner -->
+    <LinearLayout android:id="@+id/ay_filters2" android:layout_width="match_parent" android:layout_height="34dp"
+        android:layout_marginTop="2dp" android:orientation="horizontal" android:visibility="gone" />
     <LinearLayout android:id="@+id/ay_gunler" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:orientation="vertical" />
     <TextView android:id="@+id/ay_ozet" android:layout_width="match_parent" android:layout_height="18dp"

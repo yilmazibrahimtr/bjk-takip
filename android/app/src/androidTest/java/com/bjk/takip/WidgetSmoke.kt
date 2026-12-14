@@ -60,6 +60,10 @@ class WidgetSmoke : Instrumentation() {
         // 2.14: proaktif kart yer kapladığı için 4x4'te en az 3 kayıt görünür.
         check(large.childCount >= 3)
         check(month.findViewById<LinearLayout>(R.id.ay_filters).childCount == Program.CHIPS.size)
+        // 2.35: dar Program widget'ında kategori düğmeleri iki sıraya bölünür
+        val darAy = mount(BugunWidget().monthViews(targetContext, data, false, 440, 0, MonthWidgetState(), 180), 180, 440)
+        check(darAy.findViewById<LinearLayout>(R.id.ay_filters).childCount + darAy.findViewById<LinearLayout>(R.id.ay_filters2).childCount == Program.CHIPS.size)
+        check(darAy.findViewById<View>(R.id.ay_filters2).visibility == View.VISIBLE)
         clickable(month, R.id.ay_onceki, R.id.ay_sonraki, R.id.chip, R.id.ay_baglam)
         check(month.findViewById<TextView>(R.id.ay_baglam_ust).text.startsWith("Bugün"))
         verifyMonthControls(data, YearMonth.from(today))
@@ -99,6 +103,24 @@ class WidgetSmoke : Instrumentation() {
         check(matches.findViewById<android.widget.ImageView>(R.id.m_f_ikon).drawable != null)
         clickable(matches, R.id.m_f, R.id.m_b)
         clickable(widget(SaatlerWidget(), data, 180, 112), R.id.tw_root)
+        // 2.35: 2×2 widget yığını için dar düzenler
+        fun dar(p: TamgaHomeWidget, w: Int = 110, h: Int = 110) = mount(p.viewsForSize(targetContext, data, false, w, h, 0), w, h)
+        val dQuick = dar(HizliWidget())
+        clickable(dQuick, R.id.h_s0, R.id.h_s1, R.id.h_s3, R.id.h_s4)
+        check(dQuick.findViewById<View>(R.id.h_s2).visibility == View.GONE && dQuick.findViewById<View>(R.id.h_s5).visibility == View.GONE)
+        val dSaat = dar(SaatlerWidget())
+        clickable(dSaat, R.id.tw_root)
+        check(dSaat.findViewById<View>(R.id.s_seul) != null && dSaat.findViewById<View>(R.id.s_istanbul) != null)
+        val dFin = dar(DefterdarWidget())
+        check(dFin.findViewById<TextView>(R.id.d_count).text.toString() == "3")
+        check(dFin.findViewById<View>(R.id.d_duzenli).visibility == View.GONE)
+        clickable(dFin, R.id.d_onay)
+        val dGaraj = dar(GarajSaglikWidget())
+        check(dGaraj.findViewById<View>(R.id.g_saglik).visibility == View.GONE)
+        check(dGaraj.findViewById<TextView>(R.id.g_yakit).text.toString().contains("adım"))
+        clickable(dGaraj, R.id.g_arac)
+        // geniş widget dar düzene geçmez
+        check(mount(DefterdarWidget().viewsForSize(targetContext, data, false, 250, 110, 0), 250, 110).findViewById<View>(R.id.d_duzenli).visibility == View.VISIBLE)
 
         // Large 4x4-sized variants must inflate and keep independent tap targets.
         val largeGarage = widget(GarajSaglikWidget(), data, 280, 245)
@@ -215,6 +237,8 @@ class WidgetSmoke : Instrumentation() {
         check(odeme.kacSatir(List(8) { kisa }, 300, 250, true) == 8) { "kısa satırlar 8'i de sığar" }
         check(odeme.kacSatir(List(8) { uzun }, 250, 250, true) in 2..4) { odeme.kacSatir(List(8) { uzun }, 250, 250, true).toString() }
         check(odeme.kacSatir(emptyList(), 250, 250, true) == 0 && odeme.kacSatir(List(3) { kisa }, 0, 0, false) == 3)
+        check(odeme.alcak(140, true) && !odeme.alcak(200, true) && !odeme.alcak(140, false) && !odeme.alcak(0, true))
+        check(odeme.kacSatir(List(8) { kisa }, 300, 140, true) >= 2) { "4×2'de en az iki satır" }
         // 2.28: üç ödeme sınıfı (docs/duzenli-liste.js sinifOf ile aynı)
         check(odeme.sinif(JSONObject().put("tur", "kart")) == "kart" && odeme.sinif(JSONObject().put("tur", "abonelik")) == "dijital" &&
             odeme.sinif(JSONObject().put("tur", "sigorta")) == "ev" && odeme.sinif(JSONObject().put("tur", "ev")) == "ev" &&

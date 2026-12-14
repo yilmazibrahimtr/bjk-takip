@@ -78,12 +78,14 @@ abstract class ListWidget : AppWidgetProvider() {
     internal fun kacSatir(rows: List<Row>, wDp: Int, hDp: Int, ctrl: Boolean): Int {
         if (rows.isEmpty()) return 0
         val w = if (wDp > 0) wDp else 250
-        val alan = (if (hDp > 0) hDp else 250) - (if (ctrl) 76 else 44)
+        val alan = (if (hDp > 0) hDp else 250) - (if (ctrl) (if (alcak(hDp, ctrl)) 54 else 80) else 44)
         for (k in minOf(8, rows.size) downTo 1) {
             if (k * rows.take(k).maxOf { satirYuksekligi(it, w) } <= alan) return k
         }
         return 1
     }
+    /** 2.35 · 4×2 (alçak) widget'ta başlık satırı gizlenir; seçim çubuğu neyin gösterildiğini zaten söyler. */
+    internal fun alcak(hDp: Int, ctrl: Boolean) = ctrl && hDp in 1 until 170
     internal fun satirYuksekligi(r: Row, w: Int): Float {
         var metin = w - 20f
         if (r.pos != null) metin -= 28f
@@ -142,6 +144,7 @@ abstract class ListWidget : AppWidgetProvider() {
             val sinir = kacSatir(tum, gen, yuk, ctlVar)
             val rows = tum.take(sinir)
             val right = if (tum.size > sinir) listOf(right0, "+${tum.size - sinir}").filter { it.isNotBlank() }.joinToString(" · ") else right0
+            v.setViewVisibility(R.id.head_row, if (alcak(yuk, ctlVar)) View.GONE else View.VISIBLE)
             v.setTextViewText(R.id.head, title)
             v.setTextViewText(R.id.head_right, right)
             val bjk = try { headBitmap(ctx, j) } catch (e: Exception) { null }

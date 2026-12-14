@@ -113,7 +113,8 @@ abstract class TamgaHomeWidget : AppWidgetProvider() {
         for (id in ids) {
             val options = manager.getAppWidgetOptions(id)
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).takeIf { it > 0 } ?: 145
-            manager.updateAppWidget(id, viewsForId(context, data, hidden, height, id))
+            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+            manager.updateAppWidget(id, viewsForSize(context, data, hidden, width, height, id))
         }
     }
 
@@ -123,6 +124,15 @@ abstract class TamgaHomeWidget : AppWidgetProvider() {
 
     internal open fun viewsForId(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int) =
         buildViews(context, data, hidden, height)
+
+    /** 2.35: genişlik de bilinir (dp, dikey tutuş; 0 = bilinmiyor). 2×2 widget yığını için dar düzen [dar] ile uygulanır. */
+    internal open fun viewsForSize(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int, id: Int): RemoteViews =
+        viewsForId(context, data, hidden, height, id).also { if (dar(width) && height < 190) it.darUygula(context, data, hidden) }
+
+    /** 2×2 hücre ≈ 110–160dp; 170dp altı dar sayılır. */
+    protected fun dar(width: Int) = width in 1 until 170
+
+    protected open fun RemoteViews.darUygula(context: Context, data: JSONObject, hidden: Boolean) {}
 
     internal abstract fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews
 
@@ -255,7 +265,12 @@ class BugunWidget : TamgaHomeWidget() {
             command(context, R.id.ay_onceki, id, "prev")
             command(context, R.id.ay_sonraki, id, "next")
             removeAllViews(R.id.ay_filters)
-            for (chip in Program.CHIPS) addView(R.id.ay_filters, chipView(context, id, chip, state.showsChip(chip.key), counts[chip.key] ?: 0))
+            removeAllViews(R.id.ay_filters2)
+            // 2.35: düğme başına ~26dp (22dp simge + pay) düşmüyorsa ikinci yarısı alt sıraya iner
+            val ikiSira = width - 24 < Program.CHIPS.size * 26
+            val bolum = if (ikiSira) (Program.CHIPS.size + 1) / 2 else Program.CHIPS.size
+            for ((n, chip) in Program.CHIPS.withIndex())
+                addView(if (n < bolum) R.id.ay_filters else R.id.ay_filters2, chipView(context, id, chip, state.showsChip(chip.key), counts[chip.key] ?: 0))
             removeAllViews(R.id.ay_gunler)
             removeAllViews(R.id.ay_etkinlikler)
             val offset = first.dayOfWeek.value - 1
@@ -264,6 +279,7 @@ class BugunWidget : TamgaHomeWidget() {
             // Taller variants reveal category filters, then the full calendar when it fits.
             val showFilters = height >= 135
             visible(R.id.ay_filters, showFilters)
+            visible(R.id.ay_filters2, showFilters && ikiSira)
             val showBaglam = baglam != null && height >= 118
             val baglamTall = baglam != null && baglam.ust.length > ((width - 52) / 6.8).toInt()
             visible(R.id.ay_baglam, showBaglam)
@@ -274,7 +290,7 @@ class BugunWidget : TamgaHomeWidget() {
                 setContentDescription(R.id.ay_baglam, baglam.ust + ", " + baglam.alt)
                 link(context, R.id.ay_baglam, 7105, baglam.route.takeIf { calendarRoute.matches(it) || sportsRoute.matches(it) || it == "finans/onay" || it.startsWith("ajanda/takvim?gun=") } ?: "otag")
             }
-            val chrome = 16 + 5 + 36 + (if (showFilters) 34 else 0) + (if (showBaglam) (if (baglamTall) 60 else 44) else 0)
+            val chrome = 16 + 5 + 36 + (if (showFilters) (if (ikiSira) 70 else 34) else 0) + (if (showBaglam) (if (baglamTall) 60 else 44) else 0)
             val calendarSize = (weeks + 1) * 20
             // 2.34: ay ızgarası yalnız altında en az 3 kayıt (ya da kayıtların hepsi) sığıyorsa gösterilir
             val showCalendar = height >= chrome + calendarSize + 6 + 18 + minOf(3, rows.size) * 42
@@ -419,6 +435,19 @@ class GarajSaglikWidget : TamgaHomeWidget() {
             link(context, R.id.g_saglik, 7202, "saglik/aktivite")
         }
     }
+
+    // 2.35 · 2×2: tek kart — km, yakıt ve bugünkü adım alt alta
+    override fun RemoteViews.darUygula(context: Context, data: JSONObject, hidden: Boolean) {
+        visible(R.id.g_saglik, false)
+        visible(R.id.g_ara, false)
+        visible(R.id.g_car_art, false)
+        if (hidden) return
+        val health = data.optJSONObject("saglik")
+        val steps = health?.optInt("adim", -1)?.takeIf { it >= 0 && health.line("date") == LocalDate.now(seoul).toString() }
+        val car = data.optJSONObject("arac")
+        text(R.id.g_yakit, car.line("yakit", "Son yakıt kaydı yok") + "\n" + (steps?.let { number(it) + " adım" } ?: "— adım"))
+        setInt(R.id.g_yakit, "setMaxLines", 3)
+    }
 }
 
 /** 2.30 · BÖRÜ / hızlı işlem widget'ı kutuları. Sıra ve seçim widget başına `WidgetPrefs` "eylemler" (virgüllü anahtarlar). */
@@ -462,6 +491,19 @@ class HizliWidget : TamgaHomeWidget() {
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews =
         viewsForId(context, data, hidden, height, 0)
 
+    private var darIzgara = false
+
+    // 2.35 · 2×2: iki satır × iki kutu (seçilenlerin ilk dördü), yazılar biraz küçük
+    override fun viewsForSize(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int, id: Int): RemoteViews {
+        darIzgara = dar(width)
+        return try { viewsForId(context, data, hidden, height, id).apply {
+            if (darIzgara && height >= 110) for (n in ad.indices) {
+                setTextViewTextSize(ad[n], android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextViewTextSize(simge[n], android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
+            }
+        } } finally { darIzgara = false }
+    }
+
     override fun viewsForId(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int): RemoteViews {
         val eylemler = if (id == 0) HizliEylem.cozumle(HizliEylem.VARSAYILAN) else HizliEylem.secili(context, id)
         val pending = data.optInt("onay", -1)
@@ -472,7 +514,7 @@ class HizliWidget : TamgaHomeWidget() {
         return RemoteViews(context.packageName, if (expanded) R.layout.widget_hizli else R.layout.widget_hizli_kisa).apply {
             if (!expanded) {
                 for (n in kisa.indices) {
-                    val e = eylemler.getOrNull(n)
+                    val e = eylemler.getOrNull(n)?.takeIf { !darIzgara || n < 2 }
                     visible(kisa[n], e != null)
                     if (e == null) continue
                     text(kisa[n], (if (e.key == "onay") sayi else e.simge) + " " + e.ad)
@@ -480,7 +522,7 @@ class HizliWidget : TamgaHomeWidget() {
                 }
                 return@apply
             }
-            val (ust, alt) = HizliEylem.dagilim(eylemler.size)
+            val (ust, alt) = if (darIzgara) minOf(2, eylemler.size).let { it to minOf(2, eylemler.size - it) } else HizliEylem.dagilim(eylemler.size)
             visible(R.id.h_r1, alt > 0)
             val yer = (0 until ust).toList() + (3 until 3 + alt).toList()
             for (n in slot.indices) visible(slot[n], n in yer)
@@ -527,6 +569,14 @@ class DefterdarWidget : TamgaHomeWidget() {
             val id = next.line("id").takeIf { !hidden && it.matches(Regex("[a-f0-9]{64}")) }
             link(context, R.id.d_duzenli, 7402, if (id != null) "finans/duzenli?abonelik=$id" else "finans/duzenli")
         }
+    }
+
+    // 2.35 · 2×2: yalnız onay kartı (sayı, tür dağılımı, durum)
+    override fun RemoteViews.darUygula(context: Context, data: JSONObject, hidden: Boolean) {
+        visible(R.id.d_duzenli, false)
+        visible(R.id.d_ara, false)
+        visible(R.id.tw_header, false)
+        visible(R.id.d_status, true)
     }
 }
 
@@ -618,6 +668,11 @@ class MacGunuWidget : TamgaHomeWidget() {
 }
 
 class SaatlerWidget : TamgaHomeWidget() {
+    // 2.35 · 2×2: Seul ve İstanbul alt alta (widget_saatler_dar)
+    override fun viewsForSize(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int, id: Int): RemoteViews =
+        if (dar(width)) RemoteViews(context.packageName, R.layout.widget_saatler_dar).apply { link(context, R.id.tw_root, 7601, "otag") }
+        else buildViews(context, data, hidden, height)
+
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int) =
         RemoteViews(context.packageName, R.layout.widget_saatler).apply {
             visible(R.id.tw_header, height >= 125)
