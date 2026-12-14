@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.42', '2026-12-14', [
+      'Beşiktaş Takım ve Oyuncu widget’ları dikey büyütüldüğünde sezon ve maç istatistikleri tek listede açılıyor.',
+      'SERENCEBEY’de basketbol maçlarının takım istatistikleri futbol ekranındaki gibi karşılaştırma çubukları ve gruplu kartlarla yenilendi.',
+    ]],
     ['2.41', '2026-12-14', [
       'Beşiktaş Takım ve Oyuncu widget’ları yeni sezon kartı, skor bandı, yuvarlak oyuncu portresi ve karşılaştırma grafikleriyle yenilendi.',
       'Elçilik programı widget’ı iş randevularını, Son tarihler widget’ı ise geciken ve yaklaşan kayıtları ana ekranda gösteriyor.',

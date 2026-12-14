@@ -75,6 +75,27 @@ function setup(storage = new Map(), matchFeed) {
   return { sports: window.TAMGA.sports, submit, remove, storage, listeners };
 }
 
+test('basketball match cards compare supplied scores and preserve missing, zero and historical opponent statistics', () => {
+  const { sports } = setup();
+  const groups = Object.fromEntries(sports.basketballMatchStats({ pts: 94, opp: 96, team: {
+    '2S isabet': 19, '2S deneme': 31, 'Rak. 2S isabet': 0, 'Rak. 2S deneme': 4,
+    '3S isabet': 0, '3S deneme': 0, 'SA isabet': '', 'SA deneme': '',
+    Ribaund: 29, 'Rak. ribaund': 37, Blok: 0, PIR: 103,
+  } }));
+  assert.deepEqual([groups.Skor[0].a, groups.Skor[0].b], [94, 96]);
+  const [twos, threes] = groups['Şut isabeti'];
+  assert.equal(twos.a, 19 / 31);
+  assert.equal(twos.b, 0);
+  assert.equal(twos.noteB, '0/4');
+  assert.equal(threes.a, null);
+  assert.equal(threes.noteA, '0/0');
+  assert.equal(threes.b, null);
+  assert.equal(groups['Şut isabeti'].length, 2);
+  assert.deepEqual([groups.Ribaundlar[0].a, groups.Ribaundlar[0].b], [29, 37]);
+  assert.equal(groups['Oyun istatistikleri'].find(row => row.k === 'Blok').a, 0);
+  assert.equal(groups['Oyun istatistikleri'].find(row => row.k === 'Verimlilik (PIR)').b, null);
+});
+
 test('lists the earliest five upcoming fixtures across both sports', async () => {
   const make = (date, sport, opp, state = 'upcoming') => ({ sport, date, timed: date.includes('T'), opp, home: true, state });
   const { sports } = setup(new Map(), async () => [

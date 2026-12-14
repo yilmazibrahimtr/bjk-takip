@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="34dp" android:orientation="vertical" android:gravity="center_vertical">
+           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+               <TextView android:id="@+id/bjk_cmp_l" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                   android:textSize="12sp" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#E3F4E5" android:textStyle="bold"/>
+               <TextView android:id="@+id/bjk_cmp_name" android:layout_width="0dp" android:layout_weight="3" android:layout_height="wrap_content"
+                   android:textSize="10sp" android:includeFontPadding="false" android:ellipsize="end" android:textColor="#F0F1F2" android:gravity="center" android:maxLines="2"/>
+               <TextView android:id="@+id/bjk_cmp_r" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                   android:textSize="12sp" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:textColor="#E3E2FF" android:textStyle="bold" android:gravity="end"/>
+           </LinearLayout>
+           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="2dp">
+               <ProgressBar android:id="@+id/bjk_cmp_lb" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp"
+                   android:layout_weight="1" android:layout_height="5dp" android:max="100" android:progressTint="#74D396" android:rotation="180"
+                   android:progressBackgroundTint="#353B41" android:indeterminate="false"/>
+               <ProgressBar android:id="@+id/bjk_cmp_rb" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp"
+                   android:layout_weight="1" android:layout_height="5dp" android:max="100" android:layout_marginStart="10dp"
+                   android:progressTint="#A298E8" android:progressBackgroundTint="#353B41" android:indeterminate="false"/>
+           </LinearLayout>
+       </LinearLayout>

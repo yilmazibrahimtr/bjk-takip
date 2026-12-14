@@ -300,8 +300,8 @@ function chips(name, opts, cur) {
 function bars(rows) { // rows: {k, a, b, fa, fb, low}
   return `<div class="card bars">${rows.map(r => {
     const a = +r.a || 0, b = +r.b || 0, tot = Math.abs(a) + Math.abs(b) || 1;
-    const aw = r.low ? a < b : a > b, bw = r.low ? b < a : b > a;
-    return `<div class="b"><span class="v ${aw ? 'win' : ''}">${r.fa ? r.fa(r.a) : esc(r.a ?? '–')}</span><div><div class="lab">${esc(r.k)}</div><div class="track"><i class="a" style="width:${Math.abs(a) / tot * 100}%"></i><i class="z" style="width:${Math.abs(b) / tot * 100}%"></i></div></div><span class="v o ${bw ? 'win' : ''}">${r.fb ? r.fb(r.b) : esc(r.b ?? '–')}</span></div>`;
+    const aw = !r.noTrack && (r.low ? a < b : a > b), bw = !r.noTrack && (r.low ? b < a : b > a);
+    return `<div class="b"><span class="v ${aw ? 'win' : ''}">${r.fa ? r.fa(r.a) : esc(r.a ?? '–')}</span><div><div class="lab">${esc(r.k)}</div>${r.noTrack ? '' : `<div class="track" aria-hidden="true"><i class="a" style="width:${Math.abs(a) / tot * 100}%"></i><i class="z" style="width:${Math.abs(b) / tot * 100}%"></i></div>`}</div><span class="v o ${bw ? 'win' : ''}">${r.fb ? r.fb(r.b) : esc(r.b ?? '–')}</span></div>`;
   }).join('')}</div>`;
 }
 function noData(sport) {
@@ -495,25 +495,52 @@ function viewMaclarB() {
   <p class="note">Excel’in son güncellemesi: ${esc(dLong(DATA.b.updated.slice(0, 10)))}</p>`;
 }
 function bGame(p, no) { return p.games.find(g => +g['S.N.'] === +no); }
+
+function basketballStatsView(match) {
+  const groups = window.TAMGA.sports.basketballMatchStats(match);
+  if (!groups.length) return '';
+  const value = (row, side) => row[side] == null ? '–' : row.rate ? pct(row[side]) : n0(row[side]);
+  const caption = note => note ? `<small class="bstat-attempts">${esc(note)}</small>` : '';
+  const has = (row, side) => row[side] != null || Boolean(side === 'a' ? row.noteA : row.noteB);
+  const oneSide = row => {
+    const side = has(row, 'a') ? 'a' : 'b';
+    const stat = row[side];
+    return `<div class="bstat-own-row">
+      <div><span>${esc(row.k)}</span>${side === 'b' ? '<small>Rakip</small>' : ''}</div>
+      <strong>${value(row, side)}</strong>${caption(side === 'a' ? row.noteA : row.noteB)}
+      ${row.rate && stat != null ? `<div class="bstat-meter ${side}" aria-hidden="true"><i style="width:${stat * 100}%"></i></div>` : ''}
+    </div>`;
+  };
+  const matchResult = { G: 'Galibiyet', M: 'Mağlubiyet', B: 'Beraberlik' }[match.res];
+  return `<section class="bstat-match" aria-labelledby="bstat-heading">
+    <h2 id="bstat-heading">Takım istatistikleri</h2>
+    <div class="vs bstat-teams"><span class="s">${teamName('Beşiktaş', 'b')}</span>
+      <span class="bstat-result ${matchResult ? esc(match.res) : ''}">${esc(matchResult || 'Maç')}</span>
+      <span class="s o">${teamName(match.rival || (match.bjkHome ? match.away : match.home), 'b')}</span></div>
+    ${groups.map(([title, rows]) => {
+      const compare = rows.filter(row => has(row, 'a') && has(row, 'b'));
+      const solo = rows.filter(row => !compare.includes(row));
+      return `<div class="bstat-section"><h3>${esc(title)}</h3>
+        ${compare.length ? bars(compare.map(row => ({
+          ...row, noTrack: row.a == null || row.b == null, fa: () => value(row, 'a') + caption(row.noteA), fb: () => value(row, 'b') + caption(row.noteB),
+        }))) : ''}
+        ${solo.length ? `<div class="card bstat-own">${solo.some(row => has(row, 'a')) ? '<div class="bstat-own-tag">Beşiktaş</div>' : ''}${solo.map(oneSide).join('')}</div>` : ''}
+      </div>`;
+    }).join('')}
+  </section>`;
+}
+
 function viewMacB() {
   if (!DATA.b) return noData('b');
   const m = DATA.b.matches.find(x => x.no === +state.arg);
   if (!m) return backBtn('b-maclar', 'Maçlar') + '<div class="empty">Maç bulunamadı.</div>';
-  const t = m.team || {};
   const ld = (arr, team) => arr.map(x => `<div>${esc(x.k)}: ${playerLabel(x.n, team)} <b>${esc(x.v)}</b></div>`).join('');
   let html = `${backBtn('b-maclar', 'Maçlar')}
   <div class="hero"><div class="meta"><span>${esc(m.org)}${m.roundLabel ? ' · ' + esc(m.roundLabel) : ''}</span>${m.date ? `<span>${esc(dLong(m.date))}</span>` : ''}</div>
   <div class="teams">${matchTeam(m.home, false, Number(m.hs) > Number(m.as))}<div class="big">${m.hs}–${m.as}</div>${matchTeam(m.away, true, Number(m.as) > Number(m.hs))}</div>
   <div class="goals"><div>${ld(m.leadersHome, m.home)}</div><div class="o">${ld(m.leadersAway, m.away)}</div></div>
   <div class="meta" style="margin-top:10px"><span>${esc(m.venue)}</span></div></div>`;
-  if (m.team) {
-    const sh = (a, b) => pct(ratio(+t[a], +t[b]));
-    html += `<h2>${teamName('Beşiktaş', 'b')} takım istatistikleri</h2><div class="facts">${[
-      ['İki sayı', `${t['2S isabet']}/${t['2S deneme']} · ${sh('2S isabet', '2S deneme')}`], ['Üç sayı', `${t['3S isabet']}/${t['3S deneme']} · ${sh('3S isabet', '3S deneme')}`],
-      ['Serbest atış', `${t['SA isabet']}/${t['SA deneme']} · ${sh('SA isabet', 'SA deneme')}`], ['Ribaund (hüc./sav.)', `${t['Ribaund']} (${t['Hücum rib.']}/${t['Savunma rib.']})`],
-      ['Asist', t['Asist']], ['Top çalma', t['Top çalma']], ['Top kaybı', t['Top kaybı']], ['Blok', t['Blok']], ['Verimlilik (PIR)', t['PIR']], ['Sonuç', m.res === 'G' ? 'Galibiyet' : 'Mağlubiyet']
-    ].map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
-  }
+  html += basketballStatsView(m);
   const rows = DATA.b.players.map((p, i) => ({ p, i, g: bGame(p, m.no) })).filter(x => x.g && min2(x.g['Dakika']) > 0).sort((a, b) => (+b.g['Sayı'] || 0) - (+a.g['Sayı'] || 0));
   const dnp = DATA.b.players.filter(p => { const g = bGame(p, m.no); return !g || !min2(g['Dakika']); });
   if (rows.length) html += `<h2>Oyuncular</h2><div class="tbl"><table><thead><tr><th>Oyuncu</th><th>Dk</th><th>Sayı</th><th>2S</th><th>3S</th><th>SA</th><th>Rib</th><th>Ast</th><th>Top ç.</th><th>Top k.</th><th>Blok</th><th>PIR</th></tr></thead><tbody>

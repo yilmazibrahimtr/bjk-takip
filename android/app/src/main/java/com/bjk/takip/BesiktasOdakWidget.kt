@@ -198,18 +198,19 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 timeStamp(it.optString("d"))+" · "+it.optString("o")+" · "+(if(it.optBoolean("h"))"İç saha" else "Deplasman")+" · "+it.optString("sc")
             } ?:"Maç verisi yok"
         }
-        val raw=values.opt(cat.first)
-        val value=if(raw is Number) {
+        val narrow = width in 1..225
+        val expanded = height >= 242
+        fun statValue(key: String, raw: Number?): String {
+            if (raw == null) return "—"
             // Yüzde ve maç puanı sezon toplamı yerine mevcut maçların ortalamasıdır.
             val samples = when {
-                general && oyuncu && cat.first == "pu" -> ratingCount
-                general && !oyuncu && cat.first == "pos" -> matches.count { it.optJSONObject("s")?.opt("pos") is Number }
+                general && oyuncu && key == "pu" -> ratingCount
+                general && !oyuncu && key == "pos" -> matches.count { it.optJSONObject("s")?.opt("pos") is Number }
                 else -> 1
             }.coerceAtLeast(1)
-            val n = raw.toDouble() / samples
-            number(n)
-        } else "—"
-        val narrow=width in 1..225
+            val formatted = number(raw.toDouble() / samples)
+            return if (key == "pos" && formatted != "—") "$formatted%" else formatted
+        }
         // Dar ekranda filtrede maçın tarihini tekrarlama; tarihi alt metin zaten gösterir.
         // Kategori düğmesinin yerini ana değere dokunma alır; oyuncu/maç etiketi iki satırda sığar.
         val compactSelection=if(narrow) {
@@ -218,11 +219,15 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             else match?.optString("r")?.takeIf{it.isNotBlank()} ?: "Maç yok"
         } else selection
         views.setTextViewText(R.id.bjk_selection,compactSelection)
+        if (expanded && general && !oyuncu) {
+            views.setViewVisibility(R.id.bjk_prev, View.GONE)
+            views.setViewVisibility(R.id.bjk_next, View.GONE)
+        }
         views.setTextViewText(R.id.bjk_name,title)
         views.setTextViewText(R.id.bjk_sub,sub)
-        views.setTextViewText(R.id.bjk_number, value + if (cat.first == "pos" && value != "—") "%" else "")
+        views.setTextViewText(R.id.bjk_number, statValue(cat.first, values.opt(cat.first) as? Number))
         views.setTextViewText(R.id.bjk_value, cat.second + " ↻")
-        views.setViewVisibility(R.id.bjk_metric,if(narrow)View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.bjk_metric,if (narrow || expanded) View.GONE else View.VISIBLE)
 
         if(!general) {
             views.setViewVisibility(R.id.bjk_detail,View.GONE)
@@ -240,57 +245,60 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.bjk_compare_right,if(oyuncu && !football)rivalName+" · lider" else rivalName)
             val rival=match?.optJSONObject("vs")?:JSONObject()
             val leaders=match?.optJSONObject("leaders")?:JSONObject()
-            val rows=intArrayOf(R.id.bjk_cmp_row0,R.id.bjk_cmp_row1,R.id.bjk_cmp_row2,R.id.bjk_cmp_row3,R.id.bjk_cmp_row4,R.id.bjk_cmp_row5)
-            val labels=intArrayOf(R.id.bjk_cmp_name0,R.id.bjk_cmp_name1,R.id.bjk_cmp_name2,R.id.bjk_cmp_name3,R.id.bjk_cmp_name4,R.id.bjk_cmp_name5)
-            val left=intArrayOf(R.id.bjk_cmp_l0,R.id.bjk_cmp_l1,R.id.bjk_cmp_l2,R.id.bjk_cmp_l3,R.id.bjk_cmp_l4,R.id.bjk_cmp_l5)
-            val right=intArrayOf(R.id.bjk_cmp_r0,R.id.bjk_cmp_r1,R.id.bjk_cmp_r2,R.id.bjk_cmp_r3,R.id.bjk_cmp_r4,R.id.bjk_cmp_r5)
-            val lb=intArrayOf(R.id.bjk_cmp_lb0,R.id.bjk_cmp_lb1,R.id.bjk_cmp_lb2,R.id.bjk_cmp_lb3,R.id.bjk_cmp_lb4,R.id.bjk_cmp_lb5)
-            val rb=intArrayOf(R.id.bjk_cmp_rb0,R.id.bjk_cmp_rb1,R.id.bjk_cmp_rb2,R.id.bjk_cmp_rb3,R.id.bjk_cmp_rb4,R.id.bjk_cmp_rb5)
-            val chartHeight = height - if (scoreVisible) 30 else 0
-            val count = when {
-                chartHeight >= 390 -> 6
-                chartHeight >= 315 -> 5
-                chartHeight >= 255 -> 4
-                chartHeight >= 215 -> 3
-                chartHeight >= 175 -> 2
-                else -> 1
-            }.coerceAtMost(metrics.size)
-            val start=stats(c,id)%metrics.size
-            var visibleRival=false
-            for(i in rows.indices) {
-                views.setViewVisibility(rows[i],if(i<count)View.VISIBLE else View.GONE)
-                if(i>=count)continue
-                val (key,label)=metrics[(start+i)%metrics.size]
-                val a=values.opt(key) as? Number
-                // Oyuncu ile rakip takımın toplamını karşılaştırmak yanıltıcıdır.
-                // Oyuncu görünümünde yalnız gerçek rakip oyuncu lider verisi varsa kıyasla.
-                val leader=if(oyuncu && !football)leaders.optJSONObject(key) else null
-                val b=(if(oyuncu)leader?.opt("v") else rival.opt(key)) as? Number
-                // Rakip verisi yoksa iki boş taraf yerine yalnız Beşiktaş sütunu.
-                views.setViewVisibility(right[i],if(b==null)View.GONE else View.VISIBLE)
-                views.setViewVisibility(rb[i],if(b==null)View.GONE else View.VISIBLE)
-                if(b!=null) visibleRival=true
-                val metricName=if(leader!=null && leader.optString("n").isNotBlank()) label+" · "+leader.optString("n") else label
-                views.setTextViewText(labels[i],metricName)
-                views.setTextViewText(left[i],a?.let{number(it.toDouble())}?:"—")
-                views.setTextViewText(right[i],b?.let{number(it.toDouble())}?:"—")
-                val av=a?.toDouble()?.coerceAtLeast(0.0)?:0.0
-                val bv=b?.toDouble()?.coerceAtLeast(0.0)?:0.0
-                val maximum=maxOf(av+bv,0.001)
-                views.setProgressBar(lb[i],100,if(a==null)0 else (av/maximum*100).toInt().coerceIn(0,100),false)
-                views.setProgressBar(rb[i],100,if(b==null)0 else (bv/maximum*100).toInt().coerceIn(0,100),false)
+            val reserved = (if (height >= 157) 143 else 118) + (if (scoreVisible) 30 else 0) + (if (narrow) 5 else 0)
+            val count = ((height - reserved) / 34).coerceIn(1, metrics.size)
+            val start = if (expanded) 0 else stats(c, id) % metrics.size
+            var visibleRival = false
+            views.removeAllViews(R.id.bjk_compare_rows)
+            repeat(count) { index ->
+                val (key, label) = metrics[(start + index) % metrics.size]
+                val a = values.opt(key) as? Number
+                // Oyuncu performansı yalnızca gerçek rakip oyuncu lider değeriyle kıyaslanır.
+                val leader = if (oyuncu && !football) leaders.optJSONObject(key) else null
+                val b = (if (oyuncu) leader?.opt("v") else rival.opt(key)) as? Number
+                if (b != null) visibleRival = true
+                val rivalLeader = leader?.optString("n").orEmpty()
+                val metricName = if (rivalLeader.isBlank()) label else "$label · $rivalLeader"
+                val av = a?.toDouble()?.coerceAtLeast(0.0) ?: 0.0
+                val bv = b?.toDouble()?.coerceAtLeast(0.0) ?: 0.0
+                val total = (av + bv).coerceAtLeast(0.001)
+                val row = RemoteViews(c.packageName, R.layout.widget_bjk_kiyas_satir).apply {
+                    setViewVisibility(R.id.bjk_cmp_r, if (b == null) View.GONE else View.VISIBLE)
+                    setViewVisibility(R.id.bjk_cmp_rb, if (b == null) View.GONE else View.VISIBLE)
+                    setTextViewText(R.id.bjk_cmp_name, metricName)
+                    setTextViewText(R.id.bjk_cmp_l, statValue(key, a))
+                    setTextViewText(R.id.bjk_cmp_r, statValue(key, b))
+                    setProgressBar(R.id.bjk_cmp_lb, 100, (av / total * 100).toInt().coerceIn(0, 100), false)
+                    setProgressBar(R.id.bjk_cmp_rb, 100, (bv / total * 100).toInt().coerceIn(0, 100), false)
+                }
+                views.addView(R.id.bjk_compare_rows, row)
             }
-            views.setViewVisibility(R.id.bjk_compare_right,if(visibleRival)View.VISIBLE else View.GONE)
-            views.setTextViewText(R.id.bjk_metric,if(narrow)"↻" else "İstatistik "+(start+1)+"/"+metrics.size+" ↻")
-            views.setViewVisibility(R.id.bjk_metric,View.VISIBLE)
-            views.setTextViewTextSize(R.id.bjk_metric,TypedValue.COMPLEX_UNIT_SP,10f)
+            views.setViewVisibility(R.id.bjk_compare_right, if (visibleRival) View.VISIBLE else View.GONE)
+            if (!expanded) {
+                views.setTextViewText(R.id.bjk_metric, if (narrow) "↻" else "İstatistik " + (start + 1) + "/" + metrics.size + " ↻")
+                views.setViewVisibility(R.id.bjk_metric, View.VISIBLE)
+                views.setTextViewTextSize(R.id.bjk_metric, TypedValue.COMPLEX_UNIT_SP, 10f)
+            }
         } else {
-            views.setViewVisibility(R.id.bjk_detail,View.VISIBLE)
-            views.setViewVisibility(R.id.bjk_compare,View.GONE)
+            views.setViewVisibility(R.id.bjk_detail, View.VISIBLE)
+            views.setViewVisibility(R.id.bjk_compare, View.GONE)
+            if (expanded) {
+                views.setViewVisibility(R.id.bjk_metric_panel, View.GONE)
+                views.setViewVisibility(R.id.bjk_general_stats, View.VISIBLE)
+                views.removeAllViews(R.id.bjk_general_stats)
+                val count = ((height - 155) / 27).coerceIn(1, metrics.size)
+                for ((key, label) in metrics.take(count)) {
+                    val row = RemoteViews(c.packageName, R.layout.widget_bjk_sezon_satir).apply {
+                        setTextViewText(R.id.bjk_stat_label, label)
+                        setTextViewText(R.id.bjk_stat_number, statValue(key, values.opt(key) as? Number))
+                    }
+                    views.addView(R.id.bjk_general_stats, row)
+                }
+            }
         }
 
         val updated=TamgaWidgetData.get(c).optJSONObject("bjk")?.optString("at").orEmpty()
-        if (updated.length >= 10 && general && height >= 225) {
+        if (updated.length >= 10 && general && !expanded && height >= 218) {
             views.setTextViewText(R.id.bjk_extra, "Veri tarihi · " + timeStamp(updated.take(10)))
             views.setViewVisibility(R.id.bjk_extra, View.VISIBLE)
         }
@@ -327,7 +335,11 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             R.id.bjk_sport to "sport",R.id.bjk_mode to "mode",R.id.bjk_scope to "scope",
             R.id.bjk_prev to "prev",R.id.bjk_next to "next",R.id.bjk_selection to "next",
             R.id.bjk_metric to "metric", R.id.bjk_metric_panel to "metric"
-        )) views.setOnClickPendingIntent(view,cmdIntent(c,id,command))
+        )) {
+            if (view != R.id.bjk_selection || !expanded || !general || oyuncu) {
+                views.setOnClickPendingIntent(view, cmdIntent(c,id,command))
+            }
+        }
         val route=if(football) {if(oyuncu)"f-kadro" else "f-maclar"} else {if(oyuncu)"b-kadro" else "b-fikstur"}
         val open=Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("hash",route)

@@ -325,6 +325,40 @@
       }).join('')}</div>` : '<p class="card">Planlanmış maç bulunamadı.</p>'}</section>`;
   }
 
+  function basketballMatchStats(match) {
+    const t = match.team || {};
+    const stat = value => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') &&
+      Number.isFinite(Number(value)) ? Number(value) : null;
+    const counts = (k, key, rivalKey, low = false) => ({ k, a: stat(t[key]), b: stat(t[rivalKey]), low });
+    const shooting = (k, key) => {
+      const shot = prefix => {
+        const hits = stat(t[prefix + key + ' isabet']);
+        const attempts = stat(t[prefix + key + ' deneme']);
+        return {
+          value: hits != null && attempts > 0 && hits >= 0 && hits <= attempts ? hits / attempts : null,
+          label: hits == null && attempts == null ? '' : (hits ?? '–') + '/' + (attempts ?? '–'),
+        };
+      };
+      const a = shot(''), b = shot('Rak. ');
+      return { k, a: a.value, b: b.value, noteA: a.label, noteB: b.label, rate: true };
+    };
+    return [
+      ['Skor', [{ k: 'Sayı', a: stat(match.pts ?? t['Atılan sayı']), b: stat(match.opp ?? t['Yenilen sayı']) }]],
+      ['Şut isabeti', [shooting('İki sayı', '2S'), shooting('Üç sayı', '3S'), shooting('Serbest atış', 'SA')]],
+      ['Ribaundlar', [
+        counts('Toplam ribaund', 'Ribaund', 'Rak. ribaund'),
+        counts('Hücum ribaundu', 'Hücum rib.', 'Rak. H.rib.'),
+        counts('Savunma ribaundu', 'Savunma rib.', 'Rak. S.rib.'),
+      ]],
+      ['Oyun istatistikleri', [
+        counts('Asist', 'Asist', 'Rak. asist'), counts('Top çalma', 'Top çalma', 'Rak. top çalma'),
+        counts('Top kaybı', 'Top kaybı', 'Rak. top kaybı', true), counts('Blok', 'Blok', 'Rak. blok'),
+        counts('Faul', 'Faul', 'Rak. faul', true), counts('Verimlilik (PIR)', 'PIR', 'Rak. PIR'),
+      ]],
+    ].map(([title, rows]) => [title, rows.filter(row => row.a != null || row.b != null || row.noteA || row.noteB)])
+      .filter(([, rows]) => rows.length);
+  }
+
   function safeLink(value) {
     try {
       const url = new URL(value);
@@ -461,7 +495,7 @@
   root.TAMGA = root.TAMGA || {};
   root.document?.addEventListener('error', event => retryTeamImage(event.target), true);
   root.TAMGA.sports = {
-    nextFixture, remaining, countdown, countdownParts, matchDay, safeLink, clubKey, clubDisplayName, teamLogoCandidates, teamBadge, teamName, playerBadge, watched, updateWatched, records: sport => entries(read(), sport),
+    nextFixture, remaining, countdown, countdownParts, matchDay, basketballMatchStats, safeLink, clubKey, clubDisplayName, teamLogoCandidates, teamBadge, teamName, playerBadge, watched, updateWatched, records: sport => entries(read(), sport),
     news: (profiles = '') => `<h1>Haberler</h1>${newsCards()}${profiles}
       <h2>Kaydedilen haberler</h2>${archive('haberler')}`,
     radar: sport => root.TAMGA.radarSearch

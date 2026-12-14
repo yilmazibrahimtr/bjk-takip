@@ -156,3 +156,30 @@ body[data-view="sporxtakibi"] main>h1::after{
 .fx-org{width:32px;height:32px;align-self:center;margin-inline-end:8px}
 [data-theme="dark"] :is(.spor-org img, .spor-org-iz, .sport-org, .fx-org)[src="img/lig/superlig.png"] { content:url("img/lig/superlig-beyaz.png"); }
 [data-theme="dark"] :is(.spor-org img, .spor-org-iz, .sport-org, .fx-org)[src="img/lig/uel.png"] { content:url("img/lig/uel-beyaz.png"); }
+
+/* Takım istatistikleri: maç kıyası ve tek takımda kayıtlı değerler. */
+.bstat-match { --bstat-main:var(--acc); --bstat-rival:var(--opp); }
+.bstat-teams { padding:10px 12px; border:1px solid var(--edge); border-radius:12px; background:var(--surface); }
+.bstat-teams .s { min-width:0; font-size:.86rem; font-weight:700; line-height:1.2; overflow-wrap:anywhere; }
+.bstat-teams .s.o .sport-team-name { justify-content:flex-end; }
+.bstat-result { border-radius:999px; padding:4px 8px; font-size:.7rem; font-weight:700; text-align:center; color:var(--subtle); background:var(--soft); }
+.bstat-result.G { color:var(--success); }
+.bstat-result.M { color:var(--danger); }
+.bstat-section { margin-block:14px; }
+.bstat-section h3 { margin-block:0 6px; font-size:.94rem; }
+.bstat-section .bars, .bstat-own { padding:6px 12px; }
+.bstat-section .bars .b { grid-template-columns:minmax(42px,auto) minmax(0,1fr) minmax(42px,auto); }
+.bstat-section .bars .v, .bstat-own-row strong { font-variant-numeric:tabular-nums; }
+.bstat-attempts { display:block; color:var(--subtle); font-size:.7rem; font-weight:500; line-height:1.1; }
+.bstat-own-tag { color:var(--subtle); font-size:.72rem; font-weight:700; padding-block:3px 2px; }
+.bstat-own-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 8px; align-items:center; padding-block:7px; border-bottom:1px solid var(--edge); }
+.bstat-own-row:last-child { border-bottom:0; }
+.bstat-own-row > div:first-child { font-size:.85rem; min-width:0; }
+.bstat-own-row > div:first-child small { margin-inline-start:5px; color:var(--subtle); }
+.bstat-own-row strong { color:var(--ink); text-align:end; }
+.bstat-own-row strong:last-child { grid-column:2 / -1; }
+.bstat-own-row > .bstat-attempts { min-width:4ch; text-align:end; }
+.bstat-meter { grid-column:1 / -1; background:var(--line); border-radius:999px; height:5px; overflow:hidden; }
+.bstat-meter i { display:block; height:100%; border-radius:inherit; background:var(--bstat-main); }
+.bstat-meter.b i { background:var(--bstat-rival); }
+.bstat-section .bars + .bstat-own { margin-top:6px; }

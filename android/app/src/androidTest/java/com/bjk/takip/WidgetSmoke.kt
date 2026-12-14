@@ -69,7 +69,6 @@ class WidgetSmoke : Instrumentation() {
 
     private fun verifyWidgets() {
         verifyBesiktasWrap()
-        verifyBesiktasGraph()
         verifyBesiktasCards()
         verifyFollowups()
         val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
@@ -371,9 +370,9 @@ class WidgetSmoke : Instrumentation() {
         WidgetPrefs.put(targetContext, 902, mapOf("bjkodak.mode" to "mac"))
         val score = mount(team.views(targetContext, 902, 250, 278, data), 250, 278)
         check(score.findViewById<TextView>(R.id.bjk_score).text.toString() == "3–1")
-        check(score.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_lb0).progress == 64)
-        check(score.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_rb0).progress == 36)
-        clickable(score, R.id.bjk_prev, R.id.bjk_next, R.id.bjk_metric)
+        check(score.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_lb).progress == 64)
+        check(score.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_rb).progress == 36)
+        clickable(score, R.id.bjk_prev, R.id.bjk_next)
         screenshot(score, "besiktas-takim-mac")
 
         val playerCard = mount(player.views(targetContext, 903, 180, 175, data), 180, 175)
@@ -385,9 +384,33 @@ class WidgetSmoke : Instrumentation() {
 
         WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.mode" to "mac"))
         val playerMatch = mount(player.views(targetContext, 904, 250, 235, data), 250, 235)
-        check(playerMatch.findViewById<View>(R.id.bjk_cmp_r0).visibility == View.GONE)
+        check(playerMatch.findViewById<View>(R.id.bjk_cmp_r).visibility == View.GONE)
         check(playerMatch.findViewById<View>(R.id.bjk_scoreboard).visibility == View.GONE)
+        clickable(playerMatch, R.id.bjk_metric)
         screenshot(playerMatch, "besiktas-oyuncu-mac")
+        check(score.findViewById<TextView>(R.id.bjk_compare_right).maxLines >= 2)
+
+        // Dikey boyut istatistik sayısını artırır. Açılan listeler filtre seçimine bağlı değildir.
+        for ((provider, id, mode) in listOf(
+            Triple(team, 905, "genel"), Triple(team, 906, "mac"),
+            Triple(player, 907, "genel"), Triple(player, 908, "mac")
+        )) {
+            WidgetPrefs.put(targetContext, id, mapOf("bjkodak.mode" to mode, "bjkodak.metric" to "5"))
+            val medium = mount(provider.views(targetContext, id, 250, 380, data), 250, 380)
+            val tall = mount(provider.views(targetContext, id, 250, 600, data), 250, 600)
+            val isTeam = id < 907
+            val rowId = if (mode == "genel") R.id.bjk_general_stats else R.id.bjk_compare_rows
+            val labelId = if (mode == "genel") R.id.bjk_stat_label else R.id.bjk_cmp_name
+            val rows = tall.findViewById<LinearLayout>(rowId)
+            check(rows.childCount > medium.findViewById<LinearLayout>(rowId).childCount)
+            check(rows.childCount == if (isTeam) 12 else 11)
+            check(rows.getChildAt(0).findViewById<TextView>(labelId).text.toString() == if (isTeam) "Topa sahip olma %" else "Gol")
+            check(rows.getChildAt(rows.childCount - 1).bottom <= rows.height)
+            check(tall.findViewById<View>(R.id.bjk_metric).visibility == View.GONE)
+            clickable(tall, R.id.bjk_mode, R.id.bjk_scope)
+            if (id == 906) screenshot(tall, "besiktas-takim-tam-liste")
+            if (id == 907) screenshot(tall, "besiktas-oyuncu-tam-liste")
+        }
     }
 
     private fun screenshot(view: View, name: String) {
@@ -401,27 +424,6 @@ class WidgetSmoke : Instrumentation() {
         } finally {
             bitmap.recycle()
         }
-    }
-
-    private fun verifyBesiktasGraph() {
-        val rv=RemoteViews(targetContext.packageName,R.layout.widget_bjk_odak)
-        rv.setViewVisibility(R.id.bjk_detail,View.GONE)
-        rv.setViewVisibility(R.id.bjk_compare,View.VISIBLE)
-        rv.setTextViewText(R.id.bjk_compare_left,"Beşiktaş")
-        rv.setTextViewText(R.id.bjk_compare_right,"Panathinaikos AKTOR Athens")
-        rv.setTextViewText(R.id.bjk_cmp_name0,"Topa sahip olma")
-        rv.setTextViewText(R.id.bjk_cmp_l0,"71")
-        rv.setTextViewText(R.id.bjk_cmp_r0,"29")
-        rv.setProgressBar(R.id.bjk_cmp_lb0,100,71,false)
-        rv.setProgressBar(R.id.bjk_cmp_rb0,100,29,false)
-        for (i in 1..5) {
-            val id=targetContext.resources.getIdentifier("bjk_cmp_row"+i,"id",targetContext.packageName)
-            rv.setViewVisibility(id,View.GONE)
-        }
-        val rendered=mount(rv,260,260)
-        check(rendered.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_lb0).progress==71)
-        check(rendered.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_rb0).progress==29)
-        check(rendered.findViewById<TextView>(R.id.bjk_compare_right).maxLines>=2)
     }
 
     private fun widget(provider: TamgaHomeWidget, data: JSONObject, w: Int, h: Int, hidden: Boolean = false): View =
