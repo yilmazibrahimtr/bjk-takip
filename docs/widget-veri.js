@@ -324,10 +324,28 @@
   // Beşiktaş odak widget'ları: mevcut sezon dosyalarından yalın, kişisel veri içermeyen özet.
   function besiktasWidget(f, b) {
     const say = x => { const n = Number(x); return Number.isFinite(n) ? n : 0; };
-    const dar = (o, keys) => Object.fromEntries(Object.entries(keys).filter(([,v]) => o?.[v] !== undefined && o[v] !== '').map(([k,v]) => [k, say(o[v])]));
+    const dakika = x => {
+      const m = /^(\d+):(\d{2})$/.exec(String(x ?? ''));
+      return m ? Number(m[1]) + Number(m[2]) / 60 : say(x);
+    };
+    const dar = (o, keys) => Object.fromEntries(Object.entries(keys).filter(([,v]) => o?.[v] !== undefined && o[v] !== '').map(([k,v]) => [k, v === 'Dakika' ? dakika(o[v]) : say(o[v])]));
     const fTakim = {
       g: 'Atılan', y: 'Yenilen', su: 'Toplam Şut', si: 'İsabetli Şut',
       pas: 'Toplam pas', pi: 'İsabetli Pas', kor: 'Korner', top: 'Top kazanma'
+    };
+    const fTakimSatirlari = rows => {
+      if (!Array.isArray(rows)) return dar(rows, fTakim);
+      const alan = {
+        'toplam şut':'su', 'isabetli şut':'si', 'toplam pas':'pas',
+        'pas':'pas', 'isabetli pas':'pi', 'korner':'kor',
+        'top kazanma':'top', 'top kapma':'top'
+      };
+      const out = {};
+      for (const row of rows) {
+        const key = alan[String(row.k || '').toLocaleLowerCase('tr-TR')];
+        if (key && Number.isFinite(Number(row.b))) out[key] = Number(row.b);
+      }
+      return out;
     };
     const fOyuncu = {
       g: 'Gol', a: 'Asist', su: 'Toplam Şut', si: 'İsabetli Şut',
@@ -350,7 +368,7 @@
       futbol.maclar = maclar.map(m => ({
         d:m.date, r:m.Rakip || '', o:m.Organizasyon || '',
         sc:m.Skor || '', h:/iç/i.test(m.Saha || ''),
-        s:{ ...dar(f.details?.[m.date]?.team, fTakim),
+        s:{ ...fTakimSatirlari(f.details?.[m.date]?.team),
           g:say(m['Atılan']), y:say(m['Yenilen']) }
       }));
       const ids = new Map(futbol.maclar.map((m,i) => [m.d,i]));
@@ -438,7 +456,7 @@
 
   root.bjkEylem = action => String(action).startsWith('boru-') && tamga.boruMotor ? tamga.boruMotor.eylem(action) : root.BJKP?.eylem(action);
   tamga.widget = { gonder };
-  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler, ligMerkezi };
+  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler, ligMerkezi, besiktasWidget };
   if (!root.document) return;
   setTimeout(() => gonder(true), 6000);
   root.addEventListener('hashchange', () => setTimeout(() => gonder(false), 3000));

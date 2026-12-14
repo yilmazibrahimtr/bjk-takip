@@ -16,4 +16,6 @@
     <string name="widget_yigin_desc">TAMGA widget’larını tek yerde üst üste tutar; ‹ › ile geçilir</string>
     <string name="widget_lig_desc">Süper Lig, Avrupa Ligi, EuroLeague ve BSL: bütün takımlar ve oyuncular</string>
     <string name="widget_leaders_desc">Gol, asist, sayı, ribaund ve diğer liderler</string>
+    <string name="tw_bjk_takim_desc">Beşiktaş takımının sezon ve maç istatistikleri</string>
+    <string name="tw_bjk_oyuncu_desc">Beşiktaş futbolcu ve basketbolcularının sezon ve maç istatistikleri</string>
 </resources>

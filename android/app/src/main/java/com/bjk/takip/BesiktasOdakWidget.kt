@@ -95,6 +95,11 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             "scope" -> { val a=listOf("tum","lig","avrupa");save(context,id,"scope",a[(a.indexOf(competition(context,id))+1).rem(a.size)]);save(context,id,"match","0") }
             "metric" -> save(context,id,"metric",((stats(context,id)+1)%cats(context,id).size).toString())
             "prev","next" -> {
+                if(!oyuncu && mode(context,id)=="genel") {
+                    val size=cats(context,id).size
+                    val step=if(cmd=="prev") -1 else 1
+                    save(context,id,"metric",((stats(context,id)+step+size)%size).toString())
+                } else {
                 val data=source(context,id)
                 val rows=fit(context,id,items(data.optJSONArray("maclar")))
                 val people=items(data.optJSONArray("oyuncular"))
@@ -107,6 +112,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 if(selected>0) {
                     val step=if(cmd=="prev") -1 else 1
                     save(context,id,key,((index(context,id,key)+step+selected)%selected).toString())
+                }
                 }
             }
         }
