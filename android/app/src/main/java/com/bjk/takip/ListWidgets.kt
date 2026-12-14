@@ -12,9 +12,10 @@ import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 
 /** Ortak satır: sıra no, resim, başlık, alt satır, değer, sonuç rozeti. */
 data class Row(
@@ -26,16 +27,16 @@ data class Row(
 
 object Fmt {
     private val tr = Locale("tr", "TR")
+    private val matchDay = DateTimeFormatter.ofPattern("d MMM", tr)
+    private val matchTime = DateTimeFormatter.ofPattern("d MMM EEE HH:mm 'KST'", tr)
     fun date(iso: String?, withTime: Boolean): String {
         if (iso.isNullOrEmpty()) return ""
         return try {
             if (iso.length <= 10) {
-                val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso)
-                SimpleDateFormat("d MMM", tr).format(d!!)
+                LocalDate.parse(iso).format(matchDay)
             } else {
-                val p = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-                val d = p.parse(iso.take(19))
-                SimpleDateFormat(if (withTime) "d MMM EEE HH:mm" else "d MMM", tr).apply { timeZone = TimeZone.getTimeZone("Europe/Istanbul") }.format(d!!)
+                val date = OffsetDateTime.parse(iso).atZoneSameInstant(Program.zone)
+                date.format(if (withTime) matchTime else matchDay)
             }
         } catch (e: Exception) { iso.take(10) }
     }

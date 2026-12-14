@@ -10,7 +10,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
-import java.util.TimeZone
 
 class BjkWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
@@ -88,17 +87,11 @@ class BjkWidget : AppWidgetProvider() {
             val next = o.optJSONArray("next")
             if (next != null && next.length() > 0) {
                 val n = next.getJSONObject(0)
-                return "Sıradaki: " + n.optString("rival") + (if (n.optBoolean("home")) " (İç)" else " (Dep)") + " · " + fmtDate(n.optString("date"))
+                return "Sıradaki: " + n.optString("rival") + (if (n.optBoolean("home")) " (İç)" else " (Dep)") + " · " + Fmt.date(n.optString("date"), true)
             }
             val l = o.optJSONArray("results")?.optJSONObject(0) ?: return "Fikstür bilgisi yok"
             return "Son maç: " + l.optString("rival") + " " + l.optString("score") + " " + l.optString("res")
         }
-
-        private fun fmtDate(iso: String): String = try {
-            val p = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-            val d = p.parse(iso.take(19))
-            SimpleDateFormat("d MMM EEE HH:mm", tr).apply { timeZone = TimeZone.getTimeZone("Europe/Istanbul") }.format(d!!)
-        } catch (e: Exception) { iso.take(10) }
 
         private fun top(a: JSONArray?): String {
             if (a == null || a.length() == 0) return "–"

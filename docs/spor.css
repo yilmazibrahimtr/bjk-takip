@@ -136,10 +136,10 @@ body[data-view="sporxtakibi"] main>h1::after{
 .spor-fikstur-kartlar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:10px; }
 .spor-fikstur-kart { --mac-vurgu:var(--active); position:relative; overflow:hidden; isolation:isolate; min-width:0; padding:12px; border:1px solid var(--edge); border-block-start:3px solid var(--mac-vurgu); border-radius:12px; background:linear-gradient(170deg,color-mix(in srgb,var(--mac-vurgu) 11%,var(--surface)),var(--surface) 60%); }
 .spor-fikstur-kart[data-brans=b] { --mac-vurgu:var(--success); }
-.spor-org-iz { position:absolute; inset-inline-end:-18px; inset-block-start:-14px; width:132px; height:132px; object-fit:contain; opacity:.09; z-index:-1; pointer-events:none; filter:saturate(.6); }
 .spor-fikstur-ust { display:flex; justify-content:space-between; align-items:center; gap:10px; }
 .spor-org { display:flex; align-items:center; gap:9px; min-width:0; }
-.spor-org img { width:34px; height:34px; object-fit:contain; flex:none; padding:3px; border-radius:10px; background:#fff; box-shadow:0 1px 4px #0002; }
+.spor-org img, .sport-org, .fx-org { object-fit:contain; flex:none; background:transparent; }
+.spor-org img { width:38px; height:38px; }
 .spor-org > span { display:grid; min-width:0; line-height:1.15; }
 .spor-org b { color:var(--mac-vurgu); font-weight:800; font-size:.86rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .spor-org small, .spor-tarih small { color:var(--subtle); font-size:.7rem; }
@@ -149,6 +149,9 @@ body[data-view="sporxtakibi"] main>h1::after{
 .spor-fikstur-takimlar .sport-team-name { display:grid; justify-items:center; text-align:center; overflow-wrap:anywhere; }
 .spor-fikstur-takimlar .sport-team-icon { width:clamp(28px,7vw,42px); height:clamp(28px,7vw,42px); }
 /* 2.10 · sıradaki maçta ve fikstürde organizasyon logosu */
-.sport-next{position:relative}
-.sport-org{position:absolute;top:12px;right:12px;width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 3px 5px #0007)}
-.fx-org{width:28px;height:28px;object-fit:contain;flex:none;align-self:center;margin-right:8px;filter:drop-shadow(0 2px 3px #0006)}
+.sport-next-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block-end:8px}
+.sport-next-head h2{margin:0}
+.sport-org{width:56px;height:56px}
+.fx-org{width:32px;height:32px;align-self:center;margin-inline-end:8px}
+[data-theme="dark"] :is(.spor-org img, .sport-org, .fx-org)[src="img/lig/superlig.png"] { content:url("img/lig/superlig-beyaz.png"); }
+[data-theme="dark"] :is(.spor-org img, .sport-org, .fx-org)[src="img/lig/uel.png"] { content:url("img/lig/uel-beyaz.png"); }

@@ -82,23 +82,26 @@ test('lists the earliest five upcoming fixtures across both sports', async () =>
     make('2026-12-05','b','Satır üç'),
     make('2026-12-04T17:30:00+03:00','f','Canlı maç','live'),
     make('2026-12-04T16:00:00Z','f','Satır bir'),
-    make('2026-12-04','b','Satır iki'),
+    make('2026-12-05','b','Satır iki'),
+    make('2026-12-04','b','Kore saatine göre dün'),
     make('2026-12-08','b','Satır beş'),
     make('2026-12-07','f','Satır dört'),
   ]);
   const html = await sports.matchDay(Date.parse('2026-12-04T15:00:00Z'));
   assert.equal((html.match(/class="spor-fikstur-kart"/g) || []).length, 5);
   assert.match(html, /Satır bir[\s\S]*Saat açıklanmadı[\s\S]*Satır üç[\s\S]*Satır dört[\s\S]*Satır beş/);
-  assert.doesNotMatch(html, /Canlı maç|Sonraki altıncı/);
+  assert.match(html, /5 Ara[^<]*<\/b><small>01:00 KST<\/small>/);
+  assert.doesNotMatch(html, /Canlı maç|Sonraki altıncı|Kore saatine göre dün/);
 });
 
 test('shows both club marks and starts a countdown only for an upcoming timed kickoff', async () => {
-  const now = Date.parse('2026-12-04T15:00:00Z');
-  const fixture = { sport: 'f', date: '2026-12-04T15:01:30Z', timed: true, home: true, state: 'upcoming',
+  const now = Date.parse('2026-12-04T14:59:30Z');
+  const fixture = { sport: 'f', date: '2026-12-04T15:01:00Z', timed: true, home: true, state: 'upcoming',
     opp: 'Örnek Takım', teams: [{ name: 'Beşiktaş', logo: 'img/crest.png' }, { name: 'Örnek Takım' }] };
   const { sports } = setup(new Map(), async () => [fixture]);
   const html = await sports.matchDay(now);
   assert.match(html, /spor-fikstur-takimlar[\s\S]*src="img\/0d7efc1766c9d8-96\.png#kulup-armasi"[\s\S]*data-initials="ÖT"/);
+  assert.match(html, /5 Ara[^<]*<\/b><small>00:01 KST<\/small>/);
   assert.match(html, /role="timer"[^>]*data-next-kickoff="\d+"[\s\S]*<b>01<\/b><small>dk<\/small>[\s\S]*<b>30<\/b><small>sn<\/small>/);
   assert.doesNotMatch(await sports.matchDay(now + 120000), /data-next-kickoff/);
   assert.doesNotMatch(sports.teamName({ name: 'Örnek', logo: 'https://user:pass@example.com/crest.png' }, 'b'), /<img/);
@@ -181,6 +184,10 @@ test('selects the earliest future game and skips finished, live, postponed or in
     future,
   ], now).fixture, future);
   assert.equal(sports.nextFixture([future], Date.parse(future.date)), null);
+  const night = match('night', '2026-12-04T19:00+03:00');
+  const next = sports.nextFixture([night], now);
+  assert.equal(next.day, '2026-12-05');
+  assert.equal(next.time, Date.parse(night.date));
 });
 
 test('keeps a scheduled date without creating a countdown before the time is confirmed', () => {
@@ -191,7 +198,7 @@ test('keeps a scheduled date without creating a countdown before the time is con
   const future = match('later', '2026-12-06T12:00Z');
   assert.equal(sports.nextFixture([future, dateOnly], now).timed, false);
   assert.equal(sports.nextFixture([future, provisional], now).fixture.id, 'provisional');
-  assert.equal(sports.nextFixture([dateOnly], Date.parse('2026-12-04T21:01Z')), null);
+  assert.equal(sports.nextFixture([dateOnly], Date.parse('2026-12-04T15:01Z')), null);
 });
 
 test('counts down across day boundaries and clamps expired matches to zero', () => {

@@ -35,7 +35,7 @@
   const storeKey = 'tamga:spor:kayitlar:v1';
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const brans = { f: 'Futbol', b: 'Basketbol' };
-  const zone = { timeZone: 'Europe/Istanbul' };
+  const zone = { timeZone: 'Asia/Seoul' };
   const calendarDay = new Intl.DateTimeFormat('sv-SE', { ...zone, dateStyle: 'short' });
   let editing = null;
 
@@ -48,7 +48,7 @@
     const utcDay = Date.parse(day);
     if (!Number.isFinite(utcDay) || new Date(utcDay).toISOString().slice(0, 10) !== day) return null;
     const timed = fixture.status === 'NS' && /T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/.test(date);
-    return { time: timed ? time : Date.parse(day + 'T00:00:00+03:00'), day, timed };
+    return { time: timed ? time : Date.parse(day + 'T00:00:00+09:00'), day: timed ? calendarDay.format(time) : day, timed };
   }
 
   function nextFixture(fixtures, now) {
@@ -307,17 +307,15 @@
     }).sort((a, b) => a.day.localeCompare(b.day) || Number(b.timed === true) - Number(a.timed === true) || a.time - b.time).slice(0, 5);
 
     const monthDay = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const hour = new Intl.DateTimeFormat('tr-TR', { ...zone, hour: '2-digit', minute: '2-digit' });
+    const hour = new Intl.DateTimeFormat('tr-TR', { ...zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     return `<section class="mod20-spor" aria-labelledby="mod20-spor-title"><h2 id="mod20-spor-title">Sıradaki maçlar</h2>
       ${fixtures.length ? `<div class="spor-fikstur-kartlar">${fixtures.map((match, index) => {
         const route = /^[fb]-mac-[\w.-]+$/.test(match.route || '') ? match.route : `${match.sport}-fikstur`;
-        // 2.22: organizasyon logosu başlıkta ve kartın zemininde (filigran); tarih ve saat tek rozette
         const orgLogo = root.TAMGA.takvimKat?.orgLogo?.(match.org, match.sport) || '';
-        return `<article class="spor-fikstur-kart${orgLogo ? ' org-var' : ''}" data-brans="${match.sport}">
-          ${orgLogo ? `<img class="spor-org-iz" src="${escape(orgLogo)}" alt="" aria-hidden="true" decoding="async">` : ''}
+        return `<article class="spor-fikstur-kart" data-brans="${match.sport}">
           <div class="spor-fikstur-ust">
-            <span class="spor-org">${orgLogo ? `<img src="${escape(orgLogo)}" alt="" width="34" height="34" decoding="async">` : ''}<span><b>${escape(match.org || brans[match.sport])}</b><small>${brans[match.sport]}</small></span></span>
-            <span class="spor-tarih"><b>${escape(monthDay.format(new Date(match.day + 'T12:00:00Z')))}</b><small>${match.timed ? escape(hour.format(match.time)) + ' TSİ' : 'Saat açıklanmadı'}</small></span>
+            <span class="spor-org">${orgLogo ? `<img src="${escape(orgLogo)}" alt="" width="38" height="38" decoding="async">` : ''}<span><b>${escape(match.org || brans[match.sport])}</b><small>${brans[match.sport]}</small></span></span>
+            <span class="spor-tarih"><b>${escape(monthDay.format(new Date(match.day + 'T12:00:00Z')))}</b><small>${match.timed ? escape(hour.format(match.time)) + ' KST' : 'Saat açıklanmadı'}</small></span>
           </div>
           <button type="button" data-go="${escape(route)}" class="spor-fikstur-takimlar">
             ${teamName(match.sides[0], match.sport)}<span aria-hidden="true">–</span>${teamName(match.sides[1], match.sport)}

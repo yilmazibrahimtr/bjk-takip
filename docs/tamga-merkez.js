@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.40', '2026-12-14', [
+      'SERENCEBEY’de dört turnuva logosu şeffaf görsellerle yenilendi. Süper Lig ve UEFA Avrupa Ligi logoları koyu temada beyaz yazıyla gösteriliyor.',
+      'Futbol ve basketbol maçlarının tarih ve saatleri SERENCEBEY’de ve fikstür widget’larında Kore saatine göre gösteriliyor.',
+    ]],
     ['2.39', '2026-12-14', [
       'Beşiktaş Takım ve Oyuncu widgetlarında Maç maç görünümü rakiple karşılıklı istatistik çubuklarına dönüştürüldü: yeşil Beşiktaş, mor rakip.',
       'Futbolda maçın iki takımına ait şut, pas, korner, xG, topa sahip olma gibi veriler kullanılır. Basketbolda rakip takım skoru, oyuncu karşılaştırmasında ise kaydedilmiş rakip maç liderleri gösterilir.',
