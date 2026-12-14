@@ -31,6 +31,7 @@ class WidgetSmoke : Instrumentation() {
 
     private fun verifyWidgets() {
         verifyBesiktasWrap()
+        verifyBesiktasGraph()
         val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
         val day = today.toString()
         val previous = today.withDayOfMonth(1).minusMonths(1).toString()
@@ -310,6 +311,27 @@ class WidgetSmoke : Instrumentation() {
         val full = mount(r, 290, 260)
         check(full.findViewById<TextView>(R.id.bjk_name).text.toString() == longTitle)
         check(full.findViewById<TextView>(R.id.bjk_selection).text.toString() == longFilter)
+    }
+
+    private fun verifyBesiktasGraph() {
+        val rv=RemoteViews(targetContext.packageName,R.layout.widget_bjk_odak)
+        rv.setViewVisibility(R.id.bjk_detail,View.GONE)
+        rv.setViewVisibility(R.id.bjk_compare,View.VISIBLE)
+        rv.setTextViewText(R.id.bjk_compare_left,"Beşiktaş")
+        rv.setTextViewText(R.id.bjk_compare_right,"Panathinaikos AKTOR Athens")
+        rv.setTextViewText(R.id.bjk_cmp_name0,"Topa sahip olma")
+        rv.setTextViewText(R.id.bjk_cmp_l0,"71")
+        rv.setTextViewText(R.id.bjk_cmp_r0,"29")
+        rv.setProgressBar(R.id.bjk_cmp_lb0,100,71,false)
+        rv.setProgressBar(R.id.bjk_cmp_rb0,100,29,false)
+        for (i in 1..5) {
+            val id=targetContext.resources.getIdentifier("bjk_cmp_row"+i,"id",targetContext.packageName)
+            rv.setViewVisibility(id,View.GONE)
+        }
+        val rendered=mount(rv,260,260)
+        check(rendered.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_lb0).progress==71)
+        check(rendered.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_rb0).progress==29)
+        check(rendered.findViewById<TextView>(R.id.bjk_compare_right).maxLines>=2)
     }
 
     private fun widget(provider: TamgaHomeWidget, data: JSONObject, w: Int, h: Int, hidden: Boolean = false): View =
