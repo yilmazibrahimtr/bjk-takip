@@ -143,3 +143,16 @@ test('all six widget providers have home-screen previews and device-only cached 
   const backup = await read('res/xml/tamga_data_extraction_rules.xml');
   assert.equal((backup.match(/domain="sharedpref" path="tamga_widget.xml"/g) || []).length, 2);
 });
+
+test('calendar widget shows both teams (home first) and the venue for matches', () => {
+  const [f, b, x] = monthGames([
+    { sport: 'f', opp: 'Gaziantep FK', home: false, date: '2026-12-14T17:00:00Z', timed: true, venue: 'Gaziantep Stadyumu', teams: [{ name: 'Gaziantep FK' }, { name: 'Beşiktaş' }] },
+    { sport: 'b', opp: 'Armani Olimpia Milano', home: true, date: '2026-12-18T17:00:00Z', timed: true },
+    { sport: 'f', opp: 'Samsunspor', home: true, date: '2026-12-20', timed: false },
+  ], '2026-12-11');
+  assert.equal(f.title, 'Gaziantep FK - Beşiktaş');
+  assert.equal(f.venue, 'Gaziantep Stadyumu');
+  assert.equal(b.title, 'Beşiktaş Fuzul İstanbul - Armani Olimpia Milano');
+  assert.equal(x.title, 'Beşiktaş - Samsunspor');
+  assert.equal(x.venue, '');
+});

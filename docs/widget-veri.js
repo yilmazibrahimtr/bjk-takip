@@ -54,6 +54,15 @@
     }).slice(0, 400);
   }
 
+  // 2.32: takvim widget'ında "Ev sahibi - Konuk" (ör. Gaziantep FK - Beşiktaş, Beşiktaş Fuzul İstanbul - Armani Olimpia Milano)
+  function eslesme(match) {
+    const ad = n => tamga.sports?.clubDisplayName(n) || n;
+    const bjk = match.sport === 'b' ? 'Beşiktaş Fuzul İstanbul' : 'Beşiktaş';
+    const taraf = Array.isArray(match.teams) && match.teams.length === 2 && match.teams.every(t => t?.name)
+      ? match.teams.map(t => ad(t.name)) : (match.home ? [bjk, ad(match.opp)] : [ad(match.opp), bjk]);
+    return taraf.join(' - ');
+  }
+
   function monthGames(fixtures, today) {
     const month = today?.slice(0, 7);
     return fixtures.flatMap(match => {
@@ -62,7 +71,7 @@
       if (!Number.isFinite(kickoff)) return [];
       const date = match.timed ? seoul.format(kickoff) : String(match.date).slice(0, 10);
       if (!datePattern.test(date) || (month && !date.startsWith(month + '-'))) return [];
-      return [{ title: short(tamga.sports?.clubDisplayName(match.opp) || match.opp),
+      return [{ title: short(eslesme(match)), venue: short(match.venue).slice(0, 60),
         date, time: match.timed ? clock.format(kickoff) : '', route: match.route || match.sport + '-fikstur',
         kind: match.sport === 'f' ? 'football' : 'basketball', org: orgAnahtar(match.org, match.sport) }];
     }).slice(0, 500);

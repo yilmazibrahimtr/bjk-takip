@@ -1249,7 +1249,7 @@ window.TAMGA.matchFeed = async function () {
         ? football.find(match => match.date === localDay(fixture.date) && normName(match['Rakip']) === normName(opp))
         : basketball.find(match => match.date === localDay(fixture.date) && normName(match.rival) === normName(opp));
       return [{ sport, id: String(fixture.id), date: fixture.date, timed: fixture.date.includes('T') && fixture.status !== 'TBD', opp, home,
-        org: fixture.org || fixture.league?.name || '', state, teams: [fixture.home, fixture.away],
+        org: fixture.org || fixture.league?.name || '', state, teams: [fixture.home, fixture.away], venue: String(fixture.venue || '').trim(),
         score: fixture.hs != null && fixture.as != null ? `${home ? fixture.hs : fixture.as}–${home ? fixture.as : fixture.hs}` : '',
         route: final ? `${sport}-mac-${sport === 'f' ? final.date : final.no}` : `${sport}-fikstur` }];
     });

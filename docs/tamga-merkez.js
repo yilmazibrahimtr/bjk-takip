@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.32', '2026-12-14', [
+      'Program (takvim) widget’ında maçlar iki takımla yazılır: ev sahibi önce (ör. Gaziantep FK - Beşiktaş, Beşiktaş Fuzul İstanbul - Armani Olimpia Milano). Altında tarih, saat ve organizasyon; bir alt satırda stadyum/salon. Uzun adlar 3 satıra kadar iner.',
+    ]],
     ['2.31', '2026-12-14', [
       'Bütün widget’lar esnek: ana metinler ve alt metinler sığmadığında ikinci satıra iner (Program, Garaj ve sağlık, Defterdar, Maç günü, Fatura, Beşiktaş ve bütün liste widget’ları). Bölüm başlıkları, büyük sayılar ve düğmeler tek satırda kalır.',
       'Liste widget’larında (Fikstür, Puan durumu, Sezonun enleri, Lig merkezi, Düzenli ödemeler) satır sayısı widget’ın genişliğine ve yazıların uzunluğuna göre ayarlanır; sığmayanların sayısı başlıkta (+N).',
