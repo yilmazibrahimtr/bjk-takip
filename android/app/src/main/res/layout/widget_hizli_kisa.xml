@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 2.30 · Alçak BÖRÜ / hızlı işlem widget'ı: tek satır, en çok 4 kutu; yazı iki satıra inebilir. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:id="@+id/tw_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="horizontal" android:padding="6dp" android:background="@drawable/tw_bg_bordo">
-    <TextView android:id="@+id/h_fis" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-        android:gravity="center" android:text="◉ Fotoğraf" android:textColor="@color/tw_text"
-        android:textSize="12sp" android:background="@drawable/tw_kart_focus" />
-    <TextView android:id="@+id/h_harcama" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-        android:layout_marginStart="4dp" android:gravity="center" android:text="✎ Yazı" android:textColor="@color/tw_text"
-        android:textSize="12sp" android:background="@drawable/tw_kart" />
+    <TextView android:id="@+id/h_k0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp" android:textColor="@color/tw_text" android:textSize="12sp"
+        android:maxLines="2" android:ellipsize="end" android:background="@drawable/tw_kart_focus" android:visibility="gone" />
+    <TextView android:id="@+id/h_k1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="4dp"
+        android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp" android:textColor="@color/tw_text" android:textSize="12sp"
+        android:maxLines="2" android:ellipsize="end" android:background="@drawable/tw_kart" android:visibility="gone" />
+    <TextView android:id="@+id/h_k2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="4dp"
+        android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp" android:textColor="@color/tw_text" android:textSize="12sp"
+        android:maxLines="2" android:ellipsize="end" android:background="@drawable/tw_kart" android:visibility="gone" />
+    <TextView android:id="@+id/h_k3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="4dp"
+        android:gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp" android:textColor="@color/tw_text" android:textSize="12sp"
+        android:maxLines="2" android:ellipsize="end" android:background="@drawable/tw_kart" android:visibility="gone" />
 </LinearLayout>

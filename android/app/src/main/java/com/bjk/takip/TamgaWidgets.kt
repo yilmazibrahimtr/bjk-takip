@@ -411,19 +411,75 @@ class GarajSaglikWidget : TamgaHomeWidget() {
     }
 }
 
+/** 2.30 · BÖRÜ / hızlı işlem widget'ı kutuları. Sıra ve seçim widget başına `WidgetPrefs` "eylemler" (virgüllü anahtarlar). */
+object HizliEylem {
+    data class Eylem(val key: String, val simge: String, val ad: String, val route: String, val eylem: String? = null)
+    val HEPSI = listOf(
+        Eylem("kamera", "◉", "Fotoğraf çek", "ekle", "boru-kamera"),
+        Eylem("dosya", "▤", "Dosya seç", "ekle", "boru-dosya"),
+        Eylem("yazi", "✎", "Yazı / elle", "ekle", "boru-yazi"),
+        Eylem("onay", "", "Onay bekleyen", "finans/onay"),
+        Eylem("harcama", "₩", "Harcama ekle", "ekle", "form-exp"),
+        Eylem("randevu", "◷", "Randevu ekle", "ekle", "form-cal"),
+        Eylem("yakit", "⛽", "Yakıt ekle", "ekle", "form-fuel"),
+        Eylem("not", "✐", "Not ekle", "ekle", "note-new"),
+        Eylem("takvim", "▦", "Takvim", "ajanda/takvim"),
+        Eylem("duzenli", "↻", "Düzenli ödemeler", "finans/duzenli"),
+        Eylem("harcamalar", "≡", "Harcamalar", "finans/harcamalar"),
+        Eylem("garaj", "◈", "Garaj", "arac"),
+        Eylem("saglik", "✚", "Sağlık", "saglik"),
+        Eylem("radar", "⌖", "Seul Radarı", "ajanda/radar"),
+        Eylem("serencebey", "⚽", "Serencebey", "spor"),
+    )
+    const val VARSAYILAN = "kamera,dosya,yazi,onay"
+    const val EN_COK = 6
+    /** Kayıtlı seçim → kutular (bilinmeyen anahtarlar atlanır, tekrar yok, en çok 6; boşsa varsayılan). */
+    fun cozumle(kayit: String): List<Eylem> {
+        val secim = kayit.split(',').map { it.trim() }.distinct().mapNotNull { k -> HEPSI.firstOrNull { it.key == k } }.take(EN_COK)
+        return secim.ifEmpty { cozumle(VARSAYILAN) }
+    }
+    fun secili(context: Context, id: Int) = cozumle(WidgetPrefs.get(context, id, "eylemler", VARSAYILAN))
+    /** n kutunun iki satıra dağılımı: üst satır ceil(n/2), alt satır kalan (en çok 3 + 3). */
+    fun dagilim(n: Int): Pair<Int, Int> { val ust = minOf(3, (n + 1) / 2); return ust to minOf(3, n - ust) }
+}
+
 class HizliWidget : TamgaHomeWidget() {
-    override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews {
+    private val slot = intArrayOf(R.id.h_s0, R.id.h_s1, R.id.h_s2, R.id.h_s3, R.id.h_s4, R.id.h_s5)
+    private val simge = intArrayOf(R.id.h_i0, R.id.h_i1, R.id.h_i2, R.id.h_i3, R.id.h_i4, R.id.h_i5)
+    private val ad = intArrayOf(R.id.h_l0, R.id.h_l1, R.id.h_l2, R.id.h_l3, R.id.h_l4, R.id.h_l5)
+    private val kisa = intArrayOf(R.id.h_k0, R.id.h_k1, R.id.h_k2, R.id.h_k3)
+
+    override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews =
+        viewsForId(context, data, hidden, height, 0)
+
+    override fun viewsForId(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int): RemoteViews {
+        val eylemler = if (id == 0) HizliEylem.cozumle(HizliEylem.VARSAYILAN) else HizliEylem.secili(context, id)
+        val pending = data.optInt("onay", -1)
+        val sayi = if (pending < 0) "—" else number(pending)
+        // Aynı işlemi taşıyan iki widget'ın dokunuşları karışmasın: istek kodu widget + kutu
+        fun kod(n: Int) = 7300 + n + (id and 0xFFFF) * 16
         val expanded = height >= 110
         return RemoteViews(context.packageName, if (expanded) R.layout.widget_hizli else R.layout.widget_hizli_kisa).apply {
-            // BÖRÜ widget'ı: fotoğraf, dosya ve yazı doğrudan BÖRÜ'ye; dördüncü kutu bekleyen onaylar
-            link(context, R.id.h_fis, 7301, "ekle", "boru-kamera")
-            if (expanded) {
-                link(context, R.id.h_harcama, 7302, "ekle", "boru-dosya")
-                link(context, R.id.h_randevu, 7303, "ekle", "boru-yazi")
-                val pending = data.optInt("onay", -1)
-                text(R.id.h_onay_sayi, if (pending < 0) "—" else number(pending))
-                link(context, R.id.h_gorev, 7304, "finans/onay")
-            } else link(context, R.id.h_harcama, 7302, "ekle", "boru-yazi")
+            if (!expanded) {
+                for (n in kisa.indices) {
+                    val e = eylemler.getOrNull(n)
+                    visible(kisa[n], e != null)
+                    if (e == null) continue
+                    text(kisa[n], (if (e.key == "onay") sayi else e.simge) + " " + e.ad)
+                    link(context, kisa[n], kod(n), e.route, e.eylem)
+                }
+                return@apply
+            }
+            val (ust, alt) = HizliEylem.dagilim(eylemler.size)
+            visible(R.id.h_r1, alt > 0)
+            val yer = (0 until ust).toList() + (3 until 3 + alt).toList()
+            for (n in slot.indices) visible(slot[n], n in yer)
+            for ((i, n) in yer.withIndex()) {
+                val e = eylemler[i]
+                text(simge[n], if (e.key == "onay") sayi else e.simge)
+                text(ad[n], e.ad)
+                link(context, slot[n], kod(n), e.route, e.eylem)
+            }
         }
     }
 }

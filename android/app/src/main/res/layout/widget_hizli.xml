@@ -1,31 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- BÖRÜ widget'ı: belgeyi ver, BÖRÜ okusun ve işlesin. Kimlikler eski Hızlı eylem widget'ıyla aynı (yerleşik widget'lar bozulmaz). -->
+<!-- 2.30 · BÖRÜ / hızlı işlem widget'ı: 2 satır × 3 kutu; hangi kutuların görüneceği widget ayarından seçilir (HizliConfigActivity).
+     Kutu yazıları gerektiğinde iki satıra iner. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tw_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@drawable/tw_bg_bordo" android:padding="6dp">
     <TextView android:layout_width="match_parent" android:layout_height="2dp"
-        android:background="@drawable/tw_signature" android:importantForAccessibility="no"
-        android:layout_marginBottom="3dp" />
-<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="5dp" android:orientation="horizontal">
-<LinearLayout android:id="@+id/h_fis" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="4dp" android:background="@drawable/tw_kart_focus">
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="◉" android:textSize="14sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fotoğraf çek" android:textSize="12sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-</LinearLayout>
-<TextView android:layout_width="5dp" android:layout_height="1dp" android:importantForAccessibility="no" />
-<LinearLayout android:id="@+id/h_harcama" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="4dp" android:background="@drawable/tw_kart">
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="▤" android:textSize="14sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Dosya seç" android:textSize="12sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-</LinearLayout>
-</LinearLayout>
-<LinearLayout android:id="@+id/h_ek" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="5dp" android:orientation="horizontal">
-<LinearLayout android:id="@+id/h_randevu" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="4dp" android:background="@drawable/tw_kart">
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="✎" android:textSize="14sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Yazı / elle" android:textSize="12sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-</LinearLayout>
-<TextView android:layout_width="5dp" android:layout_height="1dp" android:importantForAccessibility="no" />
-<LinearLayout android:id="@+id/h_gorev" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="4dp" android:background="@drawable/tw_kart">
-<TextView android:id="@+id/h_onay_sayi" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textSize="14sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Onay bekleyen" android:textSize="12sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-</LinearLayout>
-</LinearLayout>
+        android:background="@drawable/tw_signature" android:importantForAccessibility="no" android:layout_marginBottom="3dp" />
+  <LinearLayout android:id="@+id/h_r0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="5dp" android:orientation="horizontal">
+    <LinearLayout android:id="@+id/h_s0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="4dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:background="@drawable/tw_kart_focus" android:visibility="gone">
+        <TextView android:id="@+id/h_i0" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/h_l0" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:lineSpacingMultiplier="0.95" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/h_s1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="5dp"
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="4dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:background="@drawable/tw_kart" android:visibility="gone">
+        <TextView android:id="@+id/h_i1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/h_l1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:lineSpacingMultiplier="0.95" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/h_s2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="5dp"
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="4dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:background="@drawable/tw_kart" android:visibility="gone">
+        <TextView android:id="@+id/h_i2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/h_l2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:lineSpacingMultiplier="0.95" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/h_r1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="5dp" android:orientation="horizontal">
+    <LinearLayout android:id="@+id/h_s3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="4dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:background="@drawable/tw_kart" android:visibility="gone">
+        <TextView android:id="@+id/h_i3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/h_l3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:lineSpacingMultiplier="0.95" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/h_s4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="5dp"
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="4dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:background="@drawable/tw_kart" android:visibility="gone">
+        <TextView android:id="@+id/h_i4" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/h_l4" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:lineSpacingMultiplier="0.95" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/h_s5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="5dp"
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="4dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:background="@drawable/tw_kart" android:visibility="gone">
+        <TextView android:id="@+id/h_i5" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="15sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/h_l5" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:lineSpacingMultiplier="0.95" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+  </LinearLayout>
 </LinearLayout>
