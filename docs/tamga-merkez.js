@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.31', '2026-12-14', [
+      'Bütün widget’lar esnek: ana metinler ve alt metinler sığmadığında ikinci satıra iner (Program, Garaj ve sağlık, Defterdar, Maç günü, Fatura, Beşiktaş ve bütün liste widget’ları). Bölüm başlıkları, büyük sayılar ve düğmeler tek satırda kalır.',
+      'Liste widget’larında (Fikstür, Puan durumu, Sezonun enleri, Lig merkezi, Düzenli ödemeler) satır sayısı widget’ın genişliğine ve yazıların uzunluğuna göre ayarlanır; sığmayanların sayısı başlıkta (+N).',
+      'VAKANÜVİS: açılan randevuda “Düzenle” ile tarih, başlangıç/bitiş saati (±30 dk / ±1 sa kaydırma), başlık, yer, kategori, durum (Planlandı, Tamamlandı, Ertelendi, İptal) ve not değiştirilir. Yalnız değişen hücreler yazılır.',
+    ]],
     ['2.30', '2026-12-14', [
       'BÖRÜ / hızlı işlem widget’ı esnek: widget’ı basılı tutup Ayarlar’dan 1–6 kutu seçilir, işaretleme sırası kutu sırasıdır. Seçenekler: Fotoğraf çek, Dosya seç, Yazı / elle, Onay bekleyen, Harcama / Randevu / Yakıt / Not ekle, Takvim, Düzenli ödemeler, Harcamalar, Garaj, Sağlık, Seul Radarı, Serencebey.',
       'Kutular iki satıra dağılır; kutu yazıları sığmazsa ikinci satıra iner. Alçak widget’ta ilk 4 kutu tek satırda.',

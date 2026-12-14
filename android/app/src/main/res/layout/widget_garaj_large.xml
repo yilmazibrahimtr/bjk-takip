@@ -15,24 +15,24 @@
 <LinearLayout android:id="@+id/tw_hero" android:layout_width="match_parent" android:layout_height="77dp" android:layout_marginTop="6dp" android:layout_marginBottom="7dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/tw_kart_focus" android:padding="8dp">
   <ImageView android:id="@+id/g_hero_art" android:layout_width="108dp" android:layout_height="58dp" android:src="@drawable/tw_torres_photo" android:scaleType="fitCenter" android:layout_marginEnd="10dp" android:importantForAccessibility="no" />
   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
-    <TextView android:id="@+id/g_hero_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="KGM Torres" android:textColor="@color/tw_accent" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" />
-    <TextView android:id="@+id/g_hero_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="2027 · 1.5 GASOLINE" android:textColor="@color/tw_muted" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/g_hero_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="KGM Torres" android:textColor="@color/tw_accent" android:textSize="15sp" android:textStyle="bold" android:maxLines="2" />
+    <TextView android:id="@+id/g_hero_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="2027 · 1.5 GASOLINE" android:textColor="@color/tw_muted" android:textSize="10sp" android:maxLines="2" android:ellipsize="end" />
   </LinearLayout>
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="2dp" android:orientation="vertical">
 <LinearLayout android:id="@+id/g_arac" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:padding="7dp" android:background="@drawable/tw_kart_focus">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-<TextView android:id="@+id/g_ad" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Araç" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<TextView android:id="@+id/g_ad" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Araç" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
 <ImageView android:id="@+id/g_car_art" android:layout_width="30dp" android:layout_height="18dp" android:src="@drawable/tw_art_arac" android:scaleType="fitCenter" android:importantForAccessibility="no" />
 </LinearLayout>
-<TextView android:id="@+id/g_km" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="— km" android:textSize="25sp" android:letterSpacing="-0.03" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/g_yakit" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Son yakıt" android:textSize="10sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<TextView android:id="@+id/g_km" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="— km" android:textSize="25sp" android:letterSpacing="-0.03" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+<TextView android:id="@+id/g_yakit" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Son yakıt" android:textSize="10sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
 </LinearLayout>
 <TextView android:layout_width="1dp" android:layout_height="6dp" android:importantForAccessibility="no" />
 <LinearLayout android:id="@+id/g_saglik" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:padding="7dp" android:background="@drawable/tw_kart">
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="AKTİVİTE  /  BUGÜN" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/g_adim" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="— adım" android:textSize="16sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/g_uyku" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Son uyku" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+<TextView android:id="@+id/g_adim" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="— adım" android:textSize="16sp" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+<TextView android:id="@+id/g_uyku" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Son uyku" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
 </LinearLayout>
 </LinearLayout>
 </LinearLayout>

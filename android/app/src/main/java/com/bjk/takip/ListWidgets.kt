@@ -69,13 +69,37 @@ abstract class ListWidget : AppWidgetProvider() {
     open val needsWidgetJson = true
     /** Ortadaki etikete dokunuş komutu (varsayılan: sonraki seçim). */
     open val labelCmd = "next"
-    /** 2.29: başlık ve alt yazı en çok iki satıra iner; widget yüksekliğine sığan kadar satır gösterilir. */
-    open val ikiSatir = false
-    /** Widget'ın dikey yüksekliği (dp); bilinmiyorsa 0. */
-    private fun yukseklik(mgr: AppWidgetManager, id: Int): Int =
-        mgr.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
-    /** İki satırlı düzende sığan satır sayısı: başlık + filtre çubuğu ≈ 76 dp, satır ≈ 46 dp. */
-    internal fun sigan(h: Int, ctrl: Boolean): Int = if (h <= 0) 4 else ((h - (if (ctrl) 76 else 44)) / 46).coerceIn(2, 8)
+    /** Widget'ın dikey boyu ve genişliği (dp, dikey tutuşta); bilinmiyorsa 0. */
+    private fun boyut(mgr: AppWidgetManager, id: Int): Pair<Int, Int> = mgr.getAppWidgetOptions(id)?.let {
+        it.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) to it.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) } ?: (0 to 0)
+
+    /** 2.31: Satırlarda başlık ve alt yazı en çok iki satır (widget_list.xml). Genişliğe sığmayan yazı ikinci satıra iner;
+     *  satırlar yüksekliği eşit paylaştığı için en yüksek satıra göre widget'a sığan en çok satır seçilir. */
+    internal fun kacSatir(rows: List<Row>, wDp: Int, hDp: Int, ctrl: Boolean): Int {
+        if (rows.isEmpty()) return 0
+        val w = if (wDp > 0) wDp else 250
+        val alan = (if (hDp > 0) hDp else 250) - (if (ctrl) 76 else 44)
+        for (k in minOf(8, rows.size) downTo 1) {
+            if (k * rows.take(k).maxOf { satirYuksekligi(it, w) } <= alan) return k
+        }
+        return 1
+    }
+    internal fun satirYuksekligi(r: Row, w: Int): Float {
+        var metin = w - 20f
+        if (r.pos != null) metin -= 28f
+        if (r.img != null || r.bmp != null || r.iconRes != null) metin -= imageDp + 8f
+        if (!r.value.isNullOrEmpty()) metin -= 6f + genislik(r.value, 15f)
+        if (!r.badge.isNullOrEmpty()) metin -= 26f
+        metin = metin.coerceAtLeast(40f)
+        val bas = if (genislik(r.title, 13f) > metin) 2 else 1
+        val alt = if (r.sub.isNullOrEmpty()) 0 else if (genislik(r.sub, 10.5f) > metin) 2 else 1
+        return 4f + bas * 15.5f + alt * 12.5f
+    }
+    /** Yaklaşık yazı genişliği (dp): Hangul/CJK tam kare, büyük harf biraz geniş. */
+    private fun genislik(s: String?, sp: Float): Float = (s ?: "").sumOf { c ->
+        val k = c.code
+        when { k in 0x1100..0x11FF || k in 0x3130..0x318F || k in 0xAC00..0xD7AF || k in 0x4E00..0x9FFF -> 1.0; c.isUpperCase() || c.isDigit() -> 0.62; else -> 0.53 }
+    }.toFloat() * sp
     open fun headBitmap(ctx: Context, j: JSONObject): android.graphics.Bitmap? = WidgetData.bitmap(ctx, WidgetData.logoPath(j, "Beşiktaş"))
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -114,7 +138,8 @@ abstract class ListWidget : AppWidgetProvider() {
         } else {
             val (title, right0, tum) = try { build(ctx, id, j) } catch (e: Exception) { Triple("Kafkas Kartalı", "", listOf(Row(title = "Veri okunamadı"))) }
             val ctlVar = try { controls(ctx, id, j) != null } catch (e: Exception) { false }
-            val sinir = if (ikiSatir) sigan(yukseklik(mgr, id), ctlVar) else 8
+            val (gen, yuk) = boyut(mgr, id)
+            val sinir = kacSatir(tum, gen, yuk, ctlVar)
             val rows = tum.take(sinir)
             val right = if (tum.size > sinir) listOf(right0, "+${tum.size - sinir}").filter { it.isNotBlank() }.joinToString(" · ") else right0
             v.setTextViewText(R.id.head, title)
@@ -151,7 +176,6 @@ abstract class ListWidget : AppWidgetProvider() {
                 if (bmp != null) { v.setImageViewBitmap(IMG[i], bmp); v.setViewVisibility(IMG[i], View.VISIBLE) }
                 else v.setViewVisibility(IMG[i], if (r.img != null) View.INVISIBLE else View.GONE)
                 }
-                if (ikiSatir) { v.setInt(TITLE[i], "setMaxLines", 2); v.setInt(SUB[i], "setMaxLines", 2) }
                 v.setTextViewText(TITLE[i], r.title)
                 v.setViewVisibility(SUB[i], if (r.sub.isNullOrEmpty()) View.GONE else View.VISIBLE)
                 if (!r.sub.isNullOrEmpty()) v.setTextViewText(SUB[i], r.sub)

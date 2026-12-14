@@ -152,8 +152,8 @@
       html += `<div class="ev ${e.clash ? 'clash' : ''} ${cancelled ? 'cancel' : ''}" style="--kat:${kategoriRenk(e.cat)}"><div class="tm">${calendarIcon(e.cat)}${esc(e.start)}${e.end ? '<small>' + esc(e.end) + '</small>' : ''}</div>
       <div class="bd"><b>${esc(e.title)}</b>${e.place ? `<a class="pl-link" href="${esc(mapUrl(C, e.place))}">📍 ${esc(e.place)}</a>` : ''}
       <small>${[e.cat, e.who, e.status && e.status !== 'Planlandı' ? e.status : '', e.clash ? '⚠ çakışma' : ''].filter(Boolean).map(esc).join(' · ')}</small>${e.note ? `<small>${esc(e.note)}</small>` : ''}
-      <div class="inline takvim-ev-eylem">${katilimDugmesi(e)}${selectedEvent ? '' : `<button type="button" class="chip" data-go="ajanda/takvim?gun=${k}&amp;randevu=${e.row}">Aç</button>`}</div>
-      ${selectedEvent ? calendarCategoryForm(C, e) : ''}</div></div>`;
+      <div class="inline takvim-ev-eylem">${katilimDugmesi(e)}${selectedEvent ? '' : `<button type="button" class="chip" data-go="ajanda/takvim?gun=${k}&amp;randevu=${e.row}">Aç / düzenle</button>`}</div>
+      ${selectedEvent ? calendarEditForm(C, e) : ''}</div></div>`;
     }
     return html + (dayHeading || monthHeading ? '' : kategoriYonetimi(C)) + '<p class="note">Kaynak: Google Drive’daki Takvim tablosu. Yer adına dokununca Naver Map açılır.</p>';
   }
@@ -231,24 +231,63 @@
     toast(t.dataset.v === 'Büyükelçiyle birlikte' ? 'Büyükelçiyle birlikte katılacağın programlara eklendi' : 'Büyükelçinin dış programına geri alındı');
     rerender();
   }
-  function calendarCategoryForm(C, event) {
-    return `<form class="pform" data-form="cal-category" data-row="${event.row}" data-date="${ymd(event.d)}" data-title="${esc(event.title)}">
-      ${field('Randevu kategorisi', categorySelect(C, event.cat || 'Şahsi plan'))}
-      <button class="btn ghost" type="submit">Kategoriyi kaydet</button></form>`;
+  // 2.31: açılan randevuda tam düzenleme (tarih, saat, başlık, yer, kategori, durum, not). Yalnız değişen hücreler yazılır.
+  const CAL_DURUM = ['Planlandı', 'Tamamlandı', 'Ertelendi', 'İptal'];
+  function calendarEditForm(C, event) {
+    const durumlar = [...new Set([...CAL_DURUM, event.status].filter(Boolean))];
+    return `<details class="takvim-duzenle"${STATE.calEditOpen ? ' open' : ''}><summary>Düzenle: saat, tarih, kategori…</summary>
+      <form class="pform" data-form="cal-edit" data-row="${event.row}" data-date="${ymd(event.d)}" data-title="${esc(event.title)}">
+      <div class="sel2">${field('Tarih', `<input type="date" name="date" required value="${ymd(event.d)}">`)}${field('Durum', `<select name="status">${durumlar.map(d => `<option${d === (event.status || 'Planlandı') ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>`)}</div>
+      <div class="sel2">${field('Başlangıç', `<input type="time" name="start" required value="${esc(event.start)}">`)}${field('Bitiş', `<input type="time" name="end" value="${esc(event.end)}">`)}</div>
+      <div class="inline takvim-saat-kaydir">${[-60, -30, 30, 60].map(dk => `<button type="button" class="chip" data-p="cal-kaydir" data-v="${dk}">${dk > 0 ? '+' : '−'}${Math.abs(dk) === 60 ? '1 sa' : '30 dk'}</button>`).join('')}</div>
+      ${field('Başlık', `<input name="title" required maxlength="140" value="${esc(event.title)}">`)}
+      ${field('Yer', `<input name="place" list="yerler-duzenle" value="${esc(event.place || '')}"><datalist id="yerler-duzenle">${Object.keys(C.places).map(p => `<option value="${esc(p)}">`).join('')}</datalist>`)}
+      ${field('Kategori', categorySelect(C, event.cat || 'Şahsi plan'))}
+      ${field('Not', `<input name="note" maxlength="300" value="${esc(event.note || '')}">`)}
+      <button class="btn" type="submit">Değişiklikleri kaydet</button></form></details>`;
   }
-
-  async function saveCalendarCategory(form) {
+  const saatSeri = t => { if (!/^\d{1,2}:\d{2}$/.test(t || '')) return ''; const [h, m] = t.split(':').map(Number); return (h * 60 + m) / 1440; };
+  const tarihSeri = iso => Date.parse(iso + 'T00:00:00Z') / 864e5 + 25569;
+  // Başlangıç ve bitişi birlikte kaydırır (bitiş varsa süre korunur)
+  function saatKaydir(form, dk) {
+    const kay = t => { if (!/^\d{1,2}:\d{2}$/.test(t)) return t; const [h, m] = t.split(':').map(Number); const x = Math.min(1439, Math.max(0, h * 60 + m + dk)); return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+    form.elements.start.value = kay(form.elements.start.value);
+    if (form.elements.end.value) form.elements.end.value = kay(form.elements.end.value);
+  }
+  /** Değişen alanları tablo sütunlarına çevirir (saf işlev, test edilir). */
+  function calDegisiklik(event, v) {
+    const out = {};
+    if (v.date !== ymd(event.d)) out['Tarih'] = tarihSeri(v.date);
+    if (v.start !== event.start) out['Başlangıç'] = saatSeri(v.start);
+    if ((v.end || '') !== (event.end || '')) out['Bitiş'] = saatSeri(v.end);
+    if (v.title !== event.title) out['Başlık'] = v.title;
+    if ((v.place || '') !== (event.place || '')) out['Yer'] = v.place;
+    if (v.cat !== event.cat) out['Kategori'] = v.cat;
+    if ((v.status || '') !== (event.status || '')) out['Durum'] = v.status;
+    if ((v.note || '') !== (event.note || '')) out['Not'] = v.note;
+    return out;
+  }
+  async function saveCalendarEdit(form) {
     const calendar = await loadCal(true);
     const target = calendar.ev.find(event => event.row === Number(form.dataset.row) && ymd(event.d) === form.dataset.date && event.title === form.dataset.title);
-    if (!target) throw Error('Randevu değişmiş. Takvimi yeniden açıp tekrar dene.');
-    const category = form.elements.cat.value;
-    if (![...kategoriListesi(calendar), target.cat].includes(category) || !calendar.h.includes('Kategori')) {
-      throw Error('Kategori kaydedilemedi.');
-    }
-    await write(IDS.cal, cellsFor('Randevular', calendar.h, target.row, { 'Kategori': category }), 'RAW');
-    STATE.cal = null;
+    if (!target) throw Error('Randevu bu arada değişmiş. Takvimi yeniden açıp tekrar dene.');
+    const el = form.elements;
+    const v = { date: el.date.value, start: el.start.value, end: el.end.value, title: el.title.value.trim().replace(/\s+/g, ' '), place: el.place.value.trim(),
+      cat: el.cat.value, status: el.status.value, note: el.note.value.trim() };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || !saatSeri(v.start) && v.start !== '00:00') throw Error('Tarih ve başlangıç saati gerekli.');
+    if (!v.title) throw Error('Başlık boş olamaz.');
+    if (v.end && saatSeri(v.end) <= saatSeri(v.start)) throw Error('Bitiş, başlangıçtan sonra olmalı.');
+    if (![...kategoriListesi(calendar), target.cat].includes(v.cat)) throw Error('Kategori listede yok.');
+    if (![...CAL_DURUM, target.status].includes(v.status)) throw Error('Durum geçersiz.');
+    const degisen = calDegisiklik(target, v);
+    if (!Object.keys(degisen).length) return toast('Değişiklik yok');
+    const eksik = Object.keys(degisen).filter(k => !calendar.h.includes(k));
+    if (eksik.length) throw Error('Takvim tablosunda sütun yok: ' + eksik.join(', '));
+    await write(IDS.cal, cellsFor('Randevular', calendar.h, target.row, degisen), 'RAW');
+    STATE.cal = null; STATE.calEditOpen = false;
     window.TAMGA.widget?.gonder(true);
-    toast('Randevu kategorisi kaydedildi');
+    toast('Randevu güncellendi: ' + Object.keys(degisen).join(', ').toLocaleLowerCase('tr'));
+    window.bjkNavigate('ajanda/takvim?gun=' + v.date + '&randevu=' + target.row);
   }
 
   function calForm(C) {
@@ -2703,6 +2742,7 @@
     else if (a === 'spend-open') { STATE.spendMonth = +t.dataset.v; window.bjkNavigate?.('finans/harcamalar'); }
     else if (a === 'refresh-news') { STATE.news = null; rerender(); }
     else if (a === 'news-old') { STATE.newsIdx = +t.dataset.v; rerender(); window.scrollTo(0, 0); }
+    else if (a === 'cal-kaydir') { const f = t.closest('form[data-form="cal-edit"]'); if (f) saatKaydir(f, Number(t.dataset.v)); }
     else if (a === 'form-cal') { if (window.TAMGA?.boruMotor) window.TAMGA.boruMotor.bos('randevu'); else { STATE.form = 'cal'; rerender(); } }
     else if (a === 'form-exp') { if (window.TAMGA?.boruMotor) window.TAMGA.boruMotor.bos('fis'); else { STATE.form = 'exp'; rerender(); } }
     else if (a === 'form-bal') { STATE.form = 'bal'; rerender(); }
@@ -2762,7 +2802,7 @@
         return;
       }
       if (f.dataset.form === 'cal') await saveCal(f);
-      else if (f.dataset.form === 'cal-category') await saveCalendarCategory(f);
+      else if (f.dataset.form === 'cal-edit') await saveCalendarEdit(f);
       else if (f.dataset.form === 'cal-kategori') await kategoriEkle(f);
       else if (f.dataset.form === 'exp') await saveExp(f);
       else if (f.dataset.form === 'bal') { await saveBal(f); expireApprovalQueue(); }
@@ -3071,5 +3111,5 @@
       return out;
     }).filter(Boolean);
   }
-  window.BJKP = { kartDonemleri, ajandaOlaylari, kategoriRenk, takvimKategoriler, otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
+  window.BJKP = { kartDonemleri, calDegisiklik, ajandaOlaylari, kategoriRenk, takvimKategoriler, otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
 })();

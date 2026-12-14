@@ -5,9 +5,9 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="22dp" android:orientation="horizontal" android:gravity="center_vertical">
         <ImageView android:id="@+id/f_simge" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:scaleType="fitCenter" android:importantForAccessibility="no" />
         <TextView android:id="@+id/f_baslik" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-            android:textColor="#C4A459" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+            android:textColor="#C4A459" android:textSize="12sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" />
         <TextView android:id="@+id/f_gun" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textColor="#8F8A7E" android:textSize="10sp" android:maxLines="1" />
+            android:textColor="#8F8A7E" android:textSize="10sp" android:maxLines="2" />
     </LinearLayout>
     <!-- 2.20 filtre: dönem (Tümü / son 3·6·12 ay) · abonelik dahil/hariç · (birden çok fatura varsa) fatura seçimi -->
     <LinearLayout android:layout_width="match_parent" android:layout_height="20dp" android:orientation="horizontal" android:layout_marginTop="4dp">
@@ -23,13 +23,13 @@
             <TextView android:id="@+id/f_tutar" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="#F3EEE2" android:textSize="23sp" android:textStyle="bold" android:maxLines="1" android:fontFamily="sans-serif-medium" />
             <TextView android:id="@+id/f_fark" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:textColor="#8F8A7E" android:textSize="10.5sp" android:maxLines="1" android:ellipsize="end" />
+                android:textColor="#8F8A7E" android:textSize="10.5sp" android:maxLines="2" android:ellipsize="end" />
         </LinearLayout>
         <ImageView android:id="@+id/f_spark" android:layout_width="78dp" android:layout_height="30dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
     </LinearLayout>
     <ImageView android:id="@+id/f_cubuk" android:layout_width="match_parent" android:layout_height="9dp" android:layout_marginTop="6dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
     <TextView android:id="@+id/f_cubuk_etiket" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp"
-        android:textColor="#A9A396" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
+        android:textColor="#A9A396" android:textSize="10sp" android:maxLines="2" android:ellipsize="end" />
     <TextView android:id="@+id/f_taksit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
-        android:textColor="#C4A459" android:textSize="10.5sp" android:maxLines="1" android:ellipsize="end" />
+        android:textColor="#C4A459" android:textSize="10.5sp" android:maxLines="2" android:ellipsize="end" />
 </LinearLayout>

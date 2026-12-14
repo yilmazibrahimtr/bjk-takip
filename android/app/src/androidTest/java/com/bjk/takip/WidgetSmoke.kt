@@ -207,8 +207,13 @@ class WidgetSmoke : Instrumentation() {
         check(FaturaWidget.hesapla(tel, LocalDate.of(2026, 12, 13), 0, true)!!.son == 110000L)
         val odeme = OdemeWidget()
         check(odeme.kaynakGrup("Woori hesabı · otomatik transfer") == "Woori" && odeme.kaynakGrup("SKT faturası · Google Play") == "SKT faturası" && odeme.kaynakGrup("") == "Diğer")
-        // 2.29: iki satırlı düzende yüksekliğe göre satır sayısı
-        check(odeme.sigan(0, true) == 4 && odeme.sigan(250, true) == 3 && odeme.sigan(500, true) == 9.coerceAtMost(8) && odeme.sigan(100, true) == 2)
+        // 2.31: satır sayısı yazı uzunluğu ve widget boyutuna göre
+        val kisa = Row(title = "Beşiktaş", value = "34")
+        val uzun = Row(title = "Green Park Apartmanı · yönetim gideri (관리비) Woori", sub = "Woori hesabı · otomatik transfer · 6 gün", value = "217.000 ₩", pos = "20")
+        check(odeme.satirYuksekligi(uzun, 200) > odeme.satirYuksekligi(uzun, 600)) { "dar ekranda iki satır" }
+        check(odeme.kacSatir(List(8) { kisa }, 300, 250, true) == 8) { "kısa satırlar 8'i de sığar" }
+        check(odeme.kacSatir(List(8) { uzun }, 250, 250, true) in 2..4) { odeme.kacSatir(List(8) { uzun }, 250, 250, true).toString() }
+        check(odeme.kacSatir(emptyList(), 250, 250, true) == 0 && odeme.kacSatir(List(3) { kisa }, 0, 0, false) == 3)
         // 2.28: üç ödeme sınıfı (docs/duzenli-liste.js sinifOf ile aynı)
         check(odeme.sinif(JSONObject().put("tur", "kart")) == "kart" && odeme.sinif(JSONObject().put("tur", "abonelik")) == "dijital" &&
             odeme.sinif(JSONObject().put("tur", "sigorta")) == "ev" && odeme.sinif(JSONObject().put("tur", "ev")) == "ev" &&

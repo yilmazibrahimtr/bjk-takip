@@ -2209,3 +2209,9 @@ i.otag5-ikon img { width: 26px; height: 26px; object-fit: contain; }
 /* 2.27 · Çekmecede birleşen kardeş sayfalar (Eğitimler: Aldığım/Verdiğim · Görev ve atamalar/Görev yerleri) */
 .kardes-sekme { display: flex; gap: 6px; margin: 2px 0 12px; }
 .kardes-sekme .chip[aria-selected="true"] { background: var(--altin, #c9a24d); border-color: transparent; color: #17130b; }
+
+/* 2.31 · VAKANÜVİS › açılan randevuyu düzenleme */
+.takvim-duzenle { margin-top: 8px; }
+.takvim-duzenle > summary { cursor: pointer; font-size: .85em; opacity: .8; }
+.takvim-duzenle[open] > summary { margin-bottom: 6px; }
+.takvim-saat-kaydir { gap: 6px; margin: -2px 0 8px; }

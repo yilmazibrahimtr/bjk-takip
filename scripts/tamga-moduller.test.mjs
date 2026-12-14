@@ -251,3 +251,16 @@ test('GARAJ shows ownership duration and calculates each currency difference sep
   assert.match(second, /Sahiplik süresi · 3 yıl[\s\S]*₺\s?213\.000[\s\S]*₩\s?34\.900\.000/);
   assert.doesNotMatch(second, /gtrade-diff/);
 });
+
+test('calendar edit writes only the changed cells as serial date and time', () => {
+  const { api } = setup();
+  const event = { d: new Date(2026, 11, 18), start: '14:00', end: '15:00', title: 'Toplantı', place: 'BE', cat: 'Şahsi plan', status: 'Planlandı', note: '' };
+  const ayni = { date: '2026-12-18', start: '14:00', end: '15:00', title: 'Toplantı', place: 'BE', cat: 'Şahsi plan', status: 'Planlandı', note: '' };
+  assert.deepEqual({ ...api.calDegisiklik(event, ayni) }, {});
+  const d = api.calDegisiklik(event, { ...ayni, date: '2026-12-19', start: '14:30', end: '', cat: 'Doktor randevusu' });
+  assert.deepEqual(Object.keys(d).sort(), ['Bitiş', 'Başlangıç', 'Kategori', 'Tarih'].sort());
+  assert.equal(d['Tarih'], 46375);          // 19.12.2026 seri tarihi (E-Tablolar)
+  assert.equal(d['Başlangıç'], (14 * 60 + 30) / 1440);
+  assert.equal(d['Bitiş'], '');             // bitiş silindi
+  assert.equal(d['Kategori'], 'Doktor randevusu');
+});

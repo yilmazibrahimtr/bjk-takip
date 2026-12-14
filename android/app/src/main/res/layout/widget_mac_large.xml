@@ -23,9 +23,9 @@
 <ImageView android:id="@+id/m_f_ikon" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/tw_kat_futbol" android:layout_marginEnd="4dp" android:importantForAccessibility="no" />
 <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="FUTBOL" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
 </LinearLayout>
-<TextView android:id="@+id/m_f_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fikstürü aç" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/m_f_saat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/m_f_sonra" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:textSize="10sp" android:textColor="@color/tw_muted" android:maxLines="1" android:ellipsize="end" />
+<TextView android:id="@+id/m_f_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fikstürü aç" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+<TextView android:id="@+id/m_f_saat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+<TextView android:id="@+id/m_f_sonra" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:textSize="10sp" android:textColor="@color/tw_muted" android:maxLines="2" android:ellipsize="end" />
 </LinearLayout>
 <TextView android:layout_width="1dp" android:layout_height="6dp" android:importantForAccessibility="no" />
 <LinearLayout android:id="@+id/m_b" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:padding="7dp" android:background="@drawable/tw_kart">
@@ -33,9 +33,9 @@
 <ImageView android:id="@+id/m_b_ikon" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/tw_kat_basketbol" android:layout_marginEnd="4dp" android:importantForAccessibility="no" />
 <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="BASKETBOL" android:textSize="10sp" android:textColor="@color/tw_accent" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
 </LinearLayout>
-<TextView android:id="@+id/m_b_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fikstürü aç" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/m_b_saat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
-<TextView android:id="@+id/m_b_sonra" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:textSize="10sp" android:textColor="@color/tw_muted" android:maxLines="1" android:ellipsize="end" />
+<TextView android:id="@+id/m_b_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fikstürü aç" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+<TextView android:id="@+id/m_b_saat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+<TextView android:id="@+id/m_b_sonra" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:textSize="10sp" android:textColor="@color/tw_muted" android:maxLines="2" android:ellipsize="end" />
 </LinearLayout>
 </LinearLayout>
 </LinearLayout>

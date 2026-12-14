@@ -42,7 +42,6 @@ internal object UygulamaSimge {
 class OdemeWidget : ListWidget() {
     override val needsWidgetJson = false
     override val imageDp = 28f
-    override val ikiSatir = true
 
     /** Hesap/kart grubu: "Woori hesabı · otomatik" → "Woori", "SKT faturası · Google Play" → "SKT faturası". */
     internal fun kaynakGrup(k: String): String {
