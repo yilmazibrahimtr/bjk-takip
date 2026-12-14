@@ -358,12 +358,13 @@ class WidgetSmoke : Instrumentation() {
         val player = BesiktasOyuncuWidget()
         val data = JSONObject("""
             {"maclar":[{"d":"2026-12-14","r":"Deneme futbol takımı","sc":"3-1","o":"Süper Lig","h":true,
-                         "s":{"g":3,"pos":64,"xg":2.35,"net":4},"vs":{"g":1,"pos":36,"xg":0.76,"net":1}}],
+                         "s":{"g":3,"pos":64,"xg":2.35,"net":4},"vs":{"g":1,"pos":36,"xg":0.76,"net":1}},
+                       {"d":"2026-12-07","r":"Önceki rakip","o":"Süper Lig","s":{"pos":52}}],
              "oyuncular":[{"n":"Deneme Oyuncusu Uzun Soyadı","ph":"img/0d7efc1766c9d8-96.png",
                            "ms":[{"i":0,"s":{"g":2,"dk":90,"su":4}}]}]}
         """)
         val teamSeason = mount(team.views(targetContext, 901, 250, 200, data), 250, 200)
-        check(teamSeason.findViewById<TextView>(R.id.bjk_number).text.toString() == "64%")
+        check(teamSeason.findViewById<TextView>(R.id.bjk_number).text.toString() == "58%")
         clickable(teamSeason, R.id.bjk_sport, R.id.bjk_scope, R.id.bjk_prev, R.id.bjk_metric_panel)
         screenshot(teamSeason, "besiktas-takim-sezon")
 

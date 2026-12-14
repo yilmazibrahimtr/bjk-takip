@@ -200,8 +200,13 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         }
         val raw=values.opt(cat.first)
         val value=if(raw is Number) {
-            val n=if(oyuncu && general && football && cat.first=="pu" && ratingCount>0)
-                raw.toDouble()/ratingCount else raw.toDouble()
+            // Yüzde ve maç puanı sezon toplamı yerine mevcut maçların ortalamasıdır.
+            val samples = when {
+                general && oyuncu && cat.first == "pu" -> ratingCount
+                general && !oyuncu && cat.first == "pos" -> matches.count { it.optJSONObject("s")?.opt("pos") is Number }
+                else -> 1
+            }.coerceAtLeast(1)
+            val n = raw.toDouble() / samples
             number(n)
         } else "—"
         val narrow=width in 1..225
