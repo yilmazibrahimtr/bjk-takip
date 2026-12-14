@@ -69,7 +69,8 @@ class WidgetSmoke : Instrumentation() {
         val uzun = JSONObject().put("ayRandevu", org.json.JSONArray().put(JSONObject().put("date", day).put("kat", "birlikte")
             .put("title", "Büyükelçi ile Kore Ulusal Polis Teşkilatı yıl sonu resepsiyonu ve çalışma yemeği")))
         val wrapped = mount(BugunWidget().monthViews(targetContext, uzun, false, 440, 77, MonthWidgetState(), 280), 280, 440)
-        check(wrapped.findViewById<TextView>(R.id.ay_ad).lineCount == 2) { "lineCount=" + wrapped.findViewById<TextView>(R.id.ay_ad).lineCount }
+        // 2.32: başlık 3 satıra kadar iner
+        check(wrapped.findViewById<TextView>(R.id.ay_ad).lineCount in 2..3) { "lineCount=" + wrapped.findViewById<TextView>(R.id.ay_ad).lineCount }
         check(large.getChildAt(0).findViewById<View>(R.id.ay_kayit).hasOnClickListeners())
         val smallMonth = widget(BugunWidget(), data, 220, 120)
         check(smallMonth.findViewById<LinearLayout>(R.id.ay_etkinlikler).childCount < large.childCount)
