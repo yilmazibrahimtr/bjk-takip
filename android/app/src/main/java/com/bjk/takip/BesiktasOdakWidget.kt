@@ -6,6 +6,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
 import android.net.Uri
 import android.os.Bundle
 import android.util.TypedValue
@@ -73,6 +79,20 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         else if(v==v.toLong().toDouble()) v.toLong().toString()
         else String.format(Locale.forLanguageTag("tr-TR"),"%.1f",v)
     private fun timeStamp(d:String) = if(d.length>=10) d.substring(8,10)+"."+d.substring(5,7)+"."+d.substring(0,4) else d
+    private fun portrait(photo: Bitmap): Bitmap {
+        val size = 96
+        val scale = size.toFloat() / minOf(photo.width, photo.height)
+        val matrix = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate((size - photo.width * scale) / 2, (size - photo.height * scale) / 2)
+        }
+        val shader = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+            Canvas(it).drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        }
+    }
+
     private fun cmdIntent(c:Context,id:Int,cmd:String):PendingIntent {
         val intent=Intent(c, javaClass).setAction(action)
             .setData(Uri.parse("tamga-bjk-odak://"+javaClass.simpleName+"/"+id+"/"+cmd))
@@ -126,11 +146,15 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         render(context,mgr,id)
     }
     private fun render(c:Context,mgr:AppWidgetManager,id:Int) {
-        val views=RemoteViews(c.packageName,R.layout.widget_bjk_odak)
-        val opt=mgr.getAppWidgetOptions(id)
-        val width=opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,250)
-        val height=opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,180)
-        val data=source(c,id)
+        val opt = mgr.getAppWidgetOptions(id)
+        val width = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+        val height = opt.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180)
+        mgr.updateAppWidget(id, views(c, id, width, height))
+    }
+
+    internal fun views(c: Context, id: Int, width: Int, height: Int, data: JSONObject = source(c, id)): RemoteViews {
+        val views = RemoteViews(c.packageName, R.layout.widget_bjk_odak)
+        if (oyuncu) views.setInt(R.id.bjk_root, "setBackgroundResource", R.drawable.tw_bjk_oyuncu_zemin)
         val football=sports(c,id)=="f"
         val general=mode(c,id)=="genel"
         val allMatches=items(data.optJSONArray("maclar"))
@@ -149,7 +173,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val title:String
         val sub:String
         val selection:String
-        val extra:String
+        var photo: Bitmap? = null
         var ratingCount=0
         if(oyuncu) {
             val p=people.getOrNull(index(c,id,"player").coerceIn(0,(people.size-1).coerceAtLeast(0)))
@@ -164,20 +188,15 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             title=p?.optString("n")?.takeIf{it.isNotBlank()} ?:"Oyuncu verisi bekleniyor"
             selection=if(general) (p?.optString("n")?:"Oyuncu seç") else selected?.first?.let {timeStamp(it.optString("d"))+" · "+it.optString("r")} ?:"Maç yok"
             sub=if(general) scope+" · "+games.size+" maç" else match?.let{timeStamp(it.optString("d"))+" · "+it.optString("o")+" · "+it.optString("r")} ?: "Maç verisi yok"
-            extra=if(general)"Oyuncu seçimi: ‹ › · Maçları görmek için GENEL'e dokun" else "Maç seçimi: ‹ › · Oyuncuyu değiştirmek için GENEL'e dön"
-            p?.optString("ph")?.let{ photo ->
-                val bmp=WidgetData.bitmap(c,photo)
-                if(bmp!=null){views.setImageViewBitmap(R.id.bjk_photo,bmp);views.setViewVisibility(R.id.bjk_photo,View.VISIBLE)}
-            }
+            photo = WidgetData.bitmap(c, p?.optString("ph"))?.let(::portrait)
         } else {
             match=if(general)null else matches.getOrNull(index(c,id,"match").coerceIn(0,(matches.size-1).coerceAtLeast(0)))
             values=if(general)sum(matches.mapNotNull{it.optJSONObject("s")}) else match?.optJSONObject("s")?:JSONObject()
-            title=if(general) "Beşiktaş · Sezon" else "Beşiktaş - "+(match?.optString("r")?:"Maç yok")
+            title=if(general) "Sezon istatistikleri" else "Beşiktaş - "+(match?.optString("r")?:"Maç yok")
             selection=if(general) "Sezon toplamı · "+matches.size+" maç" else match?.let{timeStamp(it.optString("d"))+" · "+it.optString("r")} ?: "Maç verisi yok"
             sub=if(general)scope+" · "+matches.size+" maç" else match?.let{
                 timeStamp(it.optString("d"))+" · "+it.optString("o")+" · "+(if(it.optBoolean("h"))"İç saha" else "Deplasman")+" · "+it.optString("sc")
             } ?:"Maç verisi yok"
-            extra=if(general)"Genel istatistik · Kategoriye dokunarak değiştir" else "Maçlar arasında ‹ › ile dolaş · Kategoriye dokun"
         }
         val raw=values.opt(cat.first)
         val value=if(raw is Number) {
@@ -196,12 +215,21 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         views.setTextViewText(R.id.bjk_selection,compactSelection)
         views.setTextViewText(R.id.bjk_name,title)
         views.setTextViewText(R.id.bjk_sub,sub)
-        views.setTextViewText(R.id.bjk_value,cat.second+": "+value+(if(narrow)" ↻" else ""))
+        views.setTextViewText(R.id.bjk_number, value + if (cat.first == "pos" && value != "—") "%" else "")
+        views.setTextViewText(R.id.bjk_value, cat.second + " ↻")
         views.setViewVisibility(R.id.bjk_metric,if(narrow)View.GONE else View.VISIBLE)
 
         if(!general) {
             views.setViewVisibility(R.id.bjk_detail,View.GONE)
             views.setViewVisibility(R.id.bjk_compare,View.VISIBLE)
+            val score = match?.optString("sc").orEmpty().replace('-', '–')
+            val scoreVisible = !oyuncu && score.isNotBlank() && height >= 218
+            views.setViewVisibility(R.id.bjk_scoreboard, if (scoreVisible) View.VISIBLE else View.GONE)
+            if (scoreVisible) {
+                views.setTextViewText(R.id.bjk_score, score)
+                val meta = listOf(sub.substringBeforeLast(" · "), "Beşiktaş – Rakip").joinToString("\n")
+                views.setTextViewText(R.id.bjk_match_meta, meta)
+            }
             val rivalName=match?.optString("r")?.takeIf{it.isNotBlank()}?:"Rakip"
             views.setTextViewText(R.id.bjk_compare_left,if(oyuncu)title else "BEŞİKTAŞ")
             views.setTextViewText(R.id.bjk_compare_right,if(oyuncu && !football)rivalName+" · lider" else rivalName)
@@ -213,7 +241,15 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             val right=intArrayOf(R.id.bjk_cmp_r0,R.id.bjk_cmp_r1,R.id.bjk_cmp_r2,R.id.bjk_cmp_r3,R.id.bjk_cmp_r4,R.id.bjk_cmp_r5)
             val lb=intArrayOf(R.id.bjk_cmp_lb0,R.id.bjk_cmp_lb1,R.id.bjk_cmp_lb2,R.id.bjk_cmp_lb3,R.id.bjk_cmp_lb4,R.id.bjk_cmp_lb5)
             val rb=intArrayOf(R.id.bjk_cmp_rb0,R.id.bjk_cmp_rb1,R.id.bjk_cmp_rb2,R.id.bjk_cmp_rb3,R.id.bjk_cmp_rb4,R.id.bjk_cmp_rb5)
-            val count=when {height>=390->6;height>=315->5;height>=255->4;height>=215->3;height>=175->2;else->1}.coerceAtMost(metrics.size)
+            val chartHeight = height - if (scoreVisible) 30 else 0
+            val count = when {
+                chartHeight >= 390 -> 6
+                chartHeight >= 315 -> 5
+                chartHeight >= 255 -> 4
+                chartHeight >= 215 -> 3
+                chartHeight >= 175 -> 2
+                else -> 1
+            }.coerceAtMost(metrics.size)
             val start=stats(c,id)%metrics.size
             var visibleRival=false
             for(i in rows.indices) {
@@ -249,36 +285,49 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         }
 
         val updated=TamgaWidgetData.get(c).optJSONObject("bjk")?.optString("at").orEmpty()
-        views.setTextViewText(R.id.bjk_extra,extra+(if(updated.length>=10)" · Veri: "+timeStamp(updated.take(10)) else ""))
-        views.setViewVisibility(R.id.bjk_extra,if(general && height>=225)View.VISIBLE else View.GONE)
-        // Çok alçak widgetta oyuncu fotoğrafı metin satırlarını ezmesin.
-        if(height<185)views.setViewVisibility(R.id.bjk_photo,View.GONE)
-        views.setViewVisibility(R.id.bjk_header_row,if(height>=185)View.VISIBLE else View.GONE)
+        if (updated.length >= 10 && general && height >= 225) {
+            views.setTextViewText(R.id.bjk_extra, "Veri tarihi · " + timeStamp(updated.take(10)))
+            views.setViewVisibility(R.id.bjk_extra, View.VISIBLE)
+        }
+        views.setViewVisibility(R.id.bjk_header_row, if (height >= 157) View.VISIBLE else View.GONE)
         if(width in 1..225) {
             views.setTextViewTextSize(R.id.bjk_sport,TypedValue.COMPLEX_UNIT_SP,9f)
             views.setTextViewTextSize(R.id.bjk_scope,TypedValue.COMPLEX_UNIT_SP,9f)
             views.setTextViewTextSize(R.id.bjk_selection,TypedValue.COMPLEX_UNIT_SP,10f)
             views.setTextViewTextSize(R.id.bjk_name,TypedValue.COMPLEX_UNIT_SP,11f)
             views.setTextViewTextSize(R.id.bjk_sub,TypedValue.COMPLEX_UNIT_SP,9f)
-            views.setTextViewTextSize(R.id.bjk_value,TypedValue.COMPLEX_UNIT_SP,13f)
+            views.setTextViewTextSize(R.id.bjk_number,TypedValue.COMPLEX_UNIT_SP,21f)
         }
         if(height in 1..170) {
             views.setTextViewTextSize(R.id.bjk_name,TypedValue.COMPLEX_UNIT_SP,11f)
             views.setTextViewTextSize(R.id.bjk_sub,TypedValue.COMPLEX_UNIT_SP,9f)
-            views.setTextViewTextSize(R.id.bjk_value,TypedValue.COMPLEX_UNIT_SP,12f)
+            views.setTextViewTextSize(R.id.bjk_number,TypedValue.COMPLEX_UNIT_SP,18f)
         }
-        val logo=WidgetData.bitmap(c,WidgetData.logoPath(WidgetData.json(c),"Beşiktaş",if(football)"futbol" else "basketbol"))
-        if(logo!=null)views.setImageViewBitmap(R.id.bjk_logo,logo)
+        val logoPath = WidgetData.logoPath(WidgetData.json(c), "Beşiktaş", if (football) "futbol" else "basketbol")
+        val logo = WidgetData.bitmap(c, logoPath) ?: WidgetData.bitmap(c, "img/0d7efc1766c9d8-96.png")
+        val headerImage = if (oyuncu && !general) photo ?: logo else logo
+        if (headerImage != null) views.setImageViewBitmap(R.id.bjk_logo, headerImage)
+        if (oyuncu && general && height >= 158 && width >= 165) {
+            views.setViewVisibility(R.id.bjk_portrait, View.VISIBLE)
+            if (photo != null) {
+                views.setImageViewBitmap(R.id.bjk_photo, photo)
+                views.setViewVisibility(R.id.bjk_photo, View.VISIBLE)
+            } else {
+                val initials = title.split(' ').filter(String::isNotBlank).take(2)
+                    .joinToString("") { it.first().uppercase(Locale.forLanguageTag("tr-TR")) }
+                views.setTextViewText(R.id.bjk_initials, if (people.isEmpty()) "BJK" else initials)
+            }
+        }
         for((view,command) in listOf(
             R.id.bjk_sport to "sport",R.id.bjk_mode to "mode",R.id.bjk_scope to "scope",
             R.id.bjk_prev to "prev",R.id.bjk_next to "next",R.id.bjk_selection to "next",
-            R.id.bjk_metric to "metric",R.id.bjk_value to "metric"
+            R.id.bjk_metric to "metric", R.id.bjk_metric_panel to "metric"
         )) views.setOnClickPendingIntent(view,cmdIntent(c,id,command))
         val route=if(football) {if(oyuncu)"f-kadro" else "f-maclar"} else {if(oyuncu)"b-kadro" else "b-fikstur"}
         val open=Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("hash",route)
         views.setOnClickPendingIntent(R.id.bjk_root,PendingIntent.getActivity(c,id,open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-        mgr.updateAppWidget(id,views)
+        return views
     }
 }
 

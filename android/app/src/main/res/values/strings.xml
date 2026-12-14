@@ -18,4 +18,8 @@
     <string name="widget_leaders_desc">Gol, asist, sayı, ribaund ve diğer liderler</string>
     <string name="tw_bjk_takim_desc">Beşiktaş takımının sezon ve maç istatistikleri</string>
     <string name="tw_bjk_oyuncu_desc">Beşiktaş futbolcu ve basketbolcularının sezon ve maç istatistikleri</string>
+    <string name="tw_elcilik_name">TAMGA · Elçilik programı</string>
+    <string name="tw_tarihler_name">TAMGA · Son tarihler</string>
+    <string name="tw_elcilik_desc">Elçilik programını ve sıradaki iş randevularını gösterir.</string>
+    <string name="tw_tarihler_desc">Geciken ve 30 gün içinde yaklaşan son tarihleri gösterir.</string>
 </resources>

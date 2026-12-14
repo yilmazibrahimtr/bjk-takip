@@ -23,15 +23,55 @@ class WidgetSmoke : Instrumentation() {
     override fun onStart() {
         try {
             runOnMainSync { verifyWidgets() }
-            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK · 6 providers\n") })
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK\n") })
         } catch (error: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "\n" + error.stackTraceToString()) })
         }
     }
 
+    private fun verifyFollowups() {
+        val now = java.time.ZonedDateTime.of(2026, 12, 14, 10, 0, 0, Program.zone)
+        val data = JSONObject("""
+            {"ayRandevu":[
+              {"title":"Geçmiş","date":"2026-12-14","time":"09:00","kat":"atase"},
+              {"title":"Tamamlandı","date":"2026-12-14","time":"11:00","kat":"atase","done":true},
+              {"title":"İş görüşmesi","date":"2026-12-14","time":"10:15","kat":"atase","place":"Deneme yeri","route":"ajanda/takvim?gun=2026-12-14&randevu=4"},
+              {"title":"Kişisel randevu","date":"2026-12-14","time":"10:10","kat":"sahsi"},
+              {"title":"Ziyaret","date":"2026-12-15","time":"10:30","kat":"elcilik"}
+            ],"tarihler":{"rows":[
+              {"title":"Belge süresi","date":"2026-12-13","route":"kasa/belgeler?kayit=deneme"},
+              {"title":"Araç bakımı","date":"2026-12-15","route":"arac/bakim"},
+              {"title":"Çok sonra","date":"2027-03-01","route":"ajanda/uyarilar"}
+            ]}}
+        """)
+        val job = ElcilikProgramWidget()
+        val work = mount(job.schedule(targetContext, data, false, 184, now), 250, 184)
+        val workRows = work.findViewById<LinearLayout>(R.id.takip_rows)
+        check(workRows.childCount == 2)
+        check(workRows.getChildAt(0).findViewById<TextView>(R.id.takip_row_title).text.toString() == "İş görüşmesi")
+        check(workRows.getChildAt(0).findViewById<TextView>(R.id.takip_row_detail).text.toString() == "Deneme yeri")
+        clickable(workRows.getChildAt(0), R.id.takip_card)
+        screenshot(work, "elcilik-programi")
+        val hidden = mount(job.schedule(targetContext, data, true, 100, now), 170, 100)
+        check(hidden.findViewById<TextView>(R.id.takip_row_title).text.toString() == "İş randevusu")
+        check(hidden.findViewById<TextView>(R.id.takip_row_detail).text.toString() == "Elçilik programı")
+        val deadlines = SonTarihlerWidget()
+        val due = mount(deadlines.dates(targetContext, data, false, 184, now.toLocalDate()), 250, 184)
+        check(due.findViewById<LinearLayout>(R.id.takip_rows).childCount == 2)
+        check(due.findViewById<TextView>(R.id.takip_row_date).text.toString().contains("1 gün geçti"))
+        clickable(due, R.id.takip_header, R.id.takip_card)
+        screenshot(due, "son-tarihler")
+        val hiddenDue = mount(deadlines.dates(targetContext, data, true, 100, now.toLocalDate()), 170, 100)
+        check(hiddenDue.findViewById<TextView>(R.id.takip_row_title).text.toString() == "Son tarih")
+        val empty = mount(deadlines.dates(targetContext, JSONObject(), false, 100, now.toLocalDate()), 170, 100)
+        clickable(empty, R.id.takip_empty)
+    }
+
     private fun verifyWidgets() {
         verifyBesiktasWrap()
         verifyBesiktasGraph()
+        verifyBesiktasCards()
+        verifyFollowups()
         val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
         val day = today.toString()
         val previous = today.withDayOfMonth(1).minusMonths(1).toString()
@@ -311,6 +351,55 @@ class WidgetSmoke : Instrumentation() {
         val full = mount(r, 290, 260)
         check(full.findViewById<TextView>(R.id.bjk_name).text.toString() == longTitle)
         check(full.findViewById<TextView>(R.id.bjk_selection).text.toString() == longFilter)
+    }
+
+    private fun verifyBesiktasCards() {
+        val team = BesiktasTakimWidget()
+        val player = BesiktasOyuncuWidget()
+        val data = JSONObject("""
+            {"maclar":[{"d":"2026-12-14","r":"Deneme futbol takımı","sc":"3-1","o":"Süper Lig","h":true,
+                         "s":{"g":3,"pos":64,"xg":2.35,"net":4},"vs":{"g":1,"pos":36,"xg":0.76,"net":1}}],
+             "oyuncular":[{"n":"Deneme Oyuncusu Uzun Soyadı","ph":"img/0d7efc1766c9d8-96.png",
+                           "ms":[{"i":0,"s":{"g":2,"dk":90,"su":4}}]}]}
+        """)
+        val teamSeason = mount(team.views(targetContext, 901, 250, 200, data), 250, 200)
+        check(teamSeason.findViewById<TextView>(R.id.bjk_number).text.toString() == "64%")
+        clickable(teamSeason, R.id.bjk_sport, R.id.bjk_scope, R.id.bjk_prev, R.id.bjk_metric_panel)
+        screenshot(teamSeason, "besiktas-takim-sezon")
+
+        WidgetPrefs.put(targetContext, 902, mapOf("bjkodak.mode" to "mac"))
+        val score = mount(team.views(targetContext, 902, 250, 278, data), 250, 278)
+        check(score.findViewById<TextView>(R.id.bjk_score).text.toString() == "3–1")
+        check(score.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_lb0).progress == 64)
+        check(score.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_rb0).progress == 36)
+        clickable(score, R.id.bjk_prev, R.id.bjk_next, R.id.bjk_metric)
+        screenshot(score, "besiktas-takim-mac")
+
+        val playerCard = mount(player.views(targetContext, 903, 180, 175, data), 180, 175)
+        check(playerCard.findViewById<TextView>(R.id.bjk_number).text.toString() == "2")
+        check(playerCard.findViewById<View>(R.id.bjk_photo).visibility == View.VISIBLE)
+        check(playerCard.findViewById<TextView>(R.id.bjk_name).maxLines >= 2)
+        clickable(playerCard, R.id.bjk_mode, R.id.bjk_metric_panel)
+        screenshot(playerCard, "besiktas-oyuncu-dar")
+
+        WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.mode" to "mac"))
+        val playerMatch = mount(player.views(targetContext, 904, 250, 235, data), 250, 235)
+        check(playerMatch.findViewById<View>(R.id.bjk_cmp_r0).visibility == View.GONE)
+        check(playerMatch.findViewById<View>(R.id.bjk_scoreboard).visibility == View.GONE)
+        screenshot(playerMatch, "besiktas-oyuncu-mac")
+    }
+
+    private fun screenshot(view: View, name: String) {
+        check(view.width > 0 && view.height > 0)
+        val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            view.draw(android.graphics.Canvas(bitmap))
+            targetContext.openFileOutput("$name.png", android.content.Context.MODE_PRIVATE).use {
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun verifyBesiktasGraph() {

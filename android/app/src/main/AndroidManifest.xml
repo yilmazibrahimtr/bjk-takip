@@ -163,6 +163,14 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_saatler" />
         </receiver>
+        <receiver android:name=".ElcilikProgramWidget" android:exported="false" android:label="@string/tw_elcilik_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_elcilik" />
+        </receiver>
+        <receiver android:name=".SonTarihlerWidget" android:exported="false" android:label="@string/tw_tarihler_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_tarihler" />
+        </receiver>
         <activity android:name=".WidgetYenileActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:launchMode="singleInstance" />
         <activity android:name=".HizliConfigActivity" android:exported="true" android:theme="@style/ConfigTheme" android:label="Hızlı işlemler">

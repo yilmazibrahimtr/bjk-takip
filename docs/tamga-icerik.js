@@ -1223,6 +1223,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     if (form.dataset.id && (!previous || previous.revision !== Number(form.dataset.revision))) throw Error('Kayıt değişmiş. Yenileyip yeniden dene.');
     await archive.save({ scope: ctx.key, values }, previous, { encrypted: !spec.public,
       file, removeAttachment: fields.get('removeAttachment') === 'on' });
+    if (values.due || previous?.values.due) root.TAMGA.widget?.gonder?.(true);
     if (ctx.key === 'gundem/arsiv' && !previous) newsDraft = null;
     // Gebelik randevusu kaydedilince ana takvime de aktarılır
     if (ctx.key === 'saglik/gebelik-randevu' || ctx.key === 'ocak/kontroller') root.TAMGA.boruMotor?.takvimEsitle?.(true).then(n => n && root.TAMGA.toast?.('Randevu VAKANÜVİS takvimine de eklendi')).catch(() => {});
@@ -1430,6 +1431,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
         if (!record) throw Error('Kayıt bulunamadı.');
         if (action === 'remove') {
           await archive.remove(record);
+          if (record.values.due) root.TAMGA.widget?.gonder?.(true);
           await root.bjkRender();
         } else {
           const file = await archive.attachment(record);

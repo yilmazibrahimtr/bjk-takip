@@ -313,6 +313,7 @@
         const route = /^[fb]-mac-[\w.-]+$/.test(match.route || '') ? match.route : `${match.sport}-fikstur`;
         const orgLogo = root.TAMGA.takvimKat?.orgLogo?.(match.org, match.sport) || '';
         return `<article class="spor-fikstur-kart" data-brans="${match.sport}">
+          ${orgLogo ? `<img class="spor-org-iz" src="${escape(orgLogo)}" alt="" aria-hidden="true" decoding="async">` : ''}
           <div class="spor-fikstur-ust">
             <span class="spor-org">${orgLogo ? `<img src="${escape(orgLogo)}" alt="" width="38" height="38" decoding="async">` : ''}<span><b>${escape(match.org || brans[match.sport])}</b><small>${brans[match.sport]}</small></span></span>
             <span class="spor-tarih"><b>${escape(monthDay.format(new Date(match.day + 'T12:00:00Z')))}</b><small>${match.timed ? escape(hour.format(match.time)) + ' KST' : 'Saat açıklanmadı'}</small></span>

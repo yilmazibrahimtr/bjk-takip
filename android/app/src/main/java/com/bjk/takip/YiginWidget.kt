@@ -22,6 +22,7 @@ object Yigin {
     val HEPSI = listOf(
         Sayfa("program", "Program"), Sayfa("hizli", "BÖRÜ"), Sayfa("defterdar", "Defterdar"), Sayfa("garaj", "Garaj"),
         Sayfa("saatler", "Çift saat"), Sayfa("mac", "Maç günü"), Sayfa("fatura", "Fatura"), Sayfa("lig", "Lig merkezi"),
+        Sayfa("elcilik", "Elçilik programı"), Sayfa("son-tarihler", "Son tarihler"),
         Sayfa("enler", "Sezonun enleri"), Sayfa("odeme", "Düzenli ödemeler"), Sayfa("fikstur", "Fikstür"),
     )
     const val DAR = "hizli,defterdar,garaj,saatler"
@@ -125,6 +126,7 @@ class YiginWidget : AppWidgetProvider() {
         val tamga: TamgaHomeWidget? = when (key) {
             "program" -> BugunWidget(); "hizli" -> HizliWidget(); "defterdar" -> DefterdarWidget()
             "garaj" -> GarajSaglikWidget(); "saatler" -> SaatlerWidget(); "mac" -> MacGunuWidget(); "fatura" -> FaturaWidget()
+            "elcilik" -> ElcilikProgramWidget(); "son-tarihler" -> SonTarihlerWidget()
             else -> null
         }
         if (tamga != null) return tamga.viewsForSize(context, data, hidden, width, height, id)

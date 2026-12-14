@@ -50,7 +50,7 @@
     return rows.filter(row => row.title && datePattern.test(row.due) && (!month || row.due.startsWith(month + '-'))).map(row => {
       const kat = katAnahtar(row);
       return { title: short(row.title), date: row.due, time: row.time || '', end: row.end || '', place: short(row.place).slice(0, 50),
-        route: row.route, kat, kind: ['buyukelci', 'birlikte', 'elcilik', 'atase'].includes(kat) ? 'embassy' : 'appointment' };
+        route: row.route, kat, ...(['Tamamlandı', 'Yapıldı'].includes(row.status) ? { done: true } : {}), kind: ['buyukelci', 'birlikte', 'elcilik', 'atase'].includes(kat) ? 'embassy' : 'appointment' };
     }).slice(0, 400);
   }
 
@@ -75,6 +75,26 @@
         date, time: match.timed ? clock.format(kickoff) : '', route: match.route || match.sport + '-fikstur',
         kind: match.sport === 'f' ? 'football' : 'basketball', org: orgAnahtar(match.org, match.sport) }];
     }).slice(0, 500);
+  }
+
+  const deadlineScopes = {
+    'ajanda/bugun': 'ajanda/uyarilar', 'ajanda/uyarilar': 'ajanda/uyarilar',
+    'kasa/belgeler': 'kasa/belgeler', 'kasa/sureler': 'kasa/belgeler',
+    'kasa/teknoloji': 'kasa/teknoloji', 'arac/bakim': 'arac/bakim', 'seyahat/planlar': 'seyahat/planlar',
+  };
+  function deadlines(items, today) {
+    const limit = new Date(Date.parse(today) + 30 * 86400000).toISOString().slice(0, 10);
+    const rows = items.flatMap(item => {
+      const route = Object.hasOwn(deadlineScopes, item.route) ? deadlineScopes[item.route] : '';
+      if (!route || !item.title || !datePattern.test(item.due) || item.due > limit ||
+          new Date(item.due + 'T12:00Z').toJSON()?.slice(0, 10) !== item.due) return [];
+      const id = /^[\w-]{1,80}$/.test(item.id || '') ? item.id : '';
+      return [{ title: short(item.title), date: item.due, route: id ? route + '?kayit=' + id : route }];
+    });
+    const byDate = (a, b) => a.date.localeCompare(b.date);
+    const late = rows.filter(row => row.date < today).sort((a, b) => byDate(b, a));
+    const coming = rows.filter(row => row.date >= today).sort(byDate);
+    return { rows: [...late.slice(0, 1), ...coming.slice(0, 12), ...late.slice(1, 6)] };
   }
 
   async function medicationCount(today) {
@@ -436,6 +456,8 @@
           ...(result.calendarLoaded ? { ajanda: nextAppointment(result.appointments || [], now),
             ayRandevu: monthAppointments(result.monthAppointments || []) } : {}),
         }),
+        publish(tamga.localArchive?.unlocked() ? tamga.content?.homeReminders() : null,
+          rows => ({ tarihler: tamga.localArchive?.unlocked() && rows ? deadlines(rows, today) : null })),
         publish(medicationCount(today), data => tamga.localArchive?.unlocked() ? data : { ilacAdet: 0, ilacKilitli: data.ilacKilitli }),
         publish(summaryRead.catch(() => null).then(() => root.BJKP?.widgetArac(true)), car => car && { arac: car }),
         publish(tamga.bankStatement?.widgetNext(), item => ({ abonelik: tamga.localArchive?.unlocked() ? item ?? null : null })),
@@ -463,13 +485,14 @@
 
   root.bjkEylem = action => String(action).startsWith('boru-') && tamga.boruMotor ? tamga.boruMotor.eylem(action) : root.BJKP?.eylem(action);
   tamga.widget = { gonder };
-  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler, ligMerkezi, besiktasWidget };
+  if (typeof module === 'object') module.exports = { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler, ligMerkezi, besiktasWidget, deadlines };
   if (!root.document) return;
   setTimeout(() => gonder(true), 6000);
   root.addEventListener('hashchange', () => setTimeout(() => gonder(false), 3000));
   root.addEventListener('tamga:google-ready', () => gonder(true));
+  root.addEventListener('tamga:archive-unlocked', () => gonder(true));
   root.addEventListener('tamga:archive-locked', () => {
-    root.Android?.setWidgetData?.(JSON.stringify({ abonelik: null, ilacAdet: 0, ilacKilitli: true }));
+    root.Android?.setWidgetData?.(JSON.stringify({ abonelik: null, tarihler: null, ilacAdet: 0, ilacKilitli: true }));
   });
   if (root.Android?.setWidgetData) setInterval(() => {
     if (root.document.visibilityState === 'visible') gonder(false);

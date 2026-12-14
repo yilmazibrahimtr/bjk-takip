@@ -59,7 +59,7 @@ internal object Program {
 
     data class Olay(
         val title: String, val date: LocalDate, val start: LocalTime?, val end: LocalTime?, val chip: String,
-        val sport: String, val org: String, val place: String, val route: String,
+        val sport: String, val org: String, val place: String, val route: String, val done: Boolean = false,
     ) {
         val isSport get() = sport.isNotEmpty()
         val startAt: ZonedDateTime? get() = start?.let { date.atTime(it).atZone(zone) }
@@ -92,7 +92,7 @@ internal object Program {
             val date = runCatching { LocalDate.parse(row.s("date")) }.getOrNull() ?: return@mapNotNull null
             val kind = row.s("kind")
             Olay(row.s("title").ifEmpty { "Etkinlik" }, date, time(row.s("time")), time(row.s("end")), chipOf(row),
-                if (kind == "football" || kind == "basketball") kind else "", row.s("org"), row.s("place"), row.s("route"))
+                if (kind == "football" || kind == "basketball") kind else "", row.s("org"), row.s("place"), row.s("route"), row.optBoolean("done"))
         }
     }.sortedWith(compareBy({ it.date }, { it.start ?: LocalTime.MIN }))
 

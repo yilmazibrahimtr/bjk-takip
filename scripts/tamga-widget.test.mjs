@@ -1,10 +1,29 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler, ligMerkezi } from '../docs/widget-veri.js';
+import { nextAppointment, nextGames, monthAppointments, monthGames, katAnahtar, liderler, ligMerkezi, deadlines } from '../docs/widget-veri.js';
 
 const android = new URL('../android/app/src/main/', import.meta.url);
 const read = relative => readFile(new URL(relative, android), 'utf8');
+
+test('deadline widget only projects actionable dates, resolves legacy routes, and keeps sensitive fields out', () => {
+  const row = (id, route, due) => ({ id, route, due, title: id, excerpt: 'Gizli not', body: 'Belge içeriği' });
+  const result = deadlines([
+    row('geciken', 'kasa/sureler', '2026-12-10'),
+    row('bakim', 'arac/bakim', '2026-12-14'),
+    row('son-gun', 'seyahat/planlar', '2027-01-13'),
+    row('pencere-disi', 'ajanda/uyarilar', '2027-01-14'),
+    row('ilac', 'saglik/ilaclar', '2026-12-14'),
+    row('parola', 'kasa/sifreler', '2026-12-14'),
+    row('taslak', 'ajanda/uyarilar', ''),
+    row('gecersiz', 'ajanda/uyarilar', '2026-11-31'),
+  ], '2026-12-14');
+  assert.deepEqual(result.rows, [
+    { title: 'geciken', date: '2026-12-10', route: 'kasa/belgeler?kayit=geciken' },
+    { title: 'bakim', date: '2026-12-14', route: 'arac/bakim?kayit=bakim' },
+    { title: 'son-gun', date: '2027-01-13', route: 'seyahat/planlar?kayit=son-gun' },
+  ]);
+});
 
 test('the daily widget keeps today’s next appointment in Seoul time and links to its record', () => {
   const now = new Date('2026-12-11T01:00:00Z');
