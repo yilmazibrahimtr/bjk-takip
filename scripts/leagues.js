@@ -58,6 +58,26 @@ async function football(wb) {
       if (list.length) out.leaders.push({ k: S(row[c]), list });
     }
   }
+  // Bu çalışma kitaplarında görünen lider kartları sabit değer içerir.
+  // Güncel sezon satırları varsa kartın kategorisini aynı istatistikle besle.
+  const stats = await sheetCI(wb, '_OYUNCU');
+  const header = Array.from(stats?.[0] || [], S);
+  const statKey = v => S(v).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+  const statRow = header.map(statKey);
+  const playerCol = statRow.indexOf('ad'), teamCol = statRow.indexOf('takim');
+  if (playerCol >= 0 && teamCol >= 0) {
+    for (const leader of out.leaders) {
+      const label = statKey(leader.k);
+      const rankCol = statRow.indexOf(label + '|sira'), valueCol = statRow.indexOf(label + '|deger');
+      if (rankCol < 0 || valueCol < 0) continue;
+      const list = stats.slice(1).flatMap(row => {
+        const r = N(row?.[rankCol]), v = N(row?.[valueCol]);
+        const name = S(row?.[playerCol]), team = S(row?.[teamCol]);
+        return r != null && r > 0 && v != null && name && team ? [{ r, v, name, team }] : [];
+      }).sort((a, b) => a.r - b.r || b.v - a.v);
+      if (list.length >= leader.list.length) leader.list = list.slice(0, leader.list.length);
+    }
+  }
   return out;
 }
 

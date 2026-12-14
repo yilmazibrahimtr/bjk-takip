@@ -275,6 +275,30 @@
         out.players.push(p);
       }
     }
+    // Yeni maçın ayrı detay sayfası yoksa puan tablosundaki süreleri kullan.
+    const ratingGrid = await wb.sheet('FOTMOB MAÇ PUANI');
+    if (ratingGrid) {
+      const firstNames = ratingGrid[2] || [], lastNames = ratingGrid[3] || [];
+      const playersByName = new Map(out.players.map(p => [normName(p.name), p.name]));
+      const matchesByNo = new Map(out.matches.map(m => [num(m.No), m]));
+      for (let row = 4; row + 1 < ratingGrid.length; row++) {
+        const no = num(cell(ratingGrid, row, 0));
+        const match = no > 0 ? matchesByNo.get(no) : null;
+        if (!match || out.details[match.date]) continue;
+        const players = [];
+        for (let col = 6; col < Math.max(firstNames.length, lastNames.length); col++) {
+          const first = S(firstNames[col]), last = S(lastNames[col]);
+          const minutes = num(cell(ratingGrid, row + 1, col));
+          if (!first || !last || !(minutes > 0)) continue;
+          const name = first + ' ' + last;
+          const s = { 'Dakika': minutes };
+          const rating = num(cell(ratingGrid, row, col));
+          if (rating > 0) s['Maç puanı (kaynağa göre)'] = rating;
+          players.push({ name: playersByName.get(normName(name)) || name, status: '', s });
+        }
+        if (players.length) out.details[match.date] = { sheet: 'FOTMOB MAÇ PUANI', source: 'FotMob', venue: S(match.Stadyum), players, team: [] };
+      }
+    }
     reconcileGoals(out);
     return out;
   }
