@@ -340,12 +340,15 @@
         'pas':'pas', 'isabetli pas':'pi', 'korner':'kor',
         'top kazanma':'top', 'top kapma':'top'
       };
-      const out = {};
-      for (const row of rows) {
-        const key = alan[String(row.k || '').toLocaleLowerCase('tr-TR')];
-        if (key && Number.isFinite(Number(row.b))) out[key] = Number(row.b);
+      const out = {}, rival = {};
+      const extra={'topa sahip olma':'pos','topa sahip olma (%)':'pos','gol beklentisi (xg)':'xg','kaleci kurtarışı':'ku'};
+      for(const row of rows) {
+        const key=alan[String(row.k||'').toLocaleLowerCase('tr-TR')]||extra[String(row.k||'').toLocaleLowerCase('tr-TR')];
+        if(!key)continue;
+        if(Number.isFinite(Number(row.b)))out[key]=key==='pos'&&Number(row.b)<=1?Number(row.b)*100:Number(row.b);
+        if(Number.isFinite(Number(row.r)))rival[key]=key==='pos'&&Number(row.r)<=1?Number(row.r)*100:Number(row.r);
       }
-      return out;
+      return {bjk:out,rival};
     };
     const fOyuncu = {
       g: 'Gol', a: 'Asist', su: 'Toplam Şut', si: 'İsabetli Şut',
@@ -365,12 +368,12 @@
     const futbol = { maclar: [], oyuncular: [] };
     if (f?.matches?.length) {
       const maclar = f.matches.filter(m => m.date).slice().sort((a,b) => b.date.localeCompare(a.date));
-      futbol.maclar = maclar.map(m => ({
-        d:m.date, r:m.Rakip || '', o:m.Organizasyon || '',
-        sc:m.Skor || '', h:/iç/i.test(m.Saha || ''),
-        s:{ ...fTakimSatirlari(f.details?.[m.date]?.team),
-          g:say(m['Atılan']), y:say(m['Yenilen']) }
-      }));
+      futbol.maclar = maclar.map(m => {
+        const t=fTakimSatirlari(f.details?.[m.date]?.team);
+        return {d:m.date,r:m.Rakip||'',o:m.Organizasyon||'',sc:m.Skor||'',h:/iç/i.test(m.Saha||''),
+          s:{...t.bjk,g:say(m['Atılan']),y:say(m['Yenilen'])},
+          vs:{...t.rival,g:say(m['Yenilen']),y:say(m['Atılan'])}};
+      });
       const ids = new Map(futbol.maclar.map((m,i) => [m.d,i]));
       const foto = new Map((f.players || []).map(p => [p.name,p.photo || '']));
       const oyuncular = new Map();
@@ -390,7 +393,11 @@
       basketbol.maclar = maclar.map(m => ({
         d:m.date, r:m.rival || '', o:m.org || '',
         sc:m.pts != null && m.opp != null ? String(m.pts)+'-'+String(m.opp) : '',
-        h:!!m.bjkHome, s:dar(m.team,bTakim)
+        h:!!m.bjkHome, s:dar(m.team,bTakim),vs:{g:say(m.opp),y:say(m.pts)},
+        leaders:Object.fromEntries((m.leadersAway||[]).map(q=>{
+          const key={'Sayı':'g','Ribaund':'reb','Asist':'ast','PIR':'pir'}[q.k];
+          return key?[key,{v:say(q.v),n:q.n||''}]:[];
+        }).filter(x=>x.length))
       }));
       const ids = new Map(maclar.map((m,i) => [Number(m.no),i]));
       basketbol.oyuncular = (b.players || []).map(p => ({
