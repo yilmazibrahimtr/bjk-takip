@@ -105,7 +105,9 @@ test('pulls the existing Amedspor Excel record alongside stats for the selected 
   const html = radar.render('f', { ...external, scouting }, { lig, latestSeason: '2026-27' });
   assert.match(html, /Oyuncu sıralamaları · Lig Excel’i/);
   assert.match(html, /Kadro bilgileri · Lig Excel’i/);
-  assert.match(html, /Amedspor.*GOL.*>12</);
+  const goals = lig.sl.leaders.find(group => group.k === 'GOL')?.list.find(entry => entry.team === 'Amedspor' && /\bGift\b.*\bOrban\b/i.test(entry.name));
+  assert.ok(Number.isInteger(goals?.v), 'Gift Orban için sezon gol toplamı');
+  assert.match(html, new RegExp(`<td>Amedspor</td><td>GOL</td><td>${goals.r}</td><td>${goals.v}</td>`));
   assert.match(html, /2026 sezonu · API-Football/);
   assert.doesNotMatch(radar.render('f', { ...external, team: 'Beşiktaş', scouting }, { lig }), /Oyuncu sıralamaları · Lig Excel’i/);
 });
