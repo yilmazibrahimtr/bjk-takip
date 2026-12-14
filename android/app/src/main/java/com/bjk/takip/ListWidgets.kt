@@ -108,10 +108,11 @@ abstract class ListWidget : AppWidgetProvider() {
         if (intent.action != ACTION) { super.onReceive(ctx, intent); return }
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val mgr = AppWidgetManager.getInstance(ctx)
-        if (id !in mgr.getAppWidgetIds(android.content.ComponentName(ctx, javaClass))) return
+        val yiginda = Yigin.icinde(ctx, id)
+        if (!yiginda && id !in mgr.getAppWidgetIds(android.content.ComponentName(ctx, javaClass))) return
         val j = WidgetData.json(ctx) ?: if (needsWidgetJson) return else JSONObject()
         command(ctx, id, j, intent.getStringExtra("cmd").orEmpty())
-        render(ctx, mgr, id)
+        if (yiginda) Yigin.yenile(ctx, id) else render(ctx, mgr, id)
     }
 
     private fun RemoteViews.cmd(ctx: Context, view: Int, id: Int, cmd: String, n: Int) {
@@ -131,6 +132,12 @@ abstract class ListWidget : AppWidgetProvider() {
     }
 
     fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
+        val (gen, yuk) = boyut(mgr, id)
+        mgr.updateAppWidget(id, views(ctx, id, gen, yuk))
+    }
+
+    /** 2.36: görünüm ayrı kurulur; TAMGA yığını aynı görünümü kendi içine yerleştirir. */
+    internal fun views(ctx: Context, id: Int, gen: Int, yuk: Int): RemoteViews {
         val v = RemoteViews(ctx.packageName, R.layout.widget_list)
         val j = WidgetData.json(ctx) ?: if (needsWidgetJson) null else JSONObject()
         if (j == null) {
@@ -140,7 +147,6 @@ abstract class ListWidget : AppWidgetProvider() {
         } else {
             val (title, right0, tum) = try { build(ctx, id, j) } catch (e: Exception) { Triple("Kafkas Kartalı", "", listOf(Row(title = "Veri okunamadı"))) }
             val ctlVar = try { controls(ctx, id, j) != null } catch (e: Exception) { false }
-            val (gen, yuk) = boyut(mgr, id)
             val sinir = kacSatir(tum, gen, yuk, ctlVar)
             val rows = tum.take(sinir)
             val right = if (tum.size > sinir) listOf(right0, "+${tum.size - sinir}").filter { it.isNotBlank() }.joinToString(" · ") else right0
@@ -192,7 +198,7 @@ abstract class ListWidget : AppWidgetProvider() {
         }
         val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("hash", openHash(ctx, id))
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-        mgr.updateAppWidget(id, v)
+        return v
     }
 
     companion object {

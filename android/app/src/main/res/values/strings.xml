@@ -13,6 +13,7 @@
     <string name="widget_odeme_name">TAMGA · Düzenli ödemeler</string>
     <string name="widget_odeme_desc">Abonelikler, kira, faturalar ve kart ödemeleri: uygulama simgeleriyle, ayın gününe göre</string>
     <string name="widget_lig_name">TAMGA · Lig merkezi</string>
+    <string name="widget_yigin_desc">TAMGA widget'larını tek yerde üst üste tutar; ‹ › ile geçilir</string>
     <string name="widget_lig_desc">Süper Lig, Avrupa Ligi, EuroLeague ve BSL: bütün takımlar ve oyuncular</string>
     <string name="widget_leaders_desc">Gol, asist, sayı, ribaund ve diğer liderler</string>
 </resources>

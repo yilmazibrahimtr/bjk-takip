@@ -139,6 +139,10 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_hizli" />
         </receiver>
+        <receiver android:name=".YiginWidget" android:exported="false" android:label="TAMGA · Yığın">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_yigin" />
+        </receiver>
         <receiver android:name=".DefterdarWidget" android:exported="false" android:label="TAMGA · Defterdar">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_defterdar" />
@@ -154,6 +158,9 @@
         <activity android:name=".WidgetYenileActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:launchMode="singleInstance" />
         <activity android:name=".HizliConfigActivity" android:exported="true" android:theme="@style/ConfigTheme" android:label="Hızlı işlemler">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
+        <activity android:name=".YiginConfigActivity" android:exported="true" android:theme="@style/ConfigTheme" android:label="TAMGA yığını">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>
         <activity android:name=".ProgramConfigActivity" android:exported="true" android:theme="@style/ConfigTheme" android:label="Program widget'ı">

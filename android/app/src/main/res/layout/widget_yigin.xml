@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.36 · TAMGA yığını: üstte seçili TAMGA widget'ı, altta ‹ ad · n/N › geçiş şeridi. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/yg_kok" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/tw_bg">
+    <FrameLayout android:id="@+id/yg_sayfa" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <LinearLayout android:id="@+id/yg_nav" android:layout_width="match_parent" android:layout_height="22dp"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="4dp">
+        <TextView android:id="@+id/yg_onceki" android:layout_width="40dp" android:layout_height="match_parent"
+            android:gravity="center" android:text="‹" android:textSize="17sp" android:textColor="@color/tw_accent" android:contentDescription="Önceki widget" />
+        <TextView android:id="@+id/yg_ad" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:gravity="center" android:textSize="9.5sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium"
+            android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/yg_sonraki" android:layout_width="40dp" android:layout_height="match_parent"
+            android:gravity="center" android:text="›" android:textSize="17sp" android:textColor="@color/tw_accent" android:contentDescription="Sonraki widget" />
+    </LinearLayout>
+</LinearLayout>

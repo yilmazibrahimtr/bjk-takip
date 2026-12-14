@@ -119,6 +119,16 @@ class WidgetSmoke : Instrumentation() {
         check(dGaraj.findViewById<View>(R.id.g_saglik).visibility == View.GONE)
         check(dGaraj.findViewById<TextView>(R.id.g_yakit).text.toString().contains("adım"))
         clickable(dGaraj, R.id.g_arac)
+        // 2.36: TAMGA yığını — her sayfa kendi widget görünümüyle içe yerleşir, geçiş düğmeleri çalışır
+        check(Yigin.cozumle("garaj,yok,garaj,hizli").map { it.key } == listOf("garaj", "hizli"))
+        check(Yigin.cozumle(Yigin.DAR).size == 4 && Yigin.cozumle(Yigin.GENIS).size == 5 && Yigin.dar(150) && !Yigin.dar(250))
+        val yigin = mount(YiginWidget().views(targetContext, 0, 150, 150), 150, 150)
+        clickable(yigin, R.id.yg_onceki, R.id.yg_sonraki, R.id.yg_ad)
+        check(yigin.findViewById<android.view.ViewGroup>(R.id.yg_sayfa).childCount == 1)
+        check(yigin.findViewById<TextView>(R.id.yg_ad).text.toString().startsWith("BÖRÜ"))
+        val yiginGenis = mount(YiginWidget().views(targetContext, 0, 280, 160), 280, 160)
+        check(yiginGenis.findViewById<TextView>(R.id.yg_ad).text.toString().startsWith("Program"))
+        check(yiginGenis.findViewById<android.view.ViewGroup>(R.id.yg_sayfa).childCount == 1)
         // geniş widget dar düzene geçmez
         check(mount(DefterdarWidget().viewsForSize(targetContext, data, false, 250, 110, 0), 250, 110).findViewById<View>(R.id.d_duzenli).visibility == View.VISIBLE)
 

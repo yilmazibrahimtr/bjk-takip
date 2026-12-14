@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.36', '2026-12-14', [
+      'Yeni widget: TAMGA · Yığın. Ana ekran uygulamasında widget yığını olmasa da TAMGA widget’ları tek widget içinde üst üste durur; alttaki ‹ › ile ya da ortadaki ada dokunarak geçilir.',
+      'Yığına girecek widget’lar ve sıraları widget ayarından seçilir (Program, BÖRÜ, Defterdar, Garaj, Çift saat, Maç günü, Fatura, Lig merkezi, Sezonun enleri, Düzenli ödemeler, Fikstür). Varsayılan: 2×2’de BÖRÜ · Defterdar · Garaj · Çift saat, 4×2’de Program · Lig merkezi · Sezonun enleri · Düzenli ödemeler · Fikstür.',
+      'Yığın içindeki düğmeler (ay değiştirme, kategori ve dal filtreleri, fatura seçimi) aynen çalışır.',
+    ]],
     ['2.35', '2026-12-14', [
       'Widget yığını (Samsung): widget’ların varsayılan boyutları yığına uygun hâle geldi. 2×2: BÖRÜ / hızlı işlem, Çift saat, Garaj, Defterdar. 4×2: Program, Lig merkezi, Sezonun enleri, Düzenli ödemeler, Fikstür.',
       '2×2 düzenler: BÖRÜ iki satırda dört kutu; çift saat Seul ve İstanbul alt alta; Garaj tek kartta km, yakıt ve bugünkü adım; Defterdar onay kartı.',

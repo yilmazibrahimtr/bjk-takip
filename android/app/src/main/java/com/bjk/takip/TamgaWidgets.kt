@@ -103,6 +103,7 @@ object TamgaWidgetData {
             val ids = manager.getAppWidgetIds(ComponentName(context, provider.javaClass))
             if (ids.isNotEmpty()) provider.onUpdate(context, manager, ids)
         }
+        Yigin.hepsiniYenile(context)
     }
 }
 
@@ -201,13 +202,14 @@ class BugunWidget : TamgaHomeWidget() {
         }
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val manager = AppWidgetManager.getInstance(context)
-        if (id !in manager.getAppWidgetIds(ComponentName(context, BugunWidget::class.java))) return
+        val yiginda = Yigin.icinde(context, id)
+        if (!yiginda && id !in manager.getAppWidgetIds(ComponentName(context, BugunWidget::class.java))) return
         val current = YearMonth.now(seoul)
         val old = TamgaWidgetData.monthState(context, id)
         val next = old.after(intent.getStringExtra("command").orEmpty(), current)
         if (next != old) {
             TamgaWidgetData.saveMonthState(context, id, next)
-            onUpdate(context, manager, intArrayOf(id))
+            if (yiginda) Yigin.yenile(context, id) else onUpdate(context, manager, intArrayOf(id))
         }
     }
 
@@ -589,10 +591,11 @@ class MacGunuWidget : TamgaHomeWidget() {
         if (intent.action != actionName) { super.onReceive(context, intent); return }
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val manager = AppWidgetManager.getInstance(context)
-        if (id !in manager.getAppWidgetIds(ComponentName(context, MacGunuWidget::class.java))) return
+        val yiginda = Yigin.icinde(context, id)
+        if (!yiginda && id !in manager.getAppWidgetIds(ComponentName(context, MacGunuWidget::class.java))) return
         val current = TamgaWidgetData.macMode(context, id)
         TamgaWidgetData.saveMacMode(context, id, modes[(modes.indexOf(current) + 1).mod(modes.size)])
-        onUpdate(context, manager, intArrayOf(id))
+        if (yiginda) Yigin.yenile(context, id) else onUpdate(context, manager, intArrayOf(id))
     }
 
     override fun onDeleted(context: Context, ids: IntArray) = TamgaWidgetData.deleteMonthStates(context, ids)
