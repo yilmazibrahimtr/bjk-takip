@@ -142,7 +142,7 @@ body[data-view="sporxtakibi"] main>h1::after{
 .spor-org img, .sport-org, .fx-org { object-fit:contain; flex:none; background:transparent; }
 .spor-org img { width:38px; height:38px; }
 .spor-org > span { display:grid; min-width:0; line-height:1.15; }
-.spor-org b { color:var(--mac-vurgu); font-weight:800; font-size:.86rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.spor-org b { color:var(--mac-vurgu); font-weight:800; font-size:.8rem; white-space:normal; overflow-wrap:anywhere; }
 .spor-org small, .spor-tarih small { color:var(--subtle); font-size:.7rem; }
 .spor-tarih { display:grid; justify-items:end; line-height:1.15; padding:5px 9px; border-radius:10px; background:color-mix(in srgb,var(--mac-vurgu) 9%,transparent); flex:none; }
 .spor-tarih b { font-size:.8rem; font-weight:750; color:var(--fg); }

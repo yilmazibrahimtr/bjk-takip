@@ -6,6 +6,7 @@
     ['2.42', '2026-12-14', [
       'Beşiktaş Takım ve Oyuncu widget’ları dikey büyütüldüğünde sezon ve maç istatistikleri tek listede açılıyor.',
       'SERENCEBEY’de basketbol maçlarının takım istatistikleri futbol ekranındaki gibi karşılaştırma çubukları ve gruplu kartlarla yenilendi.',
+      'Yaklaşan maç kartlarında uzun turnuva adları satıra sığmadığında alttan devam ediyor.',
     ]],
     ['2.41', '2026-12-14', [
       'Beşiktaş Takım ve Oyuncu widget’ları yeni sezon kartı, skor bandı, yuvarlak oyuncu portresi ve karşılaştırma grafikleriyle yenilendi.',
