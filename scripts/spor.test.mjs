@@ -169,6 +169,18 @@ test('uses initials after the matching crest URLs fail', () => {
   assert.equal(removed, true);
 });
 
+test('uses the verified Milano crest when the season catalog supplies the Beşiktaş crest', async () => {
+  const { sports } = setup();
+  const season = JSON.parse(await readFile(new URL('../docs/data/basketbol-2026-27.json', import.meta.url), 'utf8'));
+  const api = JSON.parse(await readFile(new URL('../docs/data/api-basketbol.json', import.meta.url), 'utf8'));
+  const milano = api.teamFixtures.find(match => match.away.id === 'MIL').away;
+  for (const name of [milano.name, 'Armani Olimpia Milano', 'Olimpia Milano']) {
+    const logos = sports.teamLogoCandidates(name, [season.logos, api.logos], milano.logo);
+    assert.equal(logos[0], 'img/f6b6a2a0aca5a9-96.png');
+    assert.ok(!logos.includes('img/96fe0cfb0af34f-96.png'));
+  }
+});
+
 test('packages an offline crest for every fixture opponent in the current-season datasets', async () => {
   const { sports } = setup();
   const read = async name => JSON.parse(await readFile(new URL('../docs/data/' + name + '.json', import.meta.url), 'utf8'));

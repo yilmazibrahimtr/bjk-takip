@@ -91,7 +91,7 @@
     ['galatasaray', 'galatasaraymcttechnic', 'galatasaraymcttechique', 'galatasaraymcttechnique', 'galatasaraynef'],
     ['asvel', 'ldlcasvel', 'ldlcasvelvilleurbanne', 'asvelvilleurbanne'],
     ['bursaspor', 'bursasporbasketbol', 'bursasporbasketball'],
-    ['olimpiamilano', 'armaniolimpiamilan', 'ea7emporioarmanimilan', 'ea7emporioarmanimilano'],
+    ['olimpiamilano', 'olimpiamilan', 'armaniolimpiamilan', 'armaniolimpiamilano', 'ea7emporioarmanimilan', 'ea7emporioarmanimilano'],
     ['bayernmunih', 'fcbayernmunich', 'bayernmunich'],
     ['crvenazvezda', 'crvenazvezdameridianbetbelgrade', 'crvenazvezdameridianbet'],
     ['panathinaikos', 'panathinaikosaktorathens', 'panathinaikosaktor'],
@@ -155,6 +155,7 @@
     ["maccabirapydtelaviv","Maccabi Tel Aviv"],
   ]);
   const bundledClubLogos = new Map([
+    ["olimpiamilano","img/f6b6a2a0aca5a9-96.png"],
     ["barcelona","img/kulup/barcelona.png"],
     ["bayerleverkusen","img/kulup/bayerleverkusen.png"],
     ["caykurrizespor","img/kulup/caykurrizespor.png"],
@@ -233,7 +234,8 @@
     const supplied = allowedClubLogo(fixtureLogo) ? [fixtureLogo] : [];
     const alternatives = clubLogoAlternatives.get(key) || [];
     const reliable = [bundledClubLogos.get(key), ...alternatives, ...known].filter(Boolean);
-    const result = [...new Set([...reliable.filter(localClubLogo), ...supplied, ...reliable])];
+    const result = [...new Set([...reliable.filter(localClubLogo), ...supplied, ...reliable])]
+      .filter(src => key !== 'olimpiamilano' || !src.endsWith('/96fe0cfb0af34f-96.png'));
     if (result.length) return result;
     // Yalnızca tek bir kulübün tam adı eklenmiş sözcüklerle birlikte tanınabiliyorsa armayı kullan.
     const words = clubWords(name);

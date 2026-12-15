@@ -2,12 +2,6 @@
 (function (root) {
   'use strict';
 
-  const sports = [
-    ['FUTBOL', 'f-maclar', 'futbol', '#5b8def', 'Maçlar, puan, kadro'],
-    ['BASKETBOL', 'b-maclar', 'basket', '#e08a3c', 'BSL ve EuroLeague'],
-    ['HABERLER', 'sporhaber', 'sporhaber', '#b9c0c8', 'Beşiktaş gündemi'],
-    ['X TAKİBİ', 'sporxtakibi', 'x', '#c9d2dc', 'Hesap akışları'],
-  ];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const ymd = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Seoul' });
   const date = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Seoul' });
@@ -319,7 +313,7 @@
     const hava = root.TAMGA.hava;
     return `<section class="otag30 otag5" aria-labelledby="otag-baslik">
       <header class="otag5-bar">
-        <img class="otag5-amblem" src="icon-192.png?v=2" alt="" width="40" height="40" decoding="async">
+        <img class="otag5-cadir" src="img/otag-v30/otag-diorama.webp" alt="" width="48" height="40" decoding="async">
         <div class="otag5-bar-yazi"><h1 id="otag-baslik">OTAĞ</h1><time datetime="${ymd.format()}">${date.format()}</time></div>
         <button type="button" class="otag5-takvim" data-go="ajanda/takvim?ay=${ymd.format().slice(0, 7)}" aria-label="Tüm takvimi aç"><img src="img/simge/ajanda.webp" alt="" width="30" height="30"><b>${ymd.format().slice(8)}</b></button>
         <div class="otag5-saatler" role="group" aria-label="Yerel saatler">
@@ -366,9 +360,7 @@
   root.TAMGA.otagAfter = after;
   root.TAMGA.otagSummary = summary;
   root.TAMGA.otagAgenda = { load: loadAgenda, rows: calendarRows, nextAppointment, today: () => ymd.format() };
-  root.TAMGA.spor = async () => `<h1>SPOR</h1>${await root.TAMGA.sports.matchDay?.() || ''}
-    <div class="merkez-karo-grid" aria-label="Spor dalları">${sports.map(mod => `<button type="button" class="merkez-karo" data-go="${mod[1]}">
-      ${root.TAMGA.hub.icon(mod)}<span><strong>${mod[0]}</strong><small>${mod[4]}</small></span></button>`).join('')}</div>`;
+  root.TAMGA.spor = async () => `<h1>SERENCEBEY</h1>${await root.TAMGA.sports.matchDay?.() || ''}`;
   root.addEventListener?.('tamga:google-ready', () => {
     const pending = root.document?.querySelector('[data-otag-awaiting-google]');
     if (pending) paint(pending);

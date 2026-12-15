@@ -17,6 +17,36 @@
   const plain = value => String(value ?? '').trim().replace(/\s+/g, ' ');
   const equivalent = (first, second) => first.toLocaleLowerCase('tr') === second.toLocaleLowerCase('tr');
 
+  const sectionArt = {
+    spor: 'simge/ajanda.webp', f: 'takvim/futbol.png', b: 'takvim/basketbol.png',
+    sporhaber: 'simge/sporhaber.webp', sporxtakibi: 'simge/x.webp',
+    maclar: 'simge/spor.webp', puan: 'harcama/sport.webp', fikstur: 'simge/ajanda.webp',
+    kadro: 'simge/kunye.webp', karsilastir: 'odeme/kart.webp',
+    transfer: 'yurt/yerler.webp', performans: 'harcama/tech.webp',
+    akis: 'yurt/akis.webp',
+    'ajanda/takvim': 'simge/ajanda.webp', 'ajanda/gorevler': 'yurt/atama.webp', 'ajanda/uyarilar': 'takvim/sahsi.png',
+    'finans/odemeler': 'simge/finans.webp', 'finans/harcamalar': 'harcama/market.webp', 'finans/duzenli': 'odeme/abonelik.webp',
+    'finans/hesaplar': 'odeme/kart.webp', 'finans/iade': 'simge/kasa.webp', 'finans/fisler': 'simge/fis.webp', 'finans/vergi': 'simge/finans.webp',
+    'arac/guncel': 'simge/arac.webp', 'arac/giderler': 'harcama/car.webp', 'arac/bakim': 'odeme/sigorta.webp',
+    'arac/gecmis': 'yurt/akis.webp', 'arac/surusler': 'harcama/transport.webp', 'arac/yol': 'yurt/yerler.webp',
+    'saglik/program': 'takvim/doktor.png', 'saglik/ilaclar': 'harcama/health.webp', 'saglik/tahliller': 'simge/saglik.webp',
+    'saglik/randevular': 'takvim/doktor.png', 'ocak/tarihler': 'simge/ajanda.webp', 'ocak/kontroller': 'takvim/gebelik.png',
+    'ocak/hazirlik': 'simge/ocak.webp', 'ocak/resmi': 'yurt/devlet.webp', 'ocak/anilar': 'simge/notlar.webp',
+    'seyahat/ziyaretler': 'simge/seyahat.webp', 'seyahat/haritalar': 'yurt/yerler.webp', 'seyahat/planlar': 'simge/ajanda.webp',
+    'seyahat/fotograflar': 'simge/notlar.webp', 'seyahat/plan': 'yurt/atama.webp',
+    'gundem/bulten': 'simge/sporhaber.webp', 'gundem/piyasa': 'simge/finans.webp', 'gundem/arsiv': 'simge/gundem.webp',
+    'gundem/tarih': 'yurt/akis.webp', 'kasa/belgeler': 'yurt/devlet.webp', 'kasa/sifreler': 'simge/kasa.webp',
+    'notlar/notlarim': 'simge/notlar.webp', 'notlar/kutuphane': 'yurt/ogrenim.webp', 'notlar/kore': 'yurt/yerler.webp',
+    'bilge/arama': 'simge/bilge.webp', 'bilge/dokumantasyon': 'simge/notlar.webp',
+    'ulak/gelen': 'simge/ulak.webp', 'ulak/aramalar': 'harcama/tech.webp', 'ulak/ayarlar': 'yurt/koordinator.webp',
+  };
+
+  function sectionIcon(route) {
+    const path = Object.hasOwn(sectionArt, route) && sectionArt[route];
+    if (path) return '<img class="oda30-tab-art" src="img/' + path + '" alt="" width="26" height="26" decoding="async">';
+    return route.startsWith('kunye/') ? root.TAMGA.bolum?.simgeHtml(route) || '' : '';
+  }
+
   function create(doc, tag, name) {
     const el = doc.createElement(tag);
     if (name) el.className = name;
@@ -182,5 +212,5 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.oda30 = { after };
+  root.TAMGA.oda30 = { after, sectionIcon };
 })(globalThis);

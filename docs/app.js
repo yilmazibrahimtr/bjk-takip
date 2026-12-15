@@ -158,16 +158,6 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-const ICONS = {
-  maclar: '<path d="M4 6h16M4 12h16M4 18h10"/>',
-  puan: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
-  fikstur: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  kadro: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c2.4-.4 4.4 1 5 4.8"/>'
-};
-const SEG_ICONS = {
-  f: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/><path d="M12 3v4.5M20.6 9.3l-5 .8M17.3 19.4l-3.1-5.1M6.7 19.4l3.1-5.1M3.4 9.3l5 .8"/>',
-  b: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/>',
-};
 const TABS = [['maclar', 'Maçlar'], ['puan', 'Puan'], ['fikstur', 'Fikstür'], ['kadro', 'Kadro']];
 const SPORT_TOOLS = [['karsilastir', 'Karşılaştırmalar'], ['transfer', 'Transfer radarı'], ['performans', 'İleri performans analizi']];
 const PARENT = { mac: 'maclar', oyuncu: 'kadro', rakip: 'puan', radaroyuncu: 'transfer' };
@@ -179,18 +169,15 @@ const MODULE_LINKS = [
 ];
 function sectionNav(view, personal) {
   if (['otag', 'moduller', 'baglantilar', 'paylasim'].includes(view)) return '';
-  const link = ([route, label]) => `<button type="button" data-go="${route}" aria-pressed="${view === route}">${label}</button>`;
-  if (personal) {
-    if (view === 'sporhaber' || view === 'sporxtakibi') {
-      return [['spor', 'SERENCEBEY'], ['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
-    }
-    const parent = MODULE_LINKS.find(([route]) => route === view);
-    return parent ? link(parent.slice(1)) : '';
+  const icon = window.TAMGA.oda30.sectionIcon;
+  const link = ([route, label]) => `<button type="button" data-go="${route}"${view === route ? ' aria-current="page"' : ''}>${icon(route)}<span>${label}</span></button>`;
+  if (!personal || ['spor', 'sporhaber', 'sporxtakibi'].includes(view)) {
+    const branch = ([key, label]) => `<button type="button" data-sport="${key}" aria-pressed="${!personal && state.s === key}">${icon(key)}<span>${label}</span></button>`;
+    return link(['spor', 'Fikstür']) + [['f', 'Futbol'], ['b', 'Basketbol']].map(branch).join('')
+      + [['sporhaber', 'Haberler'], ['sporxtakibi', 'X Takibi']].map(link).join('');
   }
-  return link(['spor', 'SERENCEBEY']) + [['f', 'Futbol'], ['b', 'Basketbol']].map(([key, label]) =>
-    `<button type="button" data-sport="${key}" aria-pressed="${state.s === key}">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SEG_ICONS[key]}</svg><span>${label}</span>
-    </button>`).join('');
+  const parent = MODULE_LINKS.find(([route]) => route === view);
+  return parent ? link(parent.slice(1)) : '';
 }
 function centerTab(strip, from) {
   const on = strip && strip.querySelector('[aria-current="page"]');
@@ -203,22 +190,23 @@ function centerTab(strip, from) {
 function shell() {
   const cur = PARENT[state.view] || state.view;
   const personal = PERSONAL.has(state.view);
+  const icon = window.TAMGA.oda30.sectionIcon;
   const modeNav = $('#seg');
   modeNav.innerHTML = sectionNav(state.view, personal);
   modeNav.hidden = !modeNav.innerHTML;
   document.body.dataset.view = state.view; document.body.dataset.sport = personal ? '' : state.s;
   const act = $('#seg [aria-pressed=true]'); if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest', inline: 'center' });
-  $('#nav').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}" ${cur === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}</button>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}" ${cur === k ? 'aria-current="page"' : ''}>${icon(k)}<span>${l}</span></button>`).join('');
   const tools = $('#sport-tools');
   tools.innerHTML = personal ? '' : SPORT_TOOLS.map(([key, label]) =>
-    `<button type="button" class="chip" data-tab="${key}" ${cur === key ? 'aria-current="page"' : ''}>${label}</button>`).join('');
+    `<button type="button" class="chip" data-tab="${key}" ${cur === key ? 'aria-current="page"' : ''}>${icon(key)}<span>${label}</span></button>`).join('');
   tools.hidden = personal;
   const subnav = $('#content-tools');
   const prevLeft = subnav.scrollLeft;
   subnav.innerHTML = window.TAMGA?.content?.navigation(state.view, state.section) || '';
   if (state.view === 'ajanda') {
     subnav.querySelectorAll('[data-go="ajanda/kronoloji"]').forEach(button => button.remove());
-    subnav.insertAdjacentHTML('afterbegin', '<button type="button" class="chip" data-go="akis">Yaklaşanlar</button>');
+    subnav.insertAdjacentHTML('afterbegin', `<button type="button" class="chip" data-go="akis">${icon('akis')}<span>Yaklaşanlar</span></button>`);
   }
   subnav.hidden = !subnav.innerHTML;
   centerTab(subnav, prevLeft); centerTab(tools, 0);

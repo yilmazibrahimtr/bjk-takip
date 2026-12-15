@@ -1102,7 +1102,19 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.oda30-tab svg { width: 15px; height: 15px; flex: none; }
+.oda30-tab :is(img, svg), .oda30-tab-art { width: 26px; height: 26px; flex: none; object-fit: contain; }
+.oda30-tab img, .oda30-tab-art { filter: drop-shadow(0 1px 2px rgb(0 0 0 / .22)); }
+.oda30[data-module="spor"] .oda30-bar:not(.oda30-compact) .oda30-nav-row:first-child .oda30-tab {
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 3px;
+  padding-inline: 4px;
+  font-size: clamp(10px, 2.8vw, 14px);
+}
+.oda30[data-module="spor"] .oda30-bar:not(.oda30-compact) .oda30-nav-row:first-child .oda30-tab-art {
+  width: 30px;
+  height: 30px;
+}
 .oda30 .oda30-tab:is([aria-current="page"], [aria-pressed="true"]) {
   color: var(--active, #4354df);
   background: var(--surface, #fff);

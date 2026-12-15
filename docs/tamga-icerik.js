@@ -73,6 +73,8 @@
     klasor: '<path d="M3 6h7l2 2h9v11H3z"/>',
   };
   function kisayolSimge(target) {
+    const art = root.TAMGA.oda30?.sectionIcon(target);
+    if (art) return art;
     const id = target.split('/')[1] || '';
     const tur = /hesap|kart|varlik/.test(id) ? 'hesap' : /iade|geri/.test(id) ? 'iade' : /fis|ekstre/.test(id) ? 'fis' : /vergi/.test(id) ? 'vergi'
       : /onay/.test(id) ? 'onay' : /arsiv|drive|yedek/.test(id) ? 'arsiv' : /belge|sure/.test(id) ? 'belge' : /takvim|tarih|randevu|kontrol/.test(id) ? 'takvim'
@@ -97,7 +99,7 @@
     const bySection = new Map(all.map(item => [item[0].split('/')[1], item]));
     const items = order ? order.map(id => bySection.get(id)).filter(Boolean) : all;
     return items.map(([target, title]) =>
-      `<button type="button" class="chip" data-go="${target}" ${target === (module === 'ajanda' && current === 'bugun' ? 'ajanda/uyarilar' : route(module, current)) ? 'aria-current="page"' : ''}>${esc(title)}</button>`).join('');
+      `<button type="button" class="chip" data-go="${target}" ${target === (module === 'ajanda' && current === 'bugun' ? 'ajanda/uyarilar' : route(module, current)) ? 'aria-current="page"' : ''}>${root.TAMGA.oda30?.sectionIcon(target) || ""}<span>${esc(title)}</span></button>`).join('');
   }
 
   function context(value) {
@@ -1082,7 +1084,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
   const KARDES_SEKME = { kunye: [[['egitimler', 'Aldığım'], ['verdigim', 'Verdiğim']], [['meslek', 'Görev ve atamalar'], ['yerler', 'Görev yerleri']]] };
   function kardesSekme(module, id) {
     const grup = (KARDES_SEKME[module] || []).find(g => g.some(([x]) => x === id));
-    return grup ? `<div class="kardes-sekme" role="tablist">${grup.map(([x, ad]) => `<button type="button" role="tab" class="chip" data-go="${module}/${x}" aria-selected="${x === id}"${x === id ? ' aria-current="page"' : ''}>${esc(ad)}</button>`).join('')}</div>` : '';
+    return grup ? `<div class="kardes-sekme" role="tablist">${grup.map(([x, ad]) => `<button type="button" role="tab" class="chip" data-go="${module}/${x}" aria-selected="${x === id}"${x === id ? ' aria-current="page"' : ''}>${root.TAMGA.oda30?.sectionIcon(route(module, x)) || ""}<span>${esc(ad)}</span></button>`).join('')}</div>` : '';
   }
   async function render(module, id) {
     const entry = definition(module, id);

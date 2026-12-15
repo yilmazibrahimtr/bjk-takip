@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.48', '2026-12-15', [
+      'SERENCEBEY fikstüründe Olimpia Milano’nun kendi arması gösterilir.',
+      'Fikstür, Futbol, Basketbol, Haberler ve X Takibi simgeleriyle ana başlığın altında. Diğer modüllerin alt sekmelerindeki simgeler de yenilendi.',
+      'Ana sayfada OTAĞ yazısının solunda yan çekmecedeki çadır görseli gösterilir.',
+    ]],
     ['2.47', '2026-12-15', [
       'Çift saat ve Günlük pano widget’larında İstanbul yerine Ankara saati ve havası. Saat kartlarının arkasında silik Seul ve Ankara silüeti.',
       'Günlük panoda kurlar önceki güne göre artışta yeşil, azalışta kırmızı. Widget küçültülünce saat yazısı sığacak kadar küçülür, hava ve en düşük / en yüksek sıcaklık alt satıra iner; yazılar bölünmez, yarım kalmaz.',

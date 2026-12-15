@@ -1797,7 +1797,7 @@ div.boru-uyari{padding-left:12px}
 /* ---------- OTAĞ 2.5 ---------- */
 .otag5 { display: grid; gap: 14px; }
 .otag5-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 4px 2px 2px; }
-.otag5-amblem { width: 36px; height: 36px; border-radius: 10px; }
+.otag5-cadir { width: 48px; height: 40px; object-fit: contain; }
 .otag5-bar-yazi h1 { margin: 0; font: 800 1.35rem/1 var(--merkez-font, system-ui); letter-spacing: .06em; color: var(--merkez-ink); }
 .otag5-bar-yazi time { display: block; margin-top: 3px; font-size: .78rem; color: var(--merkez-dim); }
 .otag5-saatler { display: flex; gap: 12px; }
@@ -2209,6 +2209,8 @@ i.otag5-ikon img { width: 26px; height: 26px; object-fit: contain; }
 
 /* 2.27 · Çekmecede birleşen kardeş sayfalar (Eğitimler: Aldığım/Verdiğim · Görev ve atamalar/Görev yerleri) */
 .kardes-sekme { display: flex; gap: 6px; margin: 2px 0 12px; }
+.kardes-sekme .chip { display: inline-flex; gap: 6px; align-items: center; }
+.kardes-sekme .chip img { width: 24px; height: 24px; object-fit: contain; }
 .kardes-sekme .chip[aria-selected="true"] { background: var(--altin, #c9a24d); border-color: transparent; color: #17130b; }
 
 /* 2.31 · VAKANÜVİS › açılan randevuyu düzenleme */
