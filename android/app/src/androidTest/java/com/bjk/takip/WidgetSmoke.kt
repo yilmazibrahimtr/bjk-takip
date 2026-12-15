@@ -151,7 +151,7 @@ class WidgetSmoke : Instrumentation() {
         check(dQuick.findViewById<View>(R.id.h_s2).visibility == View.GONE && dQuick.findViewById<View>(R.id.h_s5).visibility == View.GONE)
         val dSaat = dar(SaatlerWidget())
         clickable(dSaat, R.id.tw_root)
-        check(dSaat.findViewById<View>(R.id.s_seul) != null && dSaat.findViewById<View>(R.id.s_istanbul) != null)
+        check(dSaat.findViewById<View>(R.id.s_seul) != null && dSaat.findViewById<View>(R.id.s_ankara) != null)
         val dFin = dar(DefterdarWidget())
         check(dFin.findViewById<TextView>(R.id.d_count).text.toString() == "3")
         check(dFin.findViewById<View>(R.id.d_duzenli).visibility == View.GONE)
@@ -175,18 +175,22 @@ class WidgetSmoke : Instrumentation() {
         val havaJson = JSONObject("""{"current":{"temperature_2m":3.4,"weather_code":0,"is_day":1},"daily":{"temperature_2m_min":[-1.2],"temperature_2m_max":[6.6]}}""")
         val cozulen = Hava.cozumle(havaJson)
         check(cozulen.optInt("d") == 3 && cozulen.optInt("min") == -1 && cozulen.optInt("max") == 7)
-        Hava.kaydet(targetContext, JSONObject().put("t", System.currentTimeMillis()).put("seul", cozulen).put("ist", cozulen))
+        Hava.kaydet(targetContext, JSONObject().put("t", System.currentTimeMillis()).put("seul", cozulen).put("ank", cozulen))
         check(Hava.ozet(targetContext, "seul") == "☀ 3°  ·  -1° / 7°") { Hava.ozet(targetContext, "seul") }
         check(Hava.ozet(targetContext, "seul", System.currentTimeMillis() + Hava.ESKI + 1) == "Hava güncel değil")
         val saatGenis = widget(SaatlerWidget(), data, 250, 120)
-        check(saatGenis.findViewById<TextView>(R.id.s_ist_hava).text.toString().startsWith("☀ 3°"))
+        check(saatGenis.findViewById<TextView>(R.id.s_ank_hava).text.toString().startsWith("☀ 3°"))
         val saatDar = dar(SaatlerWidget())
         check(saatDar.findViewById<TextView>(R.id.s_seul_hava).text.toString() == "☀ 3°")
         // 2.46: Günlük pano — saat + hava, kurlar, yalnız bugünün programı (okunur yazı boyutları)
         val kur = Kur.cozumle(JSONObject("""{"rates":{"USD":1,"KRW":1400.0,"TRY":40.0}}""")) ?: error("kur çözülmedi")
         check(kur.first == 1400.0 && kur.second == 35.0 && kur.third == 40.0)
         Kur.kaydet(targetContext, kur)
-        check(Kur.satirlar(targetContext).map { it.second.substringBefore(" ") } == listOf("1.400", "35,00", "40,00")) { Kur.satirlar(targetContext).toString() }
+        check(Kur.satirlar(targetContext).map { it.deger.substringBefore(" ") } == listOf("1.400", "35,00", "40,00")) { Kur.satirlar(targetContext).toString() }
+        // 2.47: ertesi gün kur artınca yeşil ▲, düşünce kırmızı ▼
+        Kur.kaydet(targetContext, Triple(1420.0, 34.0, 41.0), System.currentTimeMillis() + 86_400_000L)
+        val yonlu = Kur.satirlar(targetContext, System.currentTimeMillis() + 86_400_000L)
+        check(yonlu.map { it.yon } == listOf(1, -1, 1) && yonlu[0].deger.endsWith("▲") && yonlu[1].deger.endsWith("▼")) { yonlu.toString() }
         val bugun = java.time.LocalDate.now(Program.zone).toString()
         val gunVeri = JSONObject().put("ayRandevu", org.json.JSONArray()
             .put(JSONObject().put("title", "Öğleden sonra toplantı").put("date", bugun).put("time", "14:00").put("end", "15:00").put("kat", "atase").put("place", "Deneme salonu"))
@@ -196,8 +200,30 @@ class WidgetSmoke : Instrumentation() {
         val pano = widget(GunlukWidget(), gunVeri, 320, 420)
         val liste = pano.findViewById<android.view.ViewGroup>(R.id.g_liste)
         check(liste.childCount == 2) { "pano satırı: ${liste.childCount}" }
-        check(pano.findViewById<TextView>(R.id.g_k1_v).text.toString().startsWith("1.400"))
+        check(pano.findViewById<TextView>(R.id.g_k1_v).text.toString().startsWith("1.4"))
         check(pano.findViewById<TextView>(R.id.g_seul_hava).text.toString() == "☀ 3°")
+        check(pano.findViewById<TextView>(R.id.g_ank_minmax).text.toString() == "↓ -1°  ↑ 7°") { pano.findViewById<TextView>(R.id.g_ank_minmax).text.toString() }
+        check(pano.findViewById<TextView>(R.id.g_k1_v).currentTextColor == targetContext.getColor(R.color.tw_artis))
+        check(pano.findViewById<TextView>(R.id.g_k2_v).currentTextColor == targetContext.getColor(R.color.tw_azalis))
+        // 2.47: dar panoda saat küçülür, hava alt satıra iner; yazı kesilmez
+        val panoDar = mount(GunlukWidget().viewsForSize(targetContext, gunVeri, false, 180, 420, 0), 180, 420)
+        check(panoDar.findViewById<View>(R.id.g_seul_hava).visibility == View.GONE)
+        check(panoDar.findViewById<TextView>(R.id.g_seul_minmax).text.toString() == "☀ 3°\n↓-1° ↑7°")
+        for (s in listOf(R.id.g_seul_saat, R.id.g_ank_saat, R.id.g_seul_minmax, R.id.g_ank_minmax)) {
+            val t = panoDar.findViewById<TextView>(s)
+            check(t.layout == null || (0 until t.layout.lineCount).none { t.layout.getEllipsisCount(it) > 0 }) { "dar panoda yazı kesildi: ${t.text}" }
+            check(t.paint.measureText(t.text.toString().substringBefore("\n")) <= t.width + 1) { "dar panoda sığmadı: ${t.text}" }
+        }
+        // 2.47: biten kayıt işaretlenir
+        val simdi = java.time.ZonedDateTime.now(Program.zone)
+        check(Program.bitti(JSONObject().put("date", simdi.toLocalDate().minusDays(1).toString()), simdi))
+        check(!Program.bitti(JSONObject().put("date", simdi.toLocalDate().plusDays(1).toString()).put("time", "00:10"), simdi))
+        check(Program.bitti(JSONObject().put("date", "2027-03-10").put("time", "09:00").put("end", "10:00"), java.time.ZonedDateTime.of(2027, 3, 10, 10, 5, 0, 0, Program.zone)))
+        check(!Program.bitti(JSONObject().put("date", "2027-03-10").put("time", "09:00"), java.time.ZonedDateTime.of(2027, 3, 10, 9, 30, 0, 0, Program.zone)))
+        check(Program.bitti(JSONObject().put("date", "2027-03-10").put("done", true), java.time.ZonedDateTime.of(2027, 3, 10, 8, 0, 0, 0, Program.zone)))
+        val bittiVeri = JSONObject().put("ayRandevu", org.json.JSONArray().put(JSONObject().put("title", "Dünkü ziyaret").put("date", simdi.toLocalDate().toString()).put("done", true).put("kat", "elcilik")))
+        val bittiSatir = widget(GunlukWidget(), bittiVeri, 320, 420).findViewById<android.view.ViewGroup>(R.id.g_liste).getChildAt(0)
+        check(bittiSatir.findViewById<TextView>(R.id.ay_tur).text.toString().startsWith("✓ Bitti")) { bittiSatir.findViewById<TextView>(R.id.ay_tur).text.toString() }
         check(liste.getChildAt(0).findViewById<TextView>(R.id.ay_zaman).text.toString() == "🕒 09:30")
         check(liste.getChildAt(1).findViewById<TextView>(R.id.ay_zaman).text.toString() == "🕒 14:00–15:00")
         check(liste.getChildAt(0).findViewById<TextView>(R.id.ay_ad).textSize >= 14f * targetContext.resources.displayMetrics.scaledDensity * 0.99f) { "pano başlığı okunur boyutta olmalı" }
@@ -340,7 +366,8 @@ class WidgetSmoke : Instrumentation() {
                 .put("title", "Resepsiyon").put("kat", "birlikte").put("kind", "embassy")))
         val card = Program.baglam(data, now, false)!!
         check(card.ust == "14:00 · Resepsiyon") { card.ust }
-        check(card.alt.startsWith("Yola çıkış 13:30")) { card.alt }
+        // 2.47: widget'ta yola çıkış saati yazılmaz
+        check(!card.alt.contains("çıkış") && card.alt.endsWith("kaldı")) { card.alt }
         check(card.icon == R.drawable.tw_kat_birlikte)
         val reminders = Program.hatirlatmalar(data, now, false)
         check(reminders.size == 1 && reminders[0].at == now.withHour(13).withMinute(30)) { reminders.toString() }

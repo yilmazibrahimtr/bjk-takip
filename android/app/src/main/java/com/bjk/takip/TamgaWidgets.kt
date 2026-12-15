@@ -186,7 +186,13 @@ abstract class TamgaHomeWidget : AppWidgetProvider() {
             val yer = if (sport) event.line("venue") else if (hidden) "" else event.line("place")
             visible(R.id.ay_yer, yer.isNotEmpty())
             if (yer.isNotEmpty()) text(R.id.ay_yer, "📍 $yer")
-            text(R.id.ay_tur, label)
+            // 2.47: biten kayıt soluk başlık ve "✓ Bitti" ile işaretlenir
+            if (Program.bitti(event, java.time.ZonedDateTime.now(Program.zone))) {
+                text(R.id.ay_tur, "✓ Bitti · $label")
+                setTextColor(R.id.ay_tur, context.getColor(R.color.tw_artis))
+                setTextColor(R.id.ay_ad, context.getColor(R.color.tw_muted))
+                setContentDescription(R.id.ay_kayit, (if (!sport && hidden) "Randevu" else event.line("title", "Etkinlik")) + ", bitti")
+            } else text(R.id.ay_tur, label)
             val route = event.line("route").takeIf { (sport && sportsRoute.matches(it)) || (!hidden && calendarRoute.matches(it)) }
                 ?: "ajanda/takvim?gun=$date"
             link(context, R.id.ay_kayit, request, route)
@@ -687,7 +693,7 @@ class SaatlerWidget : TamgaHomeWidget() {
         runCatching { Hava.planla(context) }
     }
 
-    // 2.35 · 2×2: Seul ve İstanbul alt alta (widget_saatler_dar)
+    // 2.35 · 2×2: Seul ve Ankara (2.47) alt alta (widget_saatler_dar)
     override fun viewsForSize(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int, id: Int): RemoteViews =
         if (dar(width)) RemoteViews(context.packageName, R.layout.widget_saatler_dar).apply {
             link(context, R.id.tw_root, 7601, "otag")
@@ -704,7 +710,7 @@ class SaatlerWidget : TamgaHomeWidget() {
 
     /** 2.37: her şehrin kartında simge, anlık sıcaklık ve günün en düşük / en yüksek değeri. Dar düzende yalnız simge + derece. */
     private fun RemoteViews.havaYaz(context: Context, kisa: Boolean) {
-        for ((sehir, view) in listOf("seul" to R.id.s_seul_hava, "ist" to R.id.s_ist_hava)) {
+        for ((sehir, view) in listOf("seul" to R.id.s_seul_hava, "ank" to R.id.s_ank_hava)) {
             val ozet = Hava.ozet(context, sehir)
             text(view, if (!kisa) ozet else if (ozet.startsWith("Hava")) "" else ozet.substringBefore("  ·"))
         }

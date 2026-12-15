@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.47 · Ankara (Kale, Anıtkabir, Kocatepe, Atakule) silüeti (TAMGA için özgün çizim). Saat kartlarının arkasında ImageView alpha ile silik kullanılır. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="40dp" android:viewportWidth="240" android:viewportHeight="100">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:fillType="evenOdd" android:pathData="M0,100 L0,80 Q40,74 80,78 Q140,72 190,80 Q220,76 240,80 L240,100 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M0,100 L0,80 L6,80 L6,76 L9,76 L9,79 L13,79 L13,72 L16,72 L16,70 L19,70 L19,72 L22,72 L22,78 L28,78 L28,74 L31,74 L31,77 L38,77 Q50,84 56,100 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M64,100 V97 H160 V100 Z M70,97 V94 H154 V97 Z M76,94 V92 H148 V94 Z M80,70 V66 H144 V70 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M84,92 V70 H140 V92 Z M86.6,73 h2.2 v17 h-2.2 z M91.4,73 h2.2 v17 h-2.2 z M96.2,73 h2.2 v17 h-2.2 z M101.0,73 h2.2 v17 h-2.2 z M105.8,73 h2.2 v17 h-2.2 z M110.6,73 h2.2 v17 h-2.2 z M115.4,73 h2.2 v17 h-2.2 z M120.2,73 h2.2 v17 h-2.2 z M125.0,73 h2.2 v17 h-2.2 z M129.8,73 h2.2 v17 h-2.2 z M134.6,73 h2.2 v17 h-2.2 z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M168,100 V86 Q179,70 190,86 V100 Z M176.6,74.5 h4.8 v-2.4 h-4.8 z M178.6,72 h0.8 v-3 h-0.8 z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M163,100 V64 L164.5,57 L166,64 V100 Z M192,100 V64 L193.5,57 L195,64 V100 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M217.6,100 L218.6,54 H221.4 L222.4,100 Z M210,52 Q220,38 230,52 Q220,57 210,52 Z M219.6,42 h0.8 v-14 h-0.8 z" />
+</vector>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.47 · Seul (Namdaemun, Namsan ve N Seoul Tower, Lotte World Tower) silüeti (TAMGA için özgün çizim). Saat kartlarının arkasında ImageView alpha ile silik kullanılır. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="40dp" android:viewportWidth="240" android:viewportHeight="100">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:fillType="evenOdd" android:pathData="M0,100 L0,72 Q14,62 28,66 L44,50 L54,57 L66,44 L80,58 Q96,62 108,70 L132,64 L150,72 Q190,70 240,78 L240,100 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M58,100 Q96,70 134,100 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M94.6,80 L95.4,46 L96.6,46 L97.4,80 Z M91,46 h10 l-0.8,-4 h-8.4 z M92.2,42 h7.6 l-0.6,-3 h-6.4 z M95.6,39 h0.8 v-17 h-0.8 z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M8,100 V90 H44 V100 H31 V95 Q26,90 21,95 V100 Z M3,90 Q9,89 12,85 H40 Q43,89 49,90 Z M14,85 V81 H38 V85 Z M9,81 Q14,80 17,76 H35 Q38,80 43,81 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.8" android:fillType="evenOdd" android:pathData="M140,100 V82 H148 V100 Z M150,100 V76 H157 V100 Z M159,100 V86 H166 V100 Z M168,100 V80 H176 V100 Z M214,100 V84 H222 V100 Z M224,100 V78 H231 V100 Z M233,100 V88 H240 V100 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="1" android:fillType="evenOdd" android:pathData="M190,100 L194.5,34 Q198,16 201.5,34 L206,100 Z M197.7,18 h0.6 v-8 h-0.6 z" />
+</vector>

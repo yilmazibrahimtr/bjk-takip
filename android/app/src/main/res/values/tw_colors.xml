@@ -11,4 +11,7 @@
     <color name="tw_wine_end">#131920</color>
     <color name="tw_tile">#26303A</color>
     <color name="tw_border">#65717D</color>
+    <!-- 2.47: kur artışı / azalışı, biten kayıt işareti -->
+    <color name="tw_artis">#7FDB9A</color>
+    <color name="tw_azalis">#FF8C82</color>
 </resources>

@@ -19,13 +19,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /**
- * 2.37 · Çift saat widget'ının hava durumu. Open-Meteo (API anahtarı gerektirmez); yalnız Seul ve İstanbul
+ * 2.37 · Çift saat widget'ının hava durumu. Open-Meteo (API anahtarı gerektirmez); yalnız Seul ve Ankara (2.47; önce İstanbul)
  * şehir merkezlerinin koordinatı gönderilir, kişisel konum gönderilmez. Saatte bir arka planda yenilenir;
  * sonuç `tamga_widget` tercihlerinde `hava:v1` olarak saklanır.
  */
 object Hava {
     data class Sehir(val key: String, val lat: Double, val lon: Double, val tz: String)
-    val SEHIRLER = listOf(Sehir("seul", 37.5665, 126.978, "Asia/Seoul"), Sehir("ist", 41.0082, 28.9784, "Europe/Istanbul"))
+    val SEHIRLER = listOf(Sehir("seul", 37.5665, 126.978, "Asia/Seoul"), Sehir("ank", 39.9334, 32.8597, "Europe/Istanbul"))
     private const val ANAHTAR = "hava:v1"
     const val TAZE = 40 * 60_000L
     const val ESKI = 6 * 3600_000L
@@ -78,8 +78,10 @@ object Hava {
         val wm = WorkManager.getInstance(ctx)
         wm.enqueueUniquePeriodicWork("tamga-hava", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<HavaWorker>(1, TimeUnit.HOURS).setConstraints(net).build())
-        val t = kayit(ctx)?.optLong("t") ?: 0L
-        if (System.currentTimeMillis() - t > TAZE)
+        val k = kayit(ctx)
+        val t = k?.optLong("t") ?: 0L
+        // 2.47: şehir listesi değiştiyse (İstanbul → Ankara) eski kayıt beklenmeden yenilenir
+        if (System.currentTimeMillis() - t > TAZE || SEHIRLER.any { k?.has(it.key) != true })
             wm.enqueueUniqueWork("tamga-hava-simdi", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<HavaWorker>().setConstraints(net).build())
     }
 
@@ -152,16 +154,18 @@ object Kur {
         cozumle(JSONObject(text))?.let { kaydet(ctx, it) }
     }
 
-    /** Pano satırı: ("1 $ → ₩", "1.452 ▲") — veri yoksa ya da 2 günden eskiyse tire. */
-    fun satirlar(ctx: Context, now: Long = System.currentTimeMillis()): List<Pair<String, String>> {
+    data class Satir(val ad: String, val deger: String, val yon: Int)
+
+    /** Pano satırı: ("1 $ → ₩", "1.452 ▲", +1) — yön: +1 artış, −1 azalış, 0 değişmedi/bilinmiyor. Veri yoksa ya da 2 günden eskiyse tire. */
+    fun satirlar(ctx: Context, now: Long = System.currentTimeMillis()): List<Satir> {
         val j = kayit(ctx)?.takeIf { now - it.optLong("t") < 48 * 3600_000L }
         val tr = java.util.Locale.forLanguageTag("tr-TR")
         fun bicim(v: Double, ondalik: Int) = java.text.NumberFormat.getNumberInstance(tr).apply { minimumFractionDigits = ondalik; maximumFractionDigits = ondalik }.format(v)
         return listOf(Triple("1 $ → ₩", "usdKrw", 0), Triple("1 ₺ → ₩", "tryKrw", 2), Triple("1 $ → ₺", "usdTry", 2)).map { (ad, k, o) ->
             val v = j?.optDouble(k, Double.NaN) ?: Double.NaN
             val e = j?.optJSONObject("once")?.optDouble(k, Double.NaN) ?: Double.NaN
-            val yon = if (v.isNaN() || e.isNaN() || v == e) "" else if (v > e) " ▲" else " ▼"
-            ad to (if (v.isNaN()) "—" else bicim(v, o) + yon)
+            val yon = if (v.isNaN() || e.isNaN() || v == e) 0 else if (v > e) 1 else -1
+            Satir(ad, if (v.isNaN()) "—" else bicim(v, o) + when (yon) { 1 -> " ▲"; -1 -> " ▼"; else -> "" }, yon)
         }
     }
 }

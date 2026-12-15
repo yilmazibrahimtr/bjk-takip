@@ -107,8 +107,17 @@ internal object Program {
 
     fun hhmm(t: LocalTime?) = t?.toString()?.take(5).orEmpty()
 
-    /** Yola çıkış payı: elçiliğe gelen ziyaretçi ve maç için yok. OTAĞ ile aynı 30 dk. */
-    fun cikis(o: Olay): ZonedDateTime? = if (o.isSport || o.chip == "elcilik") null else o.startAt?.minusMinutes(30)
+    /** 2.47: biten kayıt — `done` işaretli, geçmiş günde ya da bugün bitiş saati (yoksa başlangıç + 1 sa / maçta 2 sa) geçmiş. */
+    fun bitti(row: JSONObject, now: ZonedDateTime): Boolean {
+        if (row.optBoolean("done")) return true
+        val date = runCatching { LocalDate.parse(row.s("date")) }.getOrNull() ?: return false
+        val today = now.toLocalDate()
+        if (date != today) return date.isBefore(today)
+        val start = time(row.s("time")) ?: return false
+        val kind = row.s("kind")
+        val o = Olay("", date, start, time(row.s("end")), "", if (kind == "football" || kind == "basketball") kind else "", "", "", "")
+        return !o.endAt!!.isAfter(now)
+    }
 
     data class Baglam(val ust: String, val alt: String, val icon: Int, val route: String)
 
@@ -122,12 +131,8 @@ internal object Program {
             .minByOrNull { it.startAt!! }
         if (current != null) {
             val start = current.startAt!!
-            val out = cikis(current)
             val alt = when {
                 !now.isBefore(start) -> "Devam ediyor · bitiş ${hhmm(current.endAt!!.toLocalTime())}"
-                out != null && now.isBefore(out) -> "Yola çıkış ${hhmm(out.toLocalTime())} · ${kalan(Duration.between(now, out))}"
-                out != null -> "Yola çıkma zamanı · ${kalan(Duration.between(now, start))}"
-                current.isSport -> "${current.label} · ${kalan(Duration.between(now, start))}"
                 else -> "${current.label} · ${kalan(Duration.between(now, start))}"
             }
             return Baglam("${hhmm(current.start)} · ${ad(current)}", alt, current.icon, route(current))
@@ -138,9 +143,8 @@ internal object Program {
         val tomorrow = list.firstOrNull { it.date == today.plusDays(1) }
         val pending = data.optInt("onay", -1)
         if (tomorrow != null) {
-            val out = cikis(tomorrow)
             return Baglam("Yarın ${hhmm(tomorrow.start).ifEmpty { "" }} · ${ad(tomorrow)}".replace("Yarın  · ", "Yarın · "),
-                listOfNotNull(tomorrow.label, out?.let { "çıkış ${hhmm(it.toLocalTime())}" }, if (pending > 0) "$pending onay bekliyor" else null).joinToString(" · "),
+                listOfNotNull(tomorrow.label, if (pending > 0) "$pending onay bekliyor" else null).joinToString(" · "),
                 tomorrow.icon, route(tomorrow))
         }
         if (pending > 0) return Baglam("Onay bekleyen $pending kayıt", onayDagilim(data).ifEmpty { "DEFTERDAR › Onay kuyruğu" }, R.drawable.tw_art_finans, "finans/onay")

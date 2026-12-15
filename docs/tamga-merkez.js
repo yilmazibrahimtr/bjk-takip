@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.47', '2026-12-15', [
+      'Çift saat ve Günlük pano widget’larında İstanbul yerine Ankara saati ve havası. Saat kartlarının arkasında silik Seul ve Ankara silüeti.',
+      'Günlük panoda kurlar önceki güne göre artışta yeşil, azalışta kırmızı. Widget küçültülünce saat yazısı sığacak kadar küçülür, hava ve en düşük / en yüksek sıcaklık alt satıra iner; yazılar bölünmez, yarım kalmaz.',
+      'Program widget’ı ve Günlük panoda biten kayıtlar “✓ Bitti” ile işaretlenir, başlıkları soluklaşır. Program widget’ının bağlam kartında yola çıkış saati artık yazılmaz (telefon hatırlatması aynen sürer).',
+    ]],
     ['2.46', '2026-12-15', [
       'Yeni widget: TAMGA · Günlük pano (4×4). Üstte Seul ve İstanbul saati ile anlık hava, günün en düşük / en yüksek sıcaklığı; altında üç kur (1 $ → ₩, 1 ₺ → ₩, 1 $ → ₺, önceki güne göre ▲▼); en altta yalnız bugünün programı.',
       'Program satırları Program widget’ıyla aynı biçimde (ana metin, saat, 📍 yer, tür) ama daha büyük yazıyla; tarih yerine yalnız saat. Sığmayanlar başlıkta “+N” olarak görünür. Gizli kipte randevu adları yazılmaz.',

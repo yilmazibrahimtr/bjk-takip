@@ -163,7 +163,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_gunluk" />
         </receiver>
-        <receiver android:name=".SaatlerWidget" android:exported="false" android:label="TAMGA · Seul ve İstanbul">
+        <receiver android:name=".SaatlerWidget" android:exported="false" android:label="TAMGA · Seul ve Ankara">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_saatler" />
         </receiver>

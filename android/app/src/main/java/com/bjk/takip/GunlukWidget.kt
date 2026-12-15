@@ -10,7 +10,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * 2.46 · Günlük pano: üstte Seul ve İstanbul saati + hava (HavaWorker), altında üç kur (Kur), en altta yalnız bugünün
+ * 2.46 · Günlük pano: üstte Seul ve Ankara (2.47) saati + hava (HavaWorker), altında üç kur (Kur), en altta yalnız bugünün
  * programı (Program widget'ıyla aynı satır biçimi, `widget_gunluk_kayit` ile daha büyük yazı). Gizli kipte randevu adı yazılmaz.
  */
 class GunlukWidget : TamgaHomeWidget() {
@@ -30,23 +30,54 @@ class GunlukWidget : TamgaHomeWidget() {
         }.filter { it.optString("date") == bugun.toString() }
             .sortedWith(compareBy({ it.optString("time").ifEmpty { "99" } }, { it.optString("title") }))
 
-    override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews {
+    override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews =
+        pano(context, data, hidden, 0, height)
+
+    // 2.47: genişlik bilinir; dar panoda saat yazısı küçülür, hava iki satıra iner (yazılar bölünmez, yarım kalmaz)
+    override fun viewsForSize(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int, id: Int): RemoteViews =
+        pano(context, data, hidden, width, height)
+
+    /** Saat kartının iç genişliği (dp): pano dolgusu 20, aradaki boşluk 6, kart dolgusu 20. Genişlik bilinmiyorsa 4×4 varsayılır. */
+    internal fun kartIci(width: Int) = (if (width > 0) width else 300) / 2 - 33
+
+    /** "HH:mm" (dar, kalın) yaklaşık 2,4 em, payla 2,6; kartın içine sığan en büyük boy (20–30sp). */
+    internal fun saatBoyu(width: Int) = (kartIci(width) / 2.6f).coerceIn(20f, 30f)
+
+    /** Dar kartta hava üst satırda şehir adını sıkıştırmasın diye alt satıra iner. */
+    internal fun havaAltta(width: Int) = kartIci(width) < 92
+
+    internal fun pano(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int): RemoteViews {
         val bugun = LocalDate.now(seul)
         val kayitlar = bugunKayitlari(data, bugun)
         return RemoteViews(context.packageName, R.layout.widget_gunluk).apply {
             link(context, R.id.tw_root, 7700, "otag")
             link(context, R.id.g_bugun, 7701, "ajanda/takvim?gun=$bugun")
-            // Saatler ve hava: "☀ 3°" üst satırda, "-1° / 7°" saatin altında
-            for ((sehir, hava, minmax) in listOf(Triple("seul", R.id.g_seul_hava, R.id.g_seul_minmax), Triple("ist", R.id.g_ist_hava, R.id.g_ist_minmax))) {
+            // Saatler ve hava: geniş kartta "☀ 3°" üst satırda, "↓ -1°  ↑ 7°" saatin altında; dar kartta ikisi de altta, iki satır
+            val altta = havaAltta(width)
+            for ((sehir, ids) in listOf("seul" to intArrayOf(R.id.g_seul_hava, R.id.g_seul_minmax, R.id.g_seul_saat),
+                    "ank" to intArrayOf(R.id.g_ank_hava, R.id.g_ank_minmax, R.id.g_ank_saat))) {
+                val (hava, minmax, saat) = ids
                 val ozet = Hava.ozet(context, sehir)
                 val veriYok = ozet.startsWith("Hava")
-                text(hava, if (veriYok) "" else ozet.substringBefore("  ·"))
-                text(minmax, if (veriYok) ozet else ozet.substringAfter("  ·  ", "").let { if (it.isEmpty()) "" else "En düşük / yüksek  $it" })
+                val anlik = if (veriYok) "" else ozet.substringBefore("  ·")
+                val aralik = ozet.substringAfter("  ·  ", "").split(" / ").takeIf { it.size == 2 }?.let { if (altta) "↓${it[0]} ↑${it[1]}" else "↓ ${it[0]}  ↑ ${it[1]}" } ?: ""
+                setTextViewTextSize(saat, android.util.TypedValue.COMPLEX_UNIT_SP, saatBoyu(width))
+                text(hava, if (altta) "" else anlik)
+                visible(hava, !altta && anlik.isNotEmpty())
+                text(minmax, when {
+                    veriYok -> ozet
+                    altta -> listOf(anlik, aralik).filter { it.isNotEmpty() }.joinToString("\n")
+                    else -> aralik
+                })
             }
-            // Kurlar
+            // Kurlar: artış yeşil, azalış kırmızı; dar panoda değer biraz küçülür
+            val kurBoyu = if (width in 1 until 250) 13f else 15f
             for ((i, satir) in Kur.satirlar(context).withIndex()) {
                 val (ad, deger) = listOf(R.id.g_k1_ad to R.id.g_k1_v, R.id.g_k2_ad to R.id.g_k2_v, R.id.g_k3_ad to R.id.g_k3_v)[i]
-                text(ad, satir.first); text(deger, satir.second)
+                text(ad, satir.ad); text(deger, satir.deger)
+                setTextViewTextSize(deger, android.util.TypedValue.COMPLEX_UNIT_SP, kurBoyu)
+                setTextColor(deger, context.getColor(when (satir.yon) { 1 -> R.color.tw_artis; -1 -> R.color.tw_azalis; else -> R.color.tw_text }))
+                setContentDescription(deger, satir.deger + when (satir.yon) { 1 -> ", arttı"; -1 -> ", azaldı"; else -> "" })
             }
             link(context, R.id.g_kurlar, 7702, "gundem")
             // Bugün
