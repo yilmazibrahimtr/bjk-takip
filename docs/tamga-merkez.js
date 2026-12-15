@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.44', '2026-12-15', [
+      'Modül sayfalarının üst bölümü yeniden tasarlandı (açık ve koyu tema): sekmeler yuvarlak bir ray içinde eşit bölmeler; “Arşiv ve diğer işlemler” simgeli kutucuklar.',
+      'DEFTERDAR › Bu ay: birikim kartında tek panelde 2×2 gösterge (renk noktalı), daha belirgin tasarruf halkası; Ay kapanışı renkli sayı rozetli satırlar; ay seçimi tek parça şerit.',
+      'Seul Radarı ve Hayat kronolojisi ayrıldı: Seul Radarı yalnız OTAĞ’da kendi başlığında; Hayat kronolojisi VAKANÜVİS’ten çıktı, YADİGÂR › Yaşam akışı’nın parçası (sayfada geri dönüş düğmesi var).',
+    ]],
     ['2.43', '2026-12-15', [
       'BÖRÜ taksiti (할부) tanıyor: harcama CSV’sinde isteğe bağlı “Taksit” sütunu (yoksa tek çekim; 7 sütunlu eski CSV’ler aynen okunur), kart dökümlerindeki 할부 sütunu ve fiş/hızlı giriş metnindeki “할부(3개월)”, “3개월 할부”, “3 taksit” ifadeleri; “일시불” tek çekimdir.',
       'Taksit sayısı onay kuyruğuna, onaylanınca Harcamalar’daki Taksit sütununa yazılır; onay formunda ve fiş önizlemesinde değiştirilebilir. İşlem kartlarında “3 Taksit” rozeti görünür.',

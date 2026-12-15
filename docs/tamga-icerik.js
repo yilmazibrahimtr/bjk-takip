@@ -25,7 +25,7 @@
 
   function sectionLinks(module) {
     if (!Object.hasOwn(modules, module)) return [];
-    const secondaryLinks = ['bugun', 'drive', 'bakim-drive', 'bulten-arsivi', 'onay', 'acikkaynak', 'baglantilar', 'kariyer', 'kronoloji', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik-randevu', 'gebelik-tarama', 'gebelik-odeme'];
+    const secondaryLinks = ['bugun', 'drive', 'bakim-drive', 'bulten-arsivi', 'onay', 'acikkaynak', 'baglantilar', 'kariyer', 'kronoloji', 'radar', 'grafikler', 'varliklar', 'analiz', 'sureler', 'tarayici', 'yedek', 'gebelik-randevu', 'gebelik-tarama', 'gebelik-odeme'];
     return Object.entries(modules[module].sections).filter(([id]) => !secondaryLinks.includes(id) && !(module === 'ocak' && id === 'gebelik'))
       .map(([id, [title]]) => [route(module, id), title]);
   }
@@ -49,7 +49,6 @@
     arac: ['bakim-drive'],
     seyahat: ['yedek'],
     gundem: ['bulten-arsivi', 'acikkaynak'],
-    ajanda: ['kronoloji'],
     kasa: ['drive'],
     notlar: ['baglantilar'],
   };
@@ -60,13 +59,35 @@
     return [...sectionLinks(module), ...extra];
   }
 
+  // Kısayol simgeleri: 20×20 çizgi simge, currentColor
+  const KISAYOL_SIMGE = {
+    hesap: '<path d="M3 7h18v12H3zM3 7l2-3h14l2 3M16 13h2"/>',
+    iade: '<path d="M4 9h11a5 5 0 0 1 0 10H9M4 9l4-4M4 9l4 4"/>',
+    fis: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/>',
+    vergi: '<path d="M5 19 19 5M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/>',
+    onay: '<path d="M4 12l5 5L20 6"/>',
+    arsiv: '<path d="M3 6h18v4H3zM5 10v9h14v-9M10 14h4"/>',
+    belge: '<path d="M7 3h7l5 5v13H7zM14 3v5h5"/>',
+    takvim: '<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/>',
+    bag: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    klasor: '<path d="M3 6h7l2 2h9v11H3z"/>',
+  };
+  function kisayolSimge(target) {
+    const id = target.split('/')[1] || '';
+    const tur = /hesap|kart|varlik/.test(id) ? 'hesap' : /iade|geri/.test(id) ? 'iade' : /fis|ekstre/.test(id) ? 'fis' : /vergi/.test(id) ? 'vergi'
+      : /onay/.test(id) ? 'onay' : /arsiv|drive|yedek/.test(id) ? 'arsiv' : /belge|sure/.test(id) ? 'belge' : /takvim|tarih|randevu|kontrol/.test(id) ? 'takvim'
+      : /baglanti|acikkaynak/.test(id) ? 'bag' : 'klasor';
+    return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${KISAYOL_SIMGE[tur]}</svg>`;
+  }
+
   function secondaryNavigation(module, current) {
     if (!Object.hasOwn(frequentSections, module)) return '';
     const primary = frequentSections[module];
     const links = moduleSections(module).filter(([target]) => !primary.includes(target.split('/')[1]));
     if (!links.length) return '';
-    return `<nav class="oda30-extra card" aria-label="Diğer alt başlıklar"><h2>Arşiv ve diğer işlemler</h2><div class="inline">
-      ${links.map(([target, title]) => `<button type="button" class="chip" data-go="${target}"${target === route(module, current) ? ' aria-current="page"' : ''}>${esc(title)}</button>`).join('')}
+    // 2.44: simgeli kutucuklar (2 sütun); simge alt başlığın türünden, yoksa genel klasör simgesi
+    return `<nav class="oda30-extra card" aria-label="Diğer alt başlıklar"><h2>Arşiv ve diğer işlemler</h2><div class="oda30-kisayollar">
+      ${links.map(([target, title]) => `<button type="button" class="oda30-kisayol" data-go="${target}"${target === route(module, current) ? ' aria-current="page"' : ''}><span class="ok-ikon" aria-hidden="true">${kisayolSimge(target)}</span><span class="ok-ad">${esc(title)}</span><span class="ok-ok" aria-hidden="true">›</span></button>`).join('')}
       </div></nav>`;
   }
 
@@ -1067,7 +1088,8 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
     const entry = definition(module, id);
     if (!entry) return '';
     const [title, kind, spec] = entry;
-    const head = heading(module, title) + kardesSekme(module, id);
+    const head = heading(module, title) + kardesSekme(module, id) +
+      (module === 'ajanda' && id === 'kronoloji' ? '<div class="kardes-sekme"><button type="button" class="chip" data-go="akis?gorunum=yasam">‹ YADİGÂR · Yaşam akışı</button></div>' : '');
     const ctx = { entry, module, id, key: route(module, id) };
     if (kind === 'ulak') return head + root.TAMGA.ulak.view(id);
     if (kind === 'news') return root.BJKP.gundem('bulten');

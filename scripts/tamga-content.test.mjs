@@ -95,7 +95,10 @@ test('keeps existing subsections reachable while shortening the primary navigati
   // Varlıklar ve projeksiyon menüde ayrı görünmez ama rotaları korunur.
   assert.deepEqual(Object.entries(contentPlan.modules.finans.sections).filter(([s]) => content.navigation('finans', 'odemeler').includes(`data-go="finans/${s}"`)).map(([, v]) => v[0]), ['Bu ay', 'Harcamalar', 'Düzenli ödemeler']);
   assert.equal(content.defaultSection('finans'), 'odemeler');
-  assert.deepEqual(Array.from(content.sectionLinks('ajanda'), ([route]) => route), ['ajanda/takvim', 'ajanda/radar', 'ajanda/gorevler', 'ajanda/uyarilar']);
+  assert.deepEqual(Array.from(content.sectionLinks('ajanda'), ([route]) => route), ['ajanda/takvim', 'ajanda/gorevler', 'ajanda/uyarilar']);
+  // 2.44: Seul Radarı yalnız OTAĞ çekmecesinde; Hayat kronolojisi YADİGÂR › Yaşam akışı'nda — VAKANÜVİS ek başlıklarında ikisi de yok
+  assert.doesNotMatch(content.secondaryNavigation('ajanda', 'takvim'), /ajanda\/(?:radar|kronoloji)/);
+  assert.ok(content.definition('ajanda', 'radar') && content.definition('ajanda', 'kronoloji'));
   assert.ok(content.definition('finans', 'varliklar'));
   assert.equal(content.definition('arac', 'surusler')[0], 'Sürüşler');
   assert.equal(content.definition('bilge', 'dokumantasyon')[2].files, true);

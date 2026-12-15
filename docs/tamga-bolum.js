@@ -44,6 +44,8 @@
     const h = String(root.location?.hash || '').slice(1).split('?')[0];
     if (view === 'kunye' && /^kunye\/[a-z-]+$/.test(h)) return KARDES[h] || (CEKMECE_ROTA.has(h) ? h : 'kunye/meslek');
     if (view === 'ajanda' && h === 'ajanda/radar') return h;
+    // 2.44: Hayat kronolojisi yaşam arşivinin parçası: çekmecede YADİGÂR › Yaşam akışı etkin görünür
+    if (view === 'ajanda' && h === 'ajanda/kronoloji') return 'akis?gorunum=yasam';
     return MODUL[view] || view;
   }
   function bolumOf(view, sport) {
