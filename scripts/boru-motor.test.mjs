@@ -104,7 +104,7 @@ test('satıcıdan öğrenme şirket eklerini ve şubeyi tolere eder', () => {
 
 test('tek kutuluk hızlı giriş harcamayı ve randevuyu ayırır', () => {
   const gun = new Date(2026, 11, 12), kartlar = ['Hyundai Card', 'Samsung Card'];
-  assert.deepEqual(motor.hizliCoz('Paul Bassett 15.900 Hyundai', kartlar, gun).alanlar, { satici: 'Paul Bassett', tarih: '2026-12-12', toplam: 15900, paraBirimi: 'KRW', kart: 'Hyundai Card', kdv: '', kayitNo: '', saat: '' });
+  assert.deepEqual(motor.hizliCoz('Paul Bassett 15.900 Hyundai', kartlar, gun).alanlar, { satici: 'Paul Bassett', tarih: '2026-12-12', toplam: 15900, paraBirimi: 'KRW', kart: 'Hyundai Card', kdv: '', kayitNo: '', saat: '', taksit: 1 });
   assert.deepEqual(motor.hizliCoz('Pazartesi 10:30 산부인과 kontrol', kartlar, gun), { tur: 'randevu', alanlar: { baslik: '산부인과 kontrol', tarih: '2026-12-14', baslangic: '10:30', bitis: '', yer: '', kategori: 'Gebelik · doktor' } });
   assert.equal(motor.hizliCoz('Costco 120 bin Samsung', kartlar, gun).alanlar.toplam, 120000);
   assert.equal(motor.hizliCoz('dün taksi 12,300', kartlar, gun).alanlar.tarih, '2026-12-11');
@@ -154,4 +154,44 @@ test('TAMGA biçimli kart CSV’si: İşletme, Saat ve kategori eşleşir', () =
   assert.equal(motor.kategoriEsle('Restoran', kat), 'Restoran / kafe');
   assert.equal(motor.kategoriEsle('Gözlük / Sağlık', kat), 'Sağlık');
   assert.equal(motor.kategoriEsle('Online Alışveriş', kat), '');
+});
+
+test('taksit (할부): CSV’de isteğe bağlı Taksit sütunu; yoksa her satır tek çekim', () => {
+  const eski = 'Tarih,Saat,Tutar,İşletme,İşletme Numarası,Kategori,Kart\n2026-12-12,19:59,57000,아노브 이태원,551-85-01601,Restoran,Lotte Card\n';
+  const t0 = motor.tabloTani(motor.csvOku(eski));
+  assert.equal(t0.tur, 'tablo-harcama');
+  assert.deepEqual(t0.satirlar.map(r => [r.aciklama, r.tutar, r.taksit]), [['아노브 이태원', 57000, 1]]);
+  const yeni = 'Tarih,Saat,Tutar,İşletme,İşletme Numarası,Kategori,Kart,Taksit\n' +
+    '2026-12-15,03:14,82250,쿠팡(쿠페이),113-85-21083,Online Alışveriş,Lotte Card,1\n' +
+    '2026-12-14,14:54,299000,쿠팡(쿠페이),113-85-21083,Online Alışveriş,Lotte Card,3\n' +
+    '2026-12-14,12:10,19000,쿠팡이츠,116-81-19948,Yemek Siparişi / Restoran,Lotte Card,일시불\n' +
+    '2026-12-13,10:00,120000,예제마트,123-45-67890,Market,Lotte Card,할부(6개월)\n';
+  const t = motor.tabloTani(motor.csvOku(yeni));
+  assert.equal(t.tur, 'tablo-harcama');
+  assert.deepEqual(t.satirlar.map(r => [r.aciklama, r.tutar, r.saat, r.kart, r.taksit]), [
+    ['쿠팡(쿠페이)', 82250, '03:14', 'Lotte Card', 1],
+    ['쿠팡(쿠페이)', 299000, '14:54', 'Lotte Card', 3],
+    ['쿠팡이츠', 19000, '12:10', 'Lotte Card', 1],
+    ['예제마트', 120000, '10:00', 'Lotte Card', 6],
+  ]);
+});
+
+test('taksit (할부): kart dökümündeki 할부 sütunu ve satır içi ifade okunur', () => {
+  const kore = '이용일자,가맹점명,이용금액,할부\n2026.12.14,쿠팡,299000,03\n2026.12.14,쿠팡이츠,19000,일시불\n';
+  assert.deepEqual(motor.tabloTani(motor.csvOku(kore)).satirlar.map(r => r.taksit), [3, 1]);
+  const sutunsuz = '이용일자,가맹점명,이용금액,구분\n2026.12.14,쿠팡,299000,할부(3개월)\n2026.12.14,쿠팡이츠,19000,일시불\n';
+  assert.deepEqual(motor.tabloTani(motor.csvOku(sutunsuz)).satirlar.map(r => r.taksit), [3, 1]);
+});
+
+test('taksit (할부): fiş ve hızlı giriş metninden taksit sayısı çıkar', () => {
+  const fis = '쿠팡(쿠페이)\n2026.12.14 14:54\n결제방법 신용카드 할부(3개월)\n합계 299,000원';
+  assert.equal(motor.fisCoz(fis).taksit, 3);
+  assert.equal(motor.fisCoz(fis).toplam, 299000);
+  assert.equal(motor.fisCoz('예제점\n2026.12.14\n일시불\n합계 19,000원').taksit, 1);
+  assert.equal(motor.fisCoz('예제점\n2026.12.14\n3개월 할부\n합계 90,000원').taksit, 3);
+  const gun = new Date(2026, 11, 14), kartlar = ['Lotte Card', 'Hyundai Card'];
+  const h = motor.hizliCoz('Coupang 299.000 Lotte 3 taksit', kartlar, gun).alanlar;
+  assert.deepEqual([h.satici, h.toplam, h.kart, h.taksit], ['Coupang', 299000, 'Lotte Card', 3]);
+  assert.equal(motor.hizliCoz('Coupang 299000 할부(3개월)', kartlar, gun).alanlar.taksit, 3);
+  assert.equal(motor.hizliCoz('Coupang 82.250 Lotte', kartlar, gun).alanlar.taksit, 1);
 });

@@ -525,6 +525,7 @@ body[data-view=kunye]{--ikon:url(img/otag/kunye.webp);--alt:'Öğrenim, meslek, 
 .onay-satir{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px}.onay-satir>div{display:flex;flex-direction:column;gap:3px;min-width:0}
 .onay-satir small{font-size:12px;color:var(--platin2)}.onay-tutar{flex:none;font:700 18px/1.1 'Montserrat',sans-serif;color:var(--platin)}
 .onay-tur{align-self:flex-start;font:600 11px/1 'Montserrat',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--altin2);padding:4px 7px;border:1px solid rgba(232,169,72,.4);border-radius:3px}
+.taksit-rozet{display:inline-block;vertical-align:.1em;margin-left:6px;font:600 10px/1 'Montserrat',sans-serif;letter-spacing:.06em;color:var(--altin2);padding:3px 6px;border:1px solid rgba(232,169,72,.45);border-radius:999px;white-space:nowrap}
 .onay-form{margin-top:10px}
 .gorev-btn span{font-size:11px;margin-right:2px}
 /* Kart / hesap hareketleri */

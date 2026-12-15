@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.43', '2026-12-15', [
+      'BÖRÜ taksiti (할부) tanıyor: harcama CSV’sinde isteğe bağlı “Taksit” sütunu (yoksa tek çekim; 7 sütunlu eski CSV’ler aynen okunur), kart dökümlerindeki 할부 sütunu ve fiş/hızlı giriş metnindeki “할부(3개월)”, “3개월 할부”, “3 taksit” ifadeleri; “일시불” tek çekimdir.',
+      'Taksit sayısı onay kuyruğuna, onaylanınca Harcamalar’daki Taksit sütununa yazılır; onay formunda ve fiş önizlemesinde değiştirilebilir. İşlem kartlarında “3 Taksit” rozeti görünür.',
+      'Kart ekstresi tahmini: taksitli harcama tutarın taksit sayısına bölünmüş payıyla alım ayından başlayarak sonraki ekstrelere yansır (ör. 299.000 ₩ / 3 ay). Tek çekimler eskisi gibi bütün olarak sayılır.',
+    ]],
     ['2.42', '2026-12-14', [
       'Beşiktaş Takım ve Oyuncu widget’ları dikey büyütüldüğünde sezon ve maç istatistikleri tek listede açılıyor.',
       'SERENCEBEY’de basketbol maçlarının takım istatistikleri futbol ekranındaki gibi karşılaştırma çubukları ve gruplu kartlarla yenilendi.',

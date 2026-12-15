@@ -6,6 +6,8 @@
   'use strict';
   const tamga = root.TAMGA ||= {};
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // Taksit (할부) çözücüsü boru-belge.js'ten gelir: sayi(hücre), coz(serbest metin), etiket(n)
+  const TK = () => tamga.taksit || { sayi: () => 1, coz: () => 1, etiket: n => n > 1 ? n + ' Taksit' : 'Tek çekim', metin: /(?!)/ };
   const norm = v => String(v ?? '').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i');
 
   // Kart, hesap, parola ve kimlik numaraları okunsa da hiçbir yere taşınmaz.
@@ -114,6 +116,7 @@
       restoran: /일반음식점|휴게음식점|음식점|식당|레스토랑|restaurant|주점|호프/i.test(text),
       alkol: /소주|맥주|와인|주류|막걸리|위스키|하이볼|beer|wine|soju|whisk|sake|alkol/i.test(text),
       sigara: /담배|tobacco|cigarette|말보로|에쎄|던힐|sigara/i.test(text),
+      taksit: TK().coz(text),
     };
   }
   // Kore diplomatik KDV iadesi kuralları (AGENTS.md §5)
@@ -266,6 +269,8 @@
     const ham = String(text || '').trim();
     if (!ham || ham.length > 160 || /\n/.test(ham)) return null;
     let kalan = ' ' + ham + ' ';
+    const taksit = TK().coz(ham);
+    kalan = kalan.replace(TK().metin, ' ').replace(/\s일시불\s/, ' ');
     const n = norm(ham);
     const gun = new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate());
     let tarih = '';
@@ -315,7 +320,7 @@
         kalan = kalan.replace(tm[0], ' ');
         const kart = kartlar.find(k => { const ilk = norm(k).split(' ')[0]; return ilk.length > 2 && new RegExp('\\b' + ilk + '\\b').test(norm(kalan)); }) || '';
         if (kart) kalan = kalan.replace(new RegExp(norm(kart).split(' ')[0] + '(\\s*card|\\s*kart\\w*)?', 'i'), ' ');
-        return { tur: 'fis', alanlar: { satici: temiz(kalan).slice(0, 100) || 'Harcama', tarih: tarih || isoGun(gun), toplam: tutar, paraBirimi: 'KRW', kart, kdv: '', kayitNo: '', saat: '' } };
+        return { tur: 'fis', alanlar: { satici: temiz(kalan).slice(0, 100) || 'Harcama', tarih: tarih || isoGun(gun), toplam: tutar, paraBirimi: 'KRW', kart, kdv: '', kayitNo: '', saat: '', taksit } };
       }
     }
     return null;
@@ -472,6 +477,8 @@
     saat: /^(?:saat|time|시\s*간|이용\s*시\s*간|승인\s*시\s*간)$/i,
     kart: /(?:^kart|card|카드)/i,
     kategori: /(?:kategori|category|업\s*종)/i,
+    // İsteğe bağlı taksit sütunu (yoksa her satır tek çekim): "Taksit", "할부", "할부개월", "일시불/할부", "Installments"
+    taksit: /^(?:taksit(?:\s*sayısı)?|installments?|할\s*부(?:\s*(?:개\s*월|기\s*간))?|일시불\s*[/·]\s*할부|할부\s*[/·]\s*일시불)$/i,
     para: /(?:para\s*birimi|currency|통\s*화)/i,
     test: /(?:^test|검사\s*(?:항목|명)|^항\s*목|^item|parametre|tetkik)/i,
     deger: /(?:değer|^value|결\s*과|result|sonuç)/i,
@@ -522,7 +529,7 @@
         if (tutar <= 0) { atlanan.push('İptal / iade satırı (eksi tutar)'); continue; }
         satirlar_.push(en.tur === 'tablo-yakit'
           ? { tarih, tutar, litre: sayi(al(r, 'litre')) || '', istasyon: aciklama, km: sayi(al(r, 'km')) || '' }
-          : { tarih, tutar, aciklama: aciklama.slice(0, 120) || 'Harcama', saat: (/^(\d{1,2}):(\d{2})/.exec(String(al(r, 'saat') || '')) || [''])[0].padStart(5, '0').replace(/^0+$/, ''), kart: String(al(r, 'kart') || '').trim(), kategori: String(al(r, 'kategori') || '').trim(), para: /^(KRW|TRY|USD|EUR)$/i.test(String(al(r, 'para')).trim()) ? String(al(r, 'para')).trim().toUpperCase() : '' });
+          : { tarih, tutar, taksit: k.taksit != null ? TK().sayi(al(r, 'taksit')) : TK().coz(r.map(x => String(x ?? '')).join(' ')), aciklama: aciklama.slice(0, 120) || 'Harcama', saat: (/^(\d{1,2}):(\d{2})/.exec(String(al(r, 'saat') || '')) || [''])[0].padStart(5, '0').replace(/^0+$/, ''), kart: String(al(r, 'kart') || '').trim(), kategori: String(al(r, 'kategori') || '').trim(), para: /^(KRW|TRY|USD|EUR)$/i.test(String(al(r, 'para')).trim()) ? String(al(r, 'para')).trim().toUpperCase() : '' });
       } else if (en.tur === 'tablo-tahlil') {
         const test = String(al(r, 'test') || '').trim(), deger = al(r, 'deger');
         if (!test || deger === '' || deger == null) { atlanan.push('Test veya değer boş'); continue; }
@@ -620,6 +627,7 @@
           <div class="sel2">${inp('Toplam', 'toplam', 'number', a.toplam, 'min="0.01" step="0.01" required', k.toplam)}${sec('Para birimi', 'paraBirimi', para, a.paraBirimi)}</div>
           <div class="sel2">${sec('Kategori', 'kategori', kategoriler.map(x => [x, x || 'Seç']), a.kategori)}${sec('Kart / hesap', 'kart', ['', ...o.kartlar].map(x => [x, x || 'Onayda seçerim']), a.kart || '')}</div>
           <div class="sel2">${inp('Saat', 'saat', 'time', a.saat, '', k.saat)}${inp('KDV (부가세)', 'kdv', 'number', a.kdv, 'min="0" step="1"', k.kdv)}</div>
+          ${sec('Ödeme (일시불 / 할부)', 'taksit', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(n => [String(n), n === 1 ? 'Tek çekim (일시불)' : n + ' taksit (' + n + '개월 할부)']), String(a.taksit || 1))}
           ${inp('Satıcı kayıt no (사업자번호)', 'kayitNo', 'text', a.kayitNo, 'maxlength="14" pattern="\\d{3}-?\\d{2}-?\\d{5}"', k.kayitNo)}
           <label class="boru-secim"><input type="checkbox" name="vergi" ${v.uygun ? 'checked' : ''}> Vergi iadesi sayfasına da yaz <small>${esc(v.uygun ? v.donem + (v.durum === 'Sınır doldu' ? ' · 2026 sınırı doldu, iade 0 yansır' : '') : 'Şu an uygun değil: ' + v.neden)}</small></label>`;
       }
@@ -680,7 +688,7 @@
     if (t.tur === 'tablo-harcama') {
       const kartVar = R.some(r => r.kart);
       return `${sec('Kart / hesap', 'kart', ['', ...o.kartlar].map(x => [x, x || (kartVar ? 'Tablodaki kart sütunu' : 'Onayda seçerim')]), '')}
-        <ul class="boru-tablo">${R.slice(0, 25).map(r => `<li><span>${esc(r.tarih)}</span><b>${esc(r.aciklama)}</b><span>${esc(r.tutar.toLocaleString('tr-TR'))} ${esc(r.para || 'KRW')}</span></li>`).join('')}</ul>${fazla}${atl}`;
+        <ul class="boru-tablo">${R.slice(0, 25).map(r => `<li><span>${esc(r.tarih)}</span><b>${esc(r.aciklama)}${r.taksit > 1 ? ` <span class="taksit-rozet">${esc(TK().etiket(r.taksit))}</span>` : ''}</b><span>${esc(r.tutar.toLocaleString('tr-TR'))} ${esc(r.para || 'KRW')}</span></li>`).join('')}</ul>${fazla}${atl}`;
     }
     if (t.tur === 'tablo-tahlil') {
       return `<div class="sel2"><label class="field"><span>Kişi</span><input name="kisi" list="boru-kisiler" required value="${esc(R.find(r => r.kisi)?.kisi || (S.kisiler || [])[0] || '')}"><datalist id="boru-kisiler">${(S.kisiler || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
@@ -959,7 +967,7 @@
         const r = { satici: deger(f, 'satici'), tarih: deger(f, 'tarih'), toplam: sayiAl(f, 'toplam'), paraBirimi: deger(f, 'paraBirimi'), kdv: sayiAl(f, 'kdv'), kayitNo: deger(f, 'kayitNo'),
           restoran: t.alanlar.restoran, alkol: t.alanlar.alkol, sigara: t.alanlar.sigara };
         if (!r.satici || !isoMu(r.tarih) || !(r.toplam > 0)) throw Error('İşletme, tarih ve toplamı kontrol et.');
-        const yeni = await P.queueBoruReceipt(id, { title: r.satici, date: r.tarih, amount: r.toplam, currency: r.paraBirimi, time: deger(f, 'saat'), category: deger(f, 'kategori'), card: deger(f, 'kart'),
+        const yeni = await P.queueBoruReceipt(id, { title: r.satici, date: r.tarih, amount: r.toplam, currency: r.paraBirimi, time: deger(f, 'saat'), category: deger(f, 'kategori'), card: deger(f, 'kart'), installments: TK().sayi(+deger(f, 'taksit') || 1),
           note: [r.kdv ? 'KDV ' + r.kdv : '', r.kayitNo ? 'Kayıt no ' + r.kayitNo : ''].filter(Boolean).join(' · ') });
         out.push([yeni ? 'DEFTERDAR onay kuyruğuna eklendi.' : 'Bu fiş zaten onay kuyruğunda.', 'finans/onay']);
         if (f.elements.vergi?.checked) {
@@ -1033,7 +1041,7 @@
       case 'tablo-harcama': {
         const kart = deger(f, 'kart');
         const items = await Promise.all(t.alanlar.satirlar.map(async r => ({ id: 'boru-t-' + (await ozet([r.tarih, r.tutar, r.aciklama, r.kart].join('|'))).slice(0, 16), date: r.tarih, title: r.aciklama, amount: r.tutar,
-          currency: r.para || 'KRW', time: r.saat || '', card: kart || (S.secenek?.kartlar || []).find(k => norm(k) === norm(r.kart)) || '', category: kategoriEsle(r.kategori, S.secenek?.kategoriler) })));
+          currency: r.para || 'KRW', time: r.saat || '', installments: r.taksit || 1, card: kart || (S.secenek?.kartlar || []).find(k => norm(k) === norm(r.kart)) || '', category: kategoriEsle(r.kategori, S.secenek?.kategoriler) })));
         const r = await P.boruOnayToplu(items);
         out.push([`${r.eklenen} harcama onay kuyruğuna eklendi${r.zaten ? `, ${r.zaten} tanesi Harcamalar’da ya da kuyrukta zaten olduğu için atlandı` : ''}.`, 'finans/onay']);
         break;

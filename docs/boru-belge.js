@@ -25,6 +25,23 @@
     } catch { return {}; }
   }
 
+  // Taksit (할부): "일시불" / boş → 1; "할부(3개월)", "3개월 할부", "3 taksit", "03" → 3. 2–60 dışı tek çekim sayılır.
+  const TAKSIT_METIN = /할\s*부\s*[(（]?\s*(\d{1,2})\s*개\s*월\s*[)）]?|(\d{1,2})\s*개\s*월\s*할\s*부|(\d{1,2})\s*(?:taksit|installments?)\b|taksit\s*(?:sayısı)?\s*[:：]?\s*(\d{1,2})\b/iu;
+  function taksitSayi(value) {
+    if (typeof value === 'number') return Number.isInteger(value) && value >= 2 && value <= 60 ? value : 1;
+    const text = String(value ?? '').trim();
+    if (!text || /일시불|tek\s*çekim|peşin/iu.test(text)) return 1;
+    const match = TAKSIT_METIN.exec(text) || /^0*(\d{1,2})\s*(?:개\s*월|ay|months?)?$/iu.exec(text);
+    const n = match ? Number(match.slice(1).find(Boolean)) : 1;
+    return n >= 2 && n <= 60 ? n : 1;
+  }
+  function taksitCoz(text) {
+    const match = TAKSIT_METIN.exec(String(text ?? ''));
+    return match ? taksitSayi(Number(match.slice(1).find(Boolean))) : 1;
+  }
+  const taksitEtiket = n => n > 1 ? n + ' Taksit' : 'Tek çekim';
+  tamga.taksit = { sayi: taksitSayi, coz: taksitCoz, etiket: taksitEtiket, metin: TAKSIT_METIN };
+
   function unique(values) {
     const found = [...new Set(values.filter(Boolean))];
     return found.length === 1 ? found[0] : '';
@@ -44,7 +61,7 @@
       const unit = currency(model.currency) || unique(units.filter(([, pattern]) => pattern.test(text)).map(([key]) => key));
       const totals = Array.from(text.matchAll(/^(?:\s*)(?:결제금액|합계|genel toplam|ödenecek tutar|grand total|total)\s*[:：]?\s*[₩₺$€]?\s*(\d[\d.,]*)\s*(?:원|[₩₺$€]|KRW|TRY|USD|EUR|TL)?\s*$/gimu),
         match => unit === 'KRW' && /^\d{1,3}(?:,\d{3})+$/.test(match[1]) ? Number(match[1].replace(/,/g, '')) : /^\d+$/.test(match[1]) ? Number(match[1]) : '');
-      return { title, date, currency: unit, amount: amount(model.amount) || unique(totals) };
+      return { title, date, currency: unit, amount: amount(model.amount) || unique(totals), installments: taksitSayi(model.installments) > 1 ? taksitSayi(model.installments) : taksitCoz(text) };
     }
     const times = Array.from(text.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g), m => m[1].padStart(2, '0') + ':' + m[2]);
     // A lone time is still ambiguous if the text uses a 12-hour clock.
@@ -77,12 +94,20 @@
         '<label class="field"><span>Para birimi</span><select name="currency" required><option value="">Seç</option>' +
         [['KRW', '₩ Kore wonu'], ['TRY', '₺ Türk lirası'], ['USD', '$ ABD doları'], ['EUR', '€ Avro']].map(([key, title]) =>
           '<option value="' + key + '"' + (data.currency === key ? ' selected' : '') + '>' + title + '</option>').join('') +
-        '</select></label>';
+        '</select></label>' + taksitSecim(data.installments);
     }
     return basic + '<div class="sel2">' + input('Başlangıç', 'start', 'time', data.start, need) +
       input('Bitiş', 'end', 'time', data.end) + '</div>' + input('Yer', 'place', 'text', data.place, 'maxlength="120"') +
       '<label class="field"><span>Kategori</span><select name="category">' + kategoriler().map(category =>
         '<option' + (varsayilan(data) === category ? ' selected' : '') + '>' + esc(category) + '</option>').join('') + '</select></label>';
+  }
+
+  // Taksit seçimi (할부): fişte yazan sayı seçili gelir
+  function taksitSecim(n) {
+    const sec = taksitSayi(n);
+    return '<label class="field"><span>Ödeme (일시불 / 할부)</span><select name="installments">' +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(k => '<option value="' + k + '"' + (k === sec ? ' selected' : '') + '>' +
+        (k === 1 ? 'Tek çekim (일시불)' : k + ' taksit (' + k + '개월 할부)') + '</option>').join('') + '</select></label>';
   }
 
   const status = '<p class="small mute" role="status"></p>';
@@ -186,7 +211,7 @@
       const total = amount(Number(data.get('amount')));
       const unit = currency(data.get('currency'));
       if (!title || !date || !total || !unit) throw Error('İşletme, tarih, tutar ve para birimini kontrol et.');
-      return { title, date, amount: total, currency: unit };
+      return { title, date, amount: total, currency: unit, installments: taksitSayi(Number(data.get('installments'))) };
     }
     const start = clock(data.get('start')), end = clock(data.get('end'));
     if (kind === 'approve' && (!title || !date || !start)) throw Error('Başlık, tarih ve başlangıç saati gerekli.');
@@ -250,5 +275,5 @@
   });
 
   tamga.boruBelge = { begin, panel, agendaPanel, pendingAppointments, extract };
-  if (typeof module === 'object') module.exports = { extract, parseModel };
+  if (typeof module === 'object') module.exports = { extract, parseModel, taksitSayi, taksitCoz, taksitEtiket };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -1018,7 +1018,10 @@
   // Fiş/ekstre işleyicisi kayıtları önce "Onay kuyruğu"na yazar; kullanıcı düzeltip onaylayınca Harcamalar'a ya da Hareketler'e geçer.
   // Hareketler (gelen para, kart ödemesi, transfer, nakit çekim) Kartlar sayfasında güncel bakiye/borca ve kalan limite yansır.
   const TURLER = ['Harcama', 'Gelen para', 'Kart ödemesi', 'Transfer', 'Nakit çekim', 'İade'];
-  const ONAY_RANGE = "'Onay kuyruğu'!A1:R500";
+  const ONAY_RANGE = "'Onay kuyruğu'!A1:S500";
+  // Taksit (할부): Harcamalar ve Onay kuyruğunda "Taksit" sütunu; boş ya da 1 = tek çekim (일시불). Çözücü boru-belge.js'te.
+  const taksitN = v => (window.TAMGA?.taksit?.sayi || (x => { const n = parseInt(x, 10); return n >= 2 && n <= 60 ? n : 1; }))(typeof v === 'number' ? v : String(v ?? '').trim());
+  const taksitRozet = v => taksitN(v) > 1 ? ` <span class="taksit-rozet">${taksitN(v)} Taksit</span>` : '';
   const onayBekliyor = x => x['ID'] && String(x['Durum']).trim().toLocaleLowerCase('tr-TR') === 'onay bekliyor';
   let approvalVersion = 0;
   let approvalPreview;
@@ -1109,7 +1112,7 @@
     };
     if (!Object.keys(values).every(key => queue.h.includes(key))) throw Error('Onay kuyruğunda zorunlu sütunlar bulunamadı.');
     // BÖRÜ motorunun ek alanları (yoksa eski davranış aynen sürer)
-    Object.entries({ 'Saat': record.time, 'Kategori': record.category, 'Kaynak hesap': record.card, 'Not': record.note })
+    Object.entries({ 'Saat': record.time, 'Kategori': record.category, 'Kaynak hesap': record.card, 'Not': record.note, 'Taksit': taksitN(record.installments) > 1 ? taksitN(record.installments) : '' })
       .forEach(([key, value]) => { if (value && queue.h.includes(key)) values[key] = value; });
     const row = firstEmpty(queue.list, 'ID');
     if (row > 500) throw Error('Onay kuyruğunda yeni kayıt için boş satır yok.');
@@ -1168,7 +1171,7 @@
     const raw = [], user = [];
     yeni.forEach((x, i) => {
       raw.push(...cellsFor('Onay kuyruğu', queue.h, targets[i], { 'ID': x.id, 'Tür': 'Harcama', 'Açıklama': x.title, 'Tutar': x.amount, 'Para birimi': x.currency || 'KRW',
-        'Durum': 'Onay bekliyor', 'Kaynak': x.source || 'BÖRÜ · Tablo', 'Kaynak hesap': x.card || '', 'Kategori': x.category || '', 'Not': x.note || '', 'Saat': x.time || '' }));
+        'Durum': 'Onay bekliyor', 'Kaynak': x.source || 'BÖRÜ · Tablo', 'Kaynak hesap': x.card || '', 'Kategori': x.category || '', 'Not': x.note || '', 'Saat': x.time || '', 'Taksit': taksitN(x.installments) > 1 ? taksitN(x.installments) : '' }));
       user.push(...cellsFor('Onay kuyruğu', queue.h, targets[i], { 'Tarih': trDate(x.date) }));
     });
     if (raw.length) await write(IDS.fin, raw, 'RAW');
@@ -1260,6 +1263,7 @@
       <div class="sel2">${field('Kaynak hesap / kart', acc('src', x['Kaynak hesap'], true))}${field('Hedef hesap / kart', acc('dst', x['Hedef hesap'], true))}</div>
       <div class="sel2">${field('Tutar', `<input name="amount" inputmode="decimal" required value="${x['Tutar'] !== undefined && x['Tutar'] !== '' ? esc(String(x['Tutar'])) : ''}">`)}${field('Para birimi', `<select name="cur">${['KRW', 'TRY', 'USD', 'EUR'].map(c => `<option ${c === (x['Para birimi'] || 'KRW') ? 'selected' : ''}>${c}</option>`).join('')}</select>`)}</div>
       ${field('Hedefe geçen tutar (farklı para birimiyse)', `<input name="amount2" inputmode="decimal" value="${x['Hedef tutar'] !== undefined && x['Hedef tutar'] !== '' && x['Hedef tutar'] !== x['Tutar'] ? esc(String(x['Hedef tutar'])) : ''}" placeholder="boşsa aynı tutar">`)}
+      ${field('Ödeme (일시불 / 할부)', `<select name="taksit">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36].map(k => `<option value="${k}" ${k === taksitN(x['Taksit']) ? 'selected' : ''}>${k === 1 ? 'Tek çekim (일시불)' : k + ' taksit (' + k + '개월 할부)'}</option>`).join('')}</select>`)}
       ${dagEditor(F, x)}${x._es ? `<input type="hidden" name="match" value="${x._es.tip === 'harcama' ? x._es.row : ''}"><input type="hidden" name="matchH" value="${x._es.tip === 'hareket' ? x._es.row : ''}">` : ''}
       ${field('Not', `<input name="note" value="${esc(mode === 'onay' ? '' : x['Not'] || '')}">`)}
       <div class="inline"><button class="btn" type="submit">${mode === 'onay' ? 'Onayla' : 'Kaydet'}</button>${mode === 'onay' ? `<button class="btn ghost" type="button" data-p="onay-red" data-v="${x._row}">Reddet</button>` : '<button class="btn ghost" type="button" data-p="form-close">Vazgeç</button>'}</div></form>`;
@@ -1282,7 +1286,7 @@
     const es = x._es, parts = dagParse(x['Dağılım'], x['Kategori'], x['Tutar']);
     const esHtml = es ? `<small class="eslesti">↺ Zaten kayıtlı: ${esc(es.tip === 'harcama' ? (es.r['Açıklama / işyeri'] || '') + ' · ' + es.r.d.toLocaleDateString('tr-TR') + ' · ' + money(+es.r['Tutar (kart para birimi)'] || 0, es.r['Para birimi']) : (es.r['Açıklama'] || '') + ' · ' + (es.r.d ? es.r.d.toLocaleDateString('tr-TR') : ''))}. Tekrar eklenmez; ${es.tip === 'harcama' ? 'yalnızca fiş detayı ve kategori dağılımı o kayda işlenir' : 'onaylarsan yalnızca kuyruktan düşer'}.</small>` : '';
     const dagHtml = parts.length > 1 ? `<div class="dag-ozet">${parts.map(p => `<span>${esc(p.cat)} <b>${fmt(p.amt)}</b>${p.note ? ` <small>${esc(p.note)}</small>` : ''}</span>`).join('')}</div>` : '';
-    return `<div class="card onay-ozet${uyar ? ' uyar' : ''}"><div class="onay-satir"><div><span class="onay-tur">${esc(x['Tür'])}</span><b>${esc(x['Açıklama'])}</b>
+    return `<div class="card onay-ozet${uyar ? ' uyar' : ''}"><div class="onay-satir"><div><span class="onay-tur">${esc(x['Tür'])}</span><b>${esc(x['Açıklama'])}${taksitRozet(x['Taksit'])}</b>
       <small>${esc([x.d && x.d.toLocaleDateString('tr-TR'), x['Saat'], yon, x['Kategori']].filter(Boolean).join(' · '))}</small>${x['Not'] ? `<small class="${uyar ? 'neg' : 'mute'}">${esc(x['Not'])}</small>` : ''}${esHtml}${dagHtml}</div>
       <b class="onay-tutar">${money(+x['Tutar'] || 0, x['Para birimi'])}</b></div>
       <div class="inline"><button class="btn" type="button" data-p="onay-hizli" data-v="${x._row}">${es ? 'Detayı işle' : 'Onayla'}</button><button class="btn ghost" type="button" data-p="onay-duzenle" data-v="${x._row}">Düzenle</button><button class="btn ghost" type="button" data-p="onay-red" data-v="${x._row}">Reddet</button></div>
@@ -1327,6 +1331,7 @@
     const src = f.src.value, dst = f.dst.value, desc = f.desc.value.trim(), note = f.note.value.trim();
     const all = n => [...f.querySelectorAll(`[name="${n}"]`)].map(i => i.value.trim());
     let parts = all('dcat').map((c, i) => ({ cat: c, amt: num(all('damt')[i] || ''), note: all('dnote')[i] || '' })).filter(p => p.amt);
+    const taksit = taksitN(f.taksit?.value), taksitHucre = taksit > 1 ? taksit : '';
     const match = f.match && +f.match.value, matchH = f.matchH && +f.matchH.value;
     let durum = 'Onaylandı';
     if (tur === 'Harcama') {
@@ -1341,11 +1346,11 @@
       const ozet = parts.length > 1 ? dagStr(parts) : (parts[0].note || '');
       if (match) { // mevcut kayıt: tutar toplamı değişmez, ilk parça mevcut satıra, kalanlar yeni satırlara
         const eski = H.list.find(r => r._row === match); if (!eski) throw new Error('Eşleşen satır bulunamadı; Yenile');
-        cells.push(...cellsFor('Harcamalar', H.h, match, { 'Kategori': parts[0].cat, 'Tutar (kart para birimi)': parts[0].amt, 'Not': [eski['Not'], `Fiş detayı${parts.length > 1 ? ' (' + parts.length + ' kaleme bölündü, toplam ' + fmt(amount) + ')' : ''}: ${ozet || desc}`].filter(Boolean).join(' · ') }));
-        parts.slice(1).forEach(p => { cells.push(...cellsFor('Harcamalar', H.h, yeni++, { 'Tarih': typeof eski['Tarih'] === 'number' ? trDate(isoOf(serialDate(eski['Tarih']))) : eski['Tarih'], 'Açıklama / işyeri': eski['Açıklama / işyeri'], 'Kategori': p.cat, 'Kart / hesap': eski['Kart / hesap'], 'Tutar (kart para birimi)': p.amt, 'Kaynak': 'Fiş (dağılım)', 'Not': `Fiş dağılımı (satır ${match} ile aynı işlem): ${p.note || p.cat}` })); });
+        cells.push(...cellsFor('Harcamalar', H.h, match, { 'Kategori': parts[0].cat, 'Tutar (kart para birimi)': parts[0].amt, ...(taksit > 1 ? { 'Taksit': taksit } : {}), 'Not': [eski['Not'], `Fiş detayı${parts.length > 1 ? ' (' + parts.length + ' kaleme bölündü, toplam ' + fmt(amount) + ')' : ''}: ${ozet || desc}`].filter(Boolean).join(' · ') }));
+        parts.slice(1).forEach(p => { cells.push(...cellsFor('Harcamalar', H.h, yeni++, { 'Tarih': typeof eski['Tarih'] === 'number' ? trDate(isoOf(serialDate(eski['Tarih']))) : eski['Tarih'], 'Açıklama / işyeri': eski['Açıklama / işyeri'], 'Kategori': p.cat, 'Kart / hesap': eski['Kart / hesap'], 'Tutar (kart para birimi)': p.amt, 'Taksit': taksitHucre, 'Kaynak': 'Fiş (dağılım)', 'Not': `Fiş dağılımı (satır ${match} ile aynı işlem): ${p.note || p.cat}` })); });
         durum = 'Eşleşti (detay işlendi)';
       } else {
-        parts.forEach((p, i) => { cells.push(...cellsFor('Harcamalar', H.h, yeni++, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': desc, 'Kategori': p.cat, 'Kart / hesap': src, 'Tutar (kart para birimi)': p.amt, 'Kaynak': kuyrukRow ? (parts.length > 1 ? 'Fiş (dağılım)' : 'Fiş (onaylı)') : 'Elle', 'Not': [parts.length > 1 ? `Fiş dağılımı ${i + 1}/${parts.length} (toplam ${fmt(amount)}): ${p.note || p.cat}` : 'Fiş detayı: ' + (p.note || desc), note].filter(Boolean).join(' · ') })); });
+        parts.forEach((p, i) => { cells.push(...cellsFor('Harcamalar', H.h, yeni++, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': desc, 'Kategori': p.cat, 'Kart / hesap': src, 'Tutar (kart para birimi)': p.amt, 'Taksit': taksitHucre, 'Kaynak': kuyrukRow ? (parts.length > 1 ? 'Fiş (dağılım)' : 'Fiş (onaylı)') : 'Elle', 'Not': [parts.length > 1 ? `Fiş dağılımı ${i + 1}/${parts.length} (toplam ${fmt(amount)}): ${p.note || p.cat}` : 'Fiş detayı: ' + (p.note || desc), note].filter(Boolean).join(' · ') })); });
       }
       await write(IDS.fin, cells);
     } else if (matchH) {
@@ -1363,7 +1368,7 @@
     }
     if (kuyrukRow) {
       const O = await loadOnay(true);
-      await write(IDS.fin, cellsFor('Onay kuyruğu', O.Q.h, kuyrukRow, { 'Tarih': trDate(f.date.value), 'Tür': tur, 'Açıklama': desc, 'Kategori': tur === 'Harcama' ? parts[0].cat : '', 'Kaynak hesap': src, 'Hedef hesap': dst, 'Tutar': amount, 'Hedef tutar': amount2, 'Para birimi': f.cur.value, 'Durum': durum, 'Dağılım': tur === 'Harcama' && parts.length > 1 ? dagStr(parts) : '', 'Eşleşen satır': match ? 'H' + match : matchH ? 'R' + matchH : '' }));
+      await write(IDS.fin, cellsFor('Onay kuyruğu', O.Q.h, kuyrukRow, { 'Tarih': trDate(f.date.value), 'Tür': tur, 'Açıklama': desc, 'Kategori': tur === 'Harcama' ? parts[0].cat : '', 'Kaynak hesap': src, 'Hedef hesap': dst, 'Tutar': amount, 'Hedef tutar': amount2, 'Para birimi': f.cur.value, 'Durum': durum, 'Dağılım': tur === 'Harcama' && parts.length > 1 ? dagStr(parts) : '', 'Eşleşen satır': match ? 'H' + match : matchH ? 'R' + matchH : '', 'Taksit': tur === 'Harcama' ? taksitHucre : '' }));
     }
     STATE.fin = null; expireApprovalQueue(); STATE.form = null;
     if (sessiz) return durum;
@@ -1631,7 +1636,7 @@
       const id = new URLSearchParams(location.hash.split('?')[1]).get('harcama');
       const selected = F.exp.find(x => x.id && x.id === id);
       const prefs = expenseDisplay();
-      const expenseRow = x => `<div class="fcard noimg fin-hareket-logo">${merchantLogo(magazaOf(x).k, prefs)}<div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), displayCategory(x, prefs), x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`;
+      const expenseRow = x => `<div class="fcard noimg fin-hareket-logo">${merchantLogo(magazaOf(x).k, prefs)}<div class="fb"><b>${esc(x['Açıklama / işyeri'] || x['Kategori'])}${taksitRozet(x['Taksit'])}</b><small>${esc([x.d.toLocaleDateString('tr-TR'), displayCategory(x, prefs), x['Kart / hesap']].filter(Boolean).join(' · '))}</small>${x['Kontrol'] ? `<small class="neg">⚠ ${esc(x['Kontrol'])}</small>` : ''}</div><div class="fv"><b>${money(x['Tutar (kart para birimi)'], x['Para birimi'])}</b>${x['Para birimi'] !== 'KRW' ? `<small>≈ ${money(krwOf(x, F), 'KRW')}</small>` : ''}</div></div>`;
       if (selected) setTimeout(() => document.getElementById('mod20-expense')?.focus(), 30);
       if (STATE.expFocus && STATE.form === 'exp') {
         STATE.expFocus = false;
@@ -3086,6 +3091,20 @@
     const onceki = kartDonemSinir(vade.getFullYear(), vade.getMonth() - geri - 1, kesim);
     return { start: new Date(onceki.getFullYear(), onceki.getMonth(), onceki.getDate() + 1), end };
   }
+  // Taksitli harcama (Harcamalar › Taksit > 1) tutarın n'de biri olarak alım ayından başlayıp n ekstreye yayılır:
+  // k. taksit alım tarihinin k ay sonrasına düşen dönemde sayılır; kuruş farkı son taksite eklenir. Tek çekim bütün olarak dönemine girer.
+  function taksitPayi(e, a, b) {
+    const tutar = +e['Tutar (kart para birimi)'] || 0, n = taksitN(e['Taksit']);
+    if (n <= 1) return e.d >= a && e.d <= b ? tutar : 0;
+    const pay = Math.floor(tutar / n);
+    let t = 0;
+    for (let k = 0; k < n; k++) {
+      const gun = Math.min(e.d.getDate(), new Date(e.d.getFullYear(), e.d.getMonth() + k + 1, 0).getDate());
+      const d = new Date(e.d.getFullYear(), e.d.getMonth() + k, gun);
+      if (d >= a && d <= b) t += k === n - 1 ? tutar - pay * (n - 1) : pay;
+    }
+    return t;
+  }
   async function kartDonemleri() {
     const F = await loadFin();
     const bugun = new Date(); bugun.setHours(0, 0, 0, 0);
@@ -3094,8 +3113,8 @@
       if (!(odeme >= 1 && odeme <= 31)) return null;
       let vade = kartDonemSinir(bugun.getFullYear(), bugun.getMonth(), odeme);
       if (vade < bugun) vade = kartDonemSinir(bugun.getFullYear(), bugun.getMonth() + 1, odeme);
-      const toplam = (a, b) => F.exp.filter(e => e['Kart / hesap'] === kart && e.d && e.d >= a && e.d <= b && e['Kategori'] !== 'Para transferi' && !['Onay bekliyor', 'Reddedildi'].includes(e['Durum']))
-        .reduce((t, e) => t + (+e['Tutar (kart para birimi)'] || 0), 0);
+      const toplam = (a, b) => F.exp.filter(e => e['Kart / hesap'] === kart && e.d && e['Kategori'] !== 'Para transferi' && !['Onay bekliyor', 'Reddedildi'].includes(e['Durum']))
+        .reduce((t, e) => t + taksitPayi(e, a, b), 0);
       const kesin = F.dues.find(x => x['Kart'] === kart && x.d && Math.abs(x.d - vade) < 3 * 864e5);
       // Süren taksitlerin aylık payı her ekstreye eklenir (Taksitler sayfası); peşin alım tutarı dönemde zaten Harcamalar'da.
       const taksit = (F.inst || []).filter(x => x['Kart'] === kart && +x['Kalan taksit'] > 0).reduce((t, x) => t + (+x['Aylık ödeme (faiz dahil)'] || +x['Aylık anapara'] || 0), 0);
@@ -3111,5 +3130,5 @@
       return out;
     }).filter(Boolean);
   }
-  window.BJKP = { kartDonemleri, calDegisiklik, ajandaOlaylari, kategoriRenk, takvimKategoriler, otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
+  window.BJKP = { kartDonemleri, taksitPayi, calDegisiklik, ajandaOlaylari, kategoriRenk, takvimKategoriler, otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
 })();

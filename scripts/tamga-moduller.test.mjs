@@ -67,7 +67,7 @@ test('keeps the GARAJ photo chooser mounted on Android resume and available with
 });
 
 test('OTAĞ reads current receipt and movement approvals silently on a fresh session', async () => {
-  const range = "'Onay kuyruğu'!A1:R500";
+  const range = "'Onay kuyruğu'!A1:S500";
   const sheets = { [range]: [
     ['ID', 'Durum', 'Tür', 'Açıklama'],
     ['f1', 'Onay bekliyor', 'Harcama', 'Örnek fiş'],
@@ -101,7 +101,7 @@ test('OTAĞ reads current receipt and movement approvals silently on a fresh ses
 });
 
 test('DEFTERDAR and OTAĞ reuse the same pending count and manual refresh picks up changes', async () => {
-  const range = "'Onay kuyruğu'!A1:R500";
+  const range = "'Onay kuyruğu'!A1:S500";
   const sheets = { [range]: [
     ['ID', 'Durum', 'Tür', 'Açıklama'],
     ['f1', 'Onay bekliyor', 'Harcama', 'Örnek fiş'],
@@ -127,7 +127,7 @@ test('DEFTERDAR and OTAĞ reuse the same pending count and manual refresh picks 
 });
 
 test('BÖRÜ sends a receipt only to the approval queue and retries without a duplicate', async () => {
-  const range = "'Onay kuyruğu'!A1:R500";
+  const range = "'Onay kuyruğu'!A1:S500";
   const sheets = { [range]: [['ID', 'Tarih', 'Tür', 'Açıklama', 'Tutar', 'Para birimi', 'Durum', 'Kaynak']] };
   const { api, requests } = setup({ sheets });
   const receipt = { date: '2026-12-10', title: 'Örnek market', amount: 24800, currency: 'KRW' };
