@@ -1656,9 +1656,25 @@
     if (STATE.kartAc) return heading + await kartDetay(F, STATE.kartAc);
     const netT = sumBy('TRY', false) - sumBy('TRY', true), netK = sumBy('KRW', false) - sumBy('KRW', true), netU = sumBy('USD', false) - sumBy('USD', true);
     const allK = netK + netT * (F.tryKrw || 0) + netU * (F.usdKrw || 0);
+    let ulkeEk = null;
     const ulke = (u, cur, sym, open) => { const bal = sumBy(cur, false), debt = sumBy(cur, true), cards = F.cards.filter(c => c['Ülke'] === u);
       return `<details class="ulke" data-ulke="${u}"${open ? ' open' : ''}><summary><span class="ulke-ad">${u}</span><span class="ulke-net ${bal - debt < 0 ? 'neg' : 'pos'}">${money(bal - debt, cur)}</span><small>${cards.length} hesap ve kart</small><i aria-hidden="true"></i></summary>
-        <div class="ulke-ic">${block(u + ' (' + sym + ')', cur)}<div class="list">${cards.map(cardRow).join('')}</div></div></details>`; };
+        <div class="ulke-ic">${block(u + ' (' + sym + ')', cur)}${ulkeEk?.[u] || ''}<div class="list">${cards.map(cardRow).join('')}</div></div></details>`; };
+    // 2.45 · Birikim: Kartlar › Tür = "Birikim hesabı" olan hesaplar (ör. dolar hesabı). Net toplama dahildir; ayrıca gösterilir.
+    const kurK = (v, cur) => cur === 'KRW' ? v : cur === 'USD' ? v * (F.usdKrw || 0) : cur === 'TRY' ? v * (F.tryKrw || 0) : 0;
+    const birikimler = F.cards.filter(c => c['Tür'] === 'Birikim hesabı' && c['Güncel bakiye / borç (tahmini)'] !== '' && c['Durum'] !== 'Kapalı');
+    const birK = birikimler.reduce((t, c) => t + kurK(+c['Güncel bakiye / borç (tahmini)'] || 0, c['Para birimi']), 0);
+    const ucPara = krw => [money(krw, 'KRW'), F.usdKrw ? fmtUsd(krw / F.usdKrw) : '', F.tryKrw ? money(krw / F.tryKrw, 'TRY') : ''].filter(Boolean);
+    const SIMGE = {
+      terazi: '<path d="M12 4v16M5 20h14M4 8h16M7 8l-3 6a3 3 0 0 0 6 0zM17 8l-3 6a3 3 0 0 0 6 0zM12 4l-1-1h2z"/>',
+      cuzdan: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4zM4 7l2-3h10l1 3M16 13h2"/>',
+      kasa: '<path d="M4 5h16v14H4zM8 19v2M16 19v2"/><circle cx="12" cy="12" r="3.2"/><path d="M12 8.8V7M15.2 12H17"/>',
+    };
+    const svg = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SIMGE[k]}</svg>`;
+    const birikimBlok = u => { const bu = birikimler.filter(c => c['Ülke'] === u); if (!bu.length) return '';
+      return `<div class="cblock birikim-blok"><h3><span class="bb-ikon">${svg('kasa')}</span>Birikim</h3>${bu.map(c => { const v = +c['Güncel bakiye / borç (tahmini)'] || 0, k = kurK(v, c['Para birimi']);
+        return `<div class="bb-satir"><span>${esc(c['Kart / hesap'])}</span><b>${money(v, c['Para birimi'])}</b><small>${[c['Para birimi'] !== 'KRW' ? money(k, 'KRW') : '', c['Para birimi'] !== 'USD' && F.usdKrw ? fmtUsd(k / F.usdKrw) : '', c['Para birimi'] !== 'TRY' && F.tryKrw ? money(k / F.tryKrw, 'TRY') : ''].filter(Boolean).map(x => '≈ ' + x).join(' · ')}</small></div>`; }).join('')}</div>`; };
+    ulkeEk = { Kore: birikimBlok('Kore'), Türkiye: birikimBlok('Türkiye') };
     const grp = ulke('Kore', 'KRW', '₩', true) + ulke('Türkiye', 'TRY', '₺', false);
     let O = null; try { O = await loadOnay(); } catch (e) { }
     const kuyruk = O && O.bekleyen.length ? `<h2>Onay bekleyenler <span class="sayi">${O.bekleyen.length}</span></h2><p class="small mute">Fiş ve ekstrelerden okunanlar; onaylayınca hesaplara işlenir.</p>${topluKart(F, O)}${O.bekleyen.map(x => onayKalem(F, { ...x, _es: eslesme(F, O, x) })).join('')}` : '';
@@ -1667,7 +1683,17 @@
     const detN = detayBekleyen(F).length;
     const detBant = detN ? `<button type="button" class="card onay-bant detay-bant" data-go="finans/fisler"><b>${detN} harcamanın fiş detayı eksik</b><small>Fişlerini ekle; Claude kalemleri kategorilere dağıtsın. Tutarlar tekrar eklenmez.</small></button>` : '';
     return heading + '<h2>Hesaplar ve hareketler</h2>' + kuyruk + detBant +
-      `<div class="card"><div class="crow tot"><span>Hesaplardaki toplam net</span><b class="${allK < 0 ? 'neg' : 'pos'}">${tri(allK, F)}</b></div><p class="small mute" style="margin:6px 0 0">Kurlar: 1 $ = ${fmt(F.usdKrw)} ₩ · 1 ₺ = ${fmt(F.tryKrw, 2)} ₩${F.usdTry ? ' · 1 $ = ' + fmt(F.usdTry, 2) + ' ₺' : ''}</p></div>
+      `<section class="card hesap-ozet" aria-label="Hesaplardaki toplam net">
+        <div class="ho-bas"><span class="ho-ikon">${svg('terazi')}</span><div><b>Hesaplardaki toplam net</b><small>Bütün hesaplar · kart borçları düşülmüş</small></div></div>
+        <div class="ho-tutar ${allK < 0 ? 'neg' : 'pos'}">${money(allK, 'KRW')}</div>
+        <div class="ho-doviz">${ucPara(allK).slice(1).map(x => `<span>${x}</span>`).join('')}</div>
+        ${birikimler.length ? `<div class="ho-satirlar">
+          <div class="ho-satir"><span class="ho-mini">${svg('cuzdan')}</span><span class="ho-ad">Kullanılabilir net<small>birikim hariç</small></span><b class="${allK - birK < 0 ? 'neg' : ''}">${money(allK - birK, 'KRW')}</b></div>
+          <div class="ho-satir ho-birikim"><span class="ho-mini">${svg('kasa')}</span><span class="ho-ad">Birikim<small>${esc(birikimler.map(c => c['Kart / hesap']).join(', '))}</small></span></div>
+          <div class="ho-uc">${ucPara(birK).map(x => `<span>${x}</span>`).join('')}</div>
+        </div>` : ''}
+        <p class="ho-kur">Kurlar: 1 $ = ${fmt(F.usdKrw)} ₩ · 1 ₺ = ${fmt(F.tryKrw, 2)} ₩${F.usdTry ? ' · 1 $ = ' + fmt(F.usdTry, 2) + ' ₺' : ''}</p>
+      </section>
       <div class="inline" style="margin:12px 0">${gorevBtn('fis', true)}<button class="btn" data-p="form-hareket">+ Hareket</button><button class="btn ghost" data-p="form-bal">+ Bakiye</button>${refresh}</div>
       ${STATE.form === 'hareket' ? onayForm(F, { 'Tür': 'Kart ödemesi', d: new Date(), 'Para birimi': 'KRW' }, 'hareket') : ''}${STATE.form === 'bal' ? balForm(F) : ''}
       <p class="small mute">Bir karta ya da hesaba dokun: hareketleri, bakiye özeti ve düzeltme orada.</p>${grp}${sonHtml}` + source;

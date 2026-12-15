@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.45', '2026-12-15', [
+      'Birikim hesabı: Kartlar sayfasında türü “Birikim hesabı” olan hesaplar birikim sayılır (Woori dolar hesabı bu türe alındı; vazgeçmek için türü yeniden “Hesap” yapmak yeterli).',
+      'DEFTERDAR › Hesaplar: toplam net kartı yeniden tasarlandı; tutar kendi satırında, dolar ve TL karşılıkları alt satırda (taşmaz). Altında birikim hariç “Kullanılabilir net” ve birikimin ₩ · $ · ₺ karşılıkları.',
+      'Ülke bölümünde (Kore) hesap özetinin altında Birikim bloğu: hesap, kendi para birimindeki tutarı ve diğer iki para birimindeki karşılığı.',
+    ]],
     ['2.44', '2026-12-15', [
       'Modül sayfalarının üst bölümü yeniden tasarlandı (açık ve koyu tema): sekmeler yuvarlak bir ray içinde eşit bölmeler; “Arşiv ve diğer işlemler” simgeli kutucuklar.',
       'DEFTERDAR › Bu ay: birikim kartında tek panelde 2×2 gösterge (renk noktalı), daha belirgin tasarruf halkası; Ay kapanışı renkli sayı rozetli satırlar; ay seçimi tek parça şerit.',
