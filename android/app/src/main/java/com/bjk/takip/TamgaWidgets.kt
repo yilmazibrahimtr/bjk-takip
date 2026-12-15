@@ -94,7 +94,7 @@ object TamgaWidgetData {
     internal fun saveMacMode(context: Context, id: Int, mode: String) = preferences(context).edit().putString("mac:$id", mode).apply()
 
     internal fun providers(): List<TamgaHomeWidget> = listOf(
-        BugunWidget(), GarajSaglikWidget(), HizliWidget(), DefterdarWidget(), MacGunuWidget(), SaatlerWidget(), FaturaWidget(), ElcilikProgramWidget(), SonTarihlerWidget()
+        BugunWidget(), GunlukWidget(), GarajSaglikWidget(), HizliWidget(), DefterdarWidget(), MacGunuWidget(), SaatlerWidget(), FaturaWidget(), ElcilikProgramWidget(), SonTarihlerWidget()
     )
 
     fun updateAll(context: Context) {
@@ -155,6 +155,42 @@ abstract class TamgaHomeWidget : AppWidgetProvider() {
         setOnClickPendingIntent(view, PendingIntent.getActivity(context, request, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }
+
+
+    /** Program kaydı satırı (Program widget'ı ve 2.46 Günlük pano ortak): ana metin · 📅 tarih 🕒 saat · 📍 yer · tür. */
+    protected fun programSatiri(context: Context, event: JSONObject, hidden: Boolean, request: Int, layout: Int): RemoteViews =
+        RemoteViews(context.packageName, layout).apply {
+                val date = event.line("date")
+                val kind = event.line("kind")
+                val sport = kind == "football" || kind == "basketball"
+
+            val chip = Program.chipOf(event)
+            val org = event.line("org")
+            val icon = when {
+                kind == "football" || kind == "basketball" -> Program.orgIcon(org)
+                    ?: if (kind == "football") R.drawable.tw_kat_futbol else R.drawable.tw_kat_basketbol
+                hidden -> R.drawable.tw_art_appointment
+                else -> Program.CHIPS.firstOrNull { it.key == chip }?.icon ?: R.drawable.tw_kat_sahsi
+            }
+            setImageViewResource(R.id.ay_simge, icon)
+            text(R.id.ay_ad, if (!sport && hidden) "Randevu" else event.line("title", "Etkinlik"))
+            val label = when {
+                kind == "football" -> listOf("Futbol", Program.orgAd(org)).filter { it.isNotEmpty() }.joinToString(" · ")
+                kind == "basketball" -> listOf("Basketbol", Program.orgAd(org)).filter { it.isNotEmpty() }.joinToString(" · ")
+                hidden -> "Randevu"
+                else -> Program.CHIPS.firstOrNull { it.key == chip }?.label ?: "Randevu"
+            }
+            // 2.34: her bilgi kendi satırında — 📅 tarih  🕒 saat / 📍 yer / program türü (gizli kipte yer yok)
+            val saat = event.line("time").let { t -> if (t.isEmpty()) "" else "   🕒 " + t + event.line("end").let { e -> if (e.isNotEmpty() && !sport) "–$e" else "" } }
+            text(R.id.ay_zaman, "📅 " + (day(date)?.format(dateSmall) ?: date) + saat)
+            val yer = if (sport) event.line("venue") else if (hidden) "" else event.line("place")
+            visible(R.id.ay_yer, yer.isNotEmpty())
+            if (yer.isNotEmpty()) text(R.id.ay_yer, "📍 $yer")
+            text(R.id.ay_tur, label)
+            val route = event.line("route").takeIf { (sport && sportsRoute.matches(it)) || (!hidden && calendarRoute.matches(it)) }
+                ?: "ajanda/takvim?gun=$date"
+            link(context, R.id.ay_kayit, request, route)
+                }
 
     protected fun number(value: Number): String = NumberFormat.getIntegerInstance(turkish).format(value)
 }
@@ -348,37 +384,7 @@ class BugunWidget : TamgaHomeWidget() {
                 else -> "Programı almak için TAMGA’yı aç"
             })
             for ((index, event) in rows.take(limit).withIndex()) {
-                val date = event.line("date")
-                val kind = event.line("kind")
-                val sport = kind == "football" || kind == "basketball"
-                val eventView = RemoteViews(context.packageName, R.layout.widget_ay_etkinlik).apply {
-                    val chip = Program.chipOf(event)
-                    val org = event.line("org")
-                    val icon = when {
-                        kind == "football" || kind == "basketball" -> Program.orgIcon(org)
-                            ?: if (kind == "football") R.drawable.tw_kat_futbol else R.drawable.tw_kat_basketbol
-                        hidden -> R.drawable.tw_art_appointment
-                        else -> Program.CHIPS.firstOrNull { it.key == chip }?.icon ?: R.drawable.tw_kat_sahsi
-                    }
-                    setImageViewResource(R.id.ay_simge, icon)
-                    text(R.id.ay_ad, if (!sport && hidden) "Randevu" else event.line("title", "Etkinlik"))
-                    val label = when {
-                        kind == "football" -> listOf("Futbol", Program.orgAd(org)).filter { it.isNotEmpty() }.joinToString(" · ")
-                        kind == "basketball" -> listOf("Basketbol", Program.orgAd(org)).filter { it.isNotEmpty() }.joinToString(" · ")
-                        hidden -> "Randevu"
-                        else -> Program.CHIPS.firstOrNull { it.key == chip }?.label ?: "Randevu"
-                    }
-                    // 2.34: her bilgi kendi satırında — 📅 tarih  🕒 saat / 📍 yer / program türü (gizli kipte yer yok)
-                    val saat = event.line("time").let { t -> if (t.isEmpty()) "" else "   🕒 " + t + event.line("end").let { e -> if (e.isNotEmpty() && !sport) "–$e" else "" } }
-                    text(R.id.ay_zaman, "📅 " + (day(date)?.format(dateSmall) ?: date) + saat)
-                    val yer = if (sport) event.line("venue") else if (hidden) "" else event.line("place")
-                    visible(R.id.ay_yer, yer.isNotEmpty())
-                    if (yer.isNotEmpty()) text(R.id.ay_yer, "📍 $yer")
-                    text(R.id.ay_tur, label)
-                    val route = event.line("route").takeIf { (sport && sportsRoute.matches(it)) || (!hidden && calendarRoute.matches(it)) }
-                        ?: "ajanda/takvim?gun=$date"
-                    link(context, R.id.ay_kayit, 7150 + index, route)
-                }
+                val eventView = programSatiri(context, event, hidden, 7150 + index, R.layout.widget_ay_etkinlik)
                 addView(R.id.ay_etkinlikler, eventView)
             }
         }

@@ -182,6 +182,28 @@ class WidgetSmoke : Instrumentation() {
         check(saatGenis.findViewById<TextView>(R.id.s_ist_hava).text.toString().startsWith("☀ 3°"))
         val saatDar = dar(SaatlerWidget())
         check(saatDar.findViewById<TextView>(R.id.s_seul_hava).text.toString() == "☀ 3°")
+        // 2.46: Günlük pano — saat + hava, kurlar, yalnız bugünün programı (okunur yazı boyutları)
+        val kur = Kur.cozumle(JSONObject("""{"rates":{"USD":1,"KRW":1400.0,"TRY":40.0}}""")) ?: error("kur çözülmedi")
+        check(kur.first == 1400.0 && kur.second == 35.0 && kur.third == 40.0)
+        Kur.kaydet(targetContext, kur)
+        check(Kur.satirlar(targetContext).map { it.second.substringBefore(" ") } == listOf("1.400", "35,00", "40,00")) { Kur.satirlar(targetContext).toString() }
+        val bugun = java.time.LocalDate.now(Program.zone).toString()
+        val gunVeri = JSONObject().put("ayRandevu", org.json.JSONArray()
+            .put(JSONObject().put("title", "Öğleden sonra toplantı").put("date", bugun).put("time", "14:00").put("end", "15:00").put("kat", "atase").put("place", "Deneme salonu"))
+            .put(JSONObject().put("title", "Sabah ziyareti").put("date", bugun).put("time", "09:30").put("kat", "elcilik"))
+            .put(JSONObject().put("title", "Yarın").put("date", java.time.LocalDate.now(Program.zone).plusDays(1).toString()).put("time", "10:00").put("kat", "sahsi")))
+        check(GunlukWidget().bugunKayitlari(gunVeri).map { it.optString("title") } == listOf("Sabah ziyareti", "Öğleden sonra toplantı"))
+        val pano = widget(GunlukWidget(), gunVeri, 320, 420)
+        val liste = pano.findViewById<android.view.ViewGroup>(R.id.g_liste)
+        check(liste.childCount == 2) { "pano satırı: ${liste.childCount}" }
+        check(pano.findViewById<TextView>(R.id.g_k1_v).text.toString().startsWith("1.400"))
+        check(pano.findViewById<TextView>(R.id.g_seul_hava).text.toString() == "☀ 3°")
+        check(liste.getChildAt(0).findViewById<TextView>(R.id.ay_zaman).text.toString() == "🕒 09:30")
+        check(liste.getChildAt(1).findViewById<TextView>(R.id.ay_zaman).text.toString() == "🕒 14:00–15:00")
+        check(liste.getChildAt(0).findViewById<TextView>(R.id.ay_ad).textSize >= 14f * targetContext.resources.displayMetrics.scaledDensity * 0.99f) { "pano başlığı okunur boyutta olmalı" }
+        clickable(pano, R.id.tw_root, R.id.g_bugun)
+        val panoGizli = widget(GunlukWidget(), gunVeri, 320, 420, hidden = true)
+        check(panoGizli.findViewById<android.view.ViewGroup>(R.id.g_liste).getChildAt(0).findViewById<TextView>(R.id.ay_ad).text.toString() == "Randevu")
         // geniş widget dar düzene geçmez
         check(mount(DefterdarWidget().viewsForSize(targetContext, data, false, 250, 110, 0), 250, 110).findViewById<View>(R.id.d_duzenli).visibility == View.VISIBLE)
 

@@ -144,7 +144,7 @@ test('all six widget providers have home-screen previews and device-only cached 
   const manifest = await read('AndroidManifest.xml');
   const providers = [
     ['BugunWidget', 'bugun'], ['GarajSaglikWidget', 'garaj'], ['HizliWidget', 'hizli'],
-    ['DefterdarWidget', 'defterdar'], ['MacGunuWidget', 'mac'], ['SaatlerWidget', 'saatler'],
+    ['DefterdarWidget', 'defterdar'], ['MacGunuWidget', 'mac'], ['SaatlerWidget', 'saatler'], ['GunlukWidget', 'gunluk'],
   ];
   for (const [provider, key] of providers) {
     assert.ok(manifest.includes('android:name=".' + provider + '" android:exported="false"'));
@@ -188,4 +188,14 @@ test('TAMGA stack widget is registered with its setup screen and stack-friendly 
     assert.match(x, new RegExp('targetCellWidth="' + w + '"'), f);
     assert.match(x, new RegExp('targetCellHeight="' + h + '"'), f);
   }
+});
+
+test('Günlük pano: okunur yazı boyutları ve ortak Program satırı', async () => {
+  const kayit = await read('res/layout/widget_gunluk_kayit.xml');
+  for (const id of ['ay_kayit', 'ay_simge', 'ay_ad', 'ay_zaman', 'ay_yer', 'ay_tur']) assert.match(kayit, new RegExp('@\\+id/' + id + '"'));
+  const boyutlar = [...(kayit + await read('res/layout/widget_gunluk.xml')).matchAll(/textSize="([\d.]+)sp"/g)].map(m => +m[1]);
+  assert.ok(Math.min(...boyutlar) >= 11.5, 'en küçük yazı 11.5sp: ' + Math.min(...boyutlar));
+  const kod = await read('java/com/bjk/takip/GunlukWidget.kt');
+  assert.match(kod, /programSatiri\(context, e, hidden/);
+  assert.match(await read('java/com/bjk/takip/TamgaWidgets.kt'), /GunlukWidget\(\)/);
 });

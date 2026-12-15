@@ -87,6 +87,8 @@ object Hava {
         val mgr = AppWidgetManager.getInstance(ctx)
         val ids = mgr.getAppWidgetIds(ComponentName(ctx, SaatlerWidget::class.java))
         if (ids.isNotEmpty()) SaatlerWidget().onUpdate(ctx, mgr, ids)
+        val gunluk = mgr.getAppWidgetIds(ComponentName(ctx, GunlukWidget::class.java))
+        if (gunluk.isNotEmpty()) GunlukWidget().onUpdate(ctx, mgr, gunluk)
         Yigin.hepsiniYenile(ctx)
     }
 }
@@ -104,9 +106,62 @@ class HavaWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
             sonuc.put(s.key, Hava.cozumle(JSONObject(text)))
         }
         Hava.kaydet(applicationContext, sonuc)
+        // 2.46: kurlar (Günlük pano) — anahtarsız open.er-api.com; alınamazsa hava yine kaydedilir
+        runCatching { Kur.cek(applicationContext) }
         Hava.widgetlariYenile(applicationContext)
         Result.success()
     } catch (e: Exception) {
         Result.retry()
+    }
+}
+
+/**
+ * 2.46 · Günlük pano kurları: 1 $ → ₩, 1 ₺ → ₩, 1 $ → ₺. Kaynak open.er-api.com (USD tabanlı, günlük, anahtarsız).
+ * Kayıt `tamga_widget` › `kur:v1` {t, gun, usdKrw, tryKrw, usdTry, once: önceki günün değerleri}. Yön oku önceki güne göre.
+ */
+object Kur {
+    private const val ANAHTAR = "kur:v1"
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("tamga_widget", Context.MODE_PRIVATE)
+    fun kayit(ctx: Context): JSONObject? = runCatching { JSONObject(prefs(ctx).getString(ANAHTAR, null) ?: return null) }.getOrNull()
+
+    /** API yanıtından (rates.KRW, rates.TRY) üç kur. */
+    fun cozumle(j: JSONObject): Triple<Double, Double, Double>? {
+        val r = j.optJSONObject("rates") ?: return null
+        val krw = r.optDouble("KRW", Double.NaN); val tr = r.optDouble("TRY", Double.NaN)
+        if (!(krw > 0) || !(tr > 0)) return null
+        return Triple(krw, krw / tr, tr)
+    }
+
+    /** Yeni değerleri yazar; gün değiştiyse eski değerler `once` olur (yön oku için). */
+    fun kaydet(ctx: Context, k: Triple<Double, Double, Double>, simdi: Long = System.currentTimeMillis()) {
+        val gun = java.time.Instant.ofEpochMilli(simdi).atZone(java.time.ZoneId.of("Asia/Seoul")).toLocalDate().toString()
+        val eski = kayit(ctx)
+        val once = when {
+            eski == null -> null
+            eski.optString("gun") != gun -> JSONObject().put("usdKrw", eski.optDouble("usdKrw")).put("tryKrw", eski.optDouble("tryKrw")).put("usdTry", eski.optDouble("usdTry"))
+            else -> eski.optJSONObject("once")
+        }
+        prefs(ctx).edit().putString(ANAHTAR, JSONObject().put("t", simdi).put("gun", gun)
+            .put("usdKrw", k.first).put("tryKrw", k.second).put("usdTry", k.third).apply { if (once != null) put("once", once) }.toString()).apply()
+    }
+
+    fun cek(ctx: Context) {
+        val conn = URL("https://open.er-api.com/v6/latest/USD").openConnection() as HttpURLConnection
+        conn.connectTimeout = 15000; conn.readTimeout = 20000; conn.useCaches = false
+        val text = try { conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() } } finally { conn.disconnect() }
+        cozumle(JSONObject(text))?.let { kaydet(ctx, it) }
+    }
+
+    /** Pano satırı: ("1 $ → ₩", "1.452 ▲") — veri yoksa ya da 2 günden eskiyse tire. */
+    fun satirlar(ctx: Context, now: Long = System.currentTimeMillis()): List<Pair<String, String>> {
+        val j = kayit(ctx)?.takeIf { now - it.optLong("t") < 48 * 3600_000L }
+        val tr = java.util.Locale.forLanguageTag("tr-TR")
+        fun bicim(v: Double, ondalik: Int) = java.text.NumberFormat.getNumberInstance(tr).apply { minimumFractionDigits = ondalik; maximumFractionDigits = ondalik }.format(v)
+        return listOf(Triple("1 $ → ₩", "usdKrw", 0), Triple("1 ₺ → ₩", "tryKrw", 2), Triple("1 $ → ₺", "usdTry", 2)).map { (ad, k, o) ->
+            val v = j?.optDouble(k, Double.NaN) ?: Double.NaN
+            val e = j?.optJSONObject("once")?.optDouble(k, Double.NaN) ?: Double.NaN
+            val yon = if (v.isNaN() || e.isNaN() || v == e) "" else if (v > e) " ▲" else " ▼"
+            ad to (if (v.isNaN()) "—" else bicim(v, o) + yon)
+        }
     }
 }

@@ -159,6 +159,10 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_mac" />
         </receiver>
+        <receiver android:name=".GunlukWidget" android:exported="false" android:label="TAMGA · Günlük pano">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_gunluk" />
+        </receiver>
         <receiver android:name=".SaatlerWidget" android:exported="false" android:label="TAMGA · Seul ve İstanbul">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_saatler" />

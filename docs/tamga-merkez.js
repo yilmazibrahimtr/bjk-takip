@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.46', '2026-12-15', [
+      'Yeni widget: TAMGA · Günlük pano (4×4). Üstte Seul ve İstanbul saati ile anlık hava, günün en düşük / en yüksek sıcaklığı; altında üç kur (1 $ → ₩, 1 ₺ → ₩, 1 $ → ₺, önceki güne göre ▲▼); en altta yalnız bugünün programı.',
+      'Program satırları Program widget’ıyla aynı biçimde (ana metin, saat, 📍 yer, tür) ama daha büyük yazıyla; tarih yerine yalnız saat. Sığmayanlar başlıkta “+N” olarak görünür. Gizli kipte randevu adları yazılmaz.',
+      'Hava ve kurlar arka planda saatte bir yenilenir (Open-Meteo, open.er-api.com; ikisi de anahtarsız). Kurlara dokununca AHVAL, başlığa dokununca bugünün takvimi açılır.',
+    ]],
     ['2.45', '2026-12-15', [
       'Birikim hesabı: Kartlar sayfasında türü “Birikim hesabı” olan hesaplar birikim sayılır (Woori dolar hesabı bu türe alındı; vazgeçmek için türü yeniden “Hesap” yapmak yeterli).',
       'DEFTERDAR › Hesaplar: toplam net kartı yeniden tasarlandı; tutar kendi satırında, dolar ve TL karşılıkları alt satırda (taşmaz). Altında birikim hariç “Kullanılabilir net” ve birikimin ₩ · $ · ₺ karşılıkları.',
