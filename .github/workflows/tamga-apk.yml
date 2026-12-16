@@ -8,6 +8,7 @@ on:
       - 'android/**'
       - 'docs/**'
       - 'scripts/seyir-*.mjs'
+      - 'scripts/*.test.mjs'
       - '.github/workflows/tamga-apk.yml'
 
 permissions:
@@ -60,6 +61,7 @@ jobs:
         timeout-minutes: 12
         run: |
           set -o pipefail
+          trap 'echo "=== Android test çökme günlüğü ==="; adb logcat -d -s AndroidRuntime:E TestRunner:E ActivityManager:E | tail -n 220 || true' ERR
           sudo chmod 666 /dev/kvm
           sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           sdkmanager_path="$(find "$sdk_root/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)"
