@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.67', '2026-12-17', [
+      'GARAJ canlı sürüşte GPS mesafesini ve tahmini yakıtı, sürüş bitince toplam tahmini litreyi gösteriyor.',
+    ]],
     ['2.66', '2026-12-16', [
       'GARAJ’da 15.000 km bakımına kalan mesafe, sigorta bitişine kalan gün ve ödeme planındaki kalan taksitler görünür.',
     ]],

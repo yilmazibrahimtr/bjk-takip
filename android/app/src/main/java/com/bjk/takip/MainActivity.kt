@@ -316,14 +316,20 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun getTripStatus(): String {
             val p = getSharedPreferences("bjk", Context.MODE_PRIVATE)
+            val progress = TripService.progress
             return JSONObject()
                 .put("fine", has(Manifest.permission.ACCESS_FINE_LOCATION))
                 .put("background", Build.VERSION.SDK_INT < 29 || has(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
                 .put("bluetooth", Build.VERSION.SDK_INT < 31 || has(Manifest.permission.BLUETOOTH_CONNECT))
                 .put("notify", Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS))
                 .put("carName", p.getString("carName", "")).put("carAddr", p.getString("carAddr", ""))
-                .put("recording", TripService.running).toString()
+                .put("recording", progress != null)
+                .put("km", progress?.let { TripStore.displayKm(it.meters) })
+                .put("fuelL100", progress?.fuelL100).toString()
         }
+
+        @JavascriptInterface
+        fun setTripFuelRate(rate: Double) { runOnUiThread { TripService.supplyFuelRate(rate) } }
 
         @JavascriptInterface
         fun requestTripPermissions() { runOnUiThread { askPermissions() } }

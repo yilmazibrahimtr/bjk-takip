@@ -57,7 +57,7 @@ test('Samsung aliases match approved expenses and cut-off gaps stay unknown', as
   assert.equal(missing.sorun, 'Hesap kesim günü eksik.');
 });
 
-function setup({ sheets = {}, silentToken = '', denied = false, trips = [], simulatedSheets = false, financeWriteFailures = 0, TestDate = Date } = {}) {
+function setup({ sheets = {}, silentToken = '', denied = false, trips = [], simulatedSheets = false, financeWriteFailures = 0, TestDate = Date, status = {}, documentHooks = {}, timer = () => {} } = {}) {
   const headings = ['Tarih', 'Açıklama / işyeri', 'Kategori', 'Tutar (kart para birimi)', 'Para birimi', 'Durum'];
   const expenses = [headings,
     [45658, 'Deneme kaydı', 'Yeme içme', 500, 'KRW', 'Onaylandı'],
@@ -72,14 +72,15 @@ function setup({ sheets = {}, silentToken = '', denied = false, trips = [], simu
     TAMGA: {}, crypto: { randomUUID }, navigator: { onLine: true },
     Android: {
       getTrips: () => JSON.stringify(trips),
+      getTripStatus: () => JSON.stringify(status),
       requestToken: () => { login.interactive++; window.bjkOnToken('fixture'); },
       requestTokenSilently: id => { login.silent++; window.bjkOnSilentToken(id, silentToken); },
     },
     bjkNavigate(route) { location.hash = `#${route}`; },
     bjkRender() { renders.push(location.hash); },
   };
-  const document = { addEventListener() {} };
-  runInNewContext(source, { window, document, location, navigator: window.navigator, URL, URLSearchParams, Blob, Date: TestDate, setTimeout() {}, clearTimeout() {}, fetch: async (url, options) => {
+  const document = { addEventListener() {}, ...documentHooks };
+  runInNewContext(source, { window, document, location, navigator: window.navigator, URL, URLSearchParams, Blob, Date: TestDate, setTimeout: timer, clearTimeout() {}, fetch: async (url, options) => {
     const path = new URL(url);
     if (path.pathname.endsWith('/values:batchUpdate')) {
       const body = JSON.parse(options.body);
@@ -193,6 +194,41 @@ test('Bakım ve sigorta uses the trip odometer, policy end date and the existing
   assert.match(locked, /655 km kaldı/);
   assert.match(locked, /Ödeme planını görmek için arşivi aç/);
   assert.doesNotMatch(locked, /3 taksit kaldı/);
+});
+
+test('GARAJ updates live GPS fuel, then uses the saved rate for the completed drive', async () => {
+  const status = { recording: true, km: 12.5, fuelL100: 8 };
+  const trips = [];
+  const metrics = { '[data-trip-litres]': {}, '[data-trip-km]': {} };
+  const panel = { dataset: {}, isConnected: true, querySelector: key => metrics[key] };
+  const timers = [];
+  const { api, location } = setup({ TestDate: FuelTestDate, status, trips,
+    timer: callback => timers.push(callback),
+    documentHooks: { getElementById: () => null, querySelector: () => panel },
+    sheets: { 'Araç!A1:C40': [['Alan', 'Değer'], ['Ortalama tüketim (son yakıttan beri)', '10,0']] },
+  });
+  location.hash = '#arac/surusler';
+  let html = await api.arac('surusler');
+  assert.match(html, /Devam eden sürüş[\s\S]*data-trip-litres>1,00 L/);
+  assert.match(html, /data-trip-km>12,5 km/);
+  status.km = 15;
+  for (const callback of timers.splice(0)) callback();
+  assert.equal(metrics['[data-trip-litres]'].textContent, '1,20 L');
+  assert.equal(metrics['[data-trip-km]'].textContent, '15,0 km');
+  trips.push({ start: +new Date(2026, 11, 16, 8), end: +new Date(2026, 11, 16, 9), km: 15, fuelL100: 8, min: 60, avgKmh: 15, maxKmh: 40 });
+  status.recording = false;
+  html = await api.arac('surusler');
+  assert.match(html, /Son tamamlanan sürüş[\s\S]*data-trip-litres>1,20 L[\s\S]*Toplam tahmini yakıt/);
+  assert.doesNotMatch(html, /Devam eden sürüş/);
+  const car = await api.widgetArac();
+  assert.equal(car.surusL100, 10);
+});
+
+test('GARAJ keeps distance visible while consumption is unknown', async () => {
+  const { api } = setup({ status: { recording: true, km: 2.5 } });
+  const html = await api.arac('surusler');
+  assert.match(html, /data-trip-litres>Ortalama tüketim gerekli/);
+  assert.match(html, /data-trip-km>2,5 km/);
 });
 
 test('GARAJ refreshes the odometer after Android saves the completed drive', async () => {

@@ -28,15 +28,20 @@ object TripStore {
         if (a == null) "" else listOfNotNull(a.subLocality ?: a.thoroughfare, a.locality ?: a.subAdminArea).distinct().joinToString(", ")
     } catch (e: Exception) { "" }
 
-    fun save(ctx: Context, startMs: Long, endMs: Long, pts: List<DoubleArray>): Boolean {
+    fun segmentMeters(previous: DoubleArray, next: DoubleArray): Double {
+        val result = FloatArray(1)
+        Location.distanceBetween(previous[0], previous[1], next[0], next[1], result)
+        return result[0].toDouble()
+    }
+
+    fun displayKm(meters: Double) = Math.round(meters / 100.0) / 10.0
+
+    fun save(ctx: Context, startMs: Long, endMs: Long, pts: List<DoubleArray>,
+             meters: Double = (1 until pts.size).sumOf { segmentMeters(pts[it - 1], pts[it]) },
+             fuelL100: Double? = null): Boolean {
         if (startMs <= 0 || endMs < startMs || pts.size < 2) return false
-        var m = 0.0; var maxV = 0.0
-        val r = FloatArray(1)
-        for (i in 1 until pts.size) {
-            Location.distanceBetween(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], r)
-            m += r[0]; maxV = maxOf(maxV, pts[i][3])
-        }
-        val km = m / 1000.0
+        val km = meters / 1000.0
+        val maxV = pts.subList(1, pts.size).maxOf { it[3] }
         if (!km.isFinite() || km < 0.3) return false
         val step = maxOf(1, pts.size / 600)
         val arr = JSONArray()
@@ -45,12 +50,13 @@ object TripStore {
         val durMin = (endMs - startMs) / 60000.0
         val o = JSONObject()
             .put("id", startMs).put("start", startMs).put("end", endMs)
-            .put("km", Math.round(km * 10) / 10.0).put("min", Math.round(durMin))
+            .put("km", displayKm(meters)).put("min", Math.round(durMin))
             .put("avgKmh", if (durMin > 0) Math.round(km / (durMin / 60.0)) else 0)
             .put("maxKmh", Math.round(maxV * 3.6))
             .put("from", "").put("to", "").put("fromCity", "").put("toCity", "")
             .put("toLat", pts.last()[0]).put("toLng", pts.last()[1])
             .put("pts", arr)
+        if (fuelL100 != null && fuelL100.isFinite() && fuelL100 > 0) o.put("fuelL100", fuelL100)
         return writeTrip(ctx, o)
     }
 

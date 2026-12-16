@@ -2061,7 +2061,48 @@
     if (!STATE.form && /^#arac(?:[/?]|$)/.test(location.hash) && !/^#arac\/gecmis(?:[/?]|$)/.test(location.hash)) rerender();
   };
   const periodStart = p => { const d = today0(); if (p === 'hafta') { const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); } else if (p === 'ay') d.setDate(1); return d; };
-  function driveHistory(T, st, per, cons, fiyat) {
+  function tripFuelRate(C, cons = C ? consumption(C.fuel) : null) {
+    const info = C?.info || {};
+    return [cons?.l100, info['Ortalama tüketim (son yakıttan beri)'], info["Ortalama tüketim (0 km'den beri)"]]
+      .map(v => Number(String(v ?? '').replace(',', '.'))).find(v => Number.isFinite(v) && v > 0) ?? null;
+  }
+  function tripFuel(trip, fallback) {
+    const rate = Number.isFinite(trip.fuelL100) && trip.fuelL100 > 0 ? trip.fuelL100 : fallback;
+    return Number.isFinite(trip.km) && trip.km >= 0 && rate > 0 ? trip.km * rate / 100 : null;
+  }
+  const tripFuelLabel = litres => litres === null ? 'Ortalama tüketim gerekli' : fmt(litres, 2) + ' L';
+  function tripFuelPanel(st, T, rate) {
+    const live = st?.recording;
+    const trip = live ? st : T.reduce((last, t) => !last || (t.end || t.start) > (last.end || last.start) ? t : last, null);
+    if (!trip) return '';
+    if (live && rate !== null) window.Android.setTripFuelRate?.(rate);
+    const kmLabel = value => Number.isFinite(value) ? fmt(value, 1) + ' km' : 'GPS mesafesi bekleniyor';
+    const route = location.hash;
+    if (live) setTimeout(() => {
+      const panel = document.querySelector('[data-trip-live]');
+      if (!panel || panel.dataset.tripPolling || location.hash !== route) return;
+      panel.dataset.tripPolling = '1';
+      function update() {
+        if (!panel.isConnected || location.hash !== route) return;
+        const current = tripStatus();
+        if (!current?.recording) return;
+        if (!document.hidden) {
+          panel.querySelector('[data-trip-litres]').textContent = tripFuelLabel(tripFuel(current, rate));
+          panel.querySelector('[data-trip-km]').textContent = kmLabel(current.km);
+        }
+        setTimeout(update, 5000);
+      }
+      update();
+    }, 30);
+    return `<section class="card" ${live ? 'data-trip-live' : ''}>
+      ${gBaslik('yakit-pompa', live ? 'Devam eden sürüş' : 'Son tamamlanan sürüş')}
+      <div class="kpis two"><div class="kpi"><b data-trip-litres>${tripFuelLabel(tripFuel(trip, rate))}</b>
+        <span>${live ? 'Şu ana kadar tahmini yakıt' : 'Toplam tahmini yakıt'}</span></div>
+        <div class="kpi"><b data-trip-km>${kmLabel(trip.km)}</b><span>GPS mesafesi</span></div></div>
+      ${live ? '<button type="button" class="btn ghost" data-p="tripstop">Kaydı durdur</button>' : ''}
+    </section>`;
+  }
+  function driveHistory(T, st, per, rate, fiyat) {
     const from = +periodStart(per), TP = T.filter(t => t.start >= from).sort((a, b) => b.start - a.start);
     const sum = k => TP.reduce((t, x) => t + (+x[k] || 0), 0);
     const perLab = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay' };
@@ -2070,14 +2111,16 @@
     const sec = STATE.tripSel ? TP.find(t => String(t.start) === STATE.tripSel) : null;
     if (STATE.tripSel && !sec) STATE.tripSel = null;
     setTimeout(() => { if (document.getElementById('tripmap')) drawMap(sec ? [sec] : TP, !!sec).catch(() => { }); }, 30);
-    const totL = cons ? sum('km') * cons.l100 / 100 : null;
-    return `${gBaslik('surus-direksiyon', 'Sürüşler')}<div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
-      <div class="kpis two"><div class="kpi">${gIkon('yakit-pompa')}<b>${totL == null ? '–' : fmt(totL, 1) + ' L'}</b><span>${perLab[per]} tahmini yakıt</span></div><div class="kpi">${gIkon('kart-odeme')}<b>${totL == null || !fiyat ? '–' : money(totL * fiyat.eL, 'KRW')}</b><span>${perLab[per]} tahmini tutar (indirimli${fiyat && fiyat.gL ? `; pompa ${money(totL * fiyat.gL, 'KRW')}` : ''})</span></div></div>
+    const estimated = TP.map(t => tripFuel(t, rate)).filter(l => l !== null);
+    const totL = estimated.length ? estimated.reduce((total, l) => total + l, 0) : null;
+    const selectedFuel = sec ? tripFuel(sec, rate) : null;
+    return `${gBaslik('surus-direksiyon', 'Sürüşler')}${tripFuelPanel(st, T, rate)}<div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
+      <div class="kpis two"><div class="kpi">${gIkon('yakit-pompa')}<b>${totL == null ? '–' : fmt(totL, 1) + ' L'}</b><span>${perLab[per]} tahmini yakıt${estimated.length && estimated.length < TP.length ? ' · ' + estimated.length + '/' + TP.length + ' sürüş' : ''}</span></div><div class="kpi">${gIkon('kart-odeme')}<b>${totL == null || !fiyat ? '–' : money(totL * fiyat.eL, 'KRW')}</b><span>${perLab[per]} tahmini tutar (indirimli${totL !== null && fiyat && fiyat.gL ? `; pompa ${money(totL * fiyat.gL, 'KRW')}` : ''})</span></div></div>
       <div class="kpis"><div class="kpi">${gIkon('surus-direksiyon')}<b>${TP.length}</b><span>Yolculuk</span></div><div class="kpi">${gIkon('gosterge-km')}<b>${fmt(sum('km'), 1)}</b><span>km</span></div><div class="kpi">${gIkon('takvim-hatirlatma')}<b>${Math.floor(sum('min') / 60)} sa ${Math.round(sum('min') % 60)} dk</b><span>Yolda</span></div><div class="kpi">${gIkon('gosterge-km')}<b>${TP.length ? fmt(TP.reduce((t, x) => t + x.avgKmh * x.km, 0) / (sum('km') || 1)) : '–'}</b><span>Ort. km/s</span></div></div>
       <div class="split"><div><i class="dot c"></i>Şehir içi <b>${fmt(TP.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div><div><i class="dot x"></i>Şehirlerarası <b>${fmt(TP.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div></div>
-      ${sec ? `<div class="trip-secili"><span>Gösterilen: <b>${esc((sec.from || '?') + ' → ' + (sec.to || '?'))}</b>${cons ? ` · tahmini yakıt <b>${fmt(sec.km * cons.l100 / 100, 1)} L</b>${fiyat ? ` ≈ <b>${money(sec.km * cons.l100 / 100 * fiyat.eL, 'KRW')}</b> (indirimli${fiyat.gL ? `; pompa ${money(sec.km * cons.l100 / 100 * fiyat.gL, 'KRW')}` : ''})` : ''}` : ''}</span><button class="chip" data-p="trip-sec" data-v="">Tüm sürüşler</button></div>` : '<p class="small mute">Haritada tek bir sürüşün izini görmek için aşağıdaki listeden sürüşe dokun.</p>'}
+      ${sec ? `<div class="trip-secili"><span>Gösterilen: <b>${esc((sec.from || '?') + ' → ' + (sec.to || '?'))}</b>${selectedFuel !== null ? ` · tahmini yakıt <b>${fmt(selectedFuel, 2)} L</b>${fiyat ? ` ≈ <b>${money(selectedFuel * fiyat.eL, 'KRW')}</b> (indirimli${fiyat.gL ? `; pompa ${money(selectedFuel * fiyat.gL, 'KRW')}` : ''})` : ''}` : ''}</span><button class="chip" data-p="trip-sec" data-v="">Tüm sürüşler</button></div>` : '<p class="small mute">Haritada tek bir sürüşün izini görmek için aşağıdaki listeden sürüşe dokun.</p>'}
       <div id="tripmap" class="tripmap"></div>
-      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start), on = STATE.tripSel === String(t.start); return `<div class="fcard trip-kart${on ? ' trip-kart-on' : ''}" data-p="trip-sec" data-v="${on ? '' : esc(String(t.start))}" role="button" tabindex="0" aria-pressed="${on}">${gIkon('surus-direksiyon')}<div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s${cons ? ` · tahmini yakıt ${fmt(t.km * cons.l100 / 100, 1)} L${fiyat ? ` ≈ ${money(t.km * cons.l100 / 100 * fiyat.eL, 'KRW')} (indirimli${fiyat.gL ? `; pompa ${money(t.km * cons.l100 / 100 * fiyat.gL, 'KRW')}` : ''})` : ''}` : ''}</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${gIkon('surus-direksiyon')}<span>${perLab[per]} kayıtlı yolculuk yok.</span></div>`}
+      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start), on = STATE.tripSel === String(t.start), litres = tripFuel(t, rate); return `<div class="fcard trip-kart${on ? ' trip-kart-on' : ''}" data-p="trip-sec" data-v="${on ? '' : esc(String(t.start))}" role="button" tabindex="0" aria-pressed="${on}">${gIkon('surus-direksiyon')}<div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s${litres !== null ? ` · tahmini yakıt ${fmt(litres, 2)} L${fiyat ? ` ≈ ${money(litres * fiyat.eL, 'KRW')} (indirimli${fiyat.gL ? `; pompa ${money(litres * fiyat.gL, 'KRW')}` : ''})` : ''}` : ''}</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${gIkon('surus-direksiyon')}<span>${perLab[per]} kayıtlı yolculuk yok.</span></div>`}
       ${tripSetup(st)}`;
   }
   function garageOverview(C, T, now, m0, fuelM) {
@@ -2142,7 +2185,12 @@
   async function viewArac(section) {
     const heading = `<h1 class="garaj-baslik">${gIkon('arac-suv')}<span>GARAJ</span></h1>`;
     const sar = html => `<section class="garaj-sahne">${html}</section>`;
-    if (section === 'surusler') { let cons = null, fiyat = null; try { const fl = (await loadCar()).fuel; cons = consumption(fl); const pr = fl.filter(f => +f['Litre'] && +f['Tutar (₩)']); if (pr.length) { const fp = fuelParts(pr[pr.length - 1]); if (fp.eL > 0) fiyat = { eL: fp.eL, gL: fp.gL }; } } catch (e) { } return sar(heading + driveHistory(trips(), tripStatus(), STATE.tripPer || 'hafta', cons, fiyat)); }
+    if (section === 'surusler') {
+      const car = inApp() ? await loadCar().catch(() => null) : null;
+      const last = car?.fuel.filter(f => +f['Litre'] && +f['Tutar (₩)']).at(-1);
+      const price = last ? fuelParts(last) : null;
+      return sar(heading + driveHistory(trips(), tripStatus(), STATE.tripPer || 'hafta', tripFuelRate(car), price?.eL ? price : null));
+    }
     let C;
     try { C = await loadCar(); }
     catch (e) { return sar(heading + (section === 'gecmis' ? garagePhotoEditor() : '') + errCard(e)); }
@@ -2173,7 +2221,7 @@
         <div class="sel2">${field("Ortalama L/100 km · 0 km'den beri (Trip A)", `<input name="lifeA" inputmode="decimal" placeholder="ör. 13,1" value="${ks.life ? String(Math.round(ks.life * 10) / 10).replace('.', ',') : ''}">`)}${field('Ortalama L/100 km · son yakıttan beri (Trip B)', `<input name="sinceB" inputmode="decimal" placeholder="ör. 14,1" value="${ks.since ? String(Math.round(ks.since * 10) / 10).replace('.', ',') : ''}">`)}</div>
         ${field('Son yakıttan beri km (Trip B)', `<input name="sinceKm" inputmode="decimal" placeholder="ör. 237,1" value="${ks.sinceKm ? String(Math.round(ks.sinceKm * 10) / 10).replace('.', ',') : ''}">`)}<div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>` : '';
       const kayitYok = inApp() && !T.length ? `<div class="card"><p class="small">Henüz kayıtlı sürüş yok, bu yüzden kilometre ilerlemiyor. <a href="#arac/surusler">Sürüşler</a> sekmesinde aracın Bluetooth’unu seç ve izinleri ver; bağlanınca kayıt kendiliğinden başlar.</p></div>` : '';
-      return sar(heading + carHero(I, ks, C.fuel.at(-1)) + fuelSummary(totals, m0) + garageOverview(C, T, today, m0, totals.month.e) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh);
+      return sar(heading + carHero(I, ks, C.fuel.at(-1)) + tripFuelPanel(tripStatus(), T, tripFuelRate(C, cons)) + fuelSummary(totals, m0) + garageOverview(C, T, today, m0, totals.month.e) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh);
     }
     const kmUyari = kmUyarilari(C.fuel); return sar(`${heading}${kmUyari.length ? `<div class="card"><b>⚠ Kilometre uyarısı</b><p class="small">${kmUyari.map(esc).join('<br>')}. Kayıtları kontrol et; tüketim hesabı bu aralıkları atlar.</p></div>` : ''}${fuelSummary(totals, m0)}${summary}
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt (BÖRÜ)</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
@@ -3278,7 +3326,7 @@
     const ok = [{ km: base, t: t0 }, ...C.fuel.filter(f => +f['Km sayacı']).map(f => ({ km: +f['Km sayacı'], t: +f.d + 12 * 3600e3 }))].filter(o => o.km).sort((a, b) => b.t - a.t)[0];
     const lf = C.fuel.filter(f => f.d).sort((a, b) => b.d - a.d)[0], p = lf ? fuelParts(lf) : null;
     const yakit = lf ? ['Son yakıt ' + lf.d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }), p.L ? fmt(p.L, 1) + ' L' : '', fmt(p.e) + ' ₩', p.eL ? fmt(p.eL) + ' ₩/L' : ''].filter(Boolean).join(' · ') : '';
-    return { ad: I['Marka / model'] || '', capaKm: ok ? ok.km : 0, capaT: ok ? ok.t : 0, yakit };
+    return { ad: I['Marka / model'] || '', capaKm: ok ? ok.km : 0, capaT: ok ? ok.t : 0, yakit, surusL100: tripFuelRate(C) };
   }
   function eylem(action) {
     if (action === 'fis-camera') return fisAl('camera', '');
