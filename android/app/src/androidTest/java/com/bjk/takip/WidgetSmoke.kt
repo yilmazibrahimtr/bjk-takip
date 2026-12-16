@@ -2,6 +2,7 @@ package com.bjk.takip
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.appwidget.AppWidgetHostView
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
@@ -201,7 +202,10 @@ class WidgetSmoke : Instrumentation() {
             .put(JSONObject().put("title", "İki gün sonra").put("date", bugun.plusDays(2).toString())))
         val gunlukBasliklar = GunlukWidget().bugunKayitlari(gunVeri, bugun).map { it.optString("title") }
         check(gunlukBasliklar == listOf("Sabah ziyareti", "Öğleden sonra toplantı", "Yarın")) { gunlukBasliklar.toString() }
-        val pano = widget(GunlukWidget(), gunVeri, 320, 420)
+        val daily = GunlukWidget()
+        fun mountDaily(data: JSONObject, width: Int, height: Int, hidden: Boolean = false) =
+            mount(daily.viewsForSize(targetContext, data, hidden, width, height, 0), width, height, collection = true)
+        val pano = mountDaily(gunVeri, 320, 420)
         val liste = pano.findViewById<ListView>(R.id.g_liste)
         check(liste.adapter.count == 5) { "pano programı ve gün başlıkları eksik" }
         fun satir(parent: ListView, position: Int) = parent.adapter.getView(position, null, parent)
@@ -225,7 +229,7 @@ class WidgetSmoke : Instrumentation() {
         }
         checkRateCards(pano)
         // 2.47: dar panoda saat küçülür, hava alt satıra iner; yazı kesilmez
-        val panoDar = mount(GunlukWidget().viewsForSize(targetContext, gunVeri, false, 180, 420, 0), 180, 420)
+        val panoDar = mountDaily(gunVeri, 180, 420)
         check(panoDar.findViewById<View>(R.id.g_seul_hava).visibility == View.GONE)
         check(panoDar.findViewById<TextView>(R.id.g_seul_minmax).text.toString() == "☀ 3°\n↓-1° ↑7°")
         checkRateCards(panoDar)
@@ -242,20 +246,20 @@ class WidgetSmoke : Instrumentation() {
         check(!Program.bitti(JSONObject().put("date", "2027-03-10").put("time", "09:00"), java.time.ZonedDateTime.of(2027, 3, 10, 9, 30, 0, 0, Program.zone)))
         check(Program.bitti(JSONObject().put("date", "2027-03-10").put("done", true), java.time.ZonedDateTime.of(2027, 3, 10, 8, 0, 0, 0, Program.zone)))
         val bittiVeri = JSONObject().put("ayRandevu", org.json.JSONArray().put(JSONObject().put("title", "Dünkü ziyaret").put("date", simdi.toLocalDate().toString()).put("done", true).put("kat", "elcilik")))
-        val bittiSatir = satir(widget(GunlukWidget(), bittiVeri, 320, 420).findViewById(R.id.g_liste), 1)
+        val bittiSatir = satir(mountDaily(bittiVeri, 320, 420).findViewById(R.id.g_liste), 1)
         check(bittiSatir.findViewById<TextView>(R.id.ay_tur).text.toString().startsWith("✓ Bitti")) { bittiSatir.findViewById<TextView>(R.id.ay_tur).text.toString() }
         check(satir(liste, 0).findViewById<TextView>(R.id.g_gun_baslik).text.startsWith("Bugün"))
         check(satir(liste, 3).findViewById<TextView>(R.id.g_gun_baslik).text.startsWith("Yarın"))
         check(satir(liste, 1).findViewById<TextView>(R.id.ay_zaman).text.toString() == "09:30")
         check(satir(liste, 2).findViewById<TextView>(R.id.ay_zaman).text.toString() == "14:00–15:00")
         check(satir(liste, 4).findViewById<TextView>(R.id.ay_zaman).text.toString() == "10:00")
-        val densePano = widget(GunlukWidget(), gunVeri, 320, 225)
+        val densePano = mountDaily(gunVeri, 320, 225)
         val shortList = densePano.findViewById<ListView>(R.id.g_liste)
         check(shortList.adapter.count == liste.adapter.count)
         check(shortList.canScrollVertically(1)) { "Kısa Bugün widget’ında kalan program kaydırılamıyor" }
         check(liste.childCount > shortList.childCount) { "Widget uzadığında daha fazla program görünmeli" }
         clickable(pano, R.id.tw_root, R.id.g_bugun)
-        val panoGizli = widget(GunlukWidget(), gunVeri, 320, 420, hidden = true)
+        val panoGizli = mountDaily(gunVeri, 320, 420, hidden = true)
         check(satir(panoGizli.findViewById(R.id.g_liste), 1).findViewById<TextView>(R.id.ay_ad).text.toString() == "Randevu")
         screenshot(pano, "bugun-program")
         screenshot(panoDar, "bugun-program-dar")
@@ -547,8 +551,8 @@ class WidgetSmoke : Instrumentation() {
     private fun widget(provider: TamgaHomeWidget, data: JSONObject, w: Int, h: Int, hidden: Boolean = false): View =
         mount(provider.buildViews(targetContext, data, hidden, h), w, h)
 
-    private fun mount(views: RemoteViews, w: Int, h: Int): View {
-        val frame = FrameLayout(targetContext)
+    private fun mount(views: RemoteViews, w: Int, h: Int, collection: Boolean = false): View {
+        val frame = if (collection) AppWidgetHostView(targetContext) else FrameLayout(targetContext)
         val view = views.apply(targetContext, frame)
         frame.addView(view)
         val density = targetContext.resources.displayMetrics.density
