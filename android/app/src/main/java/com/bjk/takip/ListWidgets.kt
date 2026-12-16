@@ -71,7 +71,7 @@ abstract class ListWidget : AppWidgetProvider() {
     open val needsWidgetJson = true
     /** Ortadaki etikete dokunuş komutu (varsayılan: sonraki seçim). */
     open val labelCmd = "next"
-    internal open val scrollRows = false
+    open val scrollRows = false
     /** Widget'ın dikey boyu ve genişliği (dp, dikey tutuşta); bilinmiyorsa 0. */
     private fun boyut(mgr: AppWidgetManager, id: Int): Pair<Int, Int> = mgr.getAppWidgetOptions(id)?.let {
         it.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) to it.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) } ?: (0 to 0)
@@ -259,7 +259,9 @@ class OdemeListesiService : RemoteViewsService() {
         override fun onDataSetChanged() { rows = provider.build(applicationContext, id, JSONObject()).third }
         override fun onDestroy() { rows = emptyList() }
         override fun getCount() = rows.size
-        override fun getViewAt(position: Int) = rows.getOrNull(position)?.let { provider.rowView(applicationContext, it) }
+        override fun getViewAt(position: Int): RemoteViews =
+            rows.getOrNull(position)?.let { provider.rowView(applicationContext, it) }
+                ?: provider.rowView(applicationContext, Row(title = ""))
         override fun getLoadingView(): RemoteViews? = null
         override fun getViewTypeCount() = 1
         override fun getItemId(position: Int) = position.toLong()
