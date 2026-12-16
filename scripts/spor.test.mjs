@@ -299,6 +299,8 @@ test('Drive spor aktarımı widget.json özetini de üretir (bayatlık düzeltme
   assert.match(update, /if \(TAMGA_DRIVE && index\.errors\.length\) \{ process\.exitCode = 1; return; \}/);
   assert.doesNotMatch(update, /if \(TAMGA_DRIVE\) \{\s*if \(index\.errors\.length\)[^}]*return;\s*\}/);
   assert.match(update, /writeIfChanged\('widget\.json', widget\)/);
+  // Yerel armalar önceki widget.json'dan korunur (Valencia vb. kaybolmasın).
+  assert.match(update, /prevWidget\.logosB/);
   const app = await readFile(new URL('../docs/app.js', import.meta.url), 'utf8');
   assert.match(app, /fx-kart/);
   assert.match(app, /Sıradaki maç/);

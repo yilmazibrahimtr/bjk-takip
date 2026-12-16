@@ -350,8 +350,11 @@ function addFootballDetails(data) {
   // Sıradaki maçlar, son indirilen api-*.json fikstüründen süzülür (geçmiş maçlar elenir).
   if (TAMGA_DRIVE && index.errors.length) { process.exitCode = 1; return; }
 
+  // 2.62: önceki widget.json'daki yerel (img/) armalar korunur; yoksa Drive aktarımı
+  // katalogu uzaktaki URL'lerle değiştirip çevrimdışı armaları kaybettiriyordu.
+  const prevWidget = readJSON('widget.json') || {};
   const logoMap = sp => {
-    const m = {};
+    const m = { ...(sp === 'futbol' ? prevWidget.logos : prevWidget.logosB) };
     if (current[sp]) Object.assign(m, current[sp].logos || {});
     const a = apiOut[sp];
     if (a && a.logos) { for (const [n, url] of Object.entries(a.logos)) { const k = norm(n); if (k && !m[k]) m[k] = url; } }
