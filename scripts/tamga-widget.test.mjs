@@ -204,7 +204,7 @@ test('Bugün: kompakt program satırı ve kaydırılabilir gün grupları', asyn
 
 test('widget chooser offers the standalone Bugün and retains the consolidated widgets', async () => {
   const manifest = await read('AndroidManifest.xml');
-  assert.equal((manifest.match(/android:name="android.appwidget.provider"/g)||[]).length,13);
+  assert.equal((manifest.match(/android:name="android.appwidget.provider"/g)||[]).length,14);
   assert.match(manifest, /android:name="\.GunlukWidget"[^>]*android:label="TAMGA · Bugün"[\s\S]*?android:resource="@xml\/tw_gunluk"/);
   for(const k of ['TamgaKompaktYiginWidget','TamgaGenisYiginWidget']) assert.ok(manifest.includes(k));
   assert.ok(manifest.includes('android:name=".MacGunuWidget" android:exported="false" />'));

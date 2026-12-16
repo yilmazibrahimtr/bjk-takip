@@ -15,10 +15,10 @@ import java.util.Locale
 
 /** Telefonda kurulu uygulamanın kendi simgesi (marka simgesi çizilmez; uygulama kurulu değilse null). */
 internal object UygulamaSimge {
-    private val cache = HashMap<String, Bitmap?>()
+    private val cache = HashMap<Pair<String, Int>, Bitmap?>()
     fun bitmap(ctx: Context, pkgs: List<String>, px: Int = 96): Bitmap? {
         for (p in pkgs) {
-            val b = synchronized(cache) { cache.getOrPut(p) { load(ctx, p, px) } }
+            val b = synchronized(cache) { cache.getOrPut(p to px) { load(ctx, p, px) } }
             if (b != null) return b
         }
         return null
@@ -42,6 +42,7 @@ internal object UygulamaSimge {
 class OdemeWidget : ListWidget() {
     override val needsWidgetJson = false
     override val imageDp = 28f
+    override val scrollRows = true
 
     /** Hesap/kart grubu: "Woori hesabı · otomatik" → "Woori", "SKT faturası · Google Play" → "SKT faturası". */
     internal fun kaynakGrup(k: String): String {
@@ -125,7 +126,8 @@ class OdemeWidget : ListWidget() {
             val sub = listOf(i.optString("kaynak").ifBlank { "kanal belirtilmedi" }, ne).filter { it.isNotBlank() }.joinToString(" · ")
             val pk = i.optJSONArray("paket")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
             Row(pos = d.dayOfMonth.toString(), title = i.optString("ad"), sub = sub, value = i.optString("tutar"),
-                highlight = !gecti && k <= 3, bmp = UygulamaSimge.bitmap(ctx, pk), iconRes = simge(i.optString("simge")))
+                highlight = !gecti && k <= 3, bmp = if (sirali.size <= 50) UygulamaSimge.bitmap(ctx, pk, 42) else null,
+                iconRes = simge(i.optString("simge")))
         }.ifEmpty { listOf(Row(title = "Bu sınıfta bu ay ödeme yok")) }
         val baslik = siniflar.first { it.first == secili(ctx, id) }.second.let { if (it == "Tümü") "Düzenli ödemeler" else it }
         return Triple(baslik, if (kalan > 0 && buAy) "kalan ${kisa(kalan)}" else "", out)

@@ -10,6 +10,7 @@ import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import android.widget.RemoteViewsService
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -70,6 +71,7 @@ abstract class ListWidget : AppWidgetProvider() {
     open val needsWidgetJson = true
     /** Ortadaki etikete dokunuş komutu (varsayılan: sonraki seçim). */
     open val labelCmd = "next"
+    internal open val scrollRows = false
     /** Widget'ın dikey boyu ve genişliği (dp, dikey tutuşta); bilinmiyorsa 0. */
     private fun boyut(mgr: AppWidgetManager, id: Int): Pair<Int, Int> = mgr.getAppWidgetOptions(id)?.let {
         it.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) to it.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) } ?: (0 to 0)
@@ -135,11 +137,51 @@ abstract class ListWidget : AppWidgetProvider() {
     fun render(ctx: Context, mgr: AppWidgetManager, id: Int) {
         val (gen, yuk) = boyut(mgr, id)
         mgr.updateAppWidget(id, views(ctx, id, gen, yuk))
+        if (scrollRows) refreshLegacyRows(mgr, id)
+    }
+
+    private fun RemoteViews.bindRow(ctx: Context, i: Int, r: Row) {
+        setViewVisibility(ROW[i], View.VISIBLE)
+        setInt(ROW[i], "setBackgroundColor", if (r.highlight) 0x33FFFFFF else 0x00000000)
+        setViewVisibility(POS[i], if (r.pos == null) View.GONE else View.VISIBLE)
+        if (r.pos != null) setTextViewText(POS[i], r.pos)
+        if (Build.VERSION.SDK_INT >= 31) {
+            setViewLayoutWidth(IMG[i], imageDp, TypedValue.COMPLEX_UNIT_DIP)
+            setViewLayoutHeight(IMG[i], imageDp, TypedValue.COMPLEX_UNIT_DIP)
+        }
+        if (r.bmp == null && r.iconRes != null) {
+            setImageViewResource(IMG[i], r.iconRes)
+            setViewVisibility(IMG[i], View.VISIBLE)
+        } else {
+            val bmp = r.bmp ?: WidgetData.bitmap(ctx, r.img)
+            if (bmp != null) {
+                setImageViewBitmap(IMG[i], bmp)
+                setViewVisibility(IMG[i], View.VISIBLE)
+            } else setViewVisibility(IMG[i], if (r.img != null) View.INVISIBLE else View.GONE)
+        }
+        setTextViewText(TITLE[i], r.title)
+        setViewVisibility(SUB[i], if (r.sub.isNullOrEmpty()) View.GONE else View.VISIBLE)
+        if (!r.sub.isNullOrEmpty()) setTextViewText(SUB[i], r.sub)
+        setTextViewText(VAL[i], r.value.orEmpty())
+        if (r.badge.isNullOrEmpty()) setViewVisibility(BADGE[i], View.GONE) else {
+            setViewVisibility(BADGE[i], View.VISIBLE)
+            setTextViewText(BADGE[i], r.badge)
+            setInt(BADGE[i], "setBackgroundColor", when (r.badge) { "G" -> 0xFF2E9E5E.toInt(); "M" -> 0xFFD7141E.toInt(); else -> 0xFF7A7A74.toInt() })
+        }
+    }
+
+    internal fun rowView(ctx: Context, row: Row) = RemoteViews(ctx.packageName, R.layout.widget_list_kayit).apply {
+        bindRow(ctx, 0, row)
+        setOnClickFillInIntent(R.id.row0, Intent())
     }
 
     /** 2.36: görünüm ayrı kurulur; TAMGA yığını aynı görünümü kendi içine yerleştirir. */
     internal fun views(ctx: Context, id: Int, gen: Int, yuk: Int): RemoteViews {
         val v = RemoteViews(ctx.packageName, R.layout.widget_list)
+        val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .setData(Uri.Builder().scheme("tamga-widget").authority("list-open").appendPath(id.toString())
+                .appendQueryParameter("route", openHash(ctx, id)).build()).putExtra("hash", openHash(ctx, id))
+        val openPending = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val j = WidgetData.json(ctx) ?: if (needsWidgetJson) null else JSONObject()
         if (j == null) {
             v.setTextViewText(R.id.head, "Kafkas Kartalı")
@@ -147,8 +189,9 @@ abstract class ListWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.empty, "Veri indiriliyor… İnternet bağlantısını kontrol edin.")
         } else {
             val (title, right0, tum) = try { build(ctx, id, j) } catch (e: Exception) { Triple("Kafkas Kartalı", "", listOf(Row(title = "Veri okunamadı"))) }
-            val ctlVar = try { controls(ctx, id, j) != null } catch (e: Exception) { false }
-            val sinir = kacSatir(tum, gen, yuk, ctlVar)
+            val ctl = try { controls(ctx, id, j) } catch (e: Exception) { null }
+            val ctlVar = ctl != null
+            val sinir = if (scrollRows) tum.size else kacSatir(tum, gen, yuk, ctlVar)
             val rows = tum.take(sinir)
             val right = if (tum.size > sinir) listOf(right0, "+${tum.size - sinir}").filter { it.isNotBlank() }.joinToString(" · ") else right0
             v.setViewVisibility(R.id.head_row, if (alcak(yuk, ctlVar)) View.GONE else View.VISIBLE)
@@ -156,7 +199,6 @@ abstract class ListWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.head_right, right)
             val bjk = try { headBitmap(ctx, j) } catch (e: Exception) { null }
             if (bjk != null) { v.setImageViewBitmap(R.id.head_img, bjk); v.setViewVisibility(R.id.head_img, View.VISIBLE) }
-            val ctl = try { controls(ctx, id, j) } catch (e: Exception) { null }
             v.setViewVisibility(R.id.ctrl, if (ctl == null) View.GONE else View.VISIBLE)
             if (ctl != null) {
                 v.setTextViewText(R.id.ctrl_spor, ctl.spor)
@@ -170,40 +212,30 @@ abstract class ListWidget : AppWidgetProvider() {
             }
             v.setViewVisibility(R.id.empty, if (rows.isEmpty()) View.VISIBLE else View.GONE)
             if (rows.isEmpty()) v.setTextViewText(R.id.empty, "Gösterilecek bilgi yok")
-            for (i in 0 until 8) {
-                val r = rows.getOrNull(i)
-                v.setViewVisibility(ROW[i], if (r == null) View.GONE else View.VISIBLE)
-                if (r == null) continue
-                v.setInt(ROW[i], "setBackgroundColor", if (r.highlight) 0x33FFFFFF else 0x00000000)
-                v.setViewVisibility(POS[i], if (r.pos == null) View.GONE else View.VISIBLE)
-                if (r.pos != null) v.setTextViewText(POS[i], r.pos)
+            if (scrollRows) {
+                v.setViewVisibility(R.id.collection_rows, if (rows.isEmpty()) View.GONE else View.VISIBLE)
+                v.setPendingIntentTemplate(R.id.collection_rows, openPending)
                 if (Build.VERSION.SDK_INT >= 31) {
-                    v.setViewLayoutWidth(IMG[i], imageDp, TypedValue.COMPLEX_UNIT_DIP)
-                    v.setViewLayoutHeight(IMG[i], imageDp, TypedValue.COMPLEX_UNIT_DIP)
-                }
-                if (r.bmp == null && r.iconRes != null) { v.setImageViewResource(IMG[i], r.iconRes); v.setViewVisibility(IMG[i], View.VISIBLE) } else {
-                val bmp = r.bmp ?: WidgetData.bitmap(ctx, r.img)
-                if (bmp != null) { v.setImageViewBitmap(IMG[i], bmp); v.setViewVisibility(IMG[i], View.VISIBLE) }
-                else v.setViewVisibility(IMG[i], if (r.img != null) View.INVISIBLE else View.GONE)
-                }
-                v.setTextViewText(TITLE[i], r.title)
-                v.setViewVisibility(SUB[i], if (r.sub.isNullOrEmpty()) View.GONE else View.VISIBLE)
-                if (!r.sub.isNullOrEmpty()) v.setTextViewText(SUB[i], r.sub)
-                v.setTextViewText(VAL[i], r.value ?: "")
-                if (r.badge.isNullOrEmpty()) v.setViewVisibility(BADGE[i], View.GONE) else {
-                    v.setViewVisibility(BADGE[i], View.VISIBLE)
-                    v.setTextViewText(BADGE[i], r.badge)
-                    v.setInt(BADGE[i], "setBackgroundColor", when (r.badge) { "G" -> 0xFF2E9E5E.toInt(); "M" -> 0xFFD7141E.toInt(); else -> 0xFF7A7A74.toInt() })
-                }
+                    val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1)
+                    rows.forEachIndexed { index, row -> items.addItem(index.toLong(), rowView(ctx, row)) }
+                    v.setRemoteAdapter(R.id.collection_rows, items.build())
+                } else v.setRemoteAdapter(R.id.collection_rows, Intent(ctx, OdemeListesiService::class.java)
+                    .setData(Uri.parse("tamga-widget://odeme-liste/$id")))
+            } else for (i in ROW.indices) {
+                val row = rows.getOrNull(i)
+                if (row == null) v.setViewVisibility(ROW[i], View.GONE) else v.bindRow(ctx, i, row)
             }
         }
-        val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("hash", openHash(ctx, id))
-        v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        v.setOnClickPendingIntent(R.id.root, openPending)
         return v
     }
 
     companion object {
         const val ACTION = "com.tamga.otag.action.LIST_WIDGET"
+        @Suppress("DEPRECATION")
+        internal fun refreshLegacyRows(manager: AppWidgetManager, id: Int) {
+            if (Build.VERSION.SDK_INT < 31) manager.notifyAppWidgetViewDataChanged(id, R.id.collection_rows)
+        }
         fun spor(s: String) = when (s) { "basketbol" -> "🏀 Basketbol"; "ikisi" -> "⚽🏀 İkisi"; else -> "⚽ Futbol" }
         fun <T> cycle(list: List<T>, cur: T, step: Int): T = if (list.isEmpty()) cur else list[((list.indexOf(cur).coerceAtLeast(0) + step) % list.size + list.size) % list.size]
         val ROW = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5, R.id.row6, R.id.row7)
@@ -215,6 +247,23 @@ abstract class ListWidget : AppWidgetProvider() {
         val BADGE = intArrayOf(R.id.r0_badge, R.id.r1_badge, R.id.r2_badge, R.id.r3_badge, R.id.r4_badge, R.id.r5_badge, R.id.r6_badge, R.id.r7_badge)
 
         fun arr(a: JSONArray?): List<JSONObject> { val out = ArrayList<JSONObject>(); if (a != null) for (i in 0 until a.length()) a.optJSONObject(i)?.let { out.add(it) }; return out }
+    }
+}
+
+class OdemeListesiService : RemoteViewsService() {
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = object : RemoteViewsFactory {
+        private val provider = OdemeWidget()
+        private val id = intent.data?.lastPathSegment?.toIntOrNull() ?: 0
+        private var rows = emptyList<Row>()
+        override fun onCreate() = onDataSetChanged()
+        override fun onDataSetChanged() { rows = provider.build(applicationContext, id, JSONObject()).third }
+        override fun onDestroy() { rows = emptyList() }
+        override fun getCount() = rows.size
+        override fun getViewAt(position: Int) = rows.getOrNull(position)?.let { provider.rowView(applicationContext, it) }
+        override fun getLoadingView(): RemoteViews? = null
+        override fun getViewTypeCount() = 1
+        override fun getItemId(position: Int) = position.toLong()
+        override fun hasStableIds() = false
     }
 }
 

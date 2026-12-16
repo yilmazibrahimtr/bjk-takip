@@ -29,6 +29,7 @@ class WidgetSmoke : Instrumentation() {
         try {
             runOnMainSync { verifyWidgets() }
             verifyBesiktasClicks()
+            verifyOdemeLists()
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK\n") })
         } catch (error: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "\n" + error.stackTraceToString()) })
@@ -595,6 +596,83 @@ class WidgetSmoke : Instrumentation() {
             }
         } finally {
             host.deleteAppWidgetId(standalone)
+            host.deleteAppWidgetId(center)
+        }
+    }
+
+    private fun verifyOdemeLists() {
+        val context = targetContext
+        val provider = OdemeWidget()
+        val manager = AppWidgetManager.getInstance(context)
+        val host = AppWidgetHost(context, 25456)
+        val fixtures = org.json.JSONArray()
+        for ((type, count) in listOf("ev" to 7, "kart" to 5)) {
+            repeat(count) { index ->
+                fixtures.put(JSONObject().put("ad", if (type == "ev") "Fatura ${index + 1}" else "Kart ${index + 1}")
+                    .put("sinif", type).put("gun", index + 1).put("kaynak", "Deneme")
+                    .put("ort", 20000).put("tutar", "₩20.000").put("simge", type))
+            }
+        }
+        val direct = host.allocateAppWidgetId()
+        val center = host.allocateAppWidgetId()
+        try {
+            uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
+            try {
+                check(manager.bindAppWidgetIdIfAllowed(direct, ComponentName(context, OdemeWidget::class.java)))
+                check(manager.bindAppWidgetIdIfAllowed(center, ComponentName(context, TamgaDefterdarMerkezWidget::class.java)))
+            } finally {
+                uiAutomation.dropShellPermissionIdentity()
+            }
+            runOnMainSync {
+                TamgaWidgetData.put(context, JSONObject().put("duzenli", fixtures).toString())
+                WidgetPrefs.put(context, center, mapOf("sayfa" to "1"))
+                val tallHome = mount(provider.views(context, direct, 285, 520), 285, 520, collection = true)
+                val homeList = tallHome.findViewById<ListView>(R.id.collection_rows)
+                check(homeList.adapter.count == 7 && homeList.childCount == 7)
+                val homeHeight = homeList.getChildAt(0).height
+                check(homeHeight > 0 && (0 until 7).all { homeList.getChildAt(it).height == homeHeight })
+                val short = mount(provider.views(context, direct, 285, 190), 285, 190, collection = true)
+                val shortList = short.findViewById<ListView>(R.id.collection_rows)
+                check(shortList.adapter.count == 7 && shortList.canScrollVertically(1))
+                screenshot(tallHome, "duzenli-odemeler-ev")
+                screenshot(short, "duzenli-odemeler-kisa")
+            }
+
+            for (id in listOf(direct, center)) {
+                runOnMainSync {
+                    val views = if (id == direct) provider.views(context, id, 285, 520)
+                        else YiginWidget().views(context, id, 285, 520)
+                    val mounted = mount(views, 285, 520, collection = true)
+                    check(mounted.findViewById<View>(R.id.ctrl_spor).performClick())
+                }
+                val deadline = android.os.SystemClock.elapsedRealtime() + 3_000
+                while (WidgetPrefs.get(context, id, "sinif", "") != "kart" && android.os.SystemClock.elapsedRealtime() < deadline) {
+                    Thread.sleep(50)
+                }
+                check(WidgetPrefs.get(context, id, "sinif", "") == "kart")
+            }
+
+            runOnMainSync {
+                val tallCard = mount(provider.views(context, direct, 285, 520), 285, 520, collection = true)
+                val cardList = tallCard.findViewById<ListView>(R.id.collection_rows)
+                check(cardList.adapter.count == 5 && cardList.childCount == 5)
+                val rowHeight = cardList.getChildAt(0).height
+                check(rowHeight > 0 && (0 until 5).all {
+                    val child = cardList.getChildAt(it)
+                    child.height == rowHeight && child.top == it * rowHeight
+                })
+                val house = mount(provider.views(context, 850, 285, 520), 285, 520, collection = true)
+                    .findViewById<ListView>(R.id.collection_rows)
+                check(rowHeight == house.getChildAt(0).height)
+                check(cardList.height - cardList.getChildAt(4).bottom >= rowHeight * 2)
+                screenshot(tallCard, "duzenli-odemeler-kart")
+                WidgetPrefs.put(context, direct, mapOf("sinif" to "hepsi"))
+                val all = mount(provider.views(context, direct, 285, 190), 285, 190, collection = true)
+                    .findViewById<ListView>(R.id.collection_rows)
+                check(all.adapter.count == 12 && all.canScrollVertically(1))
+            }
+        } finally {
+            host.deleteAppWidgetId(direct)
             host.deleteAppWidgetId(center)
         }
     }
