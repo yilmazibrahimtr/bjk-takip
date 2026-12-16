@@ -44,7 +44,8 @@ class WidgetSmoke : Instrumentation() {
     private fun verifyProviderMetadata() {
         val manager = AppWidgetManager.getInstance(targetContext)
         val providers = manager.installedProviders.filter { it.provider.packageName == targetContext.packageName }
-        check(providers.size >= 18) { "saglayici sayisi dustu: " + providers.size }
+        check(providers.size == 18) { "tek widget sayisi 18 olmali: " + providers.size }
+        check(providers.none { it.provider.className.contains("Yigin") || it.provider.className.contains("MerkezWidget") }) { "yigin/merkez saglayici kaldi" }
         val density = targetContext.resources.displayMetrics.density // alanlar px
         for (info in providers) {
             val cls = info.provider.className.substringAfterLast('.')
@@ -70,7 +71,7 @@ class WidgetSmoke : Instrumentation() {
         val manager = AppWidgetManager.getInstance(targetContext)
         val providers = manager.installedProviders.filter { it.provider.packageName == targetContext.packageName }
         val byClass = providers.associateBy { it.provider.className.substringAfterLast('.') }
-        for ((cls, label) in listOf("TableWidget" to "Puan durumu", "BugunWidget" to "Programlar", "LeadersWidget" to "Sezonun enleri")) {
+        for ((cls, label) in listOf("TableWidget" to "Puan durumu", "BugunWidget" to "Programlar", "LeadersWidget" to "Sezonun enleri", "HizliWidget" to "BÖRÜ", "DefterdarWidget" to "Defterdar", "GarajSaglikWidget" to "Garaj", "SaatlerWidget" to "Çift saat", "MacGunuWidget" to "Maç günü", "FaturaWidget" to "Fatura", "LigWidget" to "Lig merkezi", "FixtureWidget" to "Fikstür", "ElcilikProgramWidget" to "Elçilik", "SonTarihlerWidget" to "Son tarihler")) {
             val info = byClass[cls] ?: error("bağımsız sağlayıcı yok: $cls")
             check(info.loadLabel(targetContext.packageManager).contains(label)) { "$cls etiketi: " + info.loadLabel(targetContext.packageManager) }
             check(info.minWidth > 0 && info.minHeight > 0) { "$cls boyutu yok" }

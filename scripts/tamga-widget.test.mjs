@@ -180,13 +180,11 @@ test('calendar widget shows both teams (home first) and the venue for matches', 
   assert.equal(x.venue, '');
 });
 
-test('TAMGA stack widget is registered with its setup screen and stack-friendly sizes', async () => {
+test('yığın/merkez widget yok; her içerik tek widget ve standart hücre boyutunda', async () => {
   const manifest = await read('AndroidManifest.xml');
-  assert.match(manifest, /\.YiginWidget/);
-  assert.match(manifest, /\.YiginConfigActivity/);
-  const xml = await read('res/xml/tw_yigin.xml');
-  assert.match(xml, /android:configure="com\.bjk\.takip\.YiginConfigActivity"/);
-  assert.match(xml, /targetCellWidth="2"/);
+  assert.doesNotMatch(manifest, /Yigin|MerkezWidget/);
+  for (const k of ['HizliWidget','DefterdarWidget','GarajSaglikWidget','SaatlerWidget','MacGunuWidget','FaturaWidget','LigWidget','FixtureWidget','ElcilikProgramWidget','SonTarihlerWidget'])
+    assert.match(manifest, new RegExp('android:name="\\.' + k + '"[^>]*android:label="TAMGA · [^"]+"[\\s\\S]*?android:name="android.appwidget.provider"'), k);
   for (const [f, w, h] of [['tw_hizli', 2, 2], ['tw_defterdar', 2, 2], ['tw_garaj', 2, 2], ['tw_saatler', 2, 2], ['tw_bugun', 4, 3], ['widget_lig', 4, 2], ['widget_leaders', 4, 3], ['widget_odeme', 4, 2], ['widget_fixture', 4, 2]]) {
     const x = await read('res/xml/' + f + '.xml');
     assert.match(x, new RegExp('targetCellWidth="' + w + '"'), f);
@@ -206,12 +204,12 @@ test('Bugün: kompakt program satırı ve kaydırılabilir gün grupları', asyn
   assert.match(await read('java/com/bjk/takip/TamgaWidgets.kt'), /GunlukWidget\(\)/);
 });
 
-test('widget chooser offers the standalone Bugün and retains the consolidated widgets', async () => {
+test('widget chooser offers 18 standalone widgets and no stack/hub widget', async () => {
   const manifest = await read('AndroidManifest.xml');
   assert.equal((manifest.match(/android:name="android.appwidget.provider"/g)||[]).length,18);
   assert.match(manifest, /android:name="\.GunlukWidget"[^>]*android:label="TAMGA · Bugün"[\s\S]*?android:resource="@xml\/tw_gunluk"/);
-  for(const k of ['TamgaKompaktYiginWidget','TamgaGenisYiginWidget']) assert.ok(manifest.includes(k));
-  assert.ok(manifest.includes('android:name=".MacGunuWidget" android:exported="false" />'));
+  for(const k of ['TamgaKompaktYiginWidget','TamgaGenisYiginWidget','TamgaGunlukMerkezWidget','BesiktasMacMerkezWidget']) assert.ok(!manifest.includes(k), k);
+  assert.match(manifest, /android:name="\.MacGunuWidget"[^>]*android:label="TAMGA · Maç günü"/);
 });
 
 test('daily rate cards display amount and percent differences', async () => {

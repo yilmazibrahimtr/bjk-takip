@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.69', '2026-12-17', [
+      'Yığın ve merkez widget’ları kaldırıldı; artık bütün widget’lar tek tek eklenir: Bugün, Programlar, BÖRÜ hızlı işlemler, Defterdar, Düzenli ödemeler, Fatura, Garaj, Sağlık özeti, Çift saat, Elçilik programı, Son tarihler, Maç günü, Fikstür, Puan durumu, Sezonun enleri, Lig merkezi, Beşiktaş Takım ve Beşiktaş Oyuncu. Kurulu yığın/merkez widget’ları ana ekrandan düşer; tek widget’lar yerinde kalır.',
+    ]],
     ['2.68', '2026-12-17', [
       'Widget yığın uyumu: bütün TAMGA widget’ları standart hücre boyutlarıyla ve geniş boyutlandırma aralığıyla yayınlanır; One UI ve Smart Launcher yığınlarında başka uygulamaların widget’larıyla aynı alanı paylaşabilir. Ayar ekranı isteyen widget’lar yığına ayarsız da eklenebilir.',
     ]],

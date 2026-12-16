@@ -121,11 +121,10 @@ abstract class ListWidget : AppWidgetProvider() {
         if (intent.action != ACTION) { super.onReceive(ctx, intent); return }
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val mgr = AppWidgetManager.getInstance(ctx)
-        val yiginda = Yigin.icinde(ctx, id)
-        if (!yiginda && id !in mgr.getAppWidgetIds(android.content.ComponentName(ctx, javaClass))) return
+        if (id !in mgr.getAppWidgetIds(android.content.ComponentName(ctx, javaClass))) return
         val j = WidgetData.json(ctx) ?: if (needsWidgetJson) return else JSONObject()
         command(ctx, id, j, intent.getStringExtra("cmd").orEmpty())
-        if (yiginda) Yigin.yenile(ctx, id) else render(ctx, mgr, id)
+        render(ctx, mgr, id)
     }
 
     private fun RemoteViews.cmd(ctx: Context, view: Int, id: Int, cmd: String, n: Int) {

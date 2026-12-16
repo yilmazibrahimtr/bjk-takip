@@ -91,7 +91,6 @@ object Hava {
         if (ids.isNotEmpty()) SaatlerWidget().onUpdate(ctx, mgr, ids)
         val gunluk = mgr.getAppWidgetIds(ComponentName(ctx, GunlukWidget::class.java))
         if (gunluk.isNotEmpty()) GunlukWidget().onUpdate(ctx, mgr, gunluk)
-        Yigin.hepsiniYenile(ctx)
     }
 }
 

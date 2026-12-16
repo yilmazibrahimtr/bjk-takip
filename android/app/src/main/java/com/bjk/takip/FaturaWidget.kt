@@ -76,8 +76,7 @@ class FaturaWidget : TamgaHomeWidget() {
         if (intent.action != action) { super.onReceive(context, intent); return }
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val manager = AppWidgetManager.getInstance(context)
-        val yiginda = Yigin.icinde(context, id)
-        if (!yiginda && id !in manager.getAppWidgetIds(ComponentName(context, FaturaWidget::class.java))) return
+        if (id !in manager.getAppWidgetIds(ComponentName(context, FaturaWidget::class.java))) return
         val list = faturalar(TamgaWidgetData.get(context))
         val prefs = context.getSharedPreferences("tamga_widget", Context.MODE_PRIVATE)
         when (intent.getStringExtra("cmd")) {
@@ -88,7 +87,7 @@ class FaturaWidget : TamgaHomeWidget() {
                 prefs.edit().putString("fatura:$id", list[(cur + 1) % list.size].optString("id")).apply()
             }
         }
-        if (yiginda) Yigin.yenile(context, id) else onUpdate(context, manager, intArrayOf(id))
+        onUpdate(context, manager, intArrayOf(id))
     }
 
     override fun viewsForId(context: Context, data: JSONObject, hidden: Boolean, height: Int, id: Int): RemoteViews {
