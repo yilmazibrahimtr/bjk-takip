@@ -6,6 +6,57 @@ import test from 'node:test';
 
 const source = await readFile(new URL('../docs/kisisel.js', import.meta.url), 'utf8');
 
+test('ACUN uses seven compact sections and groups auxiliary links', async () => {
+  const window = { Intl, TAMGA: {} };
+  window.window = window;
+  for (const file of ['alt-basliklar.js', 'tamga-bolum.js', 'tamga-icerik.js']) {
+    const js = await readFile(new URL('../docs/' + file, import.meta.url), 'utf8');
+    runInNewContext(js, window);
+  }
+  const html = window.TAMGA.content.secondaryNavigation('kunye', 'verdigim');
+  const [main] = html.split('<details');
+  assert.match(main, /oda30-acun/);
+  assert.equal((main.match(/data-go="kunye\//g) || []).length, 7);
+  assert.match(main, /data-go="kunye\/egitimler" aria-current="page"/);
+  assert.match(main, /Yurt dışı ve özel görevler/);
+  assert.doesNotMatch(html, /data-go="kunye\/devlet"/);
+  assert.match(html, /Diğer işlemler/);
+});
+
+test('Hazine shows percentage of the savings target and the excess amount', async () => {
+  const lira = ['1 USD = ? won (canlı)', 1000];
+  const target = ['Aylık birikim hedefi', 3000, 'USD'];
+  const now = new Date();
+  const day = (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(1899, 11, 30)) / 864e5;
+  const { api } = setup({ sheets: {
+    'Hedefler!A1:C20': [['Hedef', 'Tutar', 'Para birimi'], ['Aylık net gelir', 4000, 'USD'], target],
+    'Kurlar!A1:B10': [lira],
+    'Harcamalar!A1:O1501': [['Tarih', 'Tutar (kart para birimi)', 'Para birimi', 'Kategori'], [day, 700000, 'KRW', 'Market']],
+  } });
+  const html = await api.finans('odemeler');
+  assert.match(html, /Hedef ilerlemesi %110,0/);
+  assert.match(html, /Hedefi [^<]*300[^<]*\(%10,0\) aştın/);
+  assert.match(html, /Gelir ve harcama ayrıntıları/);
+});
+
+test('Samsung aliases match approved expenses and cut-off gaps stay unknown', async () => {
+  const now = new Date();
+  const day = (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(1899, 11, 30)) / 864e5;
+  const { api } = setup({ sheets: {
+    'Kartlar!A1:Z40': [['Kart / hesap', 'Tür', 'Durum', 'Para birimi', 'Hesap kesim günü', 'Son ödeme günü'],
+      ['Samsung Card', 'Kredi kartı', 'Aktif', 'KRW', 31, 15],
+      ['Örnek kart', 'Kredi kartı', 'Aktif', 'KRW', '', 15]],
+    'Harcamalar!A1:O1501': [['Tarih', 'Kart / hesap', 'Tutar (kart para birimi)', 'Kategori', 'Durum'],
+      [day, '삼성카드', 12000, 'Market', 'Onaylandı'],
+      [day, 'Samsung Kart', 9000, 'Market', 'Onay bekliyor']],
+  } });
+  const [samsung, missing] = await api.kartDonemleri();
+  assert.equal((samsung.acik || samsung.donem).tutar, 12000);
+  assert.equal(missing.kesin, null);
+  assert.equal(missing.donem, undefined);
+  assert.equal(missing.sorun, 'Hesap kesim günü eksik.');
+});
+
 function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
   const headings = ['Tarih', 'Açıklama / işyeri', 'Kategori', 'Tutar (kart para birimi)', 'Para birimi', 'Durum'];
   const expenses = [headings,

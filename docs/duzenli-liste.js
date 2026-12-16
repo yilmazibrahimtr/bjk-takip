@@ -156,16 +156,28 @@
   const tarihKisa = d => d ? `${+d.slice(8)} ${AYLAR[+d.slice(5, 7) - 1]}` : '';
   /** Kart borcu kaydı için sıradaki ekstre: kesinleşmişse o, değilse dönem harcaması + taksit payı. */
   function ekstre(i) {
-    const k = i.kart && kartlar.get(i.kart); if (!k) return null;
-    const tahmini = (k.donem?.tutar || 0) + (k.taksit || 0);
-    return { k, tutar: k.kesin ?? tahmini, kesin: k.kesin !== null, tahmini };
+    if (!i.kart) return null;
+    const api = root.BJKP;
+    const key = api?.kartAnahtar?.(i.kart);
+    const aliases = key ? [...kartlar.values()].filter(k => api.kartAnahtar(k.kart) === key) : [];
+    const k = kartlar.get(i.kart) || (aliases.length === 1 ? aliases[0] : null);
+    if (!k) return null;
+    const tahmini = k.donem ? k.donem.tutar + (k.taksit || 0) : null;
+    const kesin = Number.isFinite(k.kesin);
+    return { k, tutar: kesin ? k.kesin : tahmini, kesin };
+  }
+  function kartTutar(i, e = ekstre(i)) {
+    if (Number.isFinite(e?.tutar)) return (e.kesin ? '' : '~') + fmt.format(e.tutar) + ' ₩';
+    return i.kart ? 'Tutar bekleniyor' : tutarYaz(i);
   }
   function ekstreHtml(i) {
-    const e = ekstre(i); if (!e) return i.kart ? '<small class="mute">Tahmini ekstre: kart harcamaları yüklenemedi (Google girişi gerekli)</small>' : '';
+    const e = ekstre(i);
+    if (!e) return i.kart ? `<small class="mute">${kartZaman ? 'Kart, Kartlar listesindeki bir kayıtla eşleşmedi.' : 'Kart hareketleri yüklenemedi.'}</small>` : '';
     const { k } = e;
+    if (!Number.isFinite(e.tutar)) return `<small class="mute">${esc(k.sorun || 'Ekstre tutarı alınamadı.')}</small>`;
     const donem = k.donem ? ` · dönem ${tarihKisa(k.donem.start)}–${tarihKisa(k.donem.end)}${k.donem.kapandi ? ' (kapandı)' : ' (sürüyor)'}` : ' · kesim günü bilinmiyor';
     return `<small class="dl-ekstre"><b>${e.kesin ? 'Kesinleşen ekstre' : 'Tahmini ekstre'} ${tarihKisa(k.vade)}: ${fmt.format(e.tutar)} ₩</b>${donem}${!e.kesin && k.taksit ? ` · taksit payı ${fmt.format(k.taksit)} ₩ dahil` : ''}</small>
-      ${k.acik ? `<small class="mute">Şu anki dönem ${tarihKisa(k.acik.start)}–${tarihKisa(k.acik.end)} → ${tarihKisa(k.acik.vade)} ödemesi: ${fmt.format(k.acik.tutar)} ₩</small>` : ''}`;
+      ${k.acik ? `<small class="mute">Açık dönem harcaması (${tarihKisa(k.acik.start)}–${tarihKisa(k.acik.end)}): ${fmt.format(k.acik.tutar)} ₩</small>` : ''}`;
   }
   /** Taksitli kayıt (fatura geçmişi olmayan, ör. araç sigortası 12 taksit): kalan ay. */
   function taksitHtml(i) {
@@ -214,7 +226,7 @@
     const n = i.durum === 'iptal' ? null : sonraki(i, bugun), k = n ? kalanGun(n, bugun) : null;
     const yakin = k !== null && k <= 3;
     const son = i.gun === 'son';
-    const tutar = i.tur === 'kart' && ekstre(i) ? (ekstre(i).kesin ? '' : '~') + fmt.format(ekstre(i).tutar) + ' ₩' : tutarYaz(i);
+    const tutar = i.tur === 'kart' ? kartTutar(i) : tutarYaz(i);
     const ayrinti = [
       i.gunNot ? `<small>Gün notu: ${esc(i.gunNot)}</small>` : '',
       i.not ? `<small>${esc(i.not)}</small>` : '',
@@ -402,7 +414,6 @@
     const a = archive(); if (!a?.unlocked?.()) return null;
     const items = await liste();
     if (items.some(i => i.kart)) await kartDonemleri();
-    const kartTutar = i => { const e = ekstre(i); return e ? (e.kesin ? '' : '~') + fmt.format(e.tutar) + ' ₩' : tutarYaz(i); };
     return items.map(i => ({ id: i.id, ad: i.ad, tur: i.tur, tutar: i.tur === 'kart' ? kartTutar(i) : tutarYaz(i), ort: i.tur === 'kart' ? (ekstre(i)?.tutar || 0) : ortalama(i), kaynak: i.kaynak || '', gun: i.gun,
       gunNot: i.gunNot || '', ilk: i.ilk || '', durum: i.durum, paket: i.paket || [], simge: i.simge || VARSAYILAN_SIMGE[i.tur], sinif: sinifOf(i),
       icinde: i.icinde || '', tarife: i.tarife || '', gecmis: i.gecmis || [], icerik: i.icerik || [], taksit: i.taksit || null }));

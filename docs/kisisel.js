@@ -623,27 +623,30 @@
     const targetWon = goalKrw(F);
     const spent = sumK(spendIn(F, date), F);
     const saved = incomeWon == null ? null : incomeWon - spent;
-    const remaining = saved == null || targetWon == null ? null : Math.max(0, targetWon - saved);
     const units = { KRW: 1, TRY: F.tryKrw, USD: F.usdKrw };
-    // 2.22 yeni düzen: üstte birikim + tasarruf halkası, gelir çubuğu (harcanan/biriken), altta 4 kutu (₩ ana, $ · ₺ ikincil)
     const cevir = (value, original, unit) => original?.u === unit ? original.v : value != null && units[unit] > 0 ? value / units[unit] : null;
     const para = (value, original, unit) => { const v = cevir(value, original, unit); return v == null ? '–' : esc(unitMoney(v, unit)); };
-    const rate = incomeWon > 0 && saved != null ? saved / incomeWon : null;
-    const percent = rate == null ? '–' : fmt(rate * 100, 1) + '%';
-    const harcamaPay = incomeWon > 0 ? Math.min(100, Math.max(0, spent / incomeWon * 100)) : 0;
-    const kutular = [['Gelir', 'gelir', incomeWon, income], ['Harcanan', 'harcama', spent], ['Birikim', 'birikim', saved],
-      ['Hedefe kalan', 'hedef', remaining]].map(([label, kind, value, record]) => `<div class="fd-kutu" data-balance-kind="${kind}">
-        <span>${label}</span><b class="${cevir(value, record, 'KRW') < 0 ? 'neg' : ''}">${kind === 'hedef' && remaining === 0 ? 'Hedef aşıldı ✓' : para(value, record, 'KRW')}</b>
+    const unit = BALANCE_UNITS.includes(target?.u) ? target.u : 'USD';
+    const fark = saved == null || !(targetWon > 0) ? null : saved - targetWon;
+    const ratio = fark == null ? null : saved / targetWon * 100;
+    const percent = ratio == null ? '–' : '%' + fmt(ratio, 1);
+    const message = !(target?.v > 0) ? 'Aylık birikim hedefini Ayarlar’dan belirle.'
+      : fark == null ? 'İlerleme için aylık gelir ve ilgili kur bilgisi gerekli.'
+      : Math.abs(fark) < 0.005 * units[unit] ? 'Hedefe ulaştın.'
+      : fark < 0 ? `Hedefe ${para(-fark, null, unit)} kaldı.`
+      : `Hedefi ${para(fark, null, unit)} (%${fmt(ratio - 100, 1)}) aştın.`;
+    const kutular = [['Gelir', 'gelir', incomeWon, income], ['Harcanan', 'harcama', spent]].map(([label, kind, value, record]) =>
+      `<div class="fd-kutu" data-balance-kind="${kind}"><span>${label}</span><b>${para(value, record, 'KRW')}</b>
         <small>${para(value, record, 'USD')} · ${para(value, record, 'TRY')}</small></div>`).join('');
-    return `<section class="card fin-dengesi" aria-label="Aylık denge">
-      <div class="fd-ust">
-        <div><span class="fd-etiket">${monthLabel(date)} · birikim</span><strong class="fd-buyuk${saved < 0 ? ' neg' : ''}">${para(saved, null, 'KRW')}</strong>
-          <small class="fd-alt">${para(saved, null, 'USD')} · ${para(saved, null, 'TRY')}</small></div>
-        <div class="fd-halka" style="--oran:${rate == null ? 0 : Math.max(0, Math.min(1, rate)) * 360}deg" role="img" aria-label="Tasarruf oranı ${percent}"><span>${percent}</span><small>tasarruf</small></div>
-      </div>
-      ${incomeWon > 0 ? `<div class="fd-cubuk" aria-hidden="true"><i style="width:${harcamaPay}%"></i></div>
-      <div class="fd-cubuk-etiket"><span>Harcanan ${fmt(harcamaPay, 0)}%</span><span>Biriken ${fmt(100 - harcamaPay, 0)}%</span></div>` : ''}
-      <div class="fd-kutular">${kutular}</div></section>`;
+    return `<section class="card fin-dengesi" aria-label="Aylık birikim hedefi">
+      <div class="fd-ust"><div><span class="fd-etiket">${monthLabel(date)} · birikim</span>
+        <strong class="fd-buyuk${saved < 0 ? ' neg' : ''}">${para(saved, null, unit)}</strong>
+        <small class="fd-alt">Hedef · ${para(targetWon, target, unit)}</small></div>
+        <b class="fd-hedef-yuzde${ratio >= 100 ? ' pos' : ''}">${percent}</b></div>
+      ${ratio == null ? '' : `<div class="fd-cubuk" role="img" aria-label="Hedef ilerlemesi ${percent}"><i style="width:${Math.max(0, Math.min(100, ratio))}%"></i></div>`}
+      <p class="fd-hedef-durum">${message}</p>
+      <details class="fd-ayrinti"><summary>Gelir ve harcama ayrıntıları</summary><div class="fd-kutular">${kutular}</div></details>
+    </section>`;
   }
   function viewBuAy(F) {
     const sel = STATE.spendMonth || 0, m0 = monthStart(sel), rows = spendIn(F, m0);
@@ -3232,20 +3235,30 @@
     }
     return t;
   }
+  function kartAnahtar(name) {
+    const normalized = categoryName(name).normalize('NFC').replace(/[^a-z0-9가-힣]/g, '');
+    return /^(samsung(?:card|kart)?|삼성카드)$/.test(normalized) ? 'samsungcard' : normalized;
+  }
+
   async function kartDonemleri() {
     const F = await loadFin();
     const bugun = new Date(); bugun.setHours(0, 0, 0, 0);
-    return F.cards.filter(c => c['Tür'] === 'Kredi kartı' && c['Durum'] !== 'Kapalı' && c['Para birimi'] === 'KRW').map(c => {
+    const cards = F.cards.filter(c => c['Tür'] === 'Kredi kartı' && c['Durum'] !== 'Kapalı' && c['Para birimi'] === 'KRW');
+    return cards.map(c => {
       const kart = c['Kart / hesap'], kesim = parseInt(c['Hesap kesim günü'], 10), odeme = parseInt(c['Son ödeme günü'], 10);
-      if (!(odeme >= 1 && odeme <= 31)) return null;
+      const key = kartAnahtar(kart);
+      const unique = key && cards.filter(other => kartAnahtar(other['Kart / hesap']) === key).length === 1;
+      const matches = name => name === kart || (unique && kartAnahtar(name) === key);
+      if (!(odeme >= 1 && odeme <= 31)) return { kart, kesin: null, sorun: 'Son ödeme günü eksik.' };
       let vade = kartDonemSinir(bugun.getFullYear(), bugun.getMonth(), odeme);
       if (vade < bugun) vade = kartDonemSinir(bugun.getFullYear(), bugun.getMonth() + 1, odeme);
-      const toplam = (a, b) => F.exp.filter(e => e['Kart / hesap'] === kart && e.d && e['Kategori'] !== 'Para transferi' && !['Onay bekliyor', 'Reddedildi'].includes(e['Durum']))
+      const toplam = (a, b) => F.exp.filter(e => matches(e['Kart / hesap']) && e.d && e['Kategori'] !== 'Para transferi' && !['Onay bekliyor', 'Reddedildi'].includes(e['Durum']))
         .reduce((t, e) => t + taksitPayi(e, a, b), 0);
-      const kesin = F.dues.find(x => x['Kart'] === kart && x.d && Math.abs(x.d - vade) < 3 * 864e5);
+      const kesin = F.dues.filter(x => matches(x['Kart']) && x.d && Number.isFinite(x['Tutar']) && Math.abs(x.d - vade) < 3 * 864e5)
+        .sort((a, b) => Math.abs(a.d - vade) - Math.abs(b.d - vade))[0];
       // Süren taksitlerin aylık payı her ekstreye eklenir (Taksitler sayfası); peşin alım tutarı dönemde zaten Harcamalar'da.
-      const taksit = (F.inst || []).filter(x => x['Kart'] === kart && +x['Kalan taksit'] > 0).reduce((t, x) => t + (+x['Aylık ödeme (faiz dahil)'] || +x['Aylık anapara'] || 0), 0);
-      const out = { kart, kesim: kesim || null, odeme, vade: ymd(vade), kesin: kesin ? +kesin['Tutar'] || 0 : null, taksit, not: c['Kullanım notu'] || '' };
+      const taksit = (F.inst || []).filter(x => matches(x['Kart']) && +x['Kalan taksit'] > 0).reduce((t, x) => t + (+x['Aylık ödeme (faiz dahil)'] || +x['Aylık anapara'] || 0), 0);
+      const out = { kart, kesim: kesim || null, odeme, vade: ymd(vade), kesin: kesin?.['Tutar'] ?? null, taksit, not: c['Kullanım notu'] || '' };
       if (kesim >= 1 && kesim <= 31) {
         const d = kartDonemi(kesim, odeme, vade);
         out.donem = { start: ymd(d.start), end: ymd(d.end), tutar: toplam(d.start, d.end), kapandi: d.end < bugun };
@@ -3253,9 +3266,9 @@
           const v2 = kartDonemSinir(vade.getFullYear(), vade.getMonth() + 1, odeme), d2 = kartDonemi(kesim, odeme, v2);
           out.acik = { vade: ymd(v2), start: ymd(d2.start), end: ymd(d2.end), tutar: toplam(d2.start, d2.end) };
         }
-      }
+      } else out.sorun = 'Hesap kesim günü eksik.';
       return out;
-    }).filter(Boolean);
+    });
   }
-  window.BJKP = { kartDonemleri, taksitPayi, calDegisiklik, ajandaOlaylari, kategoriRenk, takvimKategoriler, otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
+  window.BJKP = { kartDonemleri, kartAnahtar, taksitPayi, calDegisiklik, ajandaOlaylari, kategoriRenk, takvimKategoriler, otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
 })();

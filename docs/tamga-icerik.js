@@ -84,6 +84,20 @@
 
   function secondaryNavigation(module, current) {
     if (!Object.hasOwn(frequentSections, module)) return '';
+    const acun = module === 'kunye' && root.TAMGA.bolum?.BOLUMLER.find(b => b.k === 'acun');
+    if (acun) {
+      const currentRoute = route(module, current);
+      const siblings = root.TAMGA.bolum.KARDES;
+      const active = siblings[currentRoute] || currentRoute;
+      const main = new Set(acun.sekme.map(([target]) => target));
+      const tools = moduleSections(module).filter(([target]) =>
+        !main.has(target) && !Object.hasOwn(siblings, target) && target !== 'kunye/devlet');
+      const buttons = links => links.map(([target, title]) =>
+        `<button type="button" class="oda30-kisayol" data-go="${target}"${target === active ? ' aria-current="page"' : ''}><span class="ok-ikon" aria-hidden="true">${kisayolSimge(target)}</span><span class="ok-ad">${esc(title)}</span></button>`).join('');
+      return `<nav class="oda30-extra oda30-acun card" aria-label="ACUN alt sekmeleri">
+        <h2>ACUN bölümleri</h2><div class="oda30-kisayollar">${buttons(acun.sekme)}</div>
+        ${tools.length ? `<details${tools.some(([target]) => target === active) ? ' open' : ''}><summary>Diğer işlemler</summary><div class="oda30-kisayollar">${buttons(tools)}</div></details>` : ''}</nav>`;
+    }
     const primary = frequentSections[module];
     const links = moduleSections(module).filter(([target]) => !primary.includes(target.split('/')[1]));
     if (!links.length) return '';
