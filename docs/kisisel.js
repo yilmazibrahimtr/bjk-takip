@@ -2372,6 +2372,7 @@
     }
     const alisSatir = buyTry != null ? `<div class="gtr"><strong>Alış</strong>${bought ? `<small>${[bought.month && AY[bought.month - 1], bought.year].filter(Boolean).join(' ')}</small>` : ''}<b>${unitMoney(buyTry, 'TRY')}</b>${buyUsd != null ? `<b>$${fmt(buyUsd)}</b>` : ''}</div>` : '';
     const cikisSatir = cikisTry != null ? `<div class="gtr"><strong>${guncel ? 'Tahmini değer (TR)' : 'Satış'}</strong>${sold ? `<small>${[sold.month && AY[sold.month - 1], sold.year].filter(Boolean).join(' ')}</small>` : ''}<b>${unitMoney(cikisTry, 'TRY')}</b>${sellUsd != null ? `<b>$${fmt(sellUsd)}</b>` : ''}</div>` : '';
+    if (!bloklar.length) return `<div class="gtrade">${alisSatir}${cikisSatir}</div>`;
     return `<div class="gtrade">${alisSatir}${cikisSatir}
       <section class="gtrade-diff"><h4>Üç senaryo (bugünkü kur/gramla)</h4><ul>${bloklar.join('')}</ul>${maliyet}
       <p class="small mute">Dolar ve altın satırları, satış tutarının o gün çevrilip bugün geri çevrilmesidir; kur farkı araç kârı değildir. Yatırım tavsiyesi değildir.</p></section></div>`;

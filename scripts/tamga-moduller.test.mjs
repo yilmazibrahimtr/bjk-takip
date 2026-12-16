@@ -226,15 +226,15 @@ test('DEFTERDAR uses Turkish month names in the selector and offered month chips
   }
 });
 
-test('GARAJ shows ownership duration and calculates each currency difference separately', async () => {
+test('GARAJ shows ownership duration and three scenarios (vehicle, dollar, gold)', async () => {
   const { api } = setup({ sheets: {
-    'Piyasa!A1:E12': [['Parite', 'Güncel'], ['USD/TRY', 43], ['USD/KRW', 1400]],
-    "'Eski araçlar'!A1:L30": [
+    'Piyasa!A1:E12': [['Parite', 'Güncel'], ['USD/TRY', 43], ['USD/KRW', 1400], ['Gram altın (TRY, yaklaşık)', 6000]],
+    "'Eski araçlar'!A1:L40": [
       ['Marka', 'Model', 'Dönem', 'Model yılı'],
       ['Örnek', 'Kent', '2011–2013', 2010],
       ['Örnek', 'Yıldız', '2021–2024', 2020],
     ],
-    "'Alım-satım'!A1:AA20": [
+    "'Alım-satım'!A1:AA30": [
       ['Araç', 'Alış (ay/yıl)', 'Satış (ay/yıl)', 'Alış ₺', 'Satış ₺', 'Alış ₩', 'Satış ₩', 'Alış $', 'Satış $'],
       ['Örnek Kent', '02/2011', '10/2013', 100000, 120000, 18000000, 14000000, 12000, 10000],
       ['Örnek Yıldız', '2021-01', '2024-01', 213000, '', '', 34900000],
@@ -244,11 +244,10 @@ test('GARAJ shows ownership duration and calculates each currency difference sep
   assert.match(first, /Sahiplik süresi · 2 yıl 8 ay/);
   assert.match(first, /<strong>Alış<\/strong><small>Şubat 2011<\/small>[\s\S]*?₺\s?100\.000/);
   assert.match(first, /<strong>Satış<\/strong><small>Ekim 2013<\/small>[\s\S]*?₺\s?120\.000/);
-  assert.match(first, /\+₺\s?20\.000[\s\S]*?Kazanç · <strong>%20,0<\/strong>/);
-  assert.match(first, /-₩\s?4\.000\.000[\s\S]*?Kayıp · <strong>%22,2<\/strong>/);
-  assert.match(first, /Bugünkü değer[\s\S]*?₺\s?430\.000[\s\S]*?₩\s?14\.000\.000[\s\S]*?\$\s?10\.000/);
-  assert.match(first, /Bugünkü kurla satılsaydı[\s\S]*?₺\s?330\.000/);
-  assert.match(second, /Sahiplik süresi · 3 yıl[\s\S]*₺\s?213\.000[\s\S]*₩\s?34\.900\.000/);
+  assert.match(first, /1 · Araç[\s\S]*?\+₺\s?20\.000/);
+  assert.match(first, /2 · Dolar \(satıp dolar tutsaydım\)[\s\S]*?₺\s?430\.000[\s\S]*?\+₺\s?310\.000/);
+  assert.match(first, /3 · Altın[\s\S]*?tarihsel gram fiyatı kayıtlı değil/);
+  assert.match(second, /Sahiplik süresi · 3 yıl[\s\S]*₺\s?213\.000/);
   assert.doesNotMatch(second, /gtrade-diff/);
 });
 
