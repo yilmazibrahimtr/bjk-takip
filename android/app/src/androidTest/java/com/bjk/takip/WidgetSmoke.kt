@@ -68,6 +68,7 @@ class WidgetSmoke : Instrumentation() {
     }
 
     private fun verifyWidgets() {
+        verifyUnifiedWidgets()
         verifyBesiktasWrap()
         verifyBesiktasCards()
         verifyFollowups()
@@ -379,6 +380,30 @@ class WidgetSmoke : Instrumentation() {
     }
 
     /** Beşiktaş odak widget'larında dar boyda başlık, alt yazı ve filtreler çok satırlıdır. */
+    /** 2.49: Yeni merkez ve yığın sayfaları eski sağlayıcıların kimliğini değiştirmeden eklenir. */
+    private fun verifyUnifiedWidgets() {
+        val names= listOf("TamgaKompaktYiginWidget","TamgaGenisYiginWidget",
+            "TamgaGunlukMerkezWidget","TamgaProgramMerkezWidget",
+            "TamgaBoruMerkezWidget","TamgaDefterdarMerkezWidget",
+            "TamgaGarajMerkezWidget","TamgaSaglikMerkezWidget",
+            "BesiktasMacMerkezWidget","BesiktasIstatistikMerkezWidget")
+        for(name in names) {
+            check(Class.forName("com.bjk.takip."+name)!=null)
+        }
+        val compact=Yigin.cozumle(Yigin.KOMPAKT)
+        val large=Yigin.cozumle(Yigin.BUYUK)
+        check(compact.size>=4 && large.size>=5)
+        check(compact.none{it.key=="lig"||it.key=="oyuncu"})
+        check(large.any{it.key=="takim"}&&large.any{it.key=="oyuncu"})
+        check( Yigin.cozumle("program,son-tarihler,program").size==2 )
+        val data=JSONObject().put("saglik",JSONObject().put("date",
+            LocalDate.now(ZoneId.of("Asia/Seoul")).toString()).put("adim",8000).put("uyku","7 sa"))
+            .put("ilacAdet",2)
+        val health=mount(SaglikOdakWidget().buildViews(targetContext,data,false,175),180,175)
+        check(health.findViewById<TextView>(R.id.sg_steps).text.toString()=="8000")
+        check(health.findViewById<TextView>(R.id.sg_meds).text.toString()=="2")
+    }
+
     private fun verifyBesiktasWrap() {
         val r = RemoteViews(targetContext.packageName, R.layout.widget_bjk_odak)
         val longTitle = "Beşiktaş Fuzul İstanbul - Panathinaikos AKTOR Athens"

@@ -23,4 +23,14 @@
     <string name="tw_tarihler_name">TAMGA · Son tarihler</string>
     <string name="tw_elcilik_desc">Elçilik programını ve sıradaki iş randevularını gösterir.</string>
     <string name="tw_tarihler_desc">Geciken ve 30 gün içinde yaklaşan son tarihleri gösterir.</string>
+    <string name="tw_merkez_gunluk_desc">TAMGA · Günlük — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_merkez_program_desc">TAMGA · Program Merkezi — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_merkez_boru_desc">TAMGA · BÖRÜ — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_merkez_defterdar_desc">TAMGA · Defterdar Merkezi — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_merkez_garaj_desc">TAMGA · Garaj — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_merkez_saglik_desc">TAMGA · Sağlık — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_merkez_mac_desc">Beşiktaş · Maç Merkezi — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_merkez_istatistik_desc">Beşiktaş · İstatistik Merkezi — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_yigin_kompakt_desc">TAMGA · Kompakt Yığın (2×2) — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_yigin_genis_desc">TAMGA · Geniş Yığın (4×3) — TAMGA’nın birleşik widget görünümü.</string>
 </resources>

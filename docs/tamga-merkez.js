@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.49', '2026-12-16', [
+      'Widget sadeleştirme: 8 yeni işlevsel merkez widget’ı eklendi. Günlük, Program, BÖRÜ, Defterdar, Garaj, Sağlık, Beşiktaş Maç ve Beşiktaş İstatistik Merkezleri.',
+      'İki ayrı yığın: Kompakt (2×2) ve Geniş (4×3 / 4×4). Bağımsız sayfa sıraları ve ayarlar; yeni yığınlar mevcut yığının yerleşimini değiştirmez.',
+      'Mevcut 19 widget korunur. Yeni merkezler eski verileri ve filtreli görünümleri yeniden kullanır. Sağlık için araçtan bağımsız özet eklendi.',
+    ]],
     ['2.48', '2026-12-15', [
       'SERENCEBEY fikstüründe Olimpia Milano’nun kendi arması gösterilir.',
       'Fikstür, Futbol, Basketbol, Haberler ve X Takibi simgeleriyle ana başlığın altında. Diğer modüllerin alt sekmelerindeki simgeler de yenilendi.',

@@ -147,6 +147,46 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_hizli" />
         </receiver>
+        <receiver android:name=".TamgaGunlukMerkezWidget" android:exported="false" android:label="TAMGA · Günlük">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_merkez_gunluk" />
+        </receiver>
+        <receiver android:name=".TamgaProgramMerkezWidget" android:exported="false" android:label="TAMGA · Program Merkezi">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_merkez_program" />
+        </receiver>
+        <receiver android:name=".TamgaBoruMerkezWidget" android:exported="false" android:label="TAMGA · BÖRÜ">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_merkez_boru" />
+        </receiver>
+        <receiver android:name=".TamgaDefterdarMerkezWidget" android:exported="false" android:label="TAMGA · Defterdar Merkezi">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_merkez_defterdar" />
+        </receiver>
+        <receiver android:name=".TamgaGarajMerkezWidget" android:exported="false" android:label="TAMGA · Garaj">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_merkez_garaj" />
+        </receiver>
+        <receiver android:name=".TamgaSaglikMerkezWidget" android:exported="false" android:label="TAMGA · Sağlık">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_merkez_saglik" />
+        </receiver>
+        <receiver android:name=".BesiktasMacMerkezWidget" android:exported="false" android:label="Beşiktaş · Maç Merkezi">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_merkez_mac" />
+        </receiver>
+        <receiver android:name=".BesiktasIstatistikMerkezWidget" android:exported="false" android:label="Beşiktaş · İstatistik Merkezi">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_merkez_istatistik" />
+        </receiver>
+        <receiver android:name=".TamgaKompaktYiginWidget" android:exported="false" android:label="TAMGA · Kompakt Yığın (2×2)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_yigin_kompakt" />
+        </receiver>
+        <receiver android:name=".TamgaGenisYiginWidget" android:exported="false" android:label="TAMGA · Geniş Yığın (4×3)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_yigin_genis" />
+        </receiver>
         <receiver android:name=".YiginWidget" android:exported="false" android:label="TAMGA · Yığın">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_yigin" />

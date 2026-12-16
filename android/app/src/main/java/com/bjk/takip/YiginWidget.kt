@@ -18,39 +18,96 @@ import android.widget.RemoteViews
  */
 object Yigin {
     data class Sayfa(val key: String, val ad: String)
-
+    // Eski "Yığın" sağlayıcısı ve daha önce konulmuş widget kimlikleri aynen korunur.
     val HEPSI = listOf(
-        Sayfa("program", "Program"), Sayfa("hizli", "BÖRÜ"), Sayfa("defterdar", "Defterdar"), Sayfa("garaj", "Garaj"),
-        Sayfa("saatler", "Çift saat"), Sayfa("mac", "Maç günü"), Sayfa("fatura", "Fatura"), Sayfa("lig", "Lig merkezi"),
-        Sayfa("elcilik", "Elçilik programı"), Sayfa("son-tarihler", "Son tarihler"),
-        Sayfa("enler", "Sezonun enleri"), Sayfa("odeme", "Düzenli ödemeler"), Sayfa("fikstur", "Fikstür"),
+        Sayfa("program","Program"), Sayfa("hizli","BÖRÜ"), Sayfa("defterdar","Defterdar"),
+        Sayfa("garaj","Garaj"), Sayfa("saatler","Çift saat"), Sayfa("mac","Maç günü"),
+        Sayfa("fatura","Fatura"), Sayfa("lig","Lig merkezi"), Sayfa("elcilik","Elçilik programı"),
+        Sayfa("son-tarihler","Son tarihler"), Sayfa("enler","Sezonun enleri"),
+        Sayfa("odeme","Düzenli ödemeler"), Sayfa("fikstur","Fikstür"),
+        // Birleşik yeni sistem: eski veri ve filtreleri kullanan yeni sayfalar.
+        Sayfa("gunluk","Günlük pano"), Sayfa("saglik","Sağlık"),
+        Sayfa("takim","Beşiktaş takım"), Sayfa("oyuncu","Beşiktaş oyuncu"),
+        Sayfa("puan","Puan durumu")
     )
     const val DAR = "hizli,defterdar,garaj,saatler"
     const val GENIS = "program,lig,enler,odeme,fikstur"
+    // Boyuta göre iki ayrı yeni yığın: varsayılan içeriği birbirinden bağımsız.
+    const val KOMPAKT = "hizli,defterdar,garaj,saatler,saglik"
+    const val BUYUK = "gunluk,program,mac,takim,oyuncu,odeme,lig"
     const val NAV = 22
 
-    fun dar(width: Int) = width in 1 until 170
+    /** Yeni sekiz işlevsel widget ayrı sağlayıcıdır; farklı sayfalar tek başlıkta birleşir. */
+    private val BOLUMLER = mapOf(
+        "TamgaGunlukMerkezWidget" to "gunluk,saatler",
+        "TamgaProgramMerkezWidget" to "program,elcilik,son-tarihler",
+        "TamgaBoruMerkezWidget" to "hizli",
+        "TamgaDefterdarMerkezWidget" to "defterdar,odeme,fatura",
+        "TamgaGarajMerkezWidget" to "garaj",
+        "TamgaSaglikMerkezWidget" to "saglik",
+        "BesiktasMacMerkezWidget" to "mac,fikstur,takim",
+        "BesiktasIstatistikMerkezWidget" to "oyuncu,takim,enler,lig,puan"
+    )
+    private val YENILER: List<Class<out YiginWidget>> = listOf(
+        TamgaKompaktYiginWidget::class.java, TamgaGenisYiginWidget::class.java,
+        TamgaGunlukMerkezWidget::class.java, TamgaProgramMerkezWidget::class.java,
+        TamgaBoruMerkezWidget::class.java, TamgaDefterdarMerkezWidget::class.java,
+        TamgaGarajMerkezWidget::class.java, TamgaSaglikMerkezWidget::class.java,
+        BesiktasMacMerkezWidget::class.java, BesiktasIstatistikMerkezWidget::class.java
+    )
+    private val SAGLAYICILAR: List<Class<out YiginWidget>> = listOf(YiginWidget::class.java) + YENILER
 
+    fun dar(width: Int) = width in 1 until 170
     fun cozumle(s: String): List<Sayfa> =
         s.split(',').map { it.trim() }.distinct().mapNotNull { k -> HEPSI.firstOrNull { it.key == k } }
 
-    fun secili(ctx: Context, id: Int, dar: Boolean): List<Sayfa> =
-        cozumle(WidgetPrefs.get(ctx, id, "sayfalar", "")).ifEmpty { cozumle(if (dar) DAR else GENIS) }
-
-    fun icinde(ctx: Context, id: Int): Boolean =
-        id != AppWidgetManager.INVALID_APPWIDGET_ID &&
-            id in AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, YiginWidget::class.java))
-
-    fun yenile(ctx: Context, id: Int) = YiginWidget().guncelle(ctx, AppWidgetManager.getInstance(ctx), id)
-
+    private fun provider(context: Context, id: Int): Class<out YiginWidget>? {
+        if(id == AppWidgetManager.INVALID_APPWIDGET_ID) return null
+        val manager=AppWidgetManager.getInstance(context)
+        return SAGLAYICILAR.firstOrNull { clazz ->
+            manager.getAppWidgetIds(ComponentName(context, clazz)).contains(id)
+        }
+    }
+    fun tur(context:Context,id:Int) = provider(context,id)?.simpleName ?: "YiginWidget"
+    fun hazir(context:Context,id:Int,dar:Boolean): String = when(val name=tur(context,id)) {
+        "TamgaKompaktYiginWidget" -> KOMPAKT
+        "TamgaGenisYiginWidget" -> BUYUK
+        in BOLUMLER.keys -> BOLUMLER.getValue(name)
+        else -> if(dar) DAR else GENIS
+    }
+    fun katalog(context:Context,id:Int): List<Sayfa> {
+        return when(tur(context,id)) {
+            "TamgaKompaktYiginWidget" -> cozumle("gunluk,program,hizli,defterdar,garaj,saglik,saatler,mac,odeme,fatura")
+            "TamgaGenisYiginWidget" -> HEPSI
+            "YiginWidget" -> HEPSI.take(13) // Mevcut yığının eski sayfa kataloğu değişmez.
+            else -> cozumle(hazir(context,id,false))
+        }
+    }
+    fun secili(ctx: Context, id: Int, dar: Boolean): List<Sayfa> {
+        val name=tur(ctx,id)
+        val default=hazir(ctx,id,dar)
+        // Sekiz işlevsel sağlayıcının sayfaları sabittir; filtreler kendi alt sayfalarında bulunur.
+        if(name in BOLUMLER) return cozumle(default)
+        val izin=katalog(ctx,id).map { it.key }.toSet()
+        val saved=cozumle(WidgetPrefs.get(ctx,id,"sayfalar","")).filter { it.key in izin }
+        return saved.ifEmpty { cozumle(default) }
+    }
+    fun icinde(ctx: Context, id: Int) = provider(ctx,id) != null
+    fun yenile(ctx: Context, id: Int) {
+        val clazz=provider(ctx,id) ?: return
+        val widget=clazz.getDeclaredConstructor().newInstance()
+        widget.guncelle(ctx,AppWidgetManager.getInstance(ctx),id)
+    }
     fun hepsiniYenile(ctx: Context) {
-        val mgr = AppWidgetManager.getInstance(ctx)
-        val ids = mgr.getAppWidgetIds(ComponentName(ctx, YiginWidget::class.java))
-        if (ids.isNotEmpty()) YiginWidget().onUpdate(ctx, mgr, ids)
+        val mgr=AppWidgetManager.getInstance(ctx)
+        for(clazz in SAGLAYICILAR) {
+            val ids=mgr.getAppWidgetIds(ComponentName(ctx,clazz))
+            if(ids.isNotEmpty()) clazz.getDeclaredConstructor().newInstance().onUpdate(ctx,mgr,ids)
+        }
     }
 }
 
-class YiginWidget : AppWidgetProvider() {
+open class YiginWidget : AppWidgetProvider() {
     private val action = "com.tamga.otag.action.YIGIN_WIDGET"
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -124,15 +181,33 @@ class YiginWidget : AppWidgetProvider() {
         val data = TamgaWidgetData.get(context)
         val hidden = TamgaWidgetData.isPrivate(context)
         val tamga: TamgaHomeWidget? = when (key) {
+            "gunluk" -> GunlukWidget(); "saglik" -> SaglikOdakWidget()
             "program" -> BugunWidget(); "hizli" -> HizliWidget(); "defterdar" -> DefterdarWidget()
             "garaj" -> GarajSaglikWidget(); "saatler" -> SaatlerWidget(); "mac" -> MacGunuWidget(); "fatura" -> FaturaWidget()
             "elcilik" -> ElcilikProgramWidget(); "son-tarihler" -> SonTarihlerWidget()
             else -> null
         }
         if (tamga != null) return tamga.viewsForSize(context, data, hidden, width, height, id)
+        if (key == "takim") return BesiktasTakimWidget().views(context, id, width, height)
+        if (key == "oyuncu") return BesiktasOyuncuWidget().views(context, id, width, height)
         val liste: ListWidget = when (key) {
-            "lig" -> LigWidget(); "enler" -> LeadersWidget(); "odeme" -> OdemeWidget(); else -> FixtureWidget()
+            "lig" -> LigWidget(); "enler" -> LeadersWidget(); "odeme" -> OdemeWidget()
+            "puan" -> TableWidget(); else -> FixtureWidget()
         }
         return liste.views(context, id, width, height)
     }
 }
+
+
+// Android seçim menüsünde 8 görev + 2 boyut için ayrı ikonlar; hepsi aynı veri katmanını kullanır.
+// Eski sağlayıcılar kaldırılmaz; ana ekranda yerleştirilmiş eski widget'lar korunur.
+class TamgaKompaktYiginWidget : YiginWidget()
+class TamgaGenisYiginWidget : YiginWidget()
+class TamgaGunlukMerkezWidget : YiginWidget()
+class TamgaProgramMerkezWidget : YiginWidget()
+class TamgaBoruMerkezWidget : YiginWidget()
+class TamgaDefterdarMerkezWidget : YiginWidget()
+class TamgaGarajMerkezWidget : YiginWidget()
+class TamgaSaglikMerkezWidget : YiginWidget()
+class BesiktasMacMerkezWidget : YiginWidget()
+class BesiktasIstatistikMerkezWidget : YiginWidget()

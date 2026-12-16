@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="110dp"
+    android:minResizeWidth="100dp" android:minResizeHeight="100dp"
+    android:targetCellWidth="2" android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0"
+    android:initialLayout="@layout/widget_yigin" android:previewLayout="@layout/widget_yigin"
+    android:previewImage="@mipmap/tamga_ic" android:description="@string/tw_yigin_kompakt_desc"
+    android:widgetCategory="home_screen" android:configure="com.bjk.takip.YiginConfigActivity" android:widgetFeatures="reconfigurable|configuration_optional" />

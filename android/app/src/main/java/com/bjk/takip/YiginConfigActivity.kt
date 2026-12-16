@@ -27,7 +27,11 @@ class YiginConfigActivity : Activity() {
         widgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
-        title = "TAMGA yığını"
+        title = when(Yigin.tur(this,widgetId)) {
+            "TamgaKompaktYiginWidget" -> "TAMGA · Kompakt Yığın"
+            "TamgaGenisYiginWidget" -> "TAMGA · Geniş Yığın"
+            else -> "TAMGA yığını"
+        }
         val genislik = AppWidgetManager.getInstance(this).getAppWidgetOptions(widgetId)
             ?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
         secim += Yigin.secili(this, widgetId, Yigin.dar(genislik).let { if (genislik == 0) true else it }).map { it.key }
@@ -38,12 +42,11 @@ class YiginConfigActivity : Activity() {
             text = t; textSize = if (bold) 17f else 14f; if (bold) setTypeface(typeface, Typeface.BOLD)
             setPadding(0, (8 * dp).toInt(), 0, (6 * dp).toInt())
         }
-        body.addView(label("TAMGA yığını", true))
-        body.addView(label("Yığında duracak widget'ları seçin. İşaretleme sırası sayfa sırasıdır. Widget'ın altındaki ‹ › ile ya da ortadaki ada dokunarak sayfalar arasında geçilir. " +
-            "2×2 için BÖRÜ, Defterdar, Garaj ve Çift saat; 4×2 için Program ve liste widget'ları en iyi sonucu verir."))
+        body.addView(label(title.toString(), true))
+        body.addView(label("Gösterilecek sayfaları ve sıralarını seçin. ‹ › ile geçilir. Kompakt Yığın küçük; Geniş Yığın ayrıntılı ekranlar için hazırlanmıştır."))
         durum = label("")
         body.addView(durum)
-        for (s in Yigin.HEPSI) {
+        for (s in Yigin.katalog(this,widgetId)) {
             val kutu = CheckBox(this)
             kutular[s.key] = kutu
             body.addView(kutu)
@@ -51,10 +54,10 @@ class YiginConfigActivity : Activity() {
         dinle()
         fun hazir(ad: String, liste: String) = Button(this).apply {
             text = ad
-            setOnClickListener { secim.clear(); secim += liste.split(','); dinle(); yenile() }
+            setOnClickListener { secim.clear(); secim += liste.split(',').filter { key -> Yigin.katalog(this@YiginConfigActivity,widgetId).any { it.key == key } }; dinle(); yenile() }
         }
-        body.addView(hazir("2×2 hazır seçim", Yigin.DAR))
-        body.addView(hazir("4×2 hazır seçim", Yigin.GENIS))
+        body.addView(hazir("Kompakt 2×2 hazır seçim", Yigin.KOMPAKT))
+        body.addView(hazir("Geniş 4×3 / 4×4 hazır seçim", Yigin.BUYUK))
         body.addView(Button(this).apply {
             text = "Kaydet"
             setOnClickListener {
@@ -70,7 +73,7 @@ class YiginConfigActivity : Activity() {
     }
 
     private fun dinle() {
-        for (s in Yigin.HEPSI) kutular[s.key]?.apply {
+        for (s in Yigin.katalog(this,widgetId)) kutular[s.key]?.apply {
             setOnCheckedChangeListener(null)
             isChecked = s.key in secim
             setOnCheckedChangeListener { _, acik ->

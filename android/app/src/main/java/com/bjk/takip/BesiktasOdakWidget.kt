@@ -103,7 +103,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         if(intent.action!=action) { super.onReceive(context,intent); return }
         val mgr=AppWidgetManager.getInstance(context)
         val id=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1)
-        if(id !in mgr.getAppWidgetIds(ComponentName(context,javaClass))) return
+        if(id !in mgr.getAppWidgetIds(ComponentName(context,javaClass)) && !Yigin.icinde(context,id)) return
         val cmd=intent.getStringExtra("cmd").orEmpty()
         val oldSport=sports(context,id)
         when(cmd) {
@@ -137,7 +137,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 }
             }
         }
-        render(context,mgr,id)
+        if(Yigin.icinde(context,id)) Yigin.yenile(context,id) else render(context,mgr,id)
     }
     override fun onUpdate(context:Context,mgr:AppWidgetManager,ids:IntArray) {
         for(id in ids) render(context,mgr,id)
