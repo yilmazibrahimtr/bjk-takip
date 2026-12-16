@@ -45,17 +45,17 @@ class WidgetSmoke : Instrumentation() {
         val manager = AppWidgetManager.getInstance(targetContext)
         val providers = manager.installedProviders.filter { it.provider.packageName == targetContext.packageName }
         check(providers.size >= 18) { "saglayici sayisi dustu: " + providers.size }
-        // AppWidgetProviderInfo boyut alanlari dp cinsindendir.
+        val density = targetContext.resources.displayMetrics.density // alanlar px
         for (info in providers) {
             val cls = info.provider.className.substringAfterLast('.')
             check(info.widgetCategory and android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0) { "$cls home_screen degil" }
             check(info.resizeMode and android.appwidget.AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0) { "$cls yatay resize yok" }
             check(info.resizeMode and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL != 0) { "$cls dikey resize yok" }
             check(info.targetCellWidth in 1..4 && info.targetCellHeight in 1..4) { "$cls hucre boyutu standart degil: ${info.targetCellWidth}x${info.targetCellHeight}" }
-            check(info.minWidth == 70 * info.targetCellWidth - 30) { "$cls minWidth hucreyle uyumsuz: " + info.minWidth }
-            check(info.minHeight == 70 * info.targetCellHeight - 30) { "$cls minHeight hucreyle uyumsuz: " + info.minHeight }
-            check(info.minResizeWidth <= 110) { "$cls minResizeWidth yigin alanina sigmaz: " + info.minResizeWidth }
-            check(info.minResizeHeight <= 40) { "$cls minResizeHeight yigin alanina sigmaz: " + info.minResizeHeight }
+            check(kotlin.math.abs(info.minWidth - (70 * info.targetCellWidth - 30) * density) <= 1f) { "$cls minWidth hucreyle uyumsuz: " + info.minWidth }
+            check(kotlin.math.abs(info.minHeight - (70 * info.targetCellHeight - 30) * density) <= 1f) { "$cls minHeight hucreyle uyumsuz: " + info.minHeight }
+            check(info.minResizeWidth <= (110 * density).toInt() + 1) { "$cls minResizeWidth yigin alanina sigmaz: " + info.minResizeWidth }
+            check(info.minResizeHeight <= (40 * density).toInt() + 1) { "$cls minResizeHeight yigin alanina sigmaz: " + info.minResizeHeight }
             check(info.previewLayout != 0) { "$cls previewLayout yok" }
             check(info.descriptionRes != 0) { "$cls description yok" }
             if (info.configure != null) {
@@ -840,7 +840,7 @@ class WidgetSmoke : Instrumentation() {
         val frame = if (collection) AppWidgetHostView(targetContext) else FrameLayout(targetContext)
         val view = views.apply(targetContext, frame)
         frame.addView(view)
-        // AppWidgetProviderInfo boyut alanlari dp cinsindendir.
+        val density = targetContext.resources.displayMetrics.density // alanlar px
         val width = (w * density).toInt()
         val height = (h * density).toInt()
         frame.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
