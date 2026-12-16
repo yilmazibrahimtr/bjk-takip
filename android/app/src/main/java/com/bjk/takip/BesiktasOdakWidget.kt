@@ -52,11 +52,15 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             else if(scope=="lig") "bsl" in s || "süper" in s else "euroleague" in s || "euro" in s
         }
     }
-    private fun cats(c: Context,id:Int): List<Pair<String,String>> {
+    private fun selectedPlayer(c: Context, id: Int, data: JSONObject): JSONObject? {
+        val people = items(data.optJSONArray("oyuncular"))
+        return people.getOrNull(index(c, id, "player").coerceIn(0, (people.size - 1).coerceAtLeast(0)))
+    }
+    private fun cats(c: Context,id:Int, data: JSONObject = source(c, id)): List<Pair<String,String>> {
         val football=sports(c,id)=="f"
         return if(oyuncu) {
             if(football) {
-                val player=source(c,id).optJSONArray("oyuncular")?.optJSONObject(index(c,id,"player"))
+                val player = selectedPlayer(c, id, data)
                 FutbolMevki.secili(player?.optString("pos").orEmpty()).map { it.key to it.ad }
             }
             else listOf("g" to "Sayı","reb" to "Ribaund","ast" to "Asist","u" to "Üçlük",
@@ -161,7 +165,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val allMatches=items(data.optJSONArray("maclar"))
         val matches=fit(c,id,allMatches)
         val people=items(data.optJSONArray("oyuncular"))
-        val metrics=cats(c,id)
+        val metrics=cats(c,id,data)
         val cat=metrics[stats(c,id)%metrics.size]
         val scope=when(competition(c,id)) { "lig" -> if(football)"Süper Lig" else "BSL"; "avrupa" -> if(football)"Avrupa Ligi" else "EuroLeague"; else -> "Tüm kulvarlar" }
         views.setTextViewText(R.id.bjk_header,if(oyuncu)"BEŞİKTAŞ · OYUNCU" else "BEŞİKTAŞ · TAKIM")
@@ -179,7 +183,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         var footballPos=""
         var playedStats:List<JSONObject> = emptyList()
         if(oyuncu) {
-            val p=people.getOrNull(index(c,id,"player").coerceIn(0,(people.size-1).coerceAtLeast(0)))
+            val p=selectedPlayer(c,id,data)
             val validDates=matches.map{it.optString("d")}.toSet()
             val games=items(p?.optJSONArray("ms")).mapNotNull { g ->
                 allMatches.getOrNull(g.optInt("i",-1))?.let{m->if(m.optString("d") in validDates) m to g.optJSONObject("s") else null}

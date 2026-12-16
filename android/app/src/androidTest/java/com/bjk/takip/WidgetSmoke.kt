@@ -433,8 +433,8 @@ class WidgetSmoke : Instrumentation() {
             {"maclar":[{"d":"2026-12-14","r":"Deneme futbol takımı","sc":"3-1","o":"Süper Lig","h":true,
                          "s":{"g":3,"pos":64,"xg":2.35,"net":4},"vs":{"g":1,"pos":36,"xg":0.76,"net":1}},
                        {"d":"2026-12-07","r":"Önceki rakip","o":"Süper Lig","s":{"pos":52}}],
-             "oyuncular":[{"n":"Deneme Oyuncusu Uzun Soyadı","ph":"img/0d7efc1766c9d8-96.png",
-                           "ms":[{"i":0,"s":{"g":2,"dk":90,"su":4}}]}]}
+             "oyuncular":[{"n":"Deneme Oyuncusu Uzun Soyadı","pos":"ST","ph":"img/0d7efc1766c9d8-96.png",
+                           "ms":[{"i":0,"s":{"g":2,"dk":90,"pu":8.5}},{"i":1,"s":{"g":1,"dk":60,"pu":7.5}}]}]}
         """)
         val teamSeason = mount(team.views(targetContext, 901, 250, 200, data), 250, 200)
         check(teamSeason.findViewById<TextView>(R.id.bjk_number).text.toString() == "58%")
@@ -450,7 +450,9 @@ class WidgetSmoke : Instrumentation() {
         screenshot(score, "besiktas-takim-mac")
 
         val playerCard = mount(player.views(targetContext, 903, 180, 175, data), 180, 175)
-        check(playerCard.findViewById<TextView>(R.id.bjk_number).text.toString() == "2")
+        check(playerCard.findViewById<TextView>(R.id.bjk_number).text.toString() == "150")
+        check(playerCard.findViewById<TextView>(R.id.bjk_value).text.startsWith("Oynanan dakika · toplam"))
+        check(playerCard.findViewById<TextView>(R.id.bjk_name).text.endsWith(" · Forvet"))
         check(playerCard.findViewById<View>(R.id.bjk_photo).visibility == View.VISIBLE)
         check(playerCard.findViewById<TextView>(R.id.bjk_name).maxLines >= 2)
         clickable(playerCard, R.id.bjk_mode, R.id.bjk_metric_panel)
@@ -458,6 +460,7 @@ class WidgetSmoke : Instrumentation() {
 
         WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.mode" to "mac"))
         val playerMatch = mount(player.views(targetContext, 904, 250, 235, data), 250, 235)
+        check(playerMatch.findViewById<TextView>(R.id.bjk_cmp_l).text.toString() == "90")
         check(playerMatch.findViewById<View>(R.id.bjk_cmp_r).visibility == View.GONE)
         check(playerMatch.findViewById<View>(R.id.bjk_scoreboard).visibility == View.GONE)
         clickable(playerMatch, R.id.bjk_metric)
@@ -471,14 +474,27 @@ class WidgetSmoke : Instrumentation() {
         )) {
             WidgetPrefs.put(targetContext, id, mapOf("bjkodak.mode" to mode, "bjkodak.metric" to "5"))
             val medium = mount(provider.views(targetContext, id, 250, 380, data), 250, 380)
-            val tall = mount(provider.views(targetContext, id, 250, 600, data), 250, 600)
             val isTeam = id < 907
+            val tallHeight = if (isTeam) 600 else 1050
+            val tall = mount(provider.views(targetContext, id, 250, tallHeight, data), 250, tallHeight)
             val rowId = if (mode == "genel") R.id.bjk_general_stats else R.id.bjk_compare_rows
             val labelId = if (mode == "genel") R.id.bjk_stat_label else R.id.bjk_cmp_name
             val rows = tall.findViewById<LinearLayout>(rowId)
             check(rows.childCount > medium.findViewById<LinearLayout>(rowId).childCount)
-            check(rows.childCount == if (isTeam) 12 else 11)
-            check(rows.getChildAt(0).findViewById<TextView>(labelId).text.toString() == if (isTeam) "Topa sahip olma %" else "Gol")
+            val labels = (0 until rows.childCount).map {
+                rows.getChildAt(it).findViewById<TextView>(labelId).text.toString()
+            }
+            check(rows.childCount == if (isTeam) 12 else 26) { "Eksik istatistik: $id, ${rows.childCount}" }
+            check(labels.first() == if (isTeam) "Topa sahip olma %" else "Oynanan dakika")
+            if (!isTeam) {
+                check(labels.last() == "Penaltı kaçırma")
+                val valueId = if (mode == "genel") R.id.bjk_stat_number else R.id.bjk_cmp_l
+                fun value(label: String) = rows.getChildAt(labels.indexOf(label))
+                    .findViewById<TextView>(valueId).text.toString()
+                check(value("Gol") == if (mode == "genel") "3" else "2")
+                check(value("Maç performans puanı") == if (mode == "genel") "8" else "8,5")
+                check(value("Penaltı kaçırma") == "—")
+            }
             check(rows.getChildAt(rows.childCount - 1).bottom <= rows.height)
             check(tall.findViewById<View>(R.id.bjk_metric).visibility == View.GONE)
             clickable(tall, R.id.bjk_mode, R.id.bjk_scope)
