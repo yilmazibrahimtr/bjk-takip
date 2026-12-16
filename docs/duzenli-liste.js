@@ -179,14 +179,19 @@
     return `<small class="dl-ekstre"><b>${e.kesin ? 'Kesinleşen ekstre' : 'Tahmini ekstre'} ${tarihKisa(k.vade)}: ${fmt.format(e.tutar)} ₩</b>${donem}${!e.kesin && k.taksit ? ` · taksit payı ${fmt.format(k.taksit)} ₩ dahil` : ''}</small>
       ${k.acik ? `<small class="mute">Açık dönem harcaması (${tarihKisa(k.acik.start)}–${tarihKisa(k.acik.end)}): ${fmt.format(k.acik.tutar)} ₩</small>` : ''}`;
   }
-  /** Taksitli kayıt (fatura geçmişi olmayan, ör. araç sigortası 12 taksit): kalan ay. */
+  function taksitPlani(i, bugun = seoul()) {
+    const plan = i?.taksit;
+    if (!plan?.bitis || i.durum === 'iptal') return null;
+    const baslangic = plan.baslangic ? plan.baslangic + '-01' : '';
+    const sonrakiTarih = sonraki(i, baslangic > bugun ? baslangic : bugun);
+    const kalan = Math.max(0, ayFark(sonrakiTarih.slice(0, 7), plan.bitis) + 1);
+    return { kalan, sonraki: kalan ? sonrakiTarih : '' };
+  }
   function taksitHtml(i) {
-    if (!i.taksit || i.gecmis?.length) return '';
-    // Bu ayın ödeme günü geçtiyse bu ayın taksiti ödenmiş sayılır
-    const bugun = seoul(), gecti = +bugun.slice(8) > (i.gun === 'son' ? 31 : i.gun);
-    const bu = bugun.slice(0, 7), kalan = Math.max(0, ayFark(bu, i.taksit.bitis) + 1 - (gecti ? 1 : 0));
-    const toplam = i.taksit.baslangic ? ayFark(i.taksit.baslangic, i.taksit.bitis) + 1 : null;
-    return `<small>${esc(i.taksit.ad || 'Taksit')}${toplam ? ` · ${toplam - kalan}/${toplam} ödendi` : ''} · ${kalan ? kalan + ' ay kaldı' : 'bitti'} · son ${esc(ayAdi(i.taksit.bitis))}</small>`;
+    if (i.gecmis?.length) return '';
+    const plan = taksitPlani(i);
+    if (!plan) return '';
+    return `<small>${esc(i.taksit.ad || 'Taksit')} · ${plan.kalan ? 'plana göre ' + plan.kalan + ' taksit kaldı' : 'plan tamamlandı'} · son ${esc(ayAdi(i.taksit.bitis))}</small>`;
   }
   const ayAdi = a => `${AYLAR[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}`;
   /** Fatura: son ay, ortalama, fark, taksitte kalan ay (widget ile aynı hesap). */
@@ -420,7 +425,7 @@
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.duzenliListe = { panel, afterRoute, gundem, widgetVeri, sonraki, normalize, eslesen,
+  root.TAMGA.duzenliListe = { panel, afterRoute, gundem, widgetVeri, sonraki, taksitPlani, normalize, eslesen,
     yukle: () => liste().catch(() => []) };
-  if (typeof module === 'object' && module.exports) module.exports = { sonraki, normalize, dogrula, fatura, eslesen, sinifOf, gunSira, SINIF, FORMAT };
+  if (typeof module === 'object' && module.exports) module.exports = { sonraki, taksitPlani, normalize, dogrula, fatura, eslesen, sinifOf, gunSira, SINIF, FORMAT };
 })(typeof window !== 'undefined' ? window : globalThis);

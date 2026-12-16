@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { sonraki, normalize, FORMAT } = require('../docs/duzenli-liste.js');
+const { sonraki, taksitPlani, normalize, FORMAT } = require('../docs/duzenli-liste.js');
 
 test('next payment date follows the day of month, month length and first payment', () => {
   assert.equal(sonraki({ gun: 24, durum: 'aktif' }, '2026-12-13'), '2026-12-24');
@@ -80,4 +80,15 @@ test('payments fall into three classes and sort by day of month', () => {
   for (const tur of ['ev', 'sigorta', 'diger']) assert.equal(sinifOf({ tur }), 'ev', tur);
   const sirali = [{ gun: 'son' }, { gun: 4 }, { gun: 28 }, { gun: 10 }].sort((a, b) => gunSira(a) - gunSira(b)).map(i => i.gun);
   assert.deepEqual(sirali, [4, 10, 28, 'son']);
+});
+
+test('insurance instalments include todays due date and respect the first and last plan months', () => {
+  const plan = { gun: 16, taksit: { baslangic: '2026-12', bitis: '2027-02' } };
+  assert.deepEqual(taksitPlani(plan, '2026-11-30'), { kalan: 3, sonraki: '2026-12-16' });
+  assert.deepEqual(taksitPlani(plan, '2026-12-16'), { kalan: 3, sonraki: '2026-12-16' });
+  assert.deepEqual(taksitPlani(plan, '2026-12-17'), { kalan: 2, sonraki: '2027-01-16' });
+  assert.deepEqual(taksitPlani({ ...plan, gun: 31 }, '2027-02-28'), { kalan: 1, sonraki: '2027-02-28' });
+  assert.deepEqual(taksitPlani(plan, '2027-02-17'), { kalan: 0, sonraki: '' });
+  assert.equal(taksitPlani({ ...plan, durum: 'iptal' }, '2026-12-16'), null);
+  assert.equal(taksitPlani({ gun: 16 }, '2026-12-16'), null);
 });

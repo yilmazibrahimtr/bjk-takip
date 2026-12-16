@@ -1166,7 +1166,8 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       }
       if (kind === 'assistant') return head + await assistantView([]) + '<p class="small mute" style="margin-top:12px">Hafızayı ve şifreli kayıtlarını (belgeler, OCAK, rehber) da kullanması için arşivi aç.</p>' + await unlockCard();
       if (kind === 'pregnancy' || kind === 'pregnancyHealth') return head + '<div class="card"><h3>Gebelik sayacı</h3><p class="small mute">Gebelik bilgileri sağlık verisi olduğu için şifreli tutulur. Sayacı ve kontrol takvimini görmek için arşivi aç.</p></div>' + await unlockCard();
-      return head + additional + await unlockCard();
+      const garage = kind === 'carMaintenance' ? await root.BJKP?.garajBakim?.() || '' : '';
+      return head + garage + additional + await unlockCard();
     }
 
     let records = await archive.list(!spec?.public);
@@ -1184,6 +1185,7 @@ görev | 2024-01 - 2024-07 | Polis İrtibat Görevlisi | Büyükelçilik | | Şe
       }
     }
     let content = (spec?.public ? '' : `<div class="inline content-lock">${lockButton()}</div>`) + tekrarKarti;
+    if (kind === 'carMaintenance') content = (await root.BJKP?.garajBakim?.(records) || '') + content;
     if (kind === 'pregnancyHealth') return head + content + pregnancyHealth(records);
     if (ctx.module === 'saglik' && (spec?.fields?.some(f => f.key === 'kisi') || ['medSchedule', 'doctorSummary'].includes(kind))) { const k = kisiSec(); records = records.filter(r => r.scope !== ctx.key || kisiOf(r) === k); content = kisiBar() + content; }
     if (ctx.key === 'saglik/tahliller' && root.BJKP?.tahlilPanel) { try { content += await root.BJKP.tahlilPanel(kisiSec()); } catch (e) { } }

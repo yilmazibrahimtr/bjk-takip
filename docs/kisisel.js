@@ -2092,6 +2092,53 @@
       ${costs || km ? satir('arac/giderler', 'kart-odeme', money(costs, 'KRW'), costs && km > 0 ? `${money(costs / km, 'KRW')} / kayıtlı km · ${fmt(km, 1)} km` : '', 'Bu ay kayıtlı gider') : ''}
     </div></section>`;
   }
+  async function garajBakim(records = null) {
+    const car = await loadCar().catch(() => null);
+    const km = car ? carStats(car, trips(), null).km : null;
+    const hedef = 15000;
+    const kalanKm = km === null ? null : hedef - km;
+    const kmMetni = kalanKm === null ? 'Kilometre kaydı gerekli'
+      : kalanKm > 0 ? fmt(kalanKm) + ' km kaldı' : kalanKm === 0 ? 'Bakım zamanı geldi' : fmt(-kalanKm) + ' km aşıldı';
+    const monthDay = iso => {
+      const d = new Date(iso + 'T00:00:00Z');
+      return /^\d{4}-\d{2}-\d{2}$/.test(iso) && Number.isFinite(+d) && d.toISOString().slice(0, 10) === iso ? +d : null;
+    };
+    const tarihYaz = d => new Date(monthDay(d)).toLocaleDateString('tr-TR', { dateStyle: 'medium', timeZone: 'UTC' });
+    const bugun = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+    const duzenli = window.TAMGA?.duzenliListe;
+    const items = records?.find(r => r.scope === 'finans/duzenli-liste')?.values?.items || [];
+    const plans = items.filter(i => i.durum !== 'iptal' && (i.tur === 'sigorta' || /sigorta|kasko/.test(categoryName(i.kategori)))
+      && /\b(arac|trafik|otomobil|kasko|torres)\b|자동차\s*보험/.test(categoryName([i.ad, i.kategori, i.id, i.taksit?.ad, i.not].join(' ').replaceAll('-', ' ')).normalize('NFC')));
+    const tarihler = (list) => list.filter(d => monthDay(d) !== null).sort();
+    const policeTarihleri = tarihler([
+      ...plans.map(i => i.bitis),
+      ...(records || []).filter(r => r.scope === 'arac/bakim' && categoryName(r.values?.kind) === 'sigorta').map(r => r.values.due),
+      ...(car?.exp || []).filter(e => /sigorta|kasko/.test(categoryName(e['Tür'])) && e.next).map(e => ymd(e.next)),
+      boruIso(car?.info['Sigorta bitiş tarihi']), boruIso(car?.info['Poliçe bitiş tarihi']),
+    ]);
+    const bitis = policeTarihleri.find(d => d >= bugun) || policeTarihleri.at(-1);
+    const kalanGun = bitis ? (monthDay(bitis) - monthDay(bugun)) / 864e5 : null;
+    const gunMetni = kalanGun === null ? 'Bitiş tarihi gerekli'
+      : kalanGun > 0 ? fmt(kalanGun) + ' gün kaldı' : kalanGun === 0 ? 'Bugün sona eriyor' : fmt(-kalanGun) + ' gün önce bitti';
+    const odemeler = plans.flatMap(i => {
+      const p = duzenli?.taksitPlani(i, bugun);
+      if (!p) return [];
+      return [`<p><span>${esc(i.ad)}</span><br><strong>${fmt(p.kalan)} taksit kaldı</strong>
+        ${p.sonraki ? '<small> · Sıradaki ' + esc(tarihYaz(p.sonraki)) + '</small>' : ''}</p>`];
+    });
+    return `<section class="garaj-sahne" aria-label="Bakım ve sigorta sayaçları">
+      <div class="kpis two">
+        <article class="kpi">${gIkon('bakim-anahtar')}<span>15.000 km bakımı</span><b>${kmMetni}</b>
+          <span>${km === null ? '<a href="#arac/guncel">Gösterge bilgilerini aç</a>' : 'Güncel sayaç ' + fmt(km) + ' km'}</span></article>
+        <article class="kpi">${gIkon('sigorta-kalkan')}<span>Sigorta bitişi</span><b>${gunMetni}</b>
+          <span>${bitis ? esc(tarihYaz(bitis)) : records ? 'Sigorta kaydının Sonraki tarih alanına gir' : 'Kayıtları görmek için arşivi aç'}</span></article>
+      </div>
+      <article class="card"><h3>${gIkon('kart-odeme')} Sigorta ödeme planı</h3>
+        ${odemeler.length ? '<p class="small mute">Kalan taksit, ödeme takvimine göre hesaplanır.</p>' + odemeler.join('')
+          : '<p class="small mute">' + (records ? 'Araç sigortası için kayıtlı taksit planı bulunamadı.' : 'Ödeme planını görmek için arşivi aç.') + '</p>'}
+        <button type="button" class="btn ghost" data-go="finans/duzenli">Düzenli ödemeleri aç</button>
+      </article></section>`;
+  }
   async function viewArac(section) {
     const heading = `<h1 class="garaj-baslik">${gIkon('arac-suv')}<span>GARAJ</span></h1>`;
     const sar = html => `<section class="garaj-sahne">${html}</section>`;
@@ -3344,5 +3391,5 @@
       return out;
     });
   }
-  window.BJKP = { kartDonemleri, kartAnahtar, taksitPayi, calDegisiklik, ajandaOlaylari, kategoriRenk, takvimKategoriler, otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
+  window.BJKP = { kartDonemleri, kartAnahtar, taksitPayi, calDegisiklik, ajandaOlaylari, kategoriRenk, takvimKategoriler, otagGostergeler, otagAhval, driveToken: async interactive => interactive ? getToken() : (TOKEN || await silentToken()), financeSettings, widgetArac, eylem, otagOzet, tahlilPanel, gorevBtn, piyData: loadPiyasa, piyasa: viewPiyasa, oneriler: viewOneriler, addOneri, askClaude, claudeAnswers, ocakPay, feed, holidays, lifeTasks, raporlar: viewRaporlar, ajanda: viewAjanda, finans: viewFinans, gundem: viewGundem, arac: viewArac, garajBakim, kasa: viewKasa, notlar: viewNotlar, contentSnapshot, approvedExpenses, seyirApprovedExpenses: approvedExpenses, openExpense, uploadReceiptFile, timelineMilestones, queueBoruReceipt, approveBoruAppointment, boruSecenekler, boruOnayToplu, boruVergi, boruTahlilKisiler, boruTahlil, boruYakit, boruNot };
 })();

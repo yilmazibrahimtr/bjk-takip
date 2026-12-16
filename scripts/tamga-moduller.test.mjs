@@ -109,7 +109,7 @@ function setup({ sheets = {}, silentToken = '', denied = false, trips = [], simu
     const valueRanges = ranges.map(range => ({ values: sheets[range] ?? (range.startsWith('Harcamalar!') ? expenses : []) }));
     return { ok: true, json: async () => ({ valueRanges }) };
   } });
-  return { api: window.BJKP, login, reads, sheetRequests, requests, location, renders, tripStatusChanged: window.bjkTripStatusChanged };
+  return { window, api: window.BJKP, login, reads, sheetRequests, requests, location, renders, tripStatusChanged: window.bjkTripStatusChanged };
 }
 
 const sheetDay = (year, month, day) => (Date.UTC(year, month - 1, day) - Date.UTC(1899, 11, 30)) / 864e5;
@@ -158,6 +158,41 @@ test('BÖRÜ applies the configured discount to Shinhan and retries an interrupt
   const [shinhan] = await api.kartDonemleri();
   assert.equal(shinhan.donem.tutar, 75000);
   assert.equal(shinhan.kesin, null);
+});
+
+test('Bakım ve sigorta uses the trip odometer, policy end date and the existing insurance schedule', async () => {
+  const { window, api } = setup({ TestDate: FuelTestDate, trips: [{ start: +new Date(2026, 11, 16, 10), km: 345 }],
+    sheets: { 'Araç!A1:C40': [['Alan', 'Değer'], ['Başlangıç kilometresi', 14000], ['Kilometre kayıt zamanı', '16.12.2026 08:00']] } });
+  window.window = window;
+  window.Intl = Intl;
+  window.Date = FuelTestDate;
+  window.location = { hash: '#arac/bakim' };
+  const records = [
+    { scope: 'arac/bakim', id: 'insurance', values: { title: 'Araç poliçesi', kind: 'Sigorta', due: '2027-01-10' } },
+    { scope: 'arac/bakim', id: 'maintenance', values: { title: 'Servis', kind: 'Bakım', due: '2026-12-17' } },
+    { scope: 'finans/duzenli-liste', values: { items: [
+      { id: 'arac-sigorta', ad: 'Araç sigortası', tur: 'sigorta', gun: 15, taksit: { baslangic: '2026-12', bitis: '2027-03' } },
+      { id: 'ev-sigorta', ad: 'Ev sigortası', tur: 'sigorta', gun: 16, taksit: { bitis: '2027-11' } },
+    ] } },
+  ];
+  let unlocked = true;
+  window.TAMGA.seyirDates = { format: value => value };
+  window.TAMGA.localArchive = { unlocked: () => unlocked, list: async () => records };
+  for (const file of ['duzenli-liste.js', 'alt-basliklar.js', 'tamga-icerik.js']) {
+    runInNewContext(await readFile(new URL('../docs/' + file, import.meta.url), 'utf8'), window);
+  }
+  const html = await window.TAMGA.content.render('arac', 'bakim');
+  assert.match(html, /15\.000 km bakımı<\/span><b>655 km kaldı/);
+  assert.match(html, /Sigorta bitişi<\/span><b>25 gün kaldı/);
+  assert.match(html, /3 taksit kaldı/);
+  assert.doesNotMatch(html, /Ev sigortası/);
+  assert.match(html, /Drive bakım kayıtları/);
+  assert.match(html, /Bakım veya sigorta kaydı/);
+  unlocked = false;
+  const locked = await api.garajBakim();
+  assert.match(locked, /655 km kaldı/);
+  assert.match(locked, /Ödeme planını görmek için arşivi aç/);
+  assert.doesNotMatch(locked, /3 taksit kaldı/);
 });
 
 test('GARAJ refreshes the odometer after Android saves the completed drive', async () => {
