@@ -241,13 +241,13 @@ test('GARAJ shows ownership duration and three scenarios (vehicle, dollar, gold)
     ],
   } });
   const [first, second] = [...(await api.arac('gecmis')).matchAll(/<article class="gcar"[^>]*>([\s\S]*?)<\/article>/g)].map(match => match[1]);
-  assert.match(first, /Sahiplik süresi · 2 yıl 8 ay/);
+  assert.match(first, /<dt>Sahiplik süresi<\/dt><dd>2 yıl 8 ay<\/dd>/);
   assert.match(first, /<strong>Alış<\/strong><small>Şubat 2011<\/small>[\s\S]*?₺\s?100\.000/);
   assert.match(first, /<strong>Satış<\/strong><small>Ekim 2013<\/small>[\s\S]*?₺\s?120\.000/);
   assert.match(first, /1 · Araç[\s\S]*?\+₺\s?20\.000/);
   assert.match(first, /2 · Dolar \(satıp dolar tutsaydım\)[\s\S]*?₺\s?430\.000[\s\S]*?\+₺\s?310\.000/);
   assert.match(first, /3 · Altın[\s\S]*?tarihsel gram fiyatı kayıtlı değil/);
-  assert.match(second, /Sahiplik süresi · 3 yıl[\s\S]*₺\s?213\.000/);
+  assert.match(second, /<dt>Sahiplik süresi<\/dt><dd>3 yıl<\/dd>[\s\S]*₺\s?213\.000/);
   assert.doesNotMatch(second, /gtrade-diff/);
 });
 
