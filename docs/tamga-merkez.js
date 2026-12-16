@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.57', '2026-12-16', [
+      'GARAJ: araç geçmişinde üç senaryo yan yana: araç sonucu, satış tutarı dolarda kalsaydı ve altında kalsaydı bugünkü karşılığı. Güncel araçta Türkiye tahmini değeri (düzenlenebilir) ile şimdi satsam hesabı.',
+      'Tüketim bütün tam depo aralıklarının ağırlıklı ortalaması; litre eksik aralık atlanır, geriye giden km uyarı verir. Sürüş kartında tahmini yakıt görünür.',
+      'Yakıt ve gider kayıtlarında çift harcama engeli; giderler DEFTERDAR\u2019a referansla yansır. Yakıt fişi KDV iadesinde çifte sayılmaz.',
+    ]],
     ['2.56', '2026-12-16', [
       'Düzenli ödemeler bağımsız widget olarak da eklenebiliyor. Ev ve faturalar ile Kart ödemeleri aynı yükseklikte satırlar kullanıyor, boşluk listenin sonunda kalıyor.',
       'Ödeme listesi widget içinde kaydırılabiliyor. Ay ve kategori düğmeleri Defterdar Merkezi’nde de çalışıyor.',
