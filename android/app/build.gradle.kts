@@ -5,22 +5,15 @@ plugins {
 
 // 2.62: gerçekçi 3B widget ikonları depoda base64 metin durur (snapshot yalnız UTF-8 taşır);
 // derlemede drawable-nodpi webp olarak çözülür.
+// Yapılandırma anında çözülür: AGP kaynakları okumadan önce webp'ler yerinde olur.
 val widgetIconSrc = layout.projectDirectory.dir("src/main/res-b64").asFile
 val widgetIconOut = layout.projectDirectory.dir("src/main/res/drawable-nodpi").asFile
-val decodeWidgetIcons by tasks.registering {
-    inputs.dir(widgetIconSrc)
-    outputs.files(widgetIconSrc.listFiles { f -> f.extension == "b64" }
-        ?.map { widgetIconOut.resolve(it.nameWithoutExtension) } ?: emptyList())
-    doLast {
-        widgetIconOut.mkdirs()
-        widgetIconSrc.listFiles { f -> f.extension == "b64" }?.forEach { f ->
-            widgetIconOut.resolve(f.nameWithoutExtension)
-                .writeBytes(java.util.Base64.getMimeDecoder().decode(f.readText()))
-        }
-    }
+widgetIconOut.mkdirs()
+widgetIconSrc.listFiles { f -> f.extension == "b64" }?.forEach { f ->
+    val hedef = widgetIconOut.resolve(f.nameWithoutExtension)
+    val bayt = java.util.Base64.getMimeDecoder().decode(f.readText())
+    if (!hedef.exists() || hedef.length() != bayt.size.toLong()) hedef.writeBytes(bayt)
 }
-tasks.matching { it.name.contains("merge") && it.name.contains("Resources") }
-    .configureEach { dependsOn(decodeWidgetIcons) }
 
 val seyirPreview = providers.gradleProperty("seyirPreview").orNull == "true"
 
