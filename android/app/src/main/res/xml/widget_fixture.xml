@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 2.68 yigin uyumu: standart hucre boyutu, genis boyutlandirma araligi (minResize 110x40dp), onizleme+aciklama tam, configure istege bagli. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp" android:minHeight="110dp"
-    android:minResizeWidth="180dp" android:minResizeHeight="100dp"
+    android:minResizeWidth="110dp" android:minResizeHeight="40dp"
     android:targetCellWidth="4" android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="3600000"
     android:initialLayout="@layout/widget_list"
     android:previewLayout="@layout/widget_list"
-    android:description="@string/widget_fixture_desc"
+    android:previewImage="@mipmap/tamga_ic" android:description="@string/widget_fixture_desc"
     android:configure="com.bjk.takip.ConfigActivity"
-    android:widgetFeatures="reconfigurable"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" />

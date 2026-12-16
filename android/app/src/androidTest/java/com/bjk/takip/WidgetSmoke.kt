@@ -27,7 +27,7 @@ class WidgetSmoke : Instrumentation() {
 
     override fun onStart() {
         try {
-            runOnMainSync { verifyWidgets(); verifyStandaloneWidgets() }
+            runOnMainSync { verifyProviderMetadata(); verifyWidgets(); verifyStandaloneWidgets() }
             verifyBesiktasClicks()
             verifyOdemeLists()
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK\n") })
@@ -36,6 +36,33 @@ class WidgetSmoke : Instrumentation() {
         }
     }
 
+
+    // 2.68: One UI / Smart Launcher yigin uyumu. Yigin, yalnizca ayni alana sigabilen
+    // (boyutlandirilabilen) widget'lari kabul eder; butun saglayicilarda standart hucre
+    // boyutu, genis resize araligi, home_screen kategorisi, onizleme ve aciklama olmali.
+    // Configure ekrani olanlar configuration_optional olmali ki yigina ayarsiz eklenebilsin.
+    private fun verifyProviderMetadata() {
+        val manager = AppWidgetManager.getInstance(targetContext)
+        val providers = manager.installedProviders.filter { it.provider.packageName == targetContext.packageName }
+        check(providers.size >= 19) { "saglayici sayisi dustu: " + providers.size }
+        val density = targetContext.resources.displayMetrics.density
+        for (info in providers) {
+            val cls = info.provider.className.substringAfterLast('.')
+            check(info.widgetCategory and android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0) { "$cls home_screen degil" }
+            check(info.resizeMode and android.appwidget.AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0) { "$cls yatay resize yok" }
+            check(info.resizeMode and android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL != 0) { "$cls dikey resize yok" }
+            check(info.targetCellWidth in 1..4 && info.targetCellHeight in 1..4) { "$cls hucre boyutu standart degil: ${info.targetCellWidth}x${info.targetCellHeight}" }
+            check(kotlin.math.abs(info.minWidth - (70 * info.targetCellWidth - 30) * density) <= 1f) { "$cls minWidth hucreyle uyumsuz: " + info.minWidth }
+            check(kotlin.math.abs(info.minHeight - (70 * info.targetCellHeight - 30) * density) <= 1f) { "$cls minHeight hucreyle uyumsuz: " + info.minHeight }
+            check(info.minResizeWidth <= (110 * density).toInt() + 1) { "$cls minResizeWidth yigin alanina sigmaz: " + info.minResizeWidth }
+            check(info.minResizeHeight <= (40 * density).toInt() + 1) { "$cls minResizeHeight yigin alanina sigmaz: " + info.minResizeHeight }
+            check(info.previewLayout != 0) { "$cls previewLayout yok" }
+            check(info.descriptionRes != 0) { "$cls description yok" }
+            if (info.configure != null) {
+                check(info.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0) { "$cls configure zorunlu, yigina ayarsiz eklenemez" }
+            }
+        }
+    }
 
     // 2.61: Puan durumu, Programlar ve Sezonun enleri bağımsız sağlayıcı olarak seçim ekranında;
     // puan durumu bütün takımları kaydırılabilir listede gösterir.

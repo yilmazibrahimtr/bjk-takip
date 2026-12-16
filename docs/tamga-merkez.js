@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.68', '2026-12-17', [
+      'Widget yığın uyumu: bütün TAMGA widget’ları standart hücre boyutlarıyla ve geniş boyutlandırma aralığıyla yayınlanır; One UI ve Smart Launcher yığınlarında başka uygulamaların widget’larıyla aynı alanı paylaşabilir. Ayar ekranı isteyen widget’lar yığına ayarsız da eklenebilir.',
+    ]],
     ['2.67', '2026-12-17', [
       'GARAJ canlı sürüşte GPS mesafesini ve tahmini yakıtı, sürüş bitince toplam tahmini litreyi gösteriyor.',
     ]],

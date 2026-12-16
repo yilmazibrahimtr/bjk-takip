@@ -35,4 +35,9 @@
     <string name="tw_yigin_kompakt_desc">TAMGA · Kompakt Yığın (2×2) — TAMGA’nın birleşik widget görünümü.</string>
     <string name="tw_yigin_genis_desc">TAMGA · Geniş Yığın (4×3) — TAMGA’nın birleşik widget görünümü.</string>
     <string name="tw_saglik_tek_desc">TAMGA · Sağlık özeti — bugünkü adım, son uyku ve ilaç kaydı; ⟳ ile telefondan tazelenir.</string>
+    <string name="tw_defterdar_desc">Hazine özeti: onay bekleyenler ve yaklaşan ödemeler</string>
+    <string name="tw_garaj_desc">Araç kilometresi, yakıt ve sürüş özeti</string>
+    <string name="tw_hizli_desc">BÖRÜ hızlı işlemleri: kamera, dosya, yazı ve onay</string>
+    <string name="tw_mac_desc">Beşiktaş sıradaki maçı ve son sonuç</string>
+    <string name="tw_saatler_desc">Seul ve Ankara saatleri ile hava durumu</string>
 </resources>
