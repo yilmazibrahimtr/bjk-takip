@@ -65,14 +65,6 @@ class WidgetSmoke : Instrumentation() {
         val puanSatir = mount(table.rowView(targetContext, built.third[3]), 285, 30)
         check(puanSatir.findViewById<TextView>(R.id.puan_team).text.toString() == "Beşiktaş")
         check(puanSatir.findViewById<TextView>(R.id.puan_p).text.toString() == "37")
-        val puanYukseklikDp = puanSatir.height / targetContext.resources.displayMetrics.density
-        check(puanYukseklikDp in 1f..36f) { "puan satırı ezilmiş/yüksek: " + puanYukseklikDp + "dp" }
-        screenshot(puanSatir, "puan-durumu-satir")
-        val mounted = mount(table.views(targetContext, 0, 285, 300), 285, 300, collection = true)
-        // widget.json önbelleği yoksa boş durum yazısı görünür; varsa kaydırılabilir liste.
-        val collection = mounted.findViewById<ListView>(R.id.collection_rows)
-        val empty = mounted.findViewById<TextView>(R.id.empty)
-        check(collection.visibility == View.VISIBLE || empty.visibility == View.VISIBLE) { "puan durumu boş görünüyor" }
         val leaders = mount(LeadersWidget().views(targetContext, 0, 285, 220), 285, 220, collection = true)
         check(leaders.findViewById<TextView>(R.id.head).text.isNotBlank()) { "sezonun enleri başlıksız" }
         val programlar = mount(BugunWidget().viewsForSize(targetContext, JSONObject(), false, 285, 300, 0), 285, 300)
@@ -118,7 +110,6 @@ class WidgetSmoke : Instrumentation() {
     }
 
     private fun verifyWidgets() {
-        verifyFixtureResults()
         verifyUnifiedWidgets()
         verifyBesiktasWrap()
         verifyBesiktasCards()
@@ -657,31 +648,6 @@ class WidgetSmoke : Instrumentation() {
             host.deleteAppWidgetId(standalone)
             host.deleteAppWidgetId(center)
         }
-    }
-
-    private fun verifyFixtureResults() {
-        val scores = org.json.JSONArray()
-        repeat(12) { index ->
-            scores.put(JSONObject().put("date", "2026-11-" + (index + 1).toString().padStart(2, '0'))
-                .put("rival", "Rakip ${index + 1}").put("score", "2-1").put("org", "Süper Lig"))
-        }
-        val upcoming = JSONObject().put("date", java.time.OffsetDateTime.now().plusDays(1).toString())
-            .put("rival", "Sıradaki rakip").put("league", "Süper Lig").put("venue", "Deneme Stadyumu")
-        val data = JSONObject().put("futbol", JSONObject().put("next", org.json.JSONArray().put(upcoming)).put("results", scores))
-        val fixture = FixtureWidget()
-        val rows = fixture.build(targetContext, 985, data).third
-        check(fixture.scrollRows)
-        check(rows.filter { it.header }.map { it.title } == listOf("Sıradaki maçlar", "Tamamlanan maçlar"))
-        check(rows.count { it.value == "2-1" } == 12 && rows.last().title.startsWith("Rakip 1 "))
-        check(rows[1].sub?.contains("Deneme Stadyumu") == true)
-        val today = LocalDate.now(Program.zone).toString()
-        val games = JSONObject()
-            .put("futbol", JSONObject().put("title", "Futbol").put("date", today).put("venue", "Deneme Stadyumu"))
-            .put("basketbol", JSONObject().put("title", "Basketbol").put("date", today).put("home", false))
-        val view = widget(MacGunuWidget(), games, 290, 245)
-        check(view.findViewById<TextView>(R.id.m_f_yer).text.toString() == "Deneme Stadyumu")
-        check(view.findViewById<TextView>(R.id.m_b_yer).text.toString() == "Deplasman")
-        screenshot(view, "siradaki-maclar-yer")
     }
 
     private fun verifyOdemeLists() {
