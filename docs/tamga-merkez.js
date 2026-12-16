@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.60', '2026-12-16', [
+      'GARAJ ikon kaymaları düzeltildi: ikonlar ayrılmış sütunda durur, sayı ve etiketlerin üstüne binmez. Araç özetindeki anlamsız yeşil baloncuk kaldırıldı; tutar etiketli satır olarak gösterilir.',
+      'Her sürüşte haritanın yanında tahmini yakıt litresi ve won karşılığı (indirimli ve pompa) görünür.',
+      'Araç geçmişi fotoğraf odaklı kartlara geçti; teknik özellikler etiket-değer ızgarasında, üç senaryoda en iyi senaryo vurgulu.',
+    ]],
     ['2.59', '2026-12-16', [
       'GARAJ estetik yenileme: yakıt, bakım, sigorta, otopark, sürüş, alım-satım, dolar, altın, araç, kart, takvim ve gösterge için gerçekçi 3B ikonlar bölüm başlıklarında, özet kartlarında, gider satırlarında ve üç senaryo kartlarında.',
       'GARAJ ekranlarında yumuşak açılış ve sekme geçişleri, düzenli kart hiyerarşisi; hareket azaltma ayarına saygı duyulur.',
