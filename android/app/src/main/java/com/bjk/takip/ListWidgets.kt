@@ -219,8 +219,9 @@ abstract class ListWidget : AppWidgetProvider() {
                     val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1)
                     rows.forEachIndexed { index, row -> items.addItem(index.toLong(), rowView(ctx, row)) }
                     v.setRemoteAdapter(R.id.collection_rows, items.build())
-                } else v.setRemoteAdapter(R.id.collection_rows, Intent(ctx, OdemeListesiService::class.java)
-                    .setData(Uri.parse("tamga-widget://odeme-liste/$id")))
+                } else v.setRemoteAdapter(R.id.collection_rows, Intent(ctx, ListeService::class.java)
+                    .setData(Uri.parse("tamga-widget://liste/${javaClass.simpleName}/$id"))
+                    .putExtra("sinif", javaClass.name))
             } else for (i in ROW.indices) {
                 val row = rows.getOrNull(i)
                 if (row == null) v.setViewVisibility(ROW[i], View.GONE) else v.bindRow(ctx, i, row)
@@ -250,13 +251,18 @@ abstract class ListWidget : AppWidgetProvider() {
     }
 }
 
-class OdemeListesiService : RemoteViewsService() {
+class ListeService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = object : RemoteViewsFactory {
-        private val provider = OdemeWidget()
+        private val provider: ListWidget = runCatching {
+            Class.forName(intent.getStringExtra("sinif").orEmpty()).getDeclaredConstructor().newInstance() as ListWidget
+        }.getOrDefault(OdemeWidget())
         private val id = intent.data?.lastPathSegment?.toIntOrNull() ?: 0
         private var rows = emptyList<Row>()
         override fun onCreate() = onDataSetChanged()
-        override fun onDataSetChanged() { rows = provider.build(applicationContext, id, JSONObject()).third }
+        override fun onDataSetChanged() {
+            val j = WidgetData.json(applicationContext) ?: if (provider.needsWidgetJson) JSONObject() else JSONObject()
+            rows = runCatching { provider.build(applicationContext, id, j).third }.getOrDefault(emptyList())
+        }
         override fun onDestroy() { rows = emptyList() }
         override fun getCount() = rows.size
         override fun getViewAt(position: Int): RemoteViews =
@@ -310,6 +316,8 @@ class FixtureWidget : ListWidget() {
 
 /** Puan durumu. Ayar: dal + tablo sırası. */
 class TableWidget : ListWidget() {
+    // 2.61: bütün takımlar kaydırılabilir listede.
+    override val scrollRows = true
     override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
         val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
         val tables = arr(j.optJSONObject(sport)?.optJSONArray("tables"))
@@ -331,9 +339,7 @@ class TableWidget : ListWidget() {
         if (tables.isEmpty()) return Triple("Puan durumu · " + Fmt.sport(sport), "", emptyList())
         val t = tables[minOf(WidgetPrefs.get(ctx, id, "table", "0").toIntOrNull() ?: 0, tables.size - 1)]
         val rows = arr(t.optJSONArray("rows"))
-        val me = rows.indexOfFirst { WidgetData.norm(it.optString("team")).contains("besiktas") }
-        val from = maxOf(0, minOf(me - 3, rows.size - 8))
-        val out = rows.drop(from).take(8).map { r ->
+        val out = rows.map { r ->
             val w = r.optInt("w"); val l = r.optInt("l"); val p = r.optInt("p")
             val f = r.optInt("f"); val a = r.optInt("a"); val av = f - a
             val hasPts = !r.isNull("pts")

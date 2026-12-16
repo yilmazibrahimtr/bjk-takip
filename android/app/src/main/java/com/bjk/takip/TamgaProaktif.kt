@@ -231,10 +231,17 @@ internal object TamgaAlarm {
             if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
         }
-        // Bugün 3 saat içinde iş varsa geri sayım için widget 10 dk'da bir tazelenir (uyandırmaz).
-        val yakin = Program.olaylar(data).any { o -> o.startAt?.let { it.isAfter(now.minusHours(2)) && it.isBefore(now.plusHours(3)) } == true }
+        // 2.61: biten program widget'tan kendiliğinden düşsün diye en yakın bitiş anına tazeleme kurulur;
+        // yakın programda geri sayım için en geç 10 dk'da bir (uyandırmaz).
+        val olaylar = Program.olaylar(data)
+        val yakin = olaylar.any { o -> o.startAt?.let { it.isAfter(now.minusHours(2)) && it.isBefore(now.plusHours(3)) } == true }
+        val sonrakiBitis = olaylar.mapNotNull { it.endAt }.filter { it.isAfter(now) }.minOrNull()
         val tick = pending(c, "yenile", 9102)
-        if (yakin) am.set(AlarmManager.RTC, System.currentTimeMillis() + 10 * 60_000L, tick) else am.cancel(tick)
+        val tickAt = listOfNotNull(
+            sonrakiBitis?.let { it.toInstant().toEpochMilli() + 5_000L },
+            if (yakin) System.currentTimeMillis() + 10 * 60_000L else null,
+        ).minOrNull()
+        if (tickAt != null) am.set(AlarmManager.RTC, tickAt, tick) else am.cancel(tick)
     }
 
     private fun bildir(c: Context, h: Program.Hatirlatma) {

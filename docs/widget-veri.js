@@ -255,10 +255,11 @@
     'sprint-90-dk-basina': 'Sprint (90 dk başına)', 'en-yuksek-hiz-km-s': 'En yüksek hız (km/sa)',
   };
   const buyukHarfDuzelt = v => F_ADLAR[isimKey(v).join('-')] || String(v || '').toLocaleLowerCase('en').replace(/^\p{L}/u, c => c.toLocaleUpperCase('tr-TR'));
-  function sirala(list, deger, { artan = false, bicim = v => ondalik(v, v % 1 ? 1 : 0), alt = () => '', ad = r => r.name, takim = r => r.team } = {}) {
+  function sirala(list, deger, { artan = false, bicim = v => ondalik(v, v % 1 ? 1 : 0), alt = () => '', ad = r => r.name, takim = r => r.team, tumu = false } = {}) {
     const rows = list.map(r => ({ r, d: deger(r) })).filter(x => Number.isFinite(x.d))
       .sort((a, b) => artan ? a.d - b.d : b.d - a.d)
       .map((x, i) => ({ s: i + 1, ad: ad(x.r), takim: takim(x.r), v: bicim(x.d), alt: alt(x.r), bjk: bjkMi(takim(x.r)) }));
+    if (tumu) return rows;
     const ilk = rows.slice(0, 8);
     if (!ilk.some(x => x.bjk)) { const b = rows.find(x => x.bjk); if (b) ilk.splice(7, 1, b); }
     return ilk;
@@ -276,7 +277,7 @@
     }
     const T = c.teams, m = t => Math.max(1, t.m || 0), sum = (t, k) => sayi(t.sum?.[k]);
     const takimKat = [
-      ['t:puan', 'Takım · Puan', t => sum(t, 'Puan'), {}, t => `${t.m} maç · ${t.w}G ${t.d}B ${t.l}M`],
+      ['t:puan', 'Takım · Puan', t => sum(t, 'Puan'), { tumu: true }, t => `${t.m} maç · ${t.w}G ${t.d}B ${t.l}M`],
       ['t:atilan', 'Takım · Atılan gol / maç', t => sum(t, 'Atılan') / m(t), {}, t => `toplam ${sum(t, 'Atılan')}`],
       ['t:yenilen', 'Takım · En az yenilen gol / maç', t => sum(t, 'Yenilen') / m(t), { artan: true }, t => `toplam ${sum(t, 'Yenilen')}`],
       ['t:xg', 'Takım · xG / maç', t => sum(t, 'xG') / m(t), { bicim: v => ondalik(v, 2) }, t => `toplam ${ondalik(sum(t, 'xG'), 1)}`],
@@ -310,7 +311,7 @@
       { bicim: v => '%' + Math.round(v * 100), alt: p => `${p.team} · ${ondalik(sayi(p.p3m), 1)}/${ondalik(sayi(p.p3a), 1)} maç başı` });
     const S = c.standings || [], TS = c.teamStats || [];
     const takimKat = [
-      ['t:sira', 'Takım · Puan durumu', t => -sayi(t['Sıra']), { bicim: () => '' }, t => `${t['G']}G ${t['M']}M · averaj ${sayi(t['Averaj']) > 0 ? '+' : ''}${sayi(t['Averaj'])}`, S, x => ({ v: `${x['G']}-${x['M']}` })],
+      ['t:sira', 'Takım · Puan durumu', t => -sayi(t['Sıra']), { bicim: () => '', tumu: true }, t => `${t['G']}G ${t['M']}M · averaj ${sayi(t['Averaj']) > 0 ? '+' : ''}${sayi(t['Averaj'])}`, S, x => ({ v: `${x['G']}-${x['M']}` })],
       ['t:atilan', 'Takım · Attığı sayı / maç', t => sayi(t['Attığı / maç']), {}, t => `${t['Maç']} maç`, TS],
       ['t:yenilen', 'Takım · En az yediği / maç', t => sayi(t['Yediği / maç']), { artan: true }, t => `${t['Maç']} maç`, TS],
       ['t:fark', 'Takım · Sayı farkı / maç', t => sayi(t['Fark / maç']), { bicim: v => (v > 0 ? '+' : '') + ondalik(v, 1) }, t => `${t['G']}G ${t['M']}M`, TS],

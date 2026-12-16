@@ -3,6 +3,12 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.61', '2026-12-16', [
+      'GARAJ Sürüşler: Bugün / Bu hafta / Bu ay sekmelerinin hemen altında seçili dönemin tahmini toplam yakıt litresi ve won tutarı (indirimli; pompa notuyla) ayrı iki kartta görünür.',
+      'Bugün ve Programlar widget’larında biten program kendiliğinden düşer; bitiş anına tazeleme kurulur, uygulama açılmadan kaybolur. BÖRÜ ile eklenen program widget’lara hemen yansır.',
+      'Puan durumu bütün takımları kaydırılabilir listede gösterir ve veriyi güncel daldan okur. Puan durumu, Programlar ve Sezonun enleri bağımsız widget olarak da eklenebilir.',
+      'Yığın widget’larda boş kalan liste sayfaları düzeltildi: bağımsız liste widget’ları da her veri yayınında tazelenir, kaydırılabilir liste servisi sayfaya göre doğru veriyi gösterir.',
+    ]],
     ['2.60', '2026-12-16', [
       'GARAJ ikon kaymaları düzeltildi: ikonlar ayrılmış sütunda durur, sayı ve etiketlerin üstüne binmez. Araç özetindeki anlamsız yeşil baloncuk kaldırıldı; tutar etiketli satır olarak gösterilir.',
       'Her sürüşte haritanın yanında tahmini yakıt litresi ve won karşılığı (indirimli ve pompa) görünür.',

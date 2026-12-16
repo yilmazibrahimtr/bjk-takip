@@ -27,13 +27,46 @@ class WidgetSmoke : Instrumentation() {
 
     override fun onStart() {
         try {
-            runOnMainSync { verifyWidgets() }
+            runOnMainSync { verifyWidgets(); verifyStandaloneWidgets() }
             verifyBesiktasClicks()
             verifyOdemeLists()
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK\n") })
         } catch (error: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "\n" + error.stackTraceToString()) })
         }
+    }
+
+
+    // 2.61: Puan durumu, Programlar ve Sezonun enleri bağımsız sağlayıcı olarak seçim ekranında;
+    // puan durumu bütün takımları kaydırılabilir listede gösterir.
+    private fun verifyStandaloneWidgets() {
+        val manager = AppWidgetManager.getInstance(targetContext)
+        val providers = manager.installedProviders.filter { it.provider.packageName == targetContext.packageName }
+        val byClass = providers.associateBy { it.provider.className.substringAfterLast('.') }
+        for ((cls, label) in listOf("TableWidget" to "Puan durumu", "BugunWidget" to "Programlar", "LeadersWidget" to "Sezonun enleri")) {
+            val info = byClass[cls] ?: error("bağımsız sağlayıcı yok: $cls")
+            check(info.loadLabel(targetContext.packageManager).contains(label)) { "$cls etiketi: " + info.loadLabel(targetContext.packageManager) }
+            check(info.minWidth > 0 && info.minHeight > 0) { "$cls boyutu yok" }
+        }
+        val rows = org.json.JSONArray()
+        for (i in 1..18) rows.put(JSONObject().put("pos", i).put("team", if (i == 3) "Beşiktaş" else "Takım $i")
+            .put("p", 10).put("w", 5).put("d", 2).put("l", 3).put("f", 20).put("a", 10).put("pts", 40 - i))
+        val tableJson = JSONObject().put("futbol", JSONObject().put("season", "2026-27")
+            .put("tables", org.json.JSONArray().put(JSONObject().put("name", "Süper Lig").put("rows", rows))))
+        val table = TableWidget()
+        check(table.scrollRows)
+        val built = table.build(targetContext, 0, tableJson)
+        check(built.third.size == 18) { "puan durumu bütün takımları göstermiyor: " + built.third.size }
+        check(built.third.first().title == "Takım 1" && built.third.last().title == "Takım 18")
+        val mounted = mount(table.views(targetContext, 0, 285, 300), 285, 300, collection = true)
+        // widget.json önbelleği yoksa boş durum yazısı görünür; varsa kaydırılabilir liste.
+        val collection = mounted.findViewById<ListView>(R.id.collection_rows)
+        val empty = mounted.findViewById<TextView>(R.id.empty)
+        check(collection.visibility == View.VISIBLE || empty.visibility == View.VISIBLE) { "puan durumu boş görünüyor" }
+        val leaders = mount(LeadersWidget().views(targetContext, 0, 285, 220), 285, 220, collection = true)
+        check(leaders.findViewById<TextView>(R.id.head).text.isNotBlank()) { "sezonun enleri başlıksız" }
+        val programlar = mount(BugunWidget().viewsForSize(targetContext, JSONObject(), false, 285, 300, 0), 285, 300)
+        check(programlar.findViewById<View>(R.id.ay_etkinlikler) != null) { "programlar görünümü yok" }
     }
 
     private fun verifyFollowups() {
@@ -205,13 +238,21 @@ class WidgetSmoke : Instrumentation() {
             .put(JSONObject().put("title", "Sabah ziyareti").put("date", bugun.toString()).put("time", "09:30").put("kat", "elcilik"))
             .put(JSONObject().put("title", "Yarın").put("date", bugun.plusDays(1).toString()).put("time", "10:00").put("kat", "sahsi"))
             .put(JSONObject().put("title", "İki gün sonra").put("date", bugun.plusDays(2).toString())))
-        val gunlukBasliklar = GunlukWidget().bugunKayitlari(gunVeri, bugun).map { it.optString("title") }
+        val gunlukBasliklar = GunlukWidget().bugunKayitlari(gunVeri, bugun, bugun.atTime(8, 0).atZone(Program.zone)).map { it.optString("title") }
         check(gunlukBasliklar == listOf("Sabah ziyareti", "Öğleden sonra toplantı", "Yarın")) { gunlukBasliklar.toString() }
+        // 2.61: bitiş saati geçen bugünkü programlar listeden düşer, yarınki kalır.
+        val bitenSonra = GunlukWidget().bugunKayitlari(gunVeri, bugun, bugun.atTime(16, 0).atZone(Program.zone)).map { it.optString("title") }
+        check(bitenSonra == listOf("Yarın")) { bitenSonra.toString() }
+        // Pano görünümü gerçek saate bağlı olmasın diye kayıtlar yarına taşınır.
+        val panoVeri = JSONObject().put("ayRandevu", org.json.JSONArray()
+            .put(JSONObject().put("title", "Öğleden sonra toplantı").put("date", bugun.plusDays(1).toString()).put("time", "14:00").put("end", "15:00").put("kat", "atase").put("place", "Deneme salonu"))
+            .put(JSONObject().put("title", "Sabah ziyareti").put("date", bugun.plusDays(1).toString()).put("time", "09:30").put("kat", "elcilik"))
+            .put(JSONObject().put("title", "Yarın").put("date", bugun.plusDays(1).toString()).put("time", "10:00").put("kat", "sahsi")))
         val daily = GunlukWidget()
         check(daily.saatBoyu(320) == 25f && daily.saatBoyu(180) < 25f)
         fun mountDaily(data: JSONObject, width: Int, height: Int, hidden: Boolean = false) =
             mount(daily.viewsForSize(targetContext, data, hidden, width, height, 0), width, height, collection = true)
-        val pano = mountDaily(gunVeri, 320, 420)
+        val pano = mountDaily(panoVeri, 320, 420)
         val liste = pano.findViewById<ListView>(R.id.g_liste)
         check(liste.adapter.count == 5) { "pano programı ve gün başlıkları eksik" }
         fun satir(parent: ListView, position: Int) = parent.adapter.getView(position, null, parent)
@@ -235,7 +276,7 @@ class WidgetSmoke : Instrumentation() {
         }
         checkRateCards(pano)
         // 2.47: dar panoda saat küçülür, hava alt satıra iner; yazı kesilmez
-        val panoDar = mountDaily(gunVeri, 180, 420)
+        val panoDar = mountDaily(panoVeri, 180, 420)
         check(panoDar.findViewById<View>(R.id.g_seul_hava).visibility == View.GONE)
         check(panoDar.findViewById<TextView>(R.id.g_seul_minmax).text.toString() == "☀ 3°\n↓-1° ↑7°")
         checkRateCards(panoDar)
@@ -244,7 +285,7 @@ class WidgetSmoke : Instrumentation() {
             check(t.layout == null || (0 until t.layout.lineCount).none { t.layout.getEllipsisCount(it) > 0 }) { "dar panoda yazı kesildi: ${t.text}" }
             check(t.paint.measureText(t.text.toString().substringBefore("\n")) <= t.width + 1) { "dar panoda sığmadı: ${t.text}" }
         }
-        // 2.47: biten kayıt işaretlenir
+        // 2.61: biten kayıt widget'tan düşer
         val simdi = java.time.ZonedDateTime.now(Program.zone)
         check(Program.bitti(JSONObject().put("date", simdi.toLocalDate().minusDays(1).toString()), simdi))
         check(!Program.bitti(JSONObject().put("date", simdi.toLocalDate().plusDays(1).toString()).put("time", "00:10"), simdi))
@@ -252,21 +293,21 @@ class WidgetSmoke : Instrumentation() {
         check(!Program.bitti(JSONObject().put("date", "2027-03-10").put("time", "09:00"), java.time.ZonedDateTime.of(2027, 3, 10, 9, 30, 0, 0, Program.zone)))
         check(Program.bitti(JSONObject().put("date", "2027-03-10").put("done", true), java.time.ZonedDateTime.of(2027, 3, 10, 8, 0, 0, 0, Program.zone)))
         val bittiVeri = JSONObject().put("ayRandevu", org.json.JSONArray().put(JSONObject().put("title", "Dünkü ziyaret").put("date", simdi.toLocalDate().toString()).put("done", true).put("kat", "elcilik")))
-        val bittiSatir = satir(mountDaily(bittiVeri, 320, 420).findViewById(R.id.g_liste), 1)
-        check(bittiSatir.findViewById<TextView>(R.id.ay_tur).text.toString().startsWith("✓ Bitti")) { bittiSatir.findViewById<TextView>(R.id.ay_tur).text.toString() }
+        val bittiListe = mountDaily(bittiVeri, 320, 420).findViewById<ListView>(R.id.g_liste)
+        check(bittiListe.adapter.count == 2) { "biten kayıt pano listesinde kaldı: " + bittiListe.adapter.count }
         check(satir(liste, 0).findViewById<TextView>(R.id.g_gun_baslik).text.startsWith("Bugün"))
-        check(satir(liste, 3).findViewById<TextView>(R.id.g_gun_baslik).text.startsWith("Yarın"))
-        check(satir(liste, 1).findViewById<TextView>(R.id.ay_zaman).text.toString() == "09:30")
-        check(satir(liste, 2).findViewById<TextView>(R.id.ay_zaman).text.toString() == "14:00–15:00")
-        check(satir(liste, 4).findViewById<TextView>(R.id.ay_zaman).text.toString() == "10:00")
-        val densePano = mountDaily(gunVeri, 320, 225)
+        check(satir(liste, 1).findViewById<TextView>(R.id.g_gun_baslik).text.startsWith("Yarın"))
+        check(satir(liste, 2).findViewById<TextView>(R.id.ay_zaman).text.toString() == "09:30")
+        check(satir(liste, 3).findViewById<TextView>(R.id.ay_zaman).text.toString() == "10:00")
+        check(satir(liste, 4).findViewById<TextView>(R.id.ay_zaman).text.toString() == "14:00–15:00")
+        val densePano = mountDaily(panoVeri, 320, 225)
         val shortList = densePano.findViewById<ListView>(R.id.g_liste)
         check(shortList.adapter.count == liste.adapter.count)
         check(shortList.canScrollVertically(1)) { "Kısa Bugün widget’ında kalan program kaydırılamıyor" }
         check(liste.childCount > shortList.childCount) { "Widget uzadığında daha fazla program görünmeli" }
         clickable(pano, R.id.tw_root, R.id.g_bugun)
-        val panoGizli = mountDaily(gunVeri, 320, 420, hidden = true)
-        check(satir(panoGizli.findViewById(R.id.g_liste), 1).findViewById<TextView>(R.id.ay_ad).text.toString() == "Randevu")
+        val panoGizli = mountDaily(panoVeri, 320, 420, hidden = true)
+        check(satir(panoGizli.findViewById(R.id.g_liste), 2).findViewById<TextView>(R.id.ay_ad).text.toString() == "Randevu")
         screenshot(pano, "bugun-program")
         screenshot(panoDar, "bugun-program-dar")
         // geniş widget dar düzene geçmez

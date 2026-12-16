@@ -28,11 +28,14 @@ class GunlukWidget : TamgaHomeWidget() {
     }
 
     /** Günlük pano: Kore tarihine göre bugün ve yarın. Türkiye'deki geç saat maçları ertesi Kore gününe taşınabilir. */
-    internal fun bugunKayitlari(data: JSONObject, bugun: LocalDate = LocalDate.now(seul)): List<JSONObject> =
+    internal fun bugunKayitlari(data: JSONObject, bugun: LocalDate = LocalDate.now(seul),
+                                 simdi: java.time.ZonedDateTime = java.time.ZonedDateTime.now(seul)): List<JSONObject> =
         listOf("ayRandevu", "aySpor").flatMap { key ->
             val a = data.optJSONArray(key)
             (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }
         }.filter { it.optString("date") == bugun.toString() || it.optString("date") == bugun.plusDays(1).toString() }
+            // 2.61: bugünün biten programı (bitiş saati; yoksa başlangıç +1 sa, maçta +2 sa) listeden düşer.
+            .filter { it.optString("date") != bugun.toString() || !Program.bitti(it, simdi) }
             .sortedWith(compareBy({ it.optString("date") }, { it.optString("time").ifEmpty { "99" } }, { it.optString("title") }))
 
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews =

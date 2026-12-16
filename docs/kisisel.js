@@ -337,7 +337,8 @@
       }), 'RAW');
     }
     STATE.cal = null;
-    window.TAMGA.widget?.gonder(true);
+    // 2.61: BÖRÜ programı widget'lara hemen yansısın; yazma sonrası yeniden okuma+yayın beklenir.
+    await window.TAMGA.widget?.gonder(true);
   }
 
   // ---------- FİNANS ----------
@@ -2060,7 +2061,9 @@
     const sec = STATE.tripSel ? TP.find(t => String(t.start) === STATE.tripSel) : null;
     if (STATE.tripSel && !sec) STATE.tripSel = null;
     setTimeout(() => { if (document.getElementById('tripmap')) drawMap(sec ? [sec] : TP, !!sec).catch(() => { }); }, 30);
+    const totL = cons ? sum('km') * cons.l100 / 100 : null;
     return `${gBaslik('surus-direksiyon', 'Sürüşler')}<div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
+      <div class="kpis two"><div class="kpi">${gIkon('yakit-pompa')}<b>${totL == null ? '–' : fmt(totL, 1) + ' L'}</b><span>${perLab[per]} tahmini yakıt</span></div><div class="kpi">${gIkon('kart-odeme')}<b>${totL == null || !fiyat ? '–' : money(totL * fiyat.eL, 'KRW')}</b><span>${perLab[per]} tahmini tutar (indirimli${fiyat && fiyat.gL ? `; pompa ${money(totL * fiyat.gL, 'KRW')}` : ''})</span></div></div>
       <div class="kpis"><div class="kpi">${gIkon('surus-direksiyon')}<b>${TP.length}</b><span>Yolculuk</span></div><div class="kpi">${gIkon('gosterge-km')}<b>${fmt(sum('km'), 1)}</b><span>km</span></div><div class="kpi">${gIkon('takvim-hatirlatma')}<b>${Math.floor(sum('min') / 60)} sa ${Math.round(sum('min') % 60)} dk</b><span>Yolda</span></div><div class="kpi">${gIkon('gosterge-km')}<b>${TP.length ? fmt(TP.reduce((t, x) => t + x.avgKmh * x.km, 0) / (sum('km') || 1)) : '–'}</b><span>Ort. km/s</span></div></div>
       <div class="split"><div><i class="dot c"></i>Şehir içi <b>${fmt(TP.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div><div><i class="dot x"></i>Şehirlerarası <b>${fmt(TP.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div></div>
       ${sec ? `<div class="trip-secili"><span>Gösterilen: <b>${esc((sec.from || '?') + ' → ' + (sec.to || '?'))}</b>${cons ? ` · tahmini yakıt <b>${fmt(sec.km * cons.l100 / 100, 1)} L</b>${fiyat ? ` ≈ <b>${money(sec.km * cons.l100 / 100 * fiyat.eL, 'KRW')}</b> (indirimli${fiyat.gL ? `; pompa ${money(sec.km * cons.l100 / 100 * fiyat.gL, 'KRW')}` : ''})` : ''}` : ''}</span><button class="chip" data-p="trip-sec" data-v="">Tüm sürüşler</button></div>` : '<p class="small mute">Haritada tek bir sürüşün izini görmek için aşağıdaki listeden sürüşe dokun.</p>'}

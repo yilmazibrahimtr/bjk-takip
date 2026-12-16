@@ -116,6 +116,12 @@ object TamgaWidgetData {
             val ids = manager.getAppWidgetIds(ComponentName(context, provider.javaClass))
             if (ids.isNotEmpty()) provider.onUpdate(context, manager, ids)
         }
+        // 2.61: bağımsız liste widget'ları (puan durumu, sezonun enleri, lig, fikstür) da tazelenir.
+        val manager2 = AppWidgetManager.getInstance(context)
+        val listeler: List<Pair<Class<out ListWidget>, ListWidget>> = listOf(
+            FixtureWidget::class.java to FixtureWidget(), TableWidget::class.java to TableWidget(),
+            LeadersWidget::class.java to LeadersWidget(), LigWidget::class.java to LigWidget())
+        for ((cls, w) in listeler) for (id in manager2.getAppWidgetIds(ComponentName(context, cls))) w.render(context, manager2, id)
         Yigin.hepsiniYenile(context)
     }
 }
@@ -313,7 +319,9 @@ class BugunWidget : TamgaHomeWidget() {
             (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it) }
         }.filter { day(it.line("date"))?.let { date -> YearMonth.from(date) == selected } == true }
         val counts = monthRows.groupingBy { Program.chipOf(it) }.eachCount()
+        // 2.61: içinde bulunulan ayda biten program listeden otomatik düşer (geçmiş aylar arşiv olarak kalır).
         val rows = monthRows.filter { state.showsChip(Program.chipOf(it)) }
+            .filter { selected != YearMonth.from(today) || !Program.bitti(it, java.time.ZonedDateTime.now(seoul)) }
             .sortedWith(compareBy({ it.line("date") < today.toString() }, { it.line("date") }, { it.line("time") }))
         val baglam = Program.baglam(data, java.time.ZonedDateTime.now(seoul), hidden)
         return RemoteViews(context.packageName, R.layout.widget_bugun).apply {
@@ -358,7 +366,7 @@ class BugunWidget : TamgaHomeWidget() {
             val showSummary = summaryFits && (rows.isEmpty() || showCalendar || height >= used + 18 + 38 + 4)
             visible(R.id.ay_ozet, showSummary)
             if (showCalendar) {
-                val days = rows.map { it.line("date") }.toSet()
+                val days = monthRows.filter { state.showsChip(Program.chipOf(it)) }.map { it.line("date") }.toSet()
                 val weekdays = listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa")
                 for (week in -1 until weeks) {
                     val line = RemoteViews(context.packageName, R.layout.widget_ay_hafta)

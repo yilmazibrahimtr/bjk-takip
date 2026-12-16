@@ -133,7 +133,9 @@ test('league centre lists every club and player, keeping Beşiktaş visible', ()
   assert.equal(asist.length, 8);
   assert.deepEqual([asist[7].s, asist[7].ad, asist[7].bjk], [10, 'O9', true]);   // 10. sıradaki Beşiktaşlı 8. satırda
   const puan = r.futbol.tablo.sl['t:puan'];
-  assert.deepEqual([puan[0].ad, puan[7].ad, puan[7].s], ['Takım 0', 'Beşiktaş', 12]);
+  // 2.61: puan durumu bütün takımları gösterir (8 satırla sınırlı değil).
+  assert.equal(puan.length, 12);
+  assert.deepEqual([puan[0].ad, puan[11].ad, puan[11].s], ['Takım 0', 'Beşiktaş', 12]);
   assert.equal(r.futbol.tablo.sl['t:topa'][0].v, '%50');
   const sayi = r.basketbol.tablo.bsl['o:sayi'];
   assert.deepEqual(sayi.map(x => [x.ad, x.v]), [['B', '18,1'], ['A', '15,5']]);   // tek maç oynayan elenir
