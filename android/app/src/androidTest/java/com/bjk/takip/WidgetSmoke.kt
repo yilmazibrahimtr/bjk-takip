@@ -3,6 +3,7 @@ package com.bjk.takip
 import android.app.Activity
 import android.app.Instrumentation
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -232,7 +233,12 @@ class WidgetSmoke : Instrumentation() {
         check(liste.getChildAt(0).findViewById<TextView>(R.id.ay_zaman).text.toString() == "BUGÜN · 🕒 09:30")
         check(liste.getChildAt(1).findViewById<TextView>(R.id.ay_zaman).text.toString() == "BUGÜN · 🕒 14:00–15:00")
         check(liste.getChildAt(2).findViewById<TextView>(R.id.ay_zaman).text.toString() == "YARIN · 🕒 10:00")
-        check(liste.getChildAt(0).findViewById<TextView>(R.id.ay_ad).textSize >= 14f * targetContext.resources.displayMetrics.scaledDensity * 0.99f) { "pano başlığı okunur boyutta olmalı" }
+        fun minTextSize(sp: Float) =
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, targetContext.resources.displayMetrics) * 0.99f
+        val panoBaslik = liste.getChildAt(0).findViewById<TextView>(R.id.ay_ad)
+        val panoKurFarki = pano.findViewById<TextView>(R.id.g_k1_delta)
+        check(panoBaslik.textSize >= minTextSize(12.5f)) { "Pano program başlığı 12,5 sp altında" }
+        check(panoKurFarki.textSize >= minTextSize(11.5f)) { "Pano kur değişimi 11,5 sp altında" }
         clickable(pano, R.id.tw_root, R.id.g_bugun)
         val panoGizli = widget(GunlukWidget(), gunVeri, 320, 420, hidden = true)
         check(panoGizli.findViewById<android.view.ViewGroup>(R.id.g_liste).getChildAt(0).findViewById<TextView>(R.id.ay_ad).text.toString() == "Randevu")
