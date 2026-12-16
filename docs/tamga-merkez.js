@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.50', '2026-12-16', [
+      'VAKANÜVİS: 7 randevu kategorisi onaylanan yeni adlarına çevrildi; Sosyal Aktivite, Milli Gün ve Resepsiyon eklendi. Geçmiş kategori adları okunurken eşlenir.',
+      'DEFTERDAR: Kasa, Notlar ve Devlet kapısı alt sekmeleri buraya taşındı; kayıt yolları ve arşivler değişmedi.',
+      'GÜNLÜK: Kore saatine göre bugünün ve yarının randevu ve maçları birlikte gösterilir. Program yazıları küçültüldü.',
+    ]],
     ['2.49', '2026-12-16', [
       'Widget sadeleştirme: 8 yeni işlevsel merkez widget’ı eklendi. Günlük, Program, BÖRÜ, Defterdar, Garaj, Sağlık, Beşiktaş Maç ve Beşiktaş İstatistik Merkezleri.',
       'İki ayrı yığın: Kompakt (2×2) ve Geniş (4×3 / 4×4). Bağımsız sayfa sıraları ve ayarlar; yeni yığınlar mevcut yığının yerleşimini değiştirmez.',

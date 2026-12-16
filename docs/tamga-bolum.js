@@ -10,7 +10,7 @@
     { k: 'otag', ad: 'OTAĞ', git: 'otag', simge: 'img/otag-v30/otag-diorama.webp',
       sekme: [['otag', 'Bugün'], ['ajanda', 'Vakanüvis'], ['ajanda/radar', 'Seul Radarı'], ['gundem', 'Ahval'], ['ulak', 'Ulak'], ['spor', 'Serencebey']] },
     { k: 'defterdar', ad: 'DEFTERDAR', git: 'finans', simge: 'img/simge/finans.webp',
-      sekme: [['finans', 'Hazine'], ['arac', 'Garaj']] },
+      sekme: [['finans', 'Hazine'], ['arac', 'Garaj'], ['kasa', 'Kasa'], ['notlar', 'Notlar'], ['kunye/devlet', 'Devlet kapısı']] },
     { k: 'ocak', ad: 'OCAK', git: 'saglik', simge: 'img/simge/saglik.webp',
       sekme: [['saglik', 'Sağlık'], ['ocak', 'Aile']] },
     { k: 'acun', ad: 'ACUN', git: 'kunye/meslek', simge: 'img/simge/kunye.webp',
@@ -18,7 +18,7 @@
         ['kunye/gorevler', 'Yurt dışı ve özel görevler'], ['kunye/egitimler', 'Eğitimler'],
         ['kunye/koordinator', 'Koordinatörlükler'], ['kunye/toplantilar', 'Toplantılar']] },
     { k: 'yadigar', ad: 'YADİGÂR', git: 'akis?gorunum=yasam', simge: 'img/simge/kasa.webp',
-      sekme: [['akis?gorunum=yasam', 'Yaşam akışı'], ['seyahat', 'Seyir'], ['kasa', 'Kasa'], ['kunye/devlet', 'Devlet kapısı'], ['notlar', 'Notlar']] },
+      sekme: [['akis?gorunum=yasam', 'Yaşam akışı'], ['seyahat', 'Seyir']] },
   ];
   // Çekmecede ayrı satırı olmayan alt sayfalar, birlikte gösterildikleri başlığı işaretler
   const KARDES = { 'kunye/verdigim': 'kunye/egitimler', 'kunye/yerler': 'kunye/meslek' };

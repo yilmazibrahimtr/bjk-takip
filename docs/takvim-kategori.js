@@ -4,17 +4,31 @@
 (function (root) {
   'use strict';
   const KATEGORILER = [
-    { ad: 'Büyükelçi · dış program', renk: '#c9a24d', simge: 'buyukelci', aciklama: 'Büyükelçinin elçilik dışında kendi katılacağı program' },
-    { ad: 'Büyükelçiyle birlikte', renk: '#e8590c', simge: 'birlikte', aciklama: 'Büyükelçiyle senin de katılacağın program' },
-    { ad: 'Elçiliğe ziyaretçi', renk: '#e03131', simge: 'elcilik', aciklama: 'Büyükelçiliğe (ya da rezidansa) gelen ziyaretçi' },
-    { ad: 'Ataşelik görevi', renk: '#339af0', simge: 'atase', aciklama: 'Görevin kapsamında katılacağın etkinlik' },
-    { ad: 'Şahsi plan', renk: '#20c997', simge: 'sahsi', aciklama: 'Kendi planladığın iş' },
-    { ad: 'Doktor randevusu', renk: '#2f9e44', simge: 'doktor', aciklama: 'Şahsi doktor randevusu' },
-    { ad: 'Gebelik · doktor', renk: '#e64980', simge: 'gebelik', aciklama: 'Gebelik süreci kapsamındaki randevu' },
+    { ad: 'Büyükelçi / Dış Program', renk: '#c9a24d', simge: 'buyukelci', aciklama: 'Büyükelçinin elçilik dışında kendi katılacağı program' },
+    { ad: 'Yakın Koruma Görevi', renk: '#e8590c', simge: 'birlikte', aciklama: 'Büyükelçiyle senin de katılacağın program' },
+    { ad: 'Elçilik Ziyareti', renk: '#e03131', simge: 'elcilik', aciklama: 'Büyükelçiliğe (ya da rezidansa) gelen ziyaretçi' },
+    { ad: 'Ataşe Unvanıyla Katılım', renk: '#339af0', simge: 'atase', aciklama: 'Görevin kapsamında katılacağın etkinlik' },
+    { ad: 'Kişisel Plan', renk: '#20c997', simge: 'sahsi', aciklama: 'Kendi planladığın iş' },
+    { ad: 'Doktor Randevusu', renk: '#2f9e44', simge: 'doktor', aciklama: 'Şahsi doktor randevusu' },
+    { ad: 'Gebelik Kontrolü', renk: '#e64980', simge: 'gebelik', aciklama: 'Gebelik süreci kapsamındaki randevu' },
+    { ad: 'Sosyal Aktivite', renk: '#8e7bd4', simge: 'sahsi', aciklama: 'Arkadaş, aile ve sosyal etkinlikler' },
+    { ad: 'Milli Gün', renk: '#d45447', simge: 'buyukelci', aciklama: 'Milli günler, kutlama ve anmalar' },
+    { ad: 'Resepsiyon', renk: '#c29b55', simge: 'birlikte', aciklama: 'Resepsiyon ve resmi kabul programları' },
   ];
+  // Geçmiş kayıtlardaki eski adlar okunurken çevrilir; kaynak E-Tablodaki satırlar yeniden yazılmaz.
+  const YENI_ADLAR = Object.freeze({
+      "Büyükelçi · dış program": "Büyükelçi / Dış Program",
+      "Büyükelçiyle birlikte": "Yakın Koruma Görevi",
+      "Elçiliğe ziyaretçi": "Elçilik Ziyareti",
+      "Ataşelik görevi": "Ataşe Unvanıyla Katılım",
+      "Şahsi plan": "Kişisel Plan",
+      "Doktor randevusu": "Doktor Randevusu",
+      "Gebelik · doktor": "Gebelik Kontrolü"
+  });
   const ADLAR = KATEGORILER.map(k => k.ad);
   const norm = v => String(v || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ı/g, 'i').trim();
-  const bul = ad => KATEGORILER.find(k => norm(k.ad) === norm(ad));
+  const kanonik = ad => Object.entries(YENI_ADLAR).find(([eski]) => norm(eski) === norm(ad))?.[1] || ad;
+  const bul = ad => KATEGORILER.find(k => norm(k.ad) === norm(kanonik(ad)));
 
   const GEBELIK = /산부인과|임신|초음파|gebelik|hamile|kadın doğum|kadin dogum|jinekolog|ultrason|NIPT|prenatal|obstetri/i;
   const DOKTOR = /병원|의원|치과|약국|hastane|hospital|doktor|doctor|diş|dis hekim|dental|klinik|clinic|muayene|tahlil|check-?up/i;
@@ -26,16 +40,18 @@
   // Kaynağa ve metne göre kategori. kagit: sekreter listesi / program fotoğrafı (büyükelçinin programı)
   function sinifla({ title = '', place = '', who = '', note = '', kagit = false } = {}) {
     const metin = [title, place, who, note].join(' ');
-    if (GEBELIK.test(metin)) return 'Gebelik · doktor';
+    if (GEBELIK.test(metin)) return 'Gebelik Kontrolü';
+    if (/resepsiyon|reception|cocktail reception/i.test(metin)) return 'Resepsiyon';
+    if (/milli gün|millî gün|national day|ulusal gün/i.test(metin)) return 'Milli Gün';
     if (kagit) {
       // Hastane/klinik randevu kâğıdı (büyükelçi adı geçmiyorsa) kişinin kendi doktor randevusudur
-      if (DOKTOR.test(metin) && !BUYUKELCI.test(metin) && /예약|진료|접수|randevu|appointment/i.test(metin)) return 'Doktor randevusu';
-      if (ELCILIK_YER.test(String(place).trim())) return 'Elçiliğe ziyaretçi';
-      return 'Büyükelçi · dış program';
+      if (DOKTOR.test(metin) && !BUYUKELCI.test(metin) && /예약|진료|접수|randevu|appointment/i.test(metin)) return 'Doktor Randevusu';
+      if (ELCILIK_YER.test(String(place).trim())) return 'Elçilik Ziyareti';
+      return 'Büyükelçi / Dış Program';
     }
-    if (DOKTOR.test(metin) && !BUYUKELCI.test(metin)) return 'Doktor randevusu';
-    if (GOREV.test(metin) || BUYUKELCI.test(metin) || ELCILIK_YER.test(String(place).trim())) return 'Ataşelik görevi';
-    return 'Şahsi plan';
+    if (DOKTOR.test(metin) && !BUYUKELCI.test(metin)) return 'Doktor Randevusu';
+    if (GOREV.test(metin) || BUYUKELCI.test(metin) || ELCILIK_YER.test(String(place).trim())) return 'Ataşe Unvanıyla Katılım';
+    return 'Kişisel Plan';
   }
   const kagitKaynak = kaynak => /sekreter|program|kağıt|kagit|fotoğraf|fotograf|ocr|belge/i.test(String(kaynak || '')) && !/elle/i.test(String(kaynak || ''));
 
@@ -46,7 +62,7 @@
     if (bul(cat)) return bul(cat).ad;
     if (!ESKI.has(norm(cat))) return cat;
     const n = norm(cat);
-    if (n === 'gebelik / bebek') return 'Gebelik · doktor';
+    if (n === 'gebelik / bebek') return 'Gebelik Kontrolü';
     return sinifla({ ...satir, kagit: kagitKaynak(satir.source) });
   }
 
@@ -83,7 +99,7 @@
     return `<img class="${sinif}" src="${esc(src)}" width="${boyut}" height="${boyut}" alt="" loading="lazy" decoding="async" title="${esc(cat)}">`;
   }
 
-  const api = { orgLogo, orgBul, ORGLAR, KATEGORILER, ADLAR, sinifla, kagitKaynak, guncelle, renk, simge, bul, norm };
+  const api = { orgLogo, orgBul, ORGLAR, KATEGORILER, ADLAR, YENI_ADLAR, kanonik, sinifla, kagitKaynak, guncelle, renk, simge, bul, norm };
   root.TAMGA ||= {};
   root.TAMGA.takvimKat = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

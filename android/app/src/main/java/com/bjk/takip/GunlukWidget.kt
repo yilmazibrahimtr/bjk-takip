@@ -22,13 +22,13 @@ class GunlukWidget : TamgaHomeWidget() {
         runCatching { Hava.planla(context) }
     }
 
-    /** Bugünün kayıtları: ayRandevu + aySpor içinden bugün tarihli olanlar, saate göre. */
+    /** Günlük pano: Kore tarihine göre bugün ve yarın. Türkiye'deki geç saat maçları ertesi Kore gününe taşınabilir. */
     internal fun bugunKayitlari(data: JSONObject, bugun: LocalDate = LocalDate.now(seul)): List<JSONObject> =
         listOf("ayRandevu", "aySpor").flatMap { key ->
             val a = data.optJSONArray(key)
             (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }
-        }.filter { it.optString("date") == bugun.toString() }
-            .sortedWith(compareBy({ it.optString("time").ifEmpty { "99" } }, { it.optString("title") }))
+        }.filter { it.optString("date") == bugun.toString() || it.optString("date") == bugun.plusDays(1).toString() }
+            .sortedWith(compareBy({ it.optString("date") }, { it.optString("time").ifEmpty { "99" } }, { it.optString("title") }))
 
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews =
         pano(context, data, hidden, 0, height)
@@ -81,7 +81,7 @@ class GunlukWidget : TamgaHomeWidget() {
             }
             link(context, R.id.g_kurlar, 7702, "gundem")
             // Bugün
-            text(R.id.g_baslik, "Bugün · " + bugun.format(DateTimeFormatter.ofPattern("d MMMM EEEE", tr)))
+            text(R.id.g_baslik, "Bugün + Yarın · " + bugun.format(DateTimeFormatter.ofPattern("d MMM", tr)))
             removeAllViews(R.id.g_liste)
             // Üst bölüm ≈ 196dp; kayıt ≈ 74dp (iki satırlı başlıkta +20, yer yoksa −17)
             var alan = height - 196
@@ -90,14 +90,15 @@ class GunlukWidget : TamgaHomeWidget() {
                 val spor = e.optString("kind") in listOf("football", "basketball")
                 val baslik = if (hidden && !spor) "Randevu" else e.optString("title")
                 val yerVar = if (spor) e.optString("venue").isNotEmpty() else !hidden && e.optString("place").isNotEmpty()
-                val h = 74 + (if (baslik.length > 30) 20 else 0) - (if (yerVar) 0 else 17)
+                val h = 64 + (if (baslik.length > 32) 18 else 0) - (if (yerVar) 0 else 15)
                 if (gosterilen > 0 && h > alan) break
                 if (gosterilen == 0 && alan < 40) break
                 alan -= h
                 val satir = programSatiri(context, e, hidden, 7710 + i, R.layout.widget_gunluk_kayit)
-                // Bugün olduğu için tarih yazılmaz; yalnız saat (bitiş varsa aralık)
+                // Bugün ve yarının etkinliklerini açık gün etiketiyle ayır; program saatleri Kore saatidir.
                 val saat = e.optString("time")
-                satir.setTextViewText(R.id.ay_zaman, if (saat.isEmpty()) "🕒 Gün boyu" else "🕒 " + saat + e.optString("end").let { if (it.isNotEmpty() && !spor) "–$it" else "" })
+                val gunEtiketi = if(e.optString("date") == bugun.toString()) "BUGÜN" else "YARIN"
+                satir.setTextViewText(R.id.ay_zaman, gunEtiketi + " · " + (if (saat.isEmpty()) "Gün boyu" else "🕒 " + saat + e.optString("end").let { if (it.isNotEmpty() && !spor) "–$it" else "" }))
                 addView(R.id.g_liste, satir)
                 gosterilen++
             }
@@ -108,7 +109,7 @@ class GunlukWidget : TamgaHomeWidget() {
             })
             visible(R.id.g_bos, gosterilen == 0)
             text(R.id.g_bos, when {
-                kayitlar.isNotEmpty() -> "Bugün ${kayitlar.size} program var; görmek için widget'ı büyüt ya da dokun."
+                kayitlar.isNotEmpty() -> "Bugün ve yarın ${kayitlar.size} program var; widget'ı büyüt veya dokun."
                 data.has("ayRandevu") || data.has("aySpor") -> "Bugün için program yok."
                 else -> "Programı almak için TAMGA'yı bir kez aç."
             })
