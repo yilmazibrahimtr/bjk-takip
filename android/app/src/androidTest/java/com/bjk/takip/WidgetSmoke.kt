@@ -608,8 +608,10 @@ class WidgetSmoke : Instrumentation() {
         val fixtures = org.json.JSONArray()
         for ((type, count) in listOf("ev" to 7, "kart" to 5)) {
             repeat(count) { index ->
-                fixtures.put(JSONObject().put("ad", if (type == "ev") "Fatura ${index + 1}" else "Kart ${index + 1}")
-                    .put("sinif", type).put("gun", index + 1).put("kaynak", "Deneme")
+                fixtures.put(JSONObject().put("ad", if (type == "ev" && index == 0)
+                        "Elektrik faturası ve ortak gider katılım payı ödemesi" else if (type == "ev") "Fatura ${index + 1}" else "Kart ${index + 1}")
+                    .put("sinif", type).put("gun", index + 1)
+                    .put("kaynak", if (type == "ev" && index == 0) "Shinhan Card otomatik ödeme talimatı ile" else "Deneme")
                     .put("ort", 20000).put("tutar", "₩20.000").put("simge", type))
             }
         }
@@ -631,6 +633,14 @@ class WidgetSmoke : Instrumentation() {
                 check(homeList.adapter.count == 7 && homeList.childCount == 7)
                 val homeHeight = homeList.getChildAt(0).height
                 check(homeHeight > 0 && (0 until 7).all { homeList.getChildAt(it).height == homeHeight })
+                // 2.58: satır 48dp; iki satırlı başlık ve alt yazı kesilmeden sığar.
+                val density = context.resources.displayMetrics.density
+                check(kotlin.math.abs(homeHeight - 48 * density) <= density)
+                val firstRow = homeList.getChildAt(0)
+                val titleView = firstRow.findViewById<android.widget.TextView>(R.id.r0_title)
+                val subView = firstRow.findViewById<android.widget.TextView>(R.id.r0_sub)
+                check(titleView.lineCount == 2 && subView.lineCount == 2)
+                check(titleView.bottom <= firstRow.height && subView.bottom <= firstRow.height)
                 val short = mount(provider.views(context, direct, 285, 190), 285, 190, collection = true)
                 val shortList = short.findViewById<ListView>(R.id.collection_rows)
                 check(shortList.adapter.count == 7 && shortList.canScrollVertically(1))

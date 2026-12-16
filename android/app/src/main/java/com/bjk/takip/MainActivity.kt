@@ -37,6 +37,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import androidx.core.content.FileProvider
 
 class MainActivity : Activity() {
@@ -78,6 +80,36 @@ class MainActivity : Activity() {
         fun setWidgetData(json: String) { try { TamgaWidgetData.put(this@MainActivity, json) } catch (_: Exception) { } }
         @JavascriptInterface
         fun setWidgetPrivacy(hidden: Boolean) { runOnUiThread { TamgaWidgetData.setPrivacy(this@MainActivity, hidden) } }
+        // SERENCEBEY Haberler: yalnız izinli RSS akışları okunur (CORS engeli köprüyle aşılmaz,
+        // akışlar yayıncıların herkese açık RSS'leridir). Sonuç bjkHaberAkisi ile JS'e döner.
+        @JavascriptInterface
+        fun haberAkisi(id: String, url: String) {
+            val izinli = setOf("news.google.com", "www.sabah.com.tr", "www.fotomac.com.tr", "www.hurriyet.com.tr")
+            aiScope.launch {
+                val sonuc = withContext(Dispatchers.IO) {
+                    try {
+                        val u = URL(url)
+                        require(u.protocol == "https" && u.host in izinli)
+                        val baglanti = u.openConnection() as HttpURLConnection
+                        baglanti.connectTimeout = 8000
+                        baglanti.readTimeout = 8000
+                        baglanti.setRequestProperty("User-Agent", "TAMGA/2.58 (RSS okuyucu)")
+                        baglanti.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
+                        baglanti.inputStream.use { girdi ->
+                            val tampon = ByteArray(16_384)
+                            val cikti = java.io.ByteArrayOutputStream()
+                            while (cikti.size() < 700_000) {
+                                val okunan = girdi.read(tampon, 0, minOf(tampon.size, 700_000 - cikti.size()))
+                                if (okunan < 0) break
+                                cikti.write(tampon, 0, okunan)
+                            }
+                            String(cikti.toByteArray(), Charsets.UTF_8)
+                        }
+                    } catch (_: Throwable) { "" }
+                }
+                aiJs("bjkHaberAkisi", JSONObject().put("id", id).put("xml", sonuc).toString())
+            }
+        }
         @JavascriptInterface
         fun setAppearance(light: Boolean) { runOnUiThread { applyAppearance(light) } }
         @JavascriptInterface

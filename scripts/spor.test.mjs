@@ -49,6 +49,33 @@ test('links news cards to the requested sites and keeps the saved-news form', ()
   assert.match(html, /<b>TBLStat\.net<\/b>/);
   assert.match(html, /img\/radar\/hoopmarkt\.svg/);
   assert.match(html, /data-sport-form="haberler"/);
+  // 2.58: manşetler üstte, site bağlantıları altta.
+  assert.ok(html.indexOf('Beşiktaş haberleri') < html.indexOf('Kaydedilen haberler'));
+  assert.ok(html.indexOf('Kaydedilen haberler') < html.indexOf('Haber siteleri'));
+  assert.ok(html.indexOf('Haber siteleri') < html.indexOf('sport-news-site'));
+});
+
+test('parses Beşiktaş headlines with images and merges duplicates', () => {
+  const { sports } = setup();
+  const feed = { id: 'sabah', name: 'Sabah' };
+  const xml = `<rss><channel>
+    <item><title><![CDATA[Beşiktaş galibiyetle döndü]]></title><link>https://www.sabah.com.tr/haber/1</link>
+      <description>Kartal sahadan üç puanla ayrıldı.</description>
+      <pubDate>Wed, 16 Dec 2026 12:00:00 +0300</pubDate>
+      <media:content url="https://iasbh.tmgrup.com.tr/ornek.jpg" type="image/jpeg"/></item>
+    <item><title>Rakip takımda sakatlık</title><link>https://www.sabah.com.tr/haber/2</link>
+      <description>Beşiktaş maçı öncesi gelişme.</description>
+      <pubDate>Wed, 16 Dec 2026 11:00:00 +0300</pubDate></item>
+    <item><title>Alakasız haber</title><link>https://www.sabah.com.tr/haber/3</link>
+      <description>Başka konu.</description><pubDate>Wed, 16 Dec 2026 10:00:00 +0300</pubDate></item>
+  </channel></rss>`;
+  const items = sports.parseHeadlines(xml, feed);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].image, 'https://iasbh.tmgrup.com.tr/ornek.jpg');
+  assert.equal(items[0].source, 'Sabah');
+  const merged = sports.mergeHeadlines([items, [{ ...items[0], image: '', source: 'Diğer' }]]);
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].image, 'https://iasbh.tmgrup.com.tr/ornek.jpg');
 });
 
 function setup(storage = new Map(), matchFeed) {

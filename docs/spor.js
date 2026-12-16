@@ -422,6 +422,125 @@
     return `<ul class="sport-sources">${sources[sport].map(([name, url]) => `<li>${name.includes('Beşiktaş') ? teamBadge('Beşiktaş', sport) + ' ' : ''}${link(name, url)}</li>`).join('')}</ul>`;
   }
 
+
+  // 2.58: Haberler üstte manşetler (yayıncıların herkese açık RSS akışları), site linkleri altta.
+  const headlineFeeds = [
+    { id: 'google', name: '', url: 'https://news.google.com/rss/search?q=Be%C5%9Fikta%C5%9F&hl=tr&gl=TR&ceid=TR:tr', filtered: true },
+    { id: 'sabah', name: 'Sabah', url: 'https://www.sabah.com.tr/rss/spor.xml' },
+    { id: 'fotomac', name: 'Fotomaç', url: 'https://www.fotomac.com.tr/rss/spor.xml' },
+    { id: 'hurriyet', name: 'Hürriyet', url: 'https://www.hurriyet.com.tr/rss/spor' },
+  ];
+  const headlineCacheKey = 'tamga:spor:haberler:v1';
+  const headlinePending = new Map();
+  let headlineSeq = 0;
+
+  function xmlText(value) {
+    return String(value ?? '')
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+      .replace(/\s+/g, ' ').trim();
+  }
+  function xmlTag(block, tag) {
+    const match = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'i'));
+    return match ? xmlText(match[1]) : '';
+  }
+  function xmlImage(block) {
+    const match = block.match(/<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl="([^"]+)"/i)
+      || block.match(/<img\b[^>]*\bsrc="([^"]+)"/i);
+    const url = match ? xmlText(match[1]) : '';
+    return /^https:\/\//i.test(url) ? url : '';
+  }
+  function parseHeadlines(xml, feed) {
+    const items = [];
+    for (const match of String(xml ?? '').matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+      const block = match[1];
+      const source = xmlTag(block, 'source') || feed.name;
+      let title = xmlTag(block, 'title');
+      if (source && title.toLocaleLowerCase('tr').endsWith(' - ' + source.toLocaleLowerCase('tr'))) {
+        title = title.slice(0, title.length - source.length - 3).trim();
+      }
+      const url = safeLink(xmlTag(block, 'link'));
+      const description = xmlTag(block, 'description');
+      if (!title || !url) continue;
+      if (!feed.filtered && !/beşiktaş|besiktas|kartal/i.test(title + ' ' + description)) continue;
+      const time = Date.parse(xmlTag(block, 'pubDate'));
+      items.push({ title, url, source, image: xmlImage(block), time: Number.isFinite(time) ? time : 0 });
+    }
+    return items;
+  }
+  function mergeHeadlines(lists) {
+    const byTitle = new Map();
+    for (const item of lists.flat()) {
+      const key = item.title.toLocaleLowerCase('tr').replace(/[^a-zçğıöşü0-9]+/gi, ' ').trim();
+      const existing = byTitle.get(key);
+      if (!existing || (!existing.image && item.image)) byTitle.set(key, item);
+    }
+    return [...byTitle.values()].sort((a, b) => b.time - a.time).slice(0, 20);
+  }
+  function headlineAge(time, now = Date.now()) {
+    if (!time) return '';
+    const minutes = Math.max(0, Math.round((now - time) / 60000));
+    if (minutes < 60) return minutes <= 1 ? 'şimdi' : minutes + ' dk önce';
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return hours + ' sa önce';
+    return Math.round(hours / 24) + ' gün önce';
+  }
+  function headlineCards(items) {
+    if (!items.length) return '<p class="mute">Haberler şu an alınamadı. Bağlantıyı kontrol edip sayfayı yenile.</p>';
+    return `<div class="haber-listesi">${items.map(item => `<a class="haber-kart" href="${escape(item.url)}" target="_blank" rel="noopener noreferrer">
+      ${item.image ? `<span class="haber-gorsel"><img src="${escape(item.image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"></span>` : ''}
+      <span class="haber-metin"><b>${escape(item.title)}</b>
+      <small>${escape(item.source)}${item.source && item.time ? ' · ' : ''}${escape(headlineAge(item.time))}</small></span>
+      <span class="radar-site-action" aria-hidden="true">↗</span></a>`).join('')}</div>`;
+  }
+  function cachedHeadlines() {
+    try {
+      const cached = JSON.parse(root.localStorage.getItem(headlineCacheKey) || 'null');
+      return cached && Array.isArray(cached.items) ? cached : null;
+    } catch { return null; }
+  }
+  function fetchFeed(feed) {
+    if (root.Android?.haberAkisi) {
+      return new Promise(resolve => {
+        const id = 'h' + (++headlineSeq);
+        headlinePending.set(id, resolve);
+        setTimeout(() => { if (headlinePending.delete(id)) resolve(''); }, 10000);
+        try { root.Android.haberAkisi(id, feed.url); } catch { headlinePending.delete(id); resolve(''); }
+      });
+    }
+    return fetch(feed.url).then(r => r.ok ? r.text() : '').catch(() => '');
+  }
+  async function loadHeadlines() {
+    const box = root.document?.querySelector('#spor-mansetler-ic');
+    if (!box) return;
+    const lists = await Promise.all(headlineFeeds.map(async feed => parseHeadlines(await fetchFeed(feed), feed)));
+    const items = mergeHeadlines(lists);
+    if (!items.length) {
+      if (!cachedHeadlines()?.items?.length) box.innerHTML = headlineCards([]);
+      return;
+    }
+    try { root.localStorage.setItem(headlineCacheKey, JSON.stringify({ t: Date.now(), items })); } catch { /* önbellek isteğe bağlı */ }
+    const current = root.document?.querySelector('#spor-mansetler-ic');
+    if (current) current.innerHTML = headlineCards(items);
+  }
+  root.bjkHaberAkisi = json => {
+    try {
+      const { id, xml } = JSON.parse(json);
+      headlinePending.get(id)?.(xml || '');
+      headlinePending.delete(id);
+    } catch { /* bozuk köprü yanıtı yok sayılır */ }
+  };
+  function headlinesSection() {
+    const cached = cachedHeadlines();
+    const fresh = cached && Date.now() - cached.t < 30 * 60000;
+    if (!fresh && root.document?.querySelector) setTimeout(loadHeadlines, 0);
+    return `<section class="sport-news-group" id="spor-mansetler"><h2>Beşiktaş haberleri</h2>
+      <div id="spor-mansetler-ic">${cached?.items?.length ? headlineCards(cached.items) : '<p class="mute">Haberler yükleniyor…</p>'}</div></section>`;
+  }
+
   function newsCards() {
     return newsSources.map(([section, outlets]) => `<section class="sport-news-group">
       <h2>${escape(section)}</h2><div class="radar-sites sport-news-sites">
@@ -497,9 +616,10 @@
   root.TAMGA = root.TAMGA || {};
   root.document?.addEventListener('error', event => retryTeamImage(event.target), true);
   root.TAMGA.sports = {
-    nextFixture, remaining, countdown, countdownParts, matchDay, basketballMatchStats, safeLink, clubKey, clubDisplayName, teamLogoCandidates, teamBadge, teamName, playerBadge, watched, updateWatched, records: sport => entries(read(), sport),
-    news: (profiles = '') => `<h1>Haberler</h1>${newsCards()}${profiles}
-      <h2>Kaydedilen haberler</h2>${archive('haberler')}`,
+    nextFixture, remaining, countdown, countdownParts, matchDay, parseHeadlines, mergeHeadlines, headlineAge, basketballMatchStats, safeLink, clubKey, clubDisplayName, teamLogoCandidates, teamBadge, teamName, playerBadge, watched, updateWatched, records: sport => entries(read(), sport),
+    news: (profiles = '') => `<h1>Haberler</h1>${headlinesSection()}${profiles}
+      <h2>Kaydedilen haberler</h2>${archive('haberler')}
+      <h2>Haber siteleri</h2>${newsCards()}`,
     radar: sport => root.TAMGA.radarSearch
       ? `${root.TAMGA.radarSearch.render(sport)}<h2 id="radar-history-heading">Takip listesi</h2>
         <section class="card radar-history" aria-labelledby="radar-history-heading" data-radar-history="${sport}" tabindex="-1"></section>`

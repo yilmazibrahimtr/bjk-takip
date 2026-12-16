@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.58', '2026-12-16', [
+      'Düzenli ödemeler widget\u2019ında satırlar kısaldı; Ev ve faturalar ile Kart ödemeleri aynı ölçüde, iki satırlı yazılar kesilmeden sığıyor.',
+      'SERENCEBEY Haberler\u2019de üstte Beşiktaş manşetleri (görselli kartlar) görünüyor; haber sitesi bağlantıları alt kısma taşındı.',
+    ]],
     ['2.57', '2026-12-16', [
       'GARAJ: araç geçmişinde üç senaryo yan yana: araç sonucu, satış tutarı dolarda kalsaydı ve altında kalsaydı bugünkü karşılığı. Güncel araçta Türkiye tahmini değeri (düzenlenebilir) ile şimdi satsam hesabı.',
       'Tüketim bütün tam depo aralıklarının ağırlıklı ortalaması; litre eksik aralık atlanır, geriye giden km uyarı verir. Sürüş kartında tahmini yakıt görünür.',

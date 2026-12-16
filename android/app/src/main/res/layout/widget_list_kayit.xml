@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@id/row0" android:layout_width="match_parent" android:layout_height="56dp"
+    android:id="@id/row0" android:layout_width="match_parent" android:layout_height="48dp"
     android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="4dp">
     <TextView android:id="@id/r0_pos" android:layout_width="22dp" android:layout_height="wrap_content"
         android:textColor="#D8BA86" android:textSize="12sp" android:gravity="end" android:layout_marginEnd="6dp" />
@@ -10,10 +10,10 @@
         android:layout_weight="1" android:orientation="vertical">
         <TextView android:id="@id/r0_title" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:maxLines="2" android:ellipsize="end" android:textColor="#F0F1F2"
-            android:textSize="12sp" android:includeFontPadding="false" />
+            android:textSize="12sp" android:lineSpacingMultiplier="0.92" android:includeFontPadding="false" />
         <TextView android:id="@id/r0_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:maxLines="2" android:ellipsize="end" android:textColor="#A5AEB8"
-            android:textSize="9.5sp" android:includeFontPadding="false" />
+            android:textSize="9.5sp" android:lineSpacingMultiplier="0.92" android:includeFontPadding="false" />
     </LinearLayout>
     <TextView android:id="@id/r0_val" android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:textColor="#F0F1F2" android:textSize="12sp" android:textStyle="bold" android:layout_marginStart="6dp" />
