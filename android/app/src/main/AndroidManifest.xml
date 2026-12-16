@@ -91,62 +91,19 @@
             </intent-filter>
         </activity-alias>
 
-        <receiver
-            android:name=".BjkWidget"
-            android:exported="false"
-            android:label="@string/widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info" />
-        </receiver>
+        <receiver android:name=".BjkWidget" android:exported="false" />
 
-        <receiver android:name=".FixtureWidget" android:exported="false" android:label="@string/widget_fixture_name">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_fixture" />
-        </receiver>
-        <receiver android:name=".TableWidget" android:exported="false" android:label="@string/widget_table_name">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_table" />
-        </receiver>
-        <receiver android:name=".LeadersWidget" android:exported="false" android:label="@string/widget_leaders_name">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_leaders" />
-        </receiver>
-        <receiver android:name=".FaturaWidget" android:exported="false" android:label="@string/widget_fatura_name">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_fatura" />
-        </receiver>
-        <receiver android:name=".OdemeWidget" android:exported="false" android:label="@string/widget_odeme_name">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_odeme" />
-        </receiver>
-        <receiver android:name=".BesiktasTakimWidget" android:exported="false" android:label="TAMGA · Beşiktaş Takım">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_bjk_takim" />
-        </receiver>
-        <receiver android:name=".BesiktasOyuncuWidget" android:exported="false" android:label="TAMGA · Beşiktaş Oyuncu">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_bjk_oyuncu" />
-        </receiver>
-        <receiver android:name=".LigWidget" android:exported="false" android:label="@string/widget_lig_name">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lig" />
-        </receiver>
-        <receiver android:name=".BugunWidget" android:exported="false" android:label="TAMGA · Program">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_bugun" />
-        </receiver>
-        <receiver android:name=".GarajSaglikWidget" android:exported="false" android:label="TAMGA · Garaj ve sağlık">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_garaj" />
-        </receiver>
-        <receiver android:name=".HizliWidget" android:exported="false" android:label="TAMGA · BÖRÜ">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_hizli" />
-        </receiver>
+        <receiver android:name=".FixtureWidget" android:exported="false" />
+        <receiver android:name=".TableWidget" android:exported="false" />
+        <receiver android:name=".LeadersWidget" android:exported="false" />
+        <receiver android:name=".FaturaWidget" android:exported="false" />
+        <receiver android:name=".OdemeWidget" android:exported="false" />
+        <receiver android:name=".BesiktasTakimWidget" android:exported="false" />
+        <receiver android:name=".BesiktasOyuncuWidget" android:exported="false" />
+        <receiver android:name=".LigWidget" android:exported="false" />
+        <receiver android:name=".BugunWidget" android:exported="false" />
+        <receiver android:name=".GarajSaglikWidget" android:exported="false" />
+        <receiver android:name=".HizliWidget" android:exported="false" />
         <receiver android:name=".TamgaGunlukMerkezWidget" android:exported="false" android:label="TAMGA · Günlük">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_merkez_gunluk" />
@@ -187,34 +144,13 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_yigin_genis" />
         </receiver>
-        <receiver android:name=".YiginWidget" android:exported="false" android:label="TAMGA · Yığın">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_yigin" />
-        </receiver>
-        <receiver android:name=".DefterdarWidget" android:exported="false" android:label="TAMGA · Defterdar">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_defterdar" />
-        </receiver>
-        <receiver android:name=".MacGunuWidget" android:exported="false" android:label="TAMGA · Maç günü">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_mac" />
-        </receiver>
-        <receiver android:name=".GunlukWidget" android:exported="false" android:label="TAMGA · Günlük pano">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_gunluk" />
-        </receiver>
-        <receiver android:name=".SaatlerWidget" android:exported="false" android:label="TAMGA · Seul ve Ankara">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_saatler" />
-        </receiver>
-        <receiver android:name=".ElcilikProgramWidget" android:exported="false" android:label="@string/tw_elcilik_name">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_elcilik" />
-        </receiver>
-        <receiver android:name=".SonTarihlerWidget" android:exported="false" android:label="@string/tw_tarihler_name">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_tarihler" />
-        </receiver>
+        <receiver android:name=".YiginWidget" android:exported="false" />
+        <receiver android:name=".DefterdarWidget" android:exported="false" />
+        <receiver android:name=".MacGunuWidget" android:exported="false" />
+        <receiver android:name=".GunlukWidget" android:exported="false" />
+        <receiver android:name=".SaatlerWidget" android:exported="false" />
+        <receiver android:name=".ElcilikProgramWidget" android:exported="false" />
+        <receiver android:name=".SonTarihlerWidget" android:exported="false" />
         <activity android:name=".WidgetYenileActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:launchMode="singleInstance" />
         <activity android:name=".HizliConfigActivity" android:exported="true" android:theme="@style/ConfigTheme" android:label="Hızlı işlemler">

@@ -199,3 +199,17 @@ test('Günlük pano: okunur yazı boyutları ve ortak Program satırı', async (
   assert.match(kod, /programSatiri\(context, e, hidden/);
   assert.match(await read('java/com/bjk/takip/TamgaWidgets.kt'), /GunlukWidget\(\)/);
 });
+
+test('widget chooser lists only ten consolidated providers; legacy action receivers remain callable', async () => {
+  const manifest = await read('AndroidManifest.xml');
+  assert.equal((manifest.match(/android:name="android.appwidget.provider"/g)||[]).length,10);
+  for(const k of ['TamgaKompaktYiginWidget','TamgaGenisYiginWidget']) assert.ok(manifest.includes(k));
+  assert.match(manifest, /<receiver android:name="\\.MacGunuWidget" android:exported="false" \\/>/);
+});
+
+test('daily rate cards display amount and percent differences', async () => {
+  const layout = await read('res/layout/widget_gunluk.xml');
+  for(const id of ['g_k1_delta','g_k2_delta','g_k3_delta']) assert.ok(layout.includes(id));
+  const kur = await read('java/com/bjk/takip/HavaWorker.kt');
+  assert.ok(kur.includes('val yuzde') && kur.includes('val fark'));
+});

@@ -154,7 +154,7 @@ object Kur {
         cozumle(JSONObject(text))?.let { kaydet(ctx, it) }
     }
 
-    data class Satir(val ad: String, val deger: String, val yon: Int)
+    data class Satir(val ad: String, val deger: String, val yon: Int, val degisim: String)
 
     /** Pano satırı: ("1 $ → ₩", "1.452 ▲", +1) — yön: +1 artış, −1 azalış, 0 değişmedi/bilinmiyor. Veri yoksa ya da 2 günden eskiyse tire. */
     fun satirlar(ctx: Context, now: Long = System.currentTimeMillis()): List<Satir> {
@@ -165,7 +165,11 @@ object Kur {
             val v = j?.optDouble(k, Double.NaN) ?: Double.NaN
             val e = j?.optJSONObject("once")?.optDouble(k, Double.NaN) ?: Double.NaN
             val yon = if (v.isNaN() || e.isNaN() || v == e) 0 else if (v > e) 1 else -1
-            Satir(ad, if (v.isNaN()) "—" else bicim(v, o) + when (yon) { 1 -> " ▲"; -1 -> " ▼"; else -> "" }, yon)
+            val fark = if (v.isFinite() && e.isFinite() && e > 0) v - e else Double.NaN
+            val yuzde = if (fark.isFinite() && e > 0) fark / e * 100.0 else Double.NaN
+            fun isaret(n: Double, digit: Int) = (if (n > 0) "+" else if (n < 0) "−" else "") + bicim(kotlin.math.abs(n), digit)
+            val degisim = if (fark.isFinite()) isaret(fark, if (o == 0) 1 else o) + " · " + isaret(yuzde, 2) + "%" else "Günlük değişim yok"
+            Satir(ad, if (v.isNaN()) "—" else bicim(v, o) + when (yon) { 1 -> " ▲"; -1 -> " ▼"; else -> "" }, yon, degisim)
         }
     }
 }

@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.52', '2026-12-16', [
+      'Widget seçim ekranında yalnızca 8 birleşik merkez ve 2 ayrı boyutta Yığın gösterilir. Eski 19 sağlayıcının işlem alıcıları birleşik sayfalar için korunur.',
+      'Günlük panodaki kurların önceki gün referansına göre artış ve azalış miktarları ile yüzdeleri ayrı satırda gösterilir.',
+      'Seul ve Ankara saatlerinde silik renkli şehir silüetleri korunur.',
+    ]],
     ['2.51', '2026-12-16', [
       'BEŞİKTAŞ: futbolcular altı mevkiye ayrıldı: Kaleci, Bek, Stoper, Orta saha, Kanat ve Forvet.',
       'Onaylanan mevki istatistikleri sezon toplamı veya maç başına ortalama olarak listelenir; yüzdeler uygun isabet/deneme toplamlarından hesaplanır.',

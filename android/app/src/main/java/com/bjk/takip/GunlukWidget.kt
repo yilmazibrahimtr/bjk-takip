@@ -74,7 +74,10 @@ class GunlukWidget : TamgaHomeWidget() {
             val kurBoyu = if (width in 1 until 250) 13f else 15f
             for ((i, satir) in Kur.satirlar(context).withIndex()) {
                 val (ad, deger) = listOf(R.id.g_k1_ad to R.id.g_k1_v, R.id.g_k2_ad to R.id.g_k2_v, R.id.g_k3_ad to R.id.g_k3_v)[i]
+                val farkId=listOf(R.id.g_k1_delta,R.id.g_k2_delta,R.id.g_k3_delta)[i]
                 text(ad, satir.ad); text(deger, satir.deger)
+                text(farkId, satir.degisim)
+                setTextColor(farkId, context.getColor(when (satir.yon) { 1 -> R.color.tw_artis; -1 -> R.color.tw_azalis; else -> R.color.tw_text }))
                 setTextViewTextSize(deger, android.util.TypedValue.COMPLEX_UNIT_SP, kurBoyu)
                 setTextColor(deger, context.getColor(when (satir.yon) { 1 -> R.color.tw_artis; -1 -> R.color.tw_azalis; else -> R.color.tw_text }))
                 setContentDescription(deger, satir.deger + when (satir.yon) { 1 -> ", arttı"; -1 -> ", azaldı"; else -> "" })
@@ -84,7 +87,7 @@ class GunlukWidget : TamgaHomeWidget() {
             text(R.id.g_baslik, "Bugün + Yarın · " + bugun.format(DateTimeFormatter.ofPattern("d MMM", tr)))
             removeAllViews(R.id.g_liste)
             // Üst bölüm ≈ 196dp; kayıt ≈ 74dp (iki satırlı başlıkta +20, yer yoksa −17)
-            var alan = height - 196
+            var alan = height - 215
             var gosterilen = 0
             for ((i, e) in kayitlar.withIndex()) {
                 val spor = e.optString("kind") in listOf("football", "basketball")
