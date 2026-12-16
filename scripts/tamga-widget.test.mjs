@@ -240,8 +240,22 @@ test('sağlık tek widget: bağımsız sağlayıcı, ikonlar ve tazelik notu', a
   assert.match(kod, /Veri eski/);
   assert.match(kod, /WidgetYenileActivity/);
   const layout = await read('res/layout/widget_saglik_odak.xml');
-  for (const ik of ['tw_ik_kalp', 'tw_ik_adim', 'tw_ik_uyku', 'tw_ik_ilac']) assert.ok(layout.includes(ik), ik);
+  for (const ik of ['tw_sg_kalp', 'tw_sg_adim', 'tw_sg_uyku', 'tw_sg_ilac']) assert.ok(layout.includes(ik), ik);
   for (const id of ['sg_steps', 'sg_sleep', 'sg_meds', 'sg_date', 'sg_yenile']) assert.ok(layout.includes(id), id);
   const merkez = await read('java/com/bjk/takip/TamgaWidgets.kt');
   assert.match(merkez, /SaglikWidget\(\)/);
+});
+
+test('BÖRÜ hızlı işlemler: kare kutular ve 3B ikonlar', async () => {
+  const layout = await read('res/layout/widget_hizli.xml');
+  for (let n = 0; n < 6; n++) {
+    assert.ok(layout.includes('@+id/h_s' + n), 'slot ' + n);
+    assert.ok(layout.includes('@+id/h_p' + n), 'ikon ' + n);
+    assert.ok(layout.includes('@+id/h_l' + n), 'etiket ' + n);
+  }
+  const kod = await read('java/com/bjk/takip/TamgaWidgets.kt');
+  for (const k of ['kamera','dosya','yazi','onay','harcama','randevu','yakit','not','takvim','duzenli','harcamalar','garaj','saglik','radar','serencebey'])
+    assert.ok(kod.includes('R.drawable.tw_hz_' + k), k);
+  assert.match(kod, /setViewLayoutWidth\(slot\[n\], cell/);
+  assert.match(kod, /setViewLayoutHeight\(slot\[n\], cell/);
 });

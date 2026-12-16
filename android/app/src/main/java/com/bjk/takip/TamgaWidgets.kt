@@ -520,7 +520,7 @@ object HizliEylem {
 
 class HizliWidget : TamgaHomeWidget() {
     private val slot = intArrayOf(R.id.h_s0, R.id.h_s1, R.id.h_s2, R.id.h_s3, R.id.h_s4, R.id.h_s5)
-    private val simge = intArrayOf(R.id.h_i0, R.id.h_i1, R.id.h_i2, R.id.h_i3, R.id.h_i4, R.id.h_i5)
+    private val ikon = intArrayOf(R.id.h_p0, R.id.h_p1, R.id.h_p2, R.id.h_p3, R.id.h_p4, R.id.h_p5)
     private val ad = intArrayOf(R.id.h_l0, R.id.h_l1, R.id.h_l2, R.id.h_l3, R.id.h_l4, R.id.h_l5)
     private val kisa = intArrayOf(R.id.h_k0, R.id.h_k1, R.id.h_k2, R.id.h_k3)
 
@@ -533,10 +533,17 @@ class HizliWidget : TamgaHomeWidget() {
     override fun viewsForSize(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int, id: Int): RemoteViews {
         darIzgara = dar(width)
         return try { viewsForId(context, data, hidden, height, id).apply {
-            if (darIzgara && height >= 110) for (n in ad.indices) {
-                setTextViewTextSize(ad[n], android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
-                setTextViewTextSize(simge[n], android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
+            // 2.62: kutular kare — ölçü genişlik/yükseklikten, dokunma hedefi en az 56dp.
+            if (height >= 110 && width > 0 && android.os.Build.VERSION.SDK_INT >= 31) {
+                val cols = if (darIzgara) 2 else 3
+                val cell = minOf((width - 24) / cols, (height - 24) / 2).coerceIn(56, 120).toFloat()
+                for (n in slot.indices) {
+                    setViewLayoutWidth(slot[n], cell, android.util.TypedValue.COMPLEX_UNIT_DIP)
+                    setViewLayoutHeight(slot[n], cell, android.util.TypedValue.COMPLEX_UNIT_DIP)
+                }
             }
+            if (darIzgara && height >= 110) for (n in ad.indices)
+                setTextViewTextSize(ad[n], android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
         } } finally { darIzgara = false }
     }
 
@@ -564,8 +571,18 @@ class HizliWidget : TamgaHomeWidget() {
             for (n in slot.indices) visible(slot[n], n in yer)
             for ((i, n) in yer.withIndex()) {
                 val e = eylemler[i]
-                text(simge[n], if (e.key == "onay") sayi else e.simge)
-                text(ad[n], e.ad)
+                setImageViewResource(ikon[n], when (e.key) {
+                    "kamera" -> R.drawable.tw_hz_kamera; "dosya" -> R.drawable.tw_hz_dosya
+                    "yazi" -> R.drawable.tw_hz_yazi; "onay" -> R.drawable.tw_hz_onay
+                    "harcama" -> R.drawable.tw_hz_harcama; "randevu" -> R.drawable.tw_hz_randevu
+                    "yakit" -> R.drawable.tw_hz_yakit; "not" -> R.drawable.tw_hz_not
+                    "takvim" -> R.drawable.tw_hz_takvim; "duzenli" -> R.drawable.tw_hz_duzenli
+                    "harcamalar" -> R.drawable.tw_hz_harcamalar; "garaj" -> R.drawable.tw_hz_garaj
+                    "saglik" -> R.drawable.tw_hz_saglik; "radar" -> R.drawable.tw_hz_radar
+                    "serencebey" -> R.drawable.tw_hz_serencebey
+                    else -> R.drawable.tw_hz_boru
+                })
+                text(ad[n], if (e.key == "onay") e.ad + " (" + sayi + ")" else e.ad)
                 link(context, slot[n], kod(n), e.route, e.eylem)
             }
         }

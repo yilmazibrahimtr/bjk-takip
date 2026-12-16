@@ -3,6 +3,25 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// 2.62: gerçekçi 3B widget ikonları depoda base64 metin durur (snapshot yalnız UTF-8 taşır);
+// derlemede drawable-nodpi webp olarak çözülür.
+val widgetIconRes = layout.buildDirectory.dir("generated/widgetIcons/res")
+val decodeWidgetIcons by tasks.registering {
+    inputs.dir(layout.projectDirectory.dir("src/main/res-b64"))
+    outputs.dir(widgetIconRes)
+    doLast {
+        val out = widgetIconRes.get().asFile.resolve("drawable-nodpi")
+        out.mkdirs()
+        layout.projectDirectory.dir("src/main/res-b64").asFile
+            .listFiles { f -> f.extension == "b64" }?.forEach { f ->
+                out.resolve(f.nameWithoutExtension)
+                    .writeBytes(java.util.Base64.getMimeDecoder().decode(f.readText()))
+            }
+    }
+}
+tasks.matching { it.name.contains("merge") && it.name.contains("Resources") }
+    .configureEach { dependsOn(decodeWidgetIcons) }
+
 val seyirPreview = providers.gradleProperty("seyirPreview").orNull == "true"
 
 android {
@@ -40,6 +59,8 @@ android {
         }
         getByName("release") { isMinifyEnabled = false }
     }
+
+    sourceSets { getByName("main") { res.srcDir(widgetIconRes) } }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
