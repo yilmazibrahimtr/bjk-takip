@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.51', '2026-12-16', [
+      'BEŞİKTAŞ: futbolcular altı mevkiye ayrıldı: Kaleci, Bek, Stoper, Orta saha, Kanat ve Forvet.',
+      'Onaylanan mevki istatistikleri sezon toplamı veya maç başına ortalama olarak listelenir; yüzdeler uygun isabet/deneme toplamlarından hesaplanır.',
+      'Mevki verisi sezon kaynağından okunur; veri bulunmayan istatistiklerde değer uydurulmaz.',
+    ]],
     ['2.50', '2026-12-16', [
       'VAKANÜVİS: 7 randevu kategorisi onaylanan yeni adlarına çevrildi; Sosyal Aktivite, Milli Gün ve Resepsiyon eklendi. Geçmiş kategori adları okunurken eşlenir.',
       'DEFTERDAR: Kasa, Notlar ve Devlet kapısı alt sekmeleri buraya taşındı; kayıt yolları ve arşivler değişmedi.',

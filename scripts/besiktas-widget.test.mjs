@@ -43,3 +43,21 @@ test('Beşiktaş odak: maçlarda rakip istatistikleri de korunur',()=>{
   assert.equal(result.b.maclar[0].leaders.g.v,24);
   assert.equal(result.b.maclar[0].vs.reb,undefined);
 });
+
+test('pozisyon, kaynakta olan yüzdeler ve oynanan dakika korunur; olmayan metrik uydurulmaz',()=>{
+  const data = create({
+    matches:[{date:'2026-12-06',Rakip:'A',Organizasyon:'Süper Lig',Atılan:2,Yenilen:0,'Maçın oyuncusu':'Oyuncu A'}],
+    players:[{name:'Oyuncu A',pos:'LCB'}],
+    details:{'2026-12-06':{team:[],players:[{name:'Oyuncu A',s:{
+      'Dakika':90,'Toplam pas':50,'İsabetli Pas':40,
+      'Kazanılan hava topu':6,'Toplam hava mücadelesi':8,'Koşu Mesafesi (km)':10.3
+    }}]}}
+  },{matches:[],players:[]});
+  const p=data.f.oyuncular[0];
+  assert.equal(p.pos,'LCB');
+  assert.equal(p.ms[0].s.pip,80);
+  assert.equal(p.ms[0].s.airPct,75);
+  assert.equal(p.ms[0].s.km,10.3);
+  assert.equal(p.ms[0].s.motm,1);
+  assert.equal(p.ms[0].s.penSave,undefined);
+});

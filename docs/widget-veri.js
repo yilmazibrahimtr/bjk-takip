@@ -370,10 +370,59 @@
       }
       return {bjk:out,rival};
     };
+    // Tamga 2.51: pozisyonun kullandığı gerçek kaynak alanları. Veri bulunmayan alanlar gönderilmez.
     const fOyuncu = {
-      g: 'Gol', a: 'Asist', xg: 'Gol Beklentisi (xG)', su: 'Toplam Şut', si: 'İsabetli Şut',
-      pas: 'Toplam pas', pi: 'İsabetli Pas', dk: 'Dakika',
-      pu: 'Maç puanı (kaynağa göre)', top: 'Top kazanma', ku: 'Kurtarış sayısı'
+          "dk": "Dakika",
+          "pu": "Maç puanı (kaynağa göre)",
+          "km": "Koşu Mesafesi (km)",
+          "pip": "Pas isabeti (%)",
+          "airPct": "Hava topu kazanma (%)",
+          "longOk": "İsabetli uzun pas",
+          "longPct": "Uzun pas isabeti (%)",
+          "save": "Kurtarış sayısı",
+          "saveBox": "Ceza sahası içinden şut kurtarışı",
+          "prevent": "Engellenen Gol",
+          "xgot": "Karşılaşılan x GOT",
+          "g": "Gol",
+          "a": "Asist",
+          "top": "Top kazanma",
+          "tackle": "Top çalma müdahalesi",
+          "intercept": "Pas Arası",
+          "blocked": "Savunmada engellenen şut",
+          "groundPct": "Zemin mücadelesi kazanma (%)",
+          "airWin": "Kazanılan hava topu",
+          "speed": "Maksimum Hız (km/sa)",
+          "xa": "Asist Beklentisi (xA)",
+          "sup": "Şut isabeti (%)",
+          "crossOk": "İsabetli orta",
+          "crossPct": "Orta isabeti (%)",
+          "xg": "Gol Beklentisi (xG)",
+          "si": "İsabetli Şut",
+          "touch": "Topla Buluşma",
+          "foul": "Yapılan faul",
+          "foulDrawn": "Maruz kalınan faul",
+          "pas": "Toplam pas",
+          "pi": "İsabetli Pas",
+          "su": "Toplam Şut",
+          "long": "Uzun pas sayısı",
+          "cross": "Orta sayısı",
+          "air": "Toplam hava mücadelesi",
+          "ground": "Toplam zemin mücadelesi",
+          "groundWin": "Kazanılan zemin mücadelesi",
+          "duel": "Toplam ikili mücadele",
+          "duelWin": "Kazanılan ikili mücadele"
+    };
+    const fEk = s => {
+      const o = dar(s, fOyuncu);
+      // Yüzdeler kaynakta yoksa aynı maçın isabet / deneme çiftinden türetilir.
+      for (const [target,good,all] of [['pip','pi','pas'],['sup','si','su'],['longPct','longOk','long'],['crossPct','crossOk','cross'],
+        ['airPct','airWin','air'],['groundPct','groundWin','ground'],['duelPct','duelWin','duel']]) {
+        if(o[target]===undefined && Number.isFinite(o[good]) && Number.isFinite(o[all]) && o[all]>0)
+          o[target] = Math.round(1000 * o[good] / o[all]) / 10;
+      }
+      const yellow = s?.['Sarı kart (dk)'];
+      if (yellow !== undefined && yellow !== null && String(yellow).trim() !== '') o.yellow = 1;
+      return o;
     };
     const bTakim = {
       g: 'Atılan sayı', y: 'Yenilen sayı', reb: 'Ribaund',
@@ -395,14 +444,18 @@
           vs:{...t.rival,g:say(m['Yenilen']),y:say(m['Atılan'])}};
       });
       const ids = new Map(futbol.maclar.map((m,i) => [m.d,i]));
-      const foto = new Map((f.players || []).map(p => [p.name,p.photo || '']));
+      const foto = new Map((f.players || []).map(p => [p.name,{ph:p.photo || '',pos:p.pos || ''}]));
       const oyuncular = new Map();
       for (const [date, detail] of Object.entries(f.details || {})) {
         const i = ids.get(date); if (i === undefined) continue;
         for (const p of detail.players || []) {
           if (say(p.s?.Dakika) <= 0) continue;
-          if (!oyuncular.has(p.name)) oyuncular.set(p.name, {n:p.name, ph:foto.get(p.name) || '', ms:[]});
-          oyuncular.get(p.name).ms.push({i, s:dar(p.s, fOyuncu)});
+          if (!oyuncular.has(p.name)) oyuncular.set(p.name, {n:p.name, ph:foto.get(p.name)?.ph || '', pos:foto.get(p.name)?.pos || '', ms:[]});
+          const s = fEk(p.s);
+          if (maclar[i]?.['Maçın oyuncusu'] === p.name) s.motm = 1;
+          const sourceMatch = f.matches.find(x => x.date === date);
+          if (sourceMatch?.['Maçın oyuncusu'] === p.name) s.motm = 1;
+          oyuncular.get(p.name).ms.push({i, s});
         }
       }
       futbol.oyuncular = [...oyuncular.values()].sort((a,b) => a.n.localeCompare(b.n, 'tr'));

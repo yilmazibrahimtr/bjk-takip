@@ -55,9 +55,10 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     private fun cats(c: Context,id:Int): List<Pair<String,String>> {
         val football=sports(c,id)=="f"
         return if(oyuncu) {
-            if(football) listOf("g" to "Gol","a" to "Asist","xg" to "xG","su" to "Şut","si" to "İsabetli şut",
-                "pas" to "Pas","pi" to "İsabetli pas","dk" to "Dakika","pu" to "Maç puanı",
-                "top" to "Top kazanma","ku" to "Kurtarış")
+            if(football) {
+                val player=source(c,id).optJSONArray("oyuncular")?.optJSONObject(index(c,id,"player"))
+                FutbolMevki.secili(player?.optString("pos").orEmpty()).map { it.key to it.ad }
+            }
             else listOf("g" to "Sayı","reb" to "Ribaund","ast" to "Asist","u" to "Üçlük",
                 "stl" to "Top çalma","kay" to "Top kaybı","pir" to "PIR","dk" to "Dakika","blok" to "Blok")
         } else {
@@ -175,6 +176,8 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val selection:String
         var photo: Bitmap? = null
         var ratingCount=0
+        var footballPos=""
+        var playedStats:List<JSONObject> = emptyList()
         if(oyuncu) {
             val p=people.getOrNull(index(c,id,"player").coerceIn(0,(people.size-1).coerceAtLeast(0)))
             val validDates=matches.map{it.optString("d")}.toSet()
@@ -183,7 +186,9 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             }.sortedByDescending{it.first.optString("d")}
             val selected=games.getOrNull(index(c,id,"match").coerceIn(0,(games.size-1).coerceAtLeast(0)))
             match=if(general)null else selected?.first
-            values=if(general) sum(games.mapNotNull { it.second }) else selected?.second?:JSONObject()
+            playedStats=games.mapNotNull { it.second }
+            footballPos=p?.optString("pos").orEmpty()
+            values=if(general) sum(playedStats) else selected?.second?:JSONObject()
             ratingCount=games.count { it.second?.has("pu")==true }
             title=p?.optString("n")?.takeIf{it.isNotBlank()} ?:"Oyuncu verisi bekleniyor"
             selection=if(general) (p?.optString("n")?:"Oyuncu seç") else selected?.first?.let {timeStamp(it.optString("d"))+" · "+it.optString("r")} ?:"Maç yok"
@@ -201,6 +206,24 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val narrow = width in 1..225
         val expanded = height >= 242
         fun statValue(key: String, raw: Number?): String {
+            // 2.51: Onaylanan mevki setinde sezon toplamı ile maç başına ortalama ayrı hesaplanır.
+            if (general && oyuncu && football) {
+                val samples=playedStats.mapNotNull { (it.opt(key) as? Number)?.toDouble() }
+                if (samples.isEmpty()) return "—"
+                val rateParts=mapOf(
+                    "pip" to ("pi" to "pas"), "sup" to ("si" to "su"),
+                    "longPct" to ("longOk" to "long"), "crossPct" to ("crossOk" to "cross"),
+                    "airPct" to ("airWin" to "air"), "groundPct" to ("groundWin" to "ground"),
+                    "duelPct" to ("duelWin" to "duel")
+                )
+                val rate=rateParts[key]?.let { (numer,denom) ->
+                    val valid=playedStats.filter { (it.opt(numer) as? Number)!=null && (it.opt(denom) as? Number)!=null }
+                    val totalDenom=valid.sumOf { (it.opt(denom) as Number).toDouble() }
+                    if(totalDenom>0) valid.sumOf { (it.opt(numer) as Number).toDouble() }*100.0/totalDenom else null
+                }
+                val n=rate ?: if(FutbolMevki.sekil(footballPos,key)=="T") samples.sum() else samples.average()
+                return number(n) + if(key.endsWith("Pct") || key in listOf("pip","sup")) "%" else ""
+            }
             if (raw == null) return "—"
             // Yüzde ve maç puanı sezon toplamı yerine mevcut maçların ortalamasıdır.
             val samples = when {
@@ -223,10 +246,12 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.bjk_prev, View.GONE)
             views.setViewVisibility(R.id.bjk_next, View.GONE)
         }
-        views.setTextViewText(R.id.bjk_name,title)
+        views.setTextViewText(R.id.bjk_name,if(football && oyuncu) title + " · " + when(FutbolMevki.mevki(footballPos)) {
+            "gk" -> "Kaleci"; "cb" -> "Stoper"; "fb" -> "Bek"; "wg" -> "Kanat"; "st" -> "Forvet"; else -> "Orta saha"
+        } else title)
         views.setTextViewText(R.id.bjk_sub,sub)
         views.setTextViewText(R.id.bjk_number, statValue(cat.first, values.opt(cat.first) as? Number))
-        views.setTextViewText(R.id.bjk_value, cat.second + " ↻")
+        views.setTextViewText(R.id.bjk_value, cat.second + (if(football && oyuncu && general) (if(FutbolMevki.sekil(footballPos,cat.first)=="T") " · toplam" else " · ortalama") else "") + " ↻")
         views.setViewVisibility(R.id.bjk_metric,if (narrow || expanded) View.GONE else View.VISIBLE)
 
         if(!general) {
