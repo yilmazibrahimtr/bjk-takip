@@ -262,16 +262,7 @@ class WidgetSmoke : Instrumentation() {
         check(dGaraj.findViewById<View>(R.id.g_saglik).visibility == View.GONE)
         check(dGaraj.findViewById<TextView>(R.id.g_yakit).text.toString().contains("adım"))
         clickable(dGaraj, R.id.g_arac)
-        // 2.36: TAMGA yığını — her sayfa kendi widget görünümüyle içe yerleşir, geçiş düğmeleri çalışır
-        check(Yigin.cozumle("garaj,yok,garaj,hizli").map { it.key } == listOf("garaj", "hizli"))
-        check(Yigin.cozumle(Yigin.DAR).size == 4 && Yigin.cozumle(Yigin.GENIS).size == 5 && Yigin.dar(150) && !Yigin.dar(250))
-        val yigin = mount(YiginWidget().views(targetContext, 0, 150, 150), 150, 150)
-        clickable(yigin, R.id.yg_onceki, R.id.yg_sonraki, R.id.yg_ad)
-        check(yigin.findViewById<android.view.ViewGroup>(R.id.yg_sayfa).childCount == 1)
-        check(yigin.findViewById<TextView>(R.id.yg_ad).text.toString().startsWith("BÖRÜ"))
-        val yiginGenis = mount(YiginWidget().views(targetContext, 0, 280, 160), 280, 160)
-        check(yiginGenis.findViewById<TextView>(R.id.yg_ad).text.toString().startsWith("Program"))
-        check(yiginGenis.findViewById<android.view.ViewGroup>(R.id.yg_sayfa).childCount == 1)
+        // 2.69: yığın yok; her içerik tek widget (sağlayıcı listesi verifyProviderMetadata'da).
         // 2.37: çift saatte hava durumu
         check(Hava.simge(0, false) == "☀" && Hava.simge(0, true) == "☾" && Hava.simge(63, false) == "☔")
         val havaJson = JSONObject("""{"current":{"temperature_2m":3.4,"weather_code":0,"is_day":1},"daily":{"temperature_2m_min":[-1.2],"temperature_2m_max":[6.6]}}""")
@@ -520,22 +511,16 @@ class WidgetSmoke : Instrumentation() {
     }
 
     /** Beşiktaş odak widget'larında dar boyda başlık, alt yazı ve filtreler çok satırlıdır. */
-    /** 2.49: Yeni merkez ve yığın sayfaları eski sağlayıcıların kimliğini değiştirmeden eklenir. */
+    /** 2.69: Merkez/yığın yok; her içerik tek bağımsız sağlayıcı. */
     private fun verifyUnifiedWidgets() {
-        val names= listOf("TamgaKompaktYiginWidget","TamgaGenisYiginWidget",
-            "TamgaGunlukMerkezWidget","TamgaProgramMerkezWidget",
-            "TamgaBoruMerkezWidget","TamgaDefterdarMerkezWidget",
-            "TamgaGarajMerkezWidget","TamgaSaglikMerkezWidget",
-            "BesiktasMacMerkezWidget","BesiktasIstatistikMerkezWidget")
+        val names= listOf("GunlukWidget","BugunWidget","HizliWidget","DefterdarWidget",
+            "OdemeWidget","FaturaWidget","GarajSaglikWidget","SaglikWidget","SaatlerWidget",
+            "ElcilikProgramWidget","SonTarihlerWidget","MacGunuWidget","FixtureWidget",
+            "TableWidget","LeadersWidget","LigWidget","BesiktasTakimWidget","BesiktasOyuncuWidget")
+        check(names.size == 18)
         for(name in names) {
             check(Class.forName("com.bjk.takip."+name)!=null)
         }
-        val compact=Yigin.cozumle(Yigin.KOMPAKT)
-        val large=Yigin.cozumle(Yigin.BUYUK)
-        check(compact.size>=4 && large.size>=5)
-        check(compact.none{it.key=="lig"||it.key=="oyuncu"})
-        check(large.any{it.key=="takim"}&&large.any{it.key=="oyuncu"})
-        check( Yigin.cozumle("program,son-tarihler,program").size==2 )
         val data=JSONObject().put("saglik",JSONObject().put("date",
             LocalDate.now(ZoneId.of("Asia/Seoul")).toString()).put("adim",8000).put("uyku","7 sa"))
             .put("ilacAdet",2)
@@ -662,7 +647,7 @@ class WidgetSmoke : Instrumentation() {
             uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
             try {
                 check(manager.bindAppWidgetIdIfAllowed(standalone, ComponentName(context, BesiktasOyuncuWidget::class.java)))
-                check(manager.bindAppWidgetIdIfAllowed(center, ComponentName(context, BesiktasIstatistikMerkezWidget::class.java)))
+                check(manager.bindAppWidgetIdIfAllowed(center, ComponentName(context, BesiktasOyuncuWidget::class.java)))
             } finally {
                 uiAutomation.dropShellPermissionIdentity()
             }
@@ -670,8 +655,7 @@ class WidgetSmoke : Instrumentation() {
 
             fun tap(id: Int, button: Int) {
                 runOnMainSync {
-                    val views = if (id == standalone) player.views(context, id, 250, 260)
-                        else YiginWidget().views(context, id, 250, 260)
+                    val views = player.views(context, id, 250, 260)
                     val view = mount(views, 250, 260, collection = true)
                     check(view.findViewById<View>(R.id.bjk_root).hasOnClickListeners().not())
                     check(view.findViewById<View>(R.id.bjk_open).hasOnClickListeners())
@@ -755,7 +739,7 @@ class WidgetSmoke : Instrumentation() {
             uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
             try {
                 check(manager.bindAppWidgetIdIfAllowed(direct, ComponentName(context, OdemeWidget::class.java)))
-                check(manager.bindAppWidgetIdIfAllowed(center, ComponentName(context, TamgaDefterdarMerkezWidget::class.java)))
+                check(manager.bindAppWidgetIdIfAllowed(center, ComponentName(context, OdemeWidget::class.java)))
             } finally {
                 uiAutomation.dropShellPermissionIdentity()
             }
@@ -784,8 +768,7 @@ class WidgetSmoke : Instrumentation() {
 
             for (id in listOf(direct, center)) {
                 runOnMainSync {
-                    val views = if (id == direct) provider.views(context, id, 285, 520)
-                        else YiginWidget().views(context, id, 285, 520)
+                    val views = provider.views(context, id, 285, 520)
                     val mounted = mount(views, 285, 520, collection = true)
                     check(mounted.findViewById<View>(R.id.ctrl_spor).performClick())
                 }
