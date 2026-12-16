@@ -346,12 +346,9 @@ function addFootballDetails(data) {
     }
     writeIfChanged(file, outL);
   }
-  if (TAMGA_DRIVE) {
-    if (index.errors.length) { process.exitCode = 1; return; }
-    index.api = readJSON('index.json')?.api;
-    writeIfChanged('index.json', index);
-    return;
-  }
+  // 2.62: Drive aktarımı da widget.json üretir; erken dönüş widget verisini bayat bırakıyordu.
+  // Sıradaki maçlar, son indirilen api-*.json fikstüründen süzülür (geçmiş maçlar elenir).
+  if (TAMGA_DRIVE && index.errors.length) { process.exitCode = 1; return; }
 
   const logoMap = sp => {
     const m = {};
@@ -393,12 +390,13 @@ function addFootballDetails(data) {
   const widget = { futbol: block('futbol'), basketbol: block('basketbol'), logos, logosB };
   widget.updated = new Date().toISOString();
   writeIfChanged('widget.json', widget);
-  // Yalnız Excel içe aktarımının ürettiği eski PNG'leri temizle.
-  if (!index.errors.length) for (const f of fs.readdirSync(IMG)) {
+  // Yalnız Excel içe aktarımının ürettiği eski PNG'leri temizle (Drive aktarımında dokunma).
+  if (!TAMGA_DRIVE && !index.errors.length) for (const f of fs.readdirSync(IMG)) {
     if (/^[0-9a-f]{14}-\d+\.png$/.test(f) && !usedImgs.has(f)) fs.unlinkSync(path.join(IMG, f));
   }
   const st = a => a ? { checked: a.checked, error: a.error, source: a.source || 'API-Sports' } : null;
-  index.api = { futbol: st(apiOut.futbol), basketbol: st(apiOut.basketbol), keySet: true };
+  index.api = TAMGA_DRIVE ? readJSON('index.json')?.api
+    : { futbol: st(apiOut.futbol), basketbol: st(apiOut.basketbol), keySet: true };
   writeIfChanged('index.json', index);
   if (index.errors.length && !index.seasons.futbol.length && !index.seasons.basketbol.length) process.exit(1);
 })();

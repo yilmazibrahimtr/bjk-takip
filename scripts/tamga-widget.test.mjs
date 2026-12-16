@@ -218,3 +218,16 @@ test('daily rate cards display amount and percent differences', async () => {
   const kur = await read('java/com/bjk/takip/HavaWorker.kt');
   assert.ok(kur.includes('val yuzde') && kur.includes('val fark'));
 });
+
+test('puan durumu sütunlu tablo ve bayat veri notu', async () => {
+  const kod = await read('java/com/bjk/takip/ListWidgets.kt');
+  assert.match(kod, /fun staleNote/);
+  assert.match(kod, /veri eski/);
+  assert.match(kod, /cells = listOf\("O", "G", "B", "M", "Av", "P"\)/);
+  assert.match(kod, /R\.layout\.widget_puan_kayit/);
+  const layout = await read('res/layout/widget_puan_kayit.xml');
+  for (const id of ['puan_pos','puan_img','puan_team','puan_o','puan_g','puan_b','puan_m','puan_av','puan_p'])
+    assert.ok(layout.includes('@+id/' + id), id);
+  assert.match(layout, /layout_height="30dp"/);
+  assert.ok((layout.match(/layout_width="1dp"/g) || []).length >= 6, 'sütun ayırıcıları');
+});

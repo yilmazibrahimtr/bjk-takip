@@ -23,7 +23,9 @@ data class Row(
     val pos: String? = null, val img: String? = null, val title: String, val sub: String? = null,
     val value: String? = null, val badge: String? = null, val highlight: Boolean = false,
     /** 2.19: hazır simge (telefondaki uygulamanın simgesi) ya da TAMGA çizimi; img'den önce gelir. */
-    val bmp: android.graphics.Bitmap? = null, val iconRes: Int? = null
+    val bmp: android.graphics.Bitmap? = null, val iconRes: Int? = null,
+    /** 2.62: puan durumu sütunları (O, G, B, M, Av, P); doluysa tablo satırı çizilir. */
+    val cells: List<String>? = null, val header: Boolean = false
 )
 
 object Fmt {
@@ -42,6 +44,14 @@ object Fmt {
         } catch (e: Exception) { iso.take(10) }
     }
     fun num(d: Double): String = if (d == Math.floor(d)) d.toLong().toString() else String.format(tr, "%.2f", d).trimEnd('0').trimEnd(',')
+    /** 2.62: widget verisi 48 saatten eskiyse başlıkta küçük tazelik notu. */
+    fun staleNote(updated: String?): String {
+        if (updated.isNullOrEmpty()) return ""
+        return try {
+            val t = OffsetDateTime.parse(updated)
+            if (t.isBefore(OffsetDateTime.now().minusHours(48))) "veri eski · " + t.atZoneSameInstant(Program.zone).format(matchDay) else ""
+        } catch (e: Exception) { "" }
+    }
     fun sport(s: String) = if (s == "basketbol") "Basketbol" else if (s == "ikisi") "Futbol + Basketbol" else "Futbol"
     fun isEurope(s: String?): Boolean { val x = (s ?: "").lowercase(tr); return listOf("avrupa", "uefa", "europa", "konferans", "şampiyonlar", "champions", "euro").any { x.contains(it) } }
     fun isLeague(s: String?): Boolean { val x = (s ?: "").lowercase(tr); return x.contains("süper lig") || x.contains("super lig") || x == "bsl" || x.contains("basketbol süper") }
@@ -170,7 +180,7 @@ abstract class ListWidget : AppWidgetProvider() {
         }
     }
 
-    internal fun rowView(ctx: Context, row: Row) = RemoteViews(ctx.packageName, R.layout.widget_list_kayit).apply {
+    internal open fun rowView(ctx: Context, row: Row) = RemoteViews(ctx.packageName, R.layout.widget_list_kayit).apply {
         bindRow(ctx, 0, row)
         setOnClickFillInIntent(R.id.row0, Intent())
     }
@@ -193,7 +203,9 @@ abstract class ListWidget : AppWidgetProvider() {
             val ctlVar = ctl != null
             val sinir = if (scrollRows) tum.size else kacSatir(tum, gen, yuk, ctlVar)
             val rows = tum.take(sinir)
-            val right = if (tum.size > sinir) listOf(right0, "+${tum.size - sinir}").filter { it.isNotBlank() }.joinToString(" · ") else right0
+            val stale = if (needsWidgetJson) Fmt.staleNote(j.optString("updated")) else ""
+            val right = listOf(right0, if (tum.size > sinir) "+${tum.size - sinir}" else "", stale)
+                .filter { it.isNotBlank() }.joinToString(" · ")
             v.setViewVisibility(R.id.head_row, if (alcak(yuk, ctlVar)) View.GONE else View.VISIBLE)
             v.setTextViewText(R.id.head, title)
             v.setTextViewText(R.id.head_right, right)
@@ -296,15 +308,23 @@ class FixtureWidget : ListWidget() {
         for (sp in sports) {
             val b = j.optJSONObject(sp) ?: continue
             val tag = if (sports.size > 1) (if (sp == "futbol") "⚽ " else "🏀 ") else ""
-            for (n in arr(b.optJSONArray("next")).filter { ok(it.optString("league")) }.take(if (sports.size > 1) 1 else 2)) {
-                val place = if (n.optBoolean("home")) "İç saha" else "Deplasman"
-                next.add(n.optString("date") to Row(img = WidgetData.logoPath(j, n.optString("rival"), sp) ?: "", title = tag + n.optString("rival"),
-                    sub = listOf(Fmt.date(n.optString("date"), true), n.optString("league"), n.optString("venue").ifEmpty { place }).filter { it.isNotEmpty() }.joinToString(" · "),
-                    value = if (n.optBoolean("home")) "İç" else "Dep", highlight = true))
+            // 2.62: ev sahibi – konuk hiyerarşisi; geçmiş tarihli 'sıradaki' bayat veride gösterilmez.
+            val cutoff = java.time.Instant.now().minusSeconds(2 * 3600)
+            for (n in arr(b.optJSONArray("next")).filter { ok(it.optString("league")) }
+                .filter { runCatching { OffsetDateTime.parse(it.optString("date")).toInstant() > cutoff }.getOrDefault(false) }
+                .take(if (sports.size > 1) 1 else 2)) {
+                val home = n.optBoolean("home")
+                val place = if (home) "İç saha" else "Deplasman"
+                next.add(n.optString("date") to Row(img = WidgetData.logoPath(j, n.optString("rival"), sp) ?: "",
+                    title = tag + if (home) "Beşiktaş – " + n.optString("rival") else n.optString("rival") + " – Beşiktaş",
+                    sub = listOf("Sıradaki", Fmt.date(n.optString("date"), true), n.optString("league"), n.optString("venue").ifEmpty { place }).filter { it.isNotEmpty() }.joinToString(" · "),
+                    value = if (home) "İç" else "Dep", highlight = true))
             }
             for (r in arr(b.optJSONArray("results")).filter { ok(it.optString("org")) }.take(6)) {
-                res.add(r.optString("date") to Row(img = WidgetData.logoPath(j, r.optString("rival"), sp) ?: "", title = tag + r.optString("rival") + if (r.optBoolean("home")) " (İç)" else " (Dep)",
-                    sub = listOf(Fmt.date(r.optString("date"), false), r.optString("org"), r.optString("round")).filter { it.isNotEmpty() }.joinToString(" · "),
+                val home = r.optBoolean("home")
+                res.add(r.optString("date") to Row(img = WidgetData.logoPath(j, r.optString("rival"), sp) ?: "",
+                    title = tag + if (home) "Beşiktaş – " + r.optString("rival") else r.optString("rival") + " – Beşiktaş",
+                    sub = listOf(Fmt.date(r.optString("date"), false), r.optString("org"), r.optString("round"), if (home) "İç saha" else "Deplasman").filter { it.isNotEmpty() }.joinToString(" · "),
                     value = r.optString("score"), badge = r.optString("res")))
             }
         }
@@ -316,8 +336,9 @@ class FixtureWidget : ListWidget() {
 
 /** Puan durumu. Ayar: dal + tablo sırası. */
 class TableWidget : ListWidget() {
-    // 2.61: bütün takımlar kaydırılabilir listede.
+    // 2.61: bütün takımlar kaydırılabilir listede. 2.62: sütunlu tablo satırı.
     override val scrollRows = true
+    override val imageDp = 18f
     override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
         val sport = WidgetPrefs.get(ctx, id, "sport", "futbol")
         val tables = arr(j.optJSONObject(sport)?.optJSONArray("tables"))
@@ -339,15 +360,37 @@ class TableWidget : ListWidget() {
         if (tables.isEmpty()) return Triple("Puan durumu · " + Fmt.sport(sport), "", emptyList())
         val t = tables[minOf(WidgetPrefs.get(ctx, id, "table", "0").toIntOrNull() ?: 0, tables.size - 1)]
         val rows = arr(t.optJSONArray("rows"))
+        val head = Row(pos = "#", title = "Takım", cells = listOf("O", "G", "B", "M", "Av", "P"), header = true)
         val out = rows.map { r ->
             val w = r.optInt("w"); val l = r.optInt("l"); val p = r.optInt("p")
             val f = r.optInt("f"); val a = r.optInt("a"); val av = f - a
             val hasPts = !r.isNull("pts")
             Row(pos = r.optInt("pos").toString(), img = WidgetData.logoPath(j, r.optString("team"), sport) ?: "", title = r.optString("team"),
-                sub = "O $p · " + (if (sport == "futbol") "G $w B ${r.optInt("d")} M $l" else "G $w M $l") + " · Av " + (if (av > 0) "+$av" else "$av"),
-                value = if (hasPts) r.optInt("pts").toString() else "$w-$l", highlight = WidgetData.norm(r.optString("team")).contains("besiktas"))
+                cells = listOf(p.toString(), w.toString(), if (sport == "futbol") r.optInt("d").toString() else "–", l.toString(),
+                    if (av > 0) "+$av" else "$av", if (hasPts) r.optInt("pts").toString() else "$w-$l"),
+                highlight = WidgetData.norm(r.optString("team")).contains("besiktas"))
         }
-        return Triple(t.optString("name"), j.optJSONObject(sport)?.optString("season") ?: "", out)
+        return Triple(t.optString("name"), j.optJSONObject(sport)?.optString("season") ?: "", listOf(head) + out)
+    }
+
+    /** 2.62: sütunlar arası ayırıcılı, alçak tablo satırı; Beşiktaş satırı bordo-altın vurgulu. */
+    override fun rowView(ctx: Context, row: Row): RemoteViews {
+        val cells = row.cells ?: return super.rowView(ctx, row)
+        return RemoteViews(ctx.packageName, R.layout.widget_puan_kayit).apply {
+            setInt(R.id.puan_row, "setBackgroundColor", when {
+                row.header -> 0x22D8BA86
+                row.highlight -> 0x40A52A3C
+                else -> 0x00000000
+            })
+            setTextViewText(R.id.puan_pos, row.pos.orEmpty())
+            setTextViewText(R.id.puan_team, row.title)
+            val bmp = if (row.header) null else WidgetData.bitmap(ctx, row.img)
+            if (bmp != null) { setImageViewBitmap(R.id.puan_img, bmp); setViewVisibility(R.id.puan_img, View.VISIBLE) }
+            else setViewVisibility(R.id.puan_img, View.INVISIBLE)
+            val ids = intArrayOf(R.id.puan_o, R.id.puan_g, R.id.puan_b, R.id.puan_m, R.id.puan_av, R.id.puan_p)
+            ids.forEachIndexed { i, view -> setTextViewText(view, cells.getOrElse(i) { "" }) }
+            setOnClickFillInIntent(R.id.puan_row, Intent())
+        }
     }
 }
 

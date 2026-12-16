@@ -674,13 +674,16 @@ async function viewSportMatches() {
   return results.replace('</h1>', `</h1><section class="card sport-next"><div class="sport-next-head"><h2>${heading}</h2>${orgMark}</div>${content}${footer}</section>`);
 }
 function resOf(f, id) { const h = f.home.id === id, a = h ? f.hs : f.as, b = h ? f.as : f.hs; return a > b ? 'G' : a < b ? 'M' : 'B'; }
-function fxRow(f, teamId) {
+function fxRow(f, teamId, next = false) {
   const p = dParts(f.date, f.status !== 'TBD' && f.date.includes('T')), done = isDone(f);
   const meHome = f.home.id === teamId, opp = meHome ? f.away : f.home;
-  let score = `<span class="mute small">${esc(p.t)}</span>`;
+  let score = `<span class="mute small">${esc(p.t)}${p.t && p.t !== '—' ? ' KST' : ''}</span>`;
   if (done && f.hs != null) { const a = meHome ? f.hs : f.as, b = meHome ? f.as : f.hs, r = resOf(f, teamId); score = `${a}-${b} <span class="r ${r}">${r}</span>`; }
   const org = window.TAMGA.takvimKat?.orgLogo(f.league?.name, state.s);
-  return `<button class="row" data-go="${state.s}-rakip-${normName(opp.name)}"><span class="d"><b>${p.d}</b>${p.m}</span>${org ? `<img class="fx-org" src="${esc(org)}" alt="" width="32" height="32" loading="lazy">` : ''}<span class="t"><span class="tn">${teamName(opp)} <span class="mute small">(${meHome ? 'İç' : 'Dep.'})</span></span><small>${esc(f.league.name)}${f.league.round ? ' · ' + esc(f.league.round) : ''}</small></span><span class="score">${score}</span></button>`;
+  const sides = meHome ? [f.home, f.away] : [f.home, f.away];
+  const meta = [next ? 'Sıradaki maç' : '', f.league.name, f.league.round, meHome ? 'İç saha' : 'Deplasman', f.venue]
+    .filter(Boolean).map(esc).join(' · ');
+  return `<button class="row fx-kart${next ? ' fx-sonraki' : ''}" data-go="${state.s}-rakip-${normName(opp.name)}"><span class="d"><b>${p.d}</b>${p.m}</span>${org ? `<img class="fx-org" src="${esc(org)}" alt="" width="32" height="32" loading="lazy">` : ''}<span class="t"><span class="tn fx-takimlar">${teamName(sides[0])}<span class="fx-ayrac" aria-hidden="true">–</span>${teamName(sides[1])}</span><small>${meta}</small></span><span class="score">${score}</span></button>`;
 }
 function apiNote(k) {
   const st = IDX.v && IDX.v.api && IDX.v.api[SP[k]];
@@ -717,11 +720,11 @@ async function viewFikstur() {
   const up = bb ? bOrgFilter(allB) : (api && api.teamFixtures ? api.teamFixtures.filter(f => !isDone(f) && !['CANC', 'ABD'].includes(f.status)) : []);
   if (!up.length) return html + `<div class="card"><b>Planlanmış maç görünmüyor</b>${note ? `<p class="small mute">${esc(note)}</p>` : ''}</div>`;
   let month = '';
-  for (const f of up) {
+  up.forEach((f, i) => {
     const p = dParts(f.date, f.status !== 'TBD' && f.date.includes('T')), mk = p.m + ' ' + p.y;
     if (mk !== month) { month = mk; html += `<h3>${esc(mk)}</h3>`; }
-    html += `<div class="list" style="margin-bottom:8px">${fxRow(f, (api && api.team) || 'BES')}</div>`;
-  }
+    html += `<div class="list" style="margin-bottom:8px">${fxRow(f, (api && api.team) || 'BES', i === 0)}</div>`;
+  });
   return html + `<p class="note">Saatler Kore saatiyle (KST). Kaynak: ${bb ? 'EuroLeague resmî fikstürü; BSL maçları Excel dosyanızın Fikstür sayfasından' : esc((api && api.source) || 'API')}.${api && api.checked ? ` Son kontrol: ${esc(ago(Date.parse(api.checked)))}.` : ''}</p>`;
 }
 function teamNameFromSlug(slug) {

@@ -49,15 +49,25 @@ class WidgetSmoke : Instrumentation() {
             check(info.minWidth > 0 && info.minHeight > 0) { "$cls boyutu yok" }
         }
         val rows = org.json.JSONArray()
-        for (i in 1..18) rows.put(JSONObject().put("pos", i).put("team", if (i == 3) "Beşiktaş" else "Takım $i")
+        for (i in 1..18) rows.put(JSONObject().put("pos", i)
+            .put("team", when (i) { 3 -> "Beşiktaş"; 18 -> "Çok Uzun İsimli Anadolu Spor Kulübü"; else -> "Takım $i" })
             .put("p", 10).put("w", 5).put("d", 2).put("l", 3).put("f", 20).put("a", 10).put("pts", 40 - i))
         val tableJson = JSONObject().put("futbol", JSONObject().put("season", "2026-27")
             .put("tables", org.json.JSONArray().put(JSONObject().put("name", "Süper Lig").put("rows", rows))))
         val table = TableWidget()
         check(table.scrollRows)
         val built = table.build(targetContext, 0, tableJson)
-        check(built.third.size == 18) { "puan durumu bütün takımları göstermiyor: " + built.third.size }
-        check(built.third.first().title == "Takım 1" && built.third.last().title == "Takım 18")
+        // 2.62: başlık satırı + 18 takım; istatistikler takım satırında sütunlar hâlinde.
+        check(built.third.size == 19) { "puan durumu bütün takımları göstermiyor: " + built.third.size }
+        check(built.third.first().header && built.third.first().cells == listOf("O", "G", "B", "M", "Av", "P"))
+        check(built.third[1].title == "Takım 1" && built.third.last().title.startsWith("Çok Uzun"))
+        check(built.third[3].highlight && built.third[3].cells == listOf("10", "5", "2", "3", "+10", "37"))
+        val puanSatir = mount(table.rowView(targetContext, built.third[3]), 285, 30)
+        check(puanSatir.findViewById<TextView>(R.id.puan_team).text.toString() == "Beşiktaş")
+        check(puanSatir.findViewById<TextView>(R.id.puan_p).text.toString() == "37")
+        val puanYukseklikDp = puanSatir.height / targetContext.resources.displayMetrics.density
+        check(puanYukseklikDp in 1f..36f) { "puan satırı ezilmiş/yüksek: " + puanYukseklikDp + "dp" }
+        screenshot(puanSatir, "puan-durumu-satir")
         val mounted = mount(table.views(targetContext, 0, 285, 300), 285, 300, collection = true)
         // widget.json önbelleği yoksa boş durum yazısı görünür; varsa kaydırılabilir liste.
         val collection = mounted.findViewById<ListView>(R.id.collection_rows)
