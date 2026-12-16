@@ -46,16 +46,24 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     private data class Secim(
         val futbol: Boolean, val sezon: Boolean, val kapsam: String,
         val kisiler: List<JSONObject>, val kisi: JSONObject?, val maclar: List<Mac>, val mac: Mac?,
-        val mevki: String?
+        val mevki: String?, val mevkiFiltresi: String
     )
 
     private val scopes = listOf("tum", "lig", "avrupa")
+
+    private fun positionOptions(people: List<JSONObject>): List<String> {
+        val present = people.mapNotNull { FutbolMevki.ad(it.optString("pos")) }.toSet()
+        return listOf("") + FutbolMevki.adlar.filter { it in present }
+    }
 
     private fun selection(context: Context, id: Int, data: JSONObject): Secim {
         val futbol = pref(context, id, "sport", "f") == "f"
         val sezon = pref(context, id, "mode", "genel") == "genel"
         val scope = pref(context, id, "scope", "tum")
-        val people = items(data.optJSONArray("oyuncular"))
+        val roster = items(data.optJSONArray("oyuncular"))
+        val position = if (oyuncu && futbol) pref(context, id, "position", "")
+            .takeIf { it in positionOptions(roster) }.orEmpty() else ""
+        val people = if (position.isEmpty()) roster else roster.filter { FutbolMevki.ad(it.optString("pos")) == position }
         val person = if (oyuncu) people.pick(pref(context, id, "player", "0")) else null
         val matches = items(data.optJSONArray("maclar"))
         val books = if (oyuncu) items(person?.optJSONArray("ms")).mapNotNull { row ->
@@ -80,7 +88,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             else -> "Tüm kulvarlar"
         }
         return Secim(futbol, sezon, label, people, person, filtered,
-            filtered.pick(pref(context, id, "match", "0")), FutbolMevki.ad(person?.optString("pos").orEmpty()))
+            filtered.pick(pref(context, id, "match", "0")), FutbolMevki.ad(person?.optString("pos").orEmpty()), position)
     }
 
     private fun <T> List<T>.pick(raw: String): T? =
@@ -161,6 +169,14 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 val index = scopes.indexOf(pref(context, id, "scope", "tum"))
                 save(context, id, "scope" to scopes[(index + 1).mod(scopes.size)], "match" to "0")
             }
+            "position" -> {
+                if (oyuncu && pref(context, id, "sport", "f") == "f") {
+                    val options = positionOptions(items(source(context, id).optJSONArray("oyuncular")))
+                    val current = pref(context, id, "position", "")
+                    val next = options[(options.indexOf(current) + 1).mod(options.size)]
+                    save(context, id, "position" to next, "player" to "0", "match" to "0")
+                }
+            }
             "prev", "next" -> {
                 val selected = selection(context, id, source(context, id))
                 val players = oyuncu && selected.sezon
@@ -219,6 +235,10 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             (photo ?: fallback)?.let { setImageViewBitmap(R.id.bjk_logo, it) }
             setTextViewText(R.id.bjk_ozet, if (selected.sezon) "${selected.maclar.size} maç"
                 else match?.optString("o").orEmpty())
+            val positionLabel = selected.mevkiFiltresi.ifEmpty { "Tüm mevkiler" }
+            setViewVisibility(R.id.bjk_position, if (oyuncu && selected.futbol) View.VISIBLE else View.GONE)
+            setTextViewText(R.id.bjk_position, "$positionLabel ↻")
+            setContentDescription(R.id.bjk_position, "Mevki filtresi: $positionLabel. Sonraki mevki için dokun.")
             if (!selected.sezon && rows.any { it.rakip != null }) {
                 setViewVisibility(R.id.bjk_compare, View.VISIBLE)
                 setTextViewText(R.id.bjk_compare_left, if (oyuncu) personName else "Beşiktaş")
@@ -236,7 +256,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             }
             if (compact) setTextViewTextSize(R.id.bjk_selection, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
             for ((view, cmd) in listOf(R.id.bjk_sport to "sport", R.id.bjk_mode to "mode", R.id.bjk_scope to "scope",
-                    R.id.bjk_prev to "prev", R.id.bjk_next to "next")) {
+                    R.id.bjk_prev to "prev", R.id.bjk_next to "next", R.id.bjk_position to "position")) {
                 val intent = Intent(context, javaClass).setAction(ACTION)
                     .setData(Uri.parse("tamga-widget://besiktas/$tur/$id/$cmd"))
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("cmd", cmd)

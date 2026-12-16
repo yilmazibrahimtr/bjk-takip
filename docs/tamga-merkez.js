@@ -6,6 +6,7 @@
     ['2.54', '2026-12-16', [
       'Beşiktaş Takım ve Oyuncu widget’ları bağımsız eklenebiliyor. Sezon ve maç listeleri widget içinde kaydırılıyor.',
       'Futbolcuların verileri mevkiye göre seçiliyor. Sezon görünümünde toplam, maç başı ve oran ayrı etiketleniyor. Verisi bulunmayan satırlar gizleniyor.',
+      'Futbolcu widget’ında mevki filtresiyle oyuncu listesi daraltılabiliyor.',
     ]],
     ['2.53', '2026-12-16', [
       'Bağımsız Bugün widget’ı geri geldi. Bugün ve Yarın programı küçük başlıklarla ayrı gruplarda ve widget içinde kaydırılarak okunabiliyor.',

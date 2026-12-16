@@ -103,6 +103,8 @@ internal object BesiktasIstatistik {
 }
 
 internal object FutbolMevki {
+    val adlar = listOf("Kaleci", "Bek", "Stoper", "Orta saha", "Kanat", "Forvet")
+
     fun ad(raw: String): String? = when (raw.trim().uppercase(Locale.ROOT)) {
         "GK", "G", "KALECİ", "KALECI" -> "Kaleci"
         "LB", "RB", "LWB", "RWB", "FB", "BEK", "SOL BEK", "SAĞ BEK" -> "Bek"
