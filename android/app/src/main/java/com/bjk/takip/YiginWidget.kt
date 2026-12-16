@@ -146,6 +146,7 @@ open class YiginWidget : AppWidgetProvider() {
     fun guncelle(context: Context, manager: AppWidgetManager, id: Int) {
         val (width, height) = boyut(manager, id)
         manager.updateAppWidget(id, views(context, id, width, height))
+        GunlukWidget.refreshLegacyCollection(manager, intArrayOf(id))
     }
 
     internal fun views(context: Context, id: Int, width: Int, height: Int): RemoteViews {

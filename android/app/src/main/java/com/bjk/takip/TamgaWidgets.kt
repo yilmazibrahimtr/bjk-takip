@@ -158,7 +158,7 @@ abstract class TamgaHomeWidget : AppWidgetProvider() {
 
 
     /** Program kaydı satırı (Program widget'ı ve 2.46 Günlük pano ortak): ana metin · 📅 tarih 🕒 saat · 📍 yer · tür. */
-    protected fun programSatiri(context: Context, event: JSONObject, hidden: Boolean, request: Int, layout: Int): RemoteViews =
+    protected fun programSatiri(context: Context, event: JSONObject, hidden: Boolean, request: Int, layout: Int, collection: Boolean = false): RemoteViews =
         RemoteViews(context.packageName, layout).apply {
                 val date = event.line("date")
                 val kind = event.line("kind")
@@ -195,7 +195,8 @@ abstract class TamgaHomeWidget : AppWidgetProvider() {
             } else text(R.id.ay_tur, label)
             val route = event.line("route").takeIf { (sport && sportsRoute.matches(it)) || (!hidden && calendarRoute.matches(it)) }
                 ?: "ajanda/takvim?gun=$date"
-            link(context, R.id.ay_kayit, request, route)
+            if (collection) setOnClickFillInIntent(R.id.ay_kayit, Intent().putExtra("hash", route))
+            else link(context, R.id.ay_kayit, request, route)
                 }
 
     protected fun number(value: Number): String = NumberFormat.getIntegerInstance(turkish).format(value)

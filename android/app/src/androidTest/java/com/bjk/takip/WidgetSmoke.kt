@@ -3,10 +3,10 @@ package com.bjk.takip
 import android.app.Activity
 import android.app.Instrumentation
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.TextView
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -202,8 +202,9 @@ class WidgetSmoke : Instrumentation() {
         val gunlukBasliklar = GunlukWidget().bugunKayitlari(gunVeri, bugun).map { it.optString("title") }
         check(gunlukBasliklar == listOf("Sabah ziyareti", "Öğleden sonra toplantı", "Yarın")) { gunlukBasliklar.toString() }
         val pano = widget(GunlukWidget(), gunVeri, 320, 420)
-        val liste = pano.findViewById<android.view.ViewGroup>(R.id.g_liste)
-        check(liste.childCount == 3) { "pano satırı: ${liste.childCount}" }
+        val liste = pano.findViewById<ListView>(R.id.g_liste)
+        check(liste.adapter.count == 5) { "pano programı ve gün başlıkları eksik" }
+        fun satir(parent: ListView, position: Int) = parent.adapter.getView(position, null, parent)
         check(pano.findViewById<TextView>(R.id.g_k1_v).text.toString().startsWith("1.4"))
         check(pano.findViewById<TextView>(R.id.g_seul_hava).text.toString() == "☀ 3°")
         check(pano.findViewById<TextView>(R.id.g_ank_minmax).text.toString() == "↓ -1°  ↑ 7°") { pano.findViewById<TextView>(R.id.g_ank_minmax).text.toString() }
@@ -211,10 +212,23 @@ class WidgetSmoke : Instrumentation() {
         check(pano.findViewById<TextView>(R.id.g_k2_v).currentTextColor == targetContext.getColor(R.color.tw_azalis))
         check(pano.findViewById<TextView>(R.id.g_k1_delta).text.toString() == "+20,0 · +1,43%")
         check(pano.findViewById<TextView>(R.id.g_k2_delta).text.toString() == "−1,00 · −2,86%")
+        fun checkRateCards(view: View) {
+            val cards = listOf(R.id.g_k1_card, R.id.g_k2_card, R.id.g_k3_card).map { view.findViewById<View>(it) }
+            check(cards.maxOf { it.width } - cards.minOf { it.width } <= 1)
+            check(cards.map { it.height }.distinct().size == 1)
+            for (id in listOf(R.id.g_k1_delta, R.id.g_k2_delta, R.id.g_k3_delta)) {
+                val text = view.findViewById<TextView>(id)
+                check(text.layout.lineCount == 1 && text.paint.measureText(text.text.toString()) <= text.width + 1) {
+                    "Kur farkı karta sığmadı: ${text.text}"
+                }
+            }
+        }
+        checkRateCards(pano)
         // 2.47: dar panoda saat küçülür, hava alt satıra iner; yazı kesilmez
         val panoDar = mount(GunlukWidget().viewsForSize(targetContext, gunVeri, false, 180, 420, 0), 180, 420)
         check(panoDar.findViewById<View>(R.id.g_seul_hava).visibility == View.GONE)
         check(panoDar.findViewById<TextView>(R.id.g_seul_minmax).text.toString() == "☀ 3°\n↓-1° ↑7°")
+        checkRateCards(panoDar)
         for (s in listOf(R.id.g_seul_saat, R.id.g_ank_saat, R.id.g_seul_minmax, R.id.g_ank_minmax)) {
             val t = panoDar.findViewById<TextView>(s)
             check(t.layout == null || (0 until t.layout.lineCount).none { t.layout.getEllipsisCount(it) > 0 }) { "dar panoda yazı kesildi: ${t.text}" }
@@ -228,20 +242,23 @@ class WidgetSmoke : Instrumentation() {
         check(!Program.bitti(JSONObject().put("date", "2027-03-10").put("time", "09:00"), java.time.ZonedDateTime.of(2027, 3, 10, 9, 30, 0, 0, Program.zone)))
         check(Program.bitti(JSONObject().put("date", "2027-03-10").put("done", true), java.time.ZonedDateTime.of(2027, 3, 10, 8, 0, 0, 0, Program.zone)))
         val bittiVeri = JSONObject().put("ayRandevu", org.json.JSONArray().put(JSONObject().put("title", "Dünkü ziyaret").put("date", simdi.toLocalDate().toString()).put("done", true).put("kat", "elcilik")))
-        val bittiSatir = widget(GunlukWidget(), bittiVeri, 320, 420).findViewById<android.view.ViewGroup>(R.id.g_liste).getChildAt(0)
+        val bittiSatir = satir(widget(GunlukWidget(), bittiVeri, 320, 420).findViewById(R.id.g_liste), 1)
         check(bittiSatir.findViewById<TextView>(R.id.ay_tur).text.toString().startsWith("✓ Bitti")) { bittiSatir.findViewById<TextView>(R.id.ay_tur).text.toString() }
-        check(liste.getChildAt(0).findViewById<TextView>(R.id.ay_zaman).text.toString() == "BUGÜN · 🕒 09:30")
-        check(liste.getChildAt(1).findViewById<TextView>(R.id.ay_zaman).text.toString() == "BUGÜN · 🕒 14:00–15:00")
-        check(liste.getChildAt(2).findViewById<TextView>(R.id.ay_zaman).text.toString() == "YARIN · 🕒 10:00")
-        fun minTextSize(sp: Float) =
-            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, targetContext.resources.displayMetrics) * 0.99f
-        val panoBaslik = liste.getChildAt(0).findViewById<TextView>(R.id.ay_ad)
-        val panoKurFarki = pano.findViewById<TextView>(R.id.g_k1_delta)
-        check(panoBaslik.textSize >= minTextSize(12.5f)) { "Pano program başlığı 12,5 sp altında" }
-        check(panoKurFarki.textSize >= minTextSize(11.5f)) { "Pano kur değişimi 11,5 sp altında" }
+        check(satir(liste, 0).findViewById<TextView>(R.id.g_gun_baslik).text.startsWith("Bugün"))
+        check(satir(liste, 3).findViewById<TextView>(R.id.g_gun_baslik).text.startsWith("Yarın"))
+        check(satir(liste, 1).findViewById<TextView>(R.id.ay_zaman).text.toString() == "09:30")
+        check(satir(liste, 2).findViewById<TextView>(R.id.ay_zaman).text.toString() == "14:00–15:00")
+        check(satir(liste, 4).findViewById<TextView>(R.id.ay_zaman).text.toString() == "10:00")
+        val densePano = widget(GunlukWidget(), gunVeri, 320, 225)
+        val shortList = densePano.findViewById<ListView>(R.id.g_liste)
+        check(shortList.adapter.count == liste.adapter.count)
+        check(shortList.canScrollVertically(1)) { "Kısa Bugün widget’ında kalan program kaydırılamıyor" }
+        check(liste.childCount > shortList.childCount) { "Widget uzadığında daha fazla program görünmeli" }
         clickable(pano, R.id.tw_root, R.id.g_bugun)
         val panoGizli = widget(GunlukWidget(), gunVeri, 320, 420, hidden = true)
-        check(panoGizli.findViewById<android.view.ViewGroup>(R.id.g_liste).getChildAt(0).findViewById<TextView>(R.id.ay_ad).text.toString() == "Randevu")
+        check(satir(panoGizli.findViewById(R.id.g_liste), 1).findViewById<TextView>(R.id.ay_ad).text.toString() == "Randevu")
+        screenshot(pano, "bugun-program")
+        screenshot(panoDar, "bugun-program-dar")
         // geniş widget dar düzene geçmez
         check(mount(DefterdarWidget().viewsForSize(targetContext, data, false, 250, 110, 0), 250, 110).findViewById<View>(R.id.d_duzenli).visibility == View.VISIBLE)
 

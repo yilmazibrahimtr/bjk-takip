@@ -147,7 +147,12 @@
         <receiver android:name=".YiginWidget" android:exported="false" />
         <receiver android:name=".DefterdarWidget" android:exported="false" />
         <receiver android:name=".MacGunuWidget" android:exported="false" />
-        <receiver android:name=".GunlukWidget" android:exported="false" />
+        <receiver android:name=".GunlukWidget" android:exported="false" android:label="TAMGA · Bugün">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_gunluk" />
+        </receiver>
+        <service android:name=".GunlukProgramService" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
         <receiver android:name=".SaatlerWidget" android:exported="false" />
         <receiver android:name=".ElcilikProgramWidget" android:exported="false" />
         <receiver android:name=".SonTarihlerWidget" android:exported="false" />

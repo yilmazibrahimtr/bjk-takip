@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.53', '2026-12-16', [
+      'Bağımsız Bugün widget’ı geri geldi. Bugün ve Yarın programı küçük başlıklarla ayrı gruplarda ve widget içinde kaydırılarak okunabiliyor.',
+      'Üç kur kartı aynı boyutta. Günlük farkın tutarı ve yüzdesi tek satırda, Seul ve Ankara silüetleri saatlerin arkasında.',
+    ]],
     ['2.52', '2026-12-16', [
       'Widget seçim ekranında yalnızca 8 birleşik merkez ve 2 ayrı boyutta Yığın gösterilir. Eski 19 sağlayıcının işlem alıcıları birleşik sayfalar için korunur.',
       'Günlük panodaki kurların önceki gün referansına göre artış ve azalış miktarları ile yüzdeleri ayrı satırda gösterilir.',

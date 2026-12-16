@@ -1,8 +1,13 @@
 package com.bjk.takip
 
 import android.appwidget.AppWidgetManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.widget.RemoteViews
+import android.widget.RemoteViewsService
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
@@ -10,8 +15,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * 2.46 · Günlük pano: üstte Seul ve Ankara (2.47) saati + hava (HavaWorker), altında üç kur (Kur), en altta yalnız bugünün
- * programı (Program widget'ıyla aynı satır biçimi, `widget_gunluk_kayit` ile daha büyük yazı). Gizli kipte randevu adı yazılmaz.
+ * Seul ve Ankara saatleri, günlük kur farkı ve Seul saatine göre kaydırılabilir iki günlük program.
  */
 class GunlukWidget : TamgaHomeWidget() {
     private val seul = ZoneId.of("Asia/Seoul")
@@ -19,6 +23,7 @@ class GunlukWidget : TamgaHomeWidget() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         super.onUpdate(context, manager, ids)
+        refreshLegacyCollection(manager, ids)
         runCatching { Hava.planla(context) }
     }
 
@@ -31,11 +36,11 @@ class GunlukWidget : TamgaHomeWidget() {
             .sortedWith(compareBy({ it.optString("date") }, { it.optString("time").ifEmpty { "99" } }, { it.optString("title") }))
 
     override fun buildViews(context: Context, data: JSONObject, hidden: Boolean, height: Int): RemoteViews =
-        pano(context, data, hidden, 0, height)
+        pano(context, data, hidden, 0, height, 0)
 
     // 2.47: genişlik bilinir; dar panoda saat yazısı küçülür, hava iki satıra iner (yazılar bölünmez, yarım kalmaz)
     override fun viewsForSize(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int, id: Int): RemoteViews =
-        pano(context, data, hidden, width, height)
+        pano(context, data, hidden, width, height, id)
 
     /** Saat kartının iç genişliği (dp): pano dolgusu 20, aradaki boşluk 6, kart dolgusu 20. Genişlik bilinmiyorsa 4×4 varsayılır. */
     internal fun kartIci(width: Int) = (if (width > 0) width else 300) / 2 - 33
@@ -46,7 +51,30 @@ class GunlukWidget : TamgaHomeWidget() {
     /** Dar kartta hava üst satırda şehir adını sıkıştırmasın diye alt satıra iner. */
     internal fun havaAltta(width: Int) = kartIci(width) < 92
 
-    internal fun pano(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int): RemoteViews {
+    internal fun programRows(context: Context, events: List<JSONObject>, hidden: Boolean, today: LocalDate): List<RemoteViews> =
+        listOf(today to "Bugün", today.plusDays(1) to "Yarın").flatMap { (date, title) ->
+            val day = events.filter { it.optString("date") == date.toString() }
+            val heading = RemoteViews(context.packageName, R.layout.widget_gunluk_gun).apply {
+                text(R.id.g_gun_baslik, title + " · " + date.format(DateTimeFormatter.ofPattern("d MMM", tr)))
+                text(R.id.g_gun_adet, if (day.isEmpty()) "Kayıt yok" else "${day.size} kayıt")
+                setOnClickFillInIntent(R.id.g_gun, Intent().putExtra("hash", "ajanda/takvim?gun=$date"))
+            }
+            listOf(heading) + day.map { event ->
+                programSatiri(context, event, hidden, 0, R.layout.widget_gunluk_kayit, collection = true).apply {
+                    when (event.optString("kind")) {
+                        "football" -> setImageViewResource(R.id.ay_simge, R.drawable.tw_kat_futbol)
+                        "basketball" -> setImageViewResource(R.id.ay_simge, R.drawable.tw_kat_basketbol)
+                    }
+                    val time = event.optString("time").takeIf { it.isNotBlank() } ?: "Gün boyu"
+                    val end = event.optString("end").takeIf {
+                        it.isNotBlank() && event.optString("kind") !in setOf("football", "basketball")
+                    }
+                    text(R.id.ay_zaman, if (end == null) time else "$time–$end")
+                }
+            }
+        }
+
+    private fun pano(context: Context, data: JSONObject, hidden: Boolean, width: Int, height: Int, id: Int): RemoteViews {
         val bugun = LocalDate.now(seul)
         val kayitlar = bugunKayitlari(data, bugun)
         return RemoteViews(context.packageName, R.layout.widget_gunluk).apply {
@@ -54,6 +82,7 @@ class GunlukWidget : TamgaHomeWidget() {
             link(context, R.id.g_bugun, 7701, "ajanda/takvim?gun=$bugun")
             // Saatler ve hava: geniş kartta "☀ 3°" üst satırda, "↓ -1°  ↑ 7°" saatin altında; dar kartta ikisi de altta, iki satır
             val altta = havaAltta(width)
+            val compact = height in 1 until 220
             for ((sehir, ids) in listOf("seul" to intArrayOf(R.id.g_seul_hava, R.id.g_seul_minmax, R.id.g_seul_saat),
                     "ank" to intArrayOf(R.id.g_ank_hava, R.id.g_ank_minmax, R.id.g_ank_saat))) {
                 val (hava, minmax, saat) = ids
@@ -61,14 +90,17 @@ class GunlukWidget : TamgaHomeWidget() {
                 val veriYok = ozet.startsWith("Hava")
                 val anlik = if (veriYok) "" else ozet.substringBefore("  ·")
                 val aralik = ozet.substringAfter("  ·  ", "").split(" / ").takeIf { it.size == 2 }?.let { if (altta) "↓${it[0]} ↑${it[1]}" else "↓ ${it[0]}  ↑ ${it[1]}" } ?: ""
-                setTextViewTextSize(saat, android.util.TypedValue.COMPLEX_UNIT_SP, saatBoyu(width))
+                setTextViewTextSize(saat, android.util.TypedValue.COMPLEX_UNIT_SP,
+                    if (compact) saatBoyu(width).coerceAtMost(22f) else saatBoyu(width))
                 text(hava, if (altta) "" else anlik)
                 visible(hava, !altta && anlik.isNotEmpty())
                 text(minmax, when {
                     veriYok -> ozet
+                    compact -> anlik
                     altta -> listOf(anlik, aralik).filter { it.isNotEmpty() }.joinToString("\n")
                     else -> aralik
                 })
+                visible(minmax, !compact || altta || veriYok)
             }
             // Kurlar: artış yeşil, azalış kırmızı; dar panoda değer biraz küçülür
             val kurBoyu = if (width in 1 until 250) 13f else 15f
@@ -76,46 +108,63 @@ class GunlukWidget : TamgaHomeWidget() {
                 val (ad, deger) = listOf(R.id.g_k1_ad to R.id.g_k1_v, R.id.g_k2_ad to R.id.g_k2_v, R.id.g_k3_ad to R.id.g_k3_v)[i]
                 val farkId=listOf(R.id.g_k1_delta,R.id.g_k2_delta,R.id.g_k3_delta)[i]
                 text(ad, satir.ad); text(deger, satir.deger)
-                text(farkId, satir.degisim)
+                val change = if (width in 1..240) satir.degisim.replace(" · ", "·") else satir.degisim
+                text(farkId, if (satir.yon == 0 && satir.degisim == "Günlük değişim yok") "Fark verisi yok" else change)
                 setTextColor(farkId, context.getColor(when (satir.yon) { 1 -> R.color.tw_artis; -1 -> R.color.tw_azalis; else -> R.color.tw_text }))
                 setTextViewTextSize(deger, android.util.TypedValue.COMPLEX_UNIT_SP, kurBoyu)
                 setTextColor(deger, context.getColor(when (satir.yon) { 1 -> R.color.tw_artis; -1 -> R.color.tw_azalis; else -> R.color.tw_text }))
                 setContentDescription(deger, satir.deger + when (satir.yon) { 1 -> ", arttı"; -1 -> ", azaldı"; else -> "" })
             }
             link(context, R.id.g_kurlar, 7702, "gundem")
-            // Bugün
-            text(R.id.g_baslik, "Bugün + Yarın · " + bugun.format(DateTimeFormatter.ofPattern("d MMM", tr)))
-            removeAllViews(R.id.g_liste)
-            // Üst bölüm ≈ 196dp; kayıt ≈ 74dp (iki satırlı başlıkta +20, yer yoksa −17)
-            var alan = height - 215
-            var gosterilen = 0
-            for ((i, e) in kayitlar.withIndex()) {
-                val spor = e.optString("kind") in listOf("football", "basketball")
-                val baslik = if (hidden && !spor) "Randevu" else e.optString("title")
-                val yerVar = if (spor) e.optString("venue").isNotEmpty() else !hidden && e.optString("place").isNotEmpty()
-                val h = 64 + (if (baslik.length > 32) 18 else 0) - (if (yerVar) 0 else 15)
-                if (gosterilen > 0 && h > alan) break
-                if (gosterilen == 0 && alan < 40) break
-                alan -= h
-                val satir = programSatiri(context, e, hidden, 7710 + i, R.layout.widget_gunluk_kayit)
-                // Bugün ve yarının etkinliklerini açık gün etiketiyle ayır; program saatleri Kore saatidir.
-                val saat = e.optString("time")
-                val gunEtiketi = if(e.optString("date") == bugun.toString()) "BUGÜN" else "YARIN"
-                satir.setTextViewText(R.id.ay_zaman, gunEtiketi + " · " + (if (saat.isEmpty()) "Gün boyu" else "🕒 " + saat + e.optString("end").let { if (it.isNotEmpty() && !spor) "–$it" else "" }))
-                addView(R.id.g_liste, satir)
-                gosterilen++
+            text(R.id.g_baslik, "Bugün ve yarın")
+            text(R.id.g_sayi, "${kayitlar.size} kayıt")
+            val loaded = data.has("ayRandevu") || data.has("aySpor")
+            visible(R.id.g_liste, loaded)
+            visible(R.id.g_bos, !loaded)
+            if (loaded) {
+                val open = Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .setData(Uri.parse("tamga-widget://gunluk/$id"))
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                setPendingIntentTemplate(R.id.g_liste, PendingIntent.getActivity(context, 7703, open, flags))
+                if (Build.VERSION.SDK_INT >= 31) {
+                    val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(2)
+                    programRows(context, kayitlar, hidden, bugun).forEachIndexed { index, row -> items.addItem(index.toLong(), row) }
+                    setRemoteAdapter(R.id.g_liste, items.build())
+                } else {
+                    setRemoteAdapter(R.id.g_liste, Intent(context, GunlukProgramService::class.java)
+                        .setData(Uri.parse("tamga-widget://gunluk-program/$id")))
+                }
             }
-            text(R.id.g_sayi, when {
-                kayitlar.isEmpty() -> ""
-                gosterilen < kayitlar.size -> "$gosterilen / ${kayitlar.size} · +${kayitlar.size - gosterilen}"
-                else -> "${kayitlar.size} program"
-            })
-            visible(R.id.g_bos, gosterilen == 0)
-            text(R.id.g_bos, when {
-                kayitlar.isNotEmpty() -> "Bugün ve yarın ${kayitlar.size} program var; widget'ı büyüt veya dokun."
-                data.has("ayRandevu") || data.has("aySpor") -> "Bugün için program yok."
-                else -> "Programı almak için TAMGA'yı bir kez aç."
-            })
         }
+    }
+
+    companion object {
+        @Suppress("DEPRECATION")
+        fun refreshLegacyCollection(manager: AppWidgetManager, ids: IntArray) {
+            if (Build.VERSION.SDK_INT < 31) manager.notifyAppWidgetViewDataChanged(ids, R.id.g_liste)
+        }
+    }
+}
+
+class GunlukProgramService : RemoteViewsService() {
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = object : RemoteViewsFactory {
+        private var rows = emptyList<RemoteViews>()
+        override fun onCreate() = onDataSetChanged()
+        override fun onDataSetChanged() {
+            val context = applicationContext
+            val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
+            val widget = GunlukWidget()
+            val events = widget.bugunKayitlari(TamgaWidgetData.get(context), today)
+            rows = widget.programRows(context, events, TamgaWidgetData.isPrivate(context), today)
+        }
+        override fun onDestroy() { rows = emptyList() }
+        override fun getCount() = rows.size
+        override fun getViewAt(position: Int): RemoteViews? = rows.getOrNull(position)
+        override fun getLoadingView(): RemoteViews? = null
+        override fun getViewTypeCount() = 2
+        override fun getItemId(position: Int) = position.toLong()
+        override fun hasStableIds() = false
     }
 }

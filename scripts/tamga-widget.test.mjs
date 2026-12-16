@@ -190,19 +190,22 @@ test('TAMGA stack widget is registered with its setup screen and stack-friendly 
   }
 });
 
-test('Günlük pano: okunur yazı boyutları ve ortak Program satırı', async () => {
+test('Bugün: kompakt program satırı ve kaydırılabilir gün grupları', async () => {
   const kayit = await read('res/layout/widget_gunluk_kayit.xml');
   for (const id of ['ay_kayit', 'ay_simge', 'ay_ad', 'ay_zaman', 'ay_yer', 'ay_tur']) assert.match(kayit, new RegExp('@\\+id/' + id + '"'));
-  const boyutlar = [...(kayit + await read('res/layout/widget_gunluk.xml')).matchAll(/textSize="([\d.]+)sp"/g)].map(m => +m[1]);
-  assert.ok(Math.min(...boyutlar) >= 11.5, 'en küçük yazı 11.5sp: ' + Math.min(...boyutlar));
+  const boyutlar = [...kayit.matchAll(/textSize="([\d.]+)sp"/g)].map(m => +m[1]);
+  assert.deepEqual(boyutlar, [11, 9.5, 9.5, 9.5]);
   const kod = await read('java/com/bjk/takip/GunlukWidget.kt');
-  assert.match(kod, /programSatiri\(context, e, hidden/);
+  assert.match(kod, /programSatiri\(context, event, hidden/);
+  assert.match(kod, /setRemoteAdapter\(R.id.g_liste, items.build\(\)\)/);
+  assert.match(await read('res/layout/widget_gunluk.xml'), /<ListView android:id="@\+id\/g_liste"/);
   assert.match(await read('java/com/bjk/takip/TamgaWidgets.kt'), /GunlukWidget\(\)/);
 });
 
-test('widget chooser lists only ten consolidated providers; legacy action receivers remain callable', async () => {
+test('widget chooser offers the standalone Bugün and retains the consolidated widgets', async () => {
   const manifest = await read('AndroidManifest.xml');
-  assert.equal((manifest.match(/android:name="android.appwidget.provider"/g)||[]).length,10);
+  assert.equal((manifest.match(/android:name="android.appwidget.provider"/g)||[]).length,11);
+  assert.match(manifest, /android:name="\.GunlukWidget"[^>]*android:label="TAMGA · Bugün"[\s\S]*?android:resource="@xml\/tw_gunluk"/);
   for(const k of ['TamgaKompaktYiginWidget','TamgaGenisYiginWidget']) assert.ok(manifest.includes(k));
   assert.ok(manifest.includes('android:name=".MacGunuWidget" android:exported="false" />'));
 });

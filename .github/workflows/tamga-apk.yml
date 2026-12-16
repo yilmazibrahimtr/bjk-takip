@@ -88,7 +88,7 @@ jobs:
           adb shell am instrument -w -r com.tamga.otag.test/com.bjk.takip.WidgetSmoke | tee "$RUNNER_TEMP/tamga-widget-smoke.log"
           grep -F "WIDGET_SMOKE_OK" "$RUNNER_TEMP/tamga-widget-smoke.log"
           mkdir -p "$RUNNER_TEMP/tamga-widget-goruntuleri"
-          for ad in elcilik-programi son-tarihler besiktas-takim-sezon besiktas-takim-mac besiktas-oyuncu-dar besiktas-oyuncu-mac besiktas-takim-tam-liste besiktas-oyuncu-tam-liste; do
+          for ad in bugun-program bugun-program-dar elcilik-programi son-tarihler besiktas-takim-sezon besiktas-takim-mac besiktas-oyuncu-dar besiktas-oyuncu-mac besiktas-takim-tam-liste besiktas-oyuncu-tam-liste; do
             adb exec-out run-as com.tamga.otag cat "files/$ad.png" > "$RUNNER_TEMP/tamga-widget-goruntuleri/$ad.png"
             test -s "$RUNNER_TEMP/tamga-widget-goruntuleri/$ad.png"
           done
