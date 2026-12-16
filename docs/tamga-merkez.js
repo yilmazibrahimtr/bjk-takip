@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.59', '2026-12-16', [
+      'GARAJ estetik yenileme: yakıt, bakım, sigorta, otopark, sürüş, alım-satım, dolar, altın, araç, kart, takvim ve gösterge için gerçekçi 3B ikonlar bölüm başlıklarında, özet kartlarında, gider satırlarında ve üç senaryo kartlarında.',
+      'GARAJ ekranlarında yumuşak açılış ve sekme geçişleri, düzenli kart hiyerarşisi; hareket azaltma ayarına saygı duyulur.',
+    ]],
     ['2.58', '2026-12-16', [
       'Düzenli ödemeler widget\u2019ında satırlar kısaldı; Ev ve faturalar ile Kart ödemeleri aynı ölçüde, iki satırlı yazılar kesilmeden sığıyor.',
       'SERENCEBEY Haberler\u2019de üstte Beşiktaş manşetleri (görselli kartlar) görünüyor; haber sitesi bağlantıları alt kısma taşındı.',

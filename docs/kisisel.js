@@ -2040,6 +2040,10 @@
     if (!aralik) return null;
     return { l100: litTop / kmTop * 100, km: kmTop, lit: litTop, d0: son.d0, d: son.d, sonL100: son.l100, aralik, atlanan, uyari: kmUyarilari(fuel) };
   }
+  // 2.59 GARAJ estetik: gerçekçi 3B ikon (garaj-estetik.css içinde gömülü şeffaf WebP)
+  const gIkon = (ad, cls = '') => `<span class="g-ikon g-ikon-${ad}${cls ? ' ' + cls : ''}" aria-hidden="true"></span>`;
+  const gBaslik = (ad, metin) => `<h2 class="g-baslik">${gIkon(ad)}<span>${metin}</span></h2>`;
+  const gGiderIkon = tur => /sigorta|kasko/i.test(tur || '') ? 'sigorta-kalkan' : /otopark|park/i.test(tur || '') ? 'otopark' : /muayene|vergi|ruhsat/i.test(tur || '') ? 'takvim-hatirlatma' : /kart|ödeme|odeme/i.test(tur || '') ? 'kart-odeme' : 'bakim-anahtar';
   function trips() { try { return inApp() && window.Android.getTrips ? JSON.parse(window.Android.getTrips()) : []; } catch (e) { return []; } }
   function tripStatus() { try { return inApp() && window.Android.getTripStatus ? JSON.parse(window.Android.getTripStatus()) : null; } catch (e) { return null; } }
   window.bjkTripStatusChanged = () => {
@@ -2051,17 +2055,17 @@
     const from = +periodStart(per), TP = T.filter(t => t.start >= from).sort((a, b) => b.start - a.start);
     const sum = k => TP.reduce((t, x) => t + (+x[k] || 0), 0);
     const perLab = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay' };
-    if (!inApp()) return '<h2>Sürüşler</h2><div class="card"><p class="small">Yolculuk kaydı yalnızca Android uygulamasında çalışır.</p></div>';
+    if (!inApp()) return gBaslik('surus-direksiyon', 'Sürüşler') + '<div class="card"><p class="small">Yolculuk kaydı yalnızca Android uygulamasında çalışır.</p></div>';
     // 2.10: listeden seçilen tek sürüşün izi
     const sec = STATE.tripSel ? TP.find(t => String(t.start) === STATE.tripSel) : null;
     if (STATE.tripSel && !sec) STATE.tripSel = null;
     setTimeout(() => { if (document.getElementById('tripmap')) drawMap(sec ? [sec] : TP, !!sec).catch(() => { }); }, 30);
-    return `<h2>Sürüşler</h2><div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
-      <div class="kpis"><div class="kpi"><b>${TP.length}</b><span>Yolculuk</span></div><div class="kpi"><b>${fmt(sum('km'), 1)}</b><span>km</span></div><div class="kpi"><b>${Math.floor(sum('min') / 60)} sa ${Math.round(sum('min') % 60)} dk</b><span>Yolda</span></div><div class="kpi"><b>${TP.length ? fmt(TP.reduce((t, x) => t + x.avgKmh * x.km, 0) / (sum('km') || 1)) : '–'}</b><span>Ort. km/s</span></div></div>
+    return `${gBaslik('surus-direksiyon', 'Sürüşler')}<div class="chips">${['gun', 'hafta', 'ay'].map(k => `<button class="chip" data-p="tripper" data-v="${k}" aria-pressed="${per === k}">${perLab[k]}</button>`).join('')}</div>
+      <div class="kpis"><div class="kpi">${gIkon('surus-direksiyon')}<b>${TP.length}</b><span>Yolculuk</span></div><div class="kpi">${gIkon('gosterge-km')}<b>${fmt(sum('km'), 1)}</b><span>km</span></div><div class="kpi">${gIkon('takvim-hatirlatma')}<b>${Math.floor(sum('min') / 60)} sa ${Math.round(sum('min') % 60)} dk</b><span>Yolda</span></div><div class="kpi">${gIkon('gosterge-km')}<b>${TP.length ? fmt(TP.reduce((t, x) => t + x.avgKmh * x.km, 0) / (sum('km') || 1)) : '–'}</b><span>Ort. km/s</span></div></div>
       <div class="split"><div><i class="dot c"></i>Şehir içi <b>${fmt(TP.filter(t => !isInter(t)).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div><div><i class="dot x"></i>Şehirlerarası <b>${fmt(TP.filter(isInter).reduce((a, t) => a + (+t.km || 0), 0), 1)} km</b></div></div>
       ${sec ? `<div class="trip-secili"><span>Gösterilen: <b>${esc((sec.from || '?') + ' → ' + (sec.to || '?'))}</b></span><button class="chip" data-p="trip-sec" data-v="">Tüm sürüşler</button></div>` : '<p class="small mute">Haritada tek bir sürüşün izini görmek için aşağıdaki listeden sürüşe dokun.</p>'}
       <div id="tripmap" class="tripmap"></div>
-      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start), on = STATE.tripSel === String(t.start); return `<div class="fcard noimg trip-kart${on ? ' trip-kart-on' : ''}" data-p="trip-sec" data-v="${on ? '' : esc(String(t.start))}" role="button" tabindex="0" aria-pressed="${on}"><div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s${cons ? ` · tahmini yakıt ${fmt(t.km * cons.l100 / 100, 1)} L` : ''}</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${perLab[per]} kayıtlı yolculuk yok.</div>`}
+      ${TP.length ? `<div class="list" style="margin-top:10px">${TP.slice(0, 40).map(t => { const d = new Date(t.start), on = STATE.tripSel === String(t.start); return `<div class="fcard trip-kart${on ? ' trip-kart-on' : ''}" data-p="trip-sec" data-v="${on ? '' : esc(String(t.start))}" role="button" tabindex="0" aria-pressed="${on}">${gIkon('surus-direksiyon')}<div class="fb"><b>${esc((t.from || '?') + ' → ' + (t.to || '?'))} <span class="ttag ${isInter(t) ? 'x' : 'c'}">${isInter(t) ? 'şehirlerarası' : 'şehir içi'}</span></b><small>${d.getDate()} ${AY[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${t.min} dk · ort. ${t.avgKmh} km/s · en yüksek ${t.maxKmh} km/s${cons ? ` · tahmini yakıt ${fmt(t.km * cons.l100 / 100, 1)} L` : ''}</small><a class="pl-link" href="geo:${t.toLat},${t.toLng}?q=${t.toLat},${t.toLng}">📍 Varış noktasını haritada aç</a></div><div class="fv"><b>${fmt(t.km, 1)}</b><small>km</small></div></div>`; }).join('')}</div>` : `<div class="empty">${gIkon('surus-direksiyon')}<span>${perLab[per]} kayıtlı yolculuk yok.</span></div>`}
       ${tripSetup(st)}`;
   }
   function garageOverview(C, T, now, m0, fuelM) {
@@ -2069,38 +2073,39 @@
     const upcoming = records.find(e => e.next >= now) || records.at(-1);
     const km = T.filter(t => t.start >= +m0).reduce((total, t) => total + (+t.km || 0), 0);
     const costs = C.exp.filter(e => e.d >= m0).reduce((total, e) => total + (+e['Tutar (₩)'] || 0), fuelM);
-    return `<section class="mod20-overview" aria-labelledby="garaj-plan"><h2 id="garaj-plan">Araç özeti</h2><div class="mod20-actions mod20-garage-actions">
-      ${C.fuel.length ? '<button type="button" class="card" data-go="arac/giderler"><small>Yakıt kayıtları</small><span>Alımları ve giderleri aç <span aria-hidden="true">›</span></span></button>' : ''}
-      ${upcoming ? `<button type="button" class="card" data-go="arac/bakim-drive"><small>${upcoming.next < now ? 'Tarihi geçmiş son kayıt' : 'Sıradaki bakım veya sigorta'}</small><strong>${esc(upcoming.next.toLocaleDateString('tr-TR'))}</strong><span>${esc(upcoming['Açıklama'] || upcoming['Tür'] || 'Bakım')}</span></button>` : `<button type="button" class="card" data-go="arac/bakim"><small>Bakım ve sigorta</small><span>Planı aç <span aria-hidden="true">›</span></span></button>`}
-      ${costs || km ? `<button type="button" class="card" data-go="arac/giderler"><small>Bu ay kayıtlı gider</small><strong>${money(costs, 'KRW')}</strong>${costs && km > 0 ? `<span>${money(costs / km, 'KRW')} / kayıtlı km · ${fmt(km, 1)} km</span>` : ''}</button>` : ''}
+    return `<section class="mod20-overview" aria-labelledby="garaj-plan"><h2 id="garaj-plan" class="g-baslik">${gIkon('arac-suv')}<span>Araç özeti</span></h2><div class="mod20-actions mod20-garage-actions">
+      ${C.fuel.length ? '<button type="button" class="card" data-go="arac/giderler">' + gIkon('yakit-pompa') + '<small>Yakıt kayıtları</small><span>Alımları ve giderleri aç <span aria-hidden="true">›</span></span></button>' : ''}
+      ${upcoming ? `<button type="button" class="card" data-go="arac/bakim-drive">${gIkon('takvim-hatirlatma')}<small>${upcoming.next < now ? 'Tarihi geçmiş son kayıt' : 'Sıradaki bakım veya sigorta'}</small><strong>${esc(upcoming.next.toLocaleDateString('tr-TR'))}</strong><span>${esc(upcoming['Açıklama'] || upcoming['Tür'] || 'Bakım')}</span></button>` : `<button type="button" class="card" data-go="arac/bakim">${gIkon('bakim-anahtar')}<small>Bakım ve sigorta</small><span>Planı aç <span aria-hidden="true">›</span></span></button>`}
+      ${costs || km ? `<button type="button" class="card" data-go="arac/giderler">${gIkon('kart-odeme')}<small>Bu ay kayıtlı gider</small><strong>${money(costs, 'KRW')}</strong>${costs && km > 0 ? `<span>${money(costs / km, 'KRW')} / kayıtlı km · ${fmt(km, 1)} km</span>` : ''}</button>` : ''}
     </div></section>`;
   }
   async function viewArac(section) {
-    const heading = '<h1>GARAJ</h1>', T = trips();
-    if (section === 'surusler') { let cons = null; try { cons = consumption((await loadCar()).fuel); } catch (e) { } return heading + driveHistory(T, tripStatus(), STATE.tripPer || 'hafta', cons); }
+    const heading = `<h1 class="garaj-baslik">${gIkon('arac-suv')}<span>GARAJ</span></h1>`, T = trips();
+    const sar = html => `<section class="garaj-sahne">${html}</section>`;
+    if (section === 'surusler') { let cons = null; try { cons = consumption((await loadCar()).fuel); } catch (e) { } return sar(heading + driveHistory(T, tripStatus(), STATE.tripPer || 'hafta', cons)); }
     let C;
     try { C = await loadCar(); }
-    catch (e) { return heading + (section === 'gecmis' ? garagePhotoEditor() : '') + errCard(e); }
+    catch (e) { return sar(heading + (section === 'gecmis' ? garagePhotoEditor() : '') + errCard(e)); }
     const I = C.info;
     const refresh = '<button class="btn ghost" data-p="refresh-car">Yenile</button>';
     if (section === 'gecmis') {
       const piyasa = await loadPiyasa().catch(() => null);
       const rates = piyasa ? { TRY: piyVal(piyasa, 'USD/TRY'), KRW: piyVal(piyasa, 'USD/KRW'), GAU: piyVal(piyasa, 'Gram altın (TRY, yaklaşık)') } : {};
-      return heading + historyBlock(C, rates) + garajDegerFormu(C) + garagePhotoEditor() + refresh;
+      return sar(heading + historyBlock(C, rates) + garajDegerFormu(C) + garagePhotoEditor() + refresh);
     }
     if (section === 'bakim-drive') {
       const records = C.exp.filter(e => e.next || /bakım|sigorta|muayene|servis/i.test(e['Tür']));
-      return heading + `<h2>Drive bakım kayıtları</h2>${records.length ? `<div class="list">${records.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc([e['Tür'], e['Açıklama']].filter(Boolean).join(' · '))}</b><small>${esc(e.d.toLocaleDateString('tr-TR'))}${e.next ? ' · Sonraki tarih ' + esc(e.next.toLocaleDateString('tr-TR')) : ''}</small></div></div>`).join('')}</div>` : '<div class="empty">Bakım veya sigorta kaydı yok.</div>'}` + refresh;
+      return sar(heading + `${gBaslik('bakim-anahtar', 'Drive bakım kayıtları')}${records.length ? `<div class="list">${records.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc([e['Tür'], e['Açıklama']].filter(Boolean).join(' · '))}</b><small>${esc(e.d.toLocaleDateString('tr-TR'))}${e.next ? ' · Sonraki tarih ' + esc(e.next.toLocaleDateString('tr-TR')) : ''}</small></div></div>`).join('')}</div>` : '<div class="empty">' + gIkon('sigorta-kalkan') + '<span>Bakım veya sigorta kaydı yok.</span></div>'}` + refresh);
     }
     const m0 = new Date(today0().getFullYear(), today0().getMonth(), 1);
     const fuelM = C.fuel.filter(f => f.d >= m0).reduce((t, f) => t + fuelParts(f).e, 0);
     const priced = C.fuel.filter(f => +f['Litre'] && +f['Tutar (₩)']); const lastP = priced.length ? priced[priced.length - 1] : null;
     const cons = consumption(C.fuel);
     const ks = carStats(C, T, cons);
-    const summary = `<div class="kpis two"><div class="kpi"><b>${fmt(ks.cityKm, 1)} km</b><span>Şehir içi (kayıtlı yolculuklar)</span></div>
-    <div class="kpi"><b>${fmt(ks.interKm, 1)} km</b><span>Şehirlerarası (kayıtlı yolculuklar)</span></div>
-    <div class="kpi"><b>${money(fuelM, 'KRW')}</b><span>Bu ay yakıt</span></div>
-    <div class="kpi"><b>${lastP ? fmt(fuelParts(lastP).eL) + ' ₩' : '–'}</b><span>Son litre (indirimli)${lastP && fuelParts(lastP).dL ? ' · pompa ' + fmt(fuelParts(lastP).gL) + ' ₩' : ''}</span></div></div>`;
+    const summary = `<div class="kpis two"><div class="kpi">${gIkon('surus-direksiyon')}<b>${fmt(ks.cityKm, 1)} km</b><span>Şehir içi (kayıtlı yolculuklar)</span></div>
+    <div class="kpi">${gIkon('gosterge-km')}<b>${fmt(ks.interKm, 1)} km</b><span>Şehirlerarası (kayıtlı yolculuklar)</span></div>
+    <div class="kpi">${gIkon('yakit-pompa')}<b>${money(fuelM, 'KRW')}</b><span>Bu ay yakıt</span></div>
+    <div class="kpi">${gIkon('kart-odeme')}<b>${lastP ? fmt(fuelParts(lastP).eL) + ' ₩' : '–'}</b><span>Son litre (indirimli)${lastP && fuelParts(lastP).dL ? ' · pompa ' + fmt(fuelParts(lastP).gL) + ' ₩' : ''}</span></div></div>`;
     if (section === 'guncel') {
       setTimeout(() => { if (document.getElementById('car3d')) draw3d(I).catch(() => { }); }, 30);
       const odo = STATE.form === 'odo' ? `<form class="card" data-form="odo"><p class="small mute">Gösterge panelindeki değerleri yaz. Kilometre yeni başlangıç noktası olur, sonraki kayıtlı sürüşler üzerine eklenir. Ortalamalar, bu andan sonra iki tam depo yakıt kaydı oluşana kadar göstergedeki değer olarak gösterilir. Boş bıraktığın alan değişmez.</p>
@@ -2108,14 +2113,14 @@
         <div class="sel2">${field("Ortalama L/100 km · 0 km'den beri (Trip A)", `<input name="lifeA" inputmode="decimal" placeholder="ör. 13,1" value="${ks.life ? String(Math.round(ks.life * 10) / 10).replace('.', ',') : ''}">`)}${field('Ortalama L/100 km · son yakıttan beri (Trip B)', `<input name="sinceB" inputmode="decimal" placeholder="ör. 14,1" value="${ks.since ? String(Math.round(ks.since * 10) / 10).replace('.', ',') : ''}">`)}</div>
         ${field('Son yakıttan beri km (Trip B)', `<input name="sinceKm" inputmode="decimal" placeholder="ör. 237,1" value="${ks.sinceKm ? String(Math.round(ks.sinceKm * 10) / 10).replace('.', ',') : ''}">`)}<div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>` : '';
       const kayitYok = inApp() && !T.length ? `<div class="card"><p class="small">Henüz kayıtlı sürüş yok, bu yüzden kilometre ilerlemiyor. <a href="#arac/surusler">Sürüşler</a> sekmesinde aracın Bluetooth’unu seç ve izinleri ver; bağlanınca kayıt kendiliğinden başlar.</p></div>` : '';
-      return heading + carHero(I, ks, C.fuel.at(-1)) + garageOverview(C, T, today0(), m0, fuelM) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh;
+      return sar(heading + carHero(I, ks, C.fuel.at(-1)) + garageOverview(C, T, today0(), m0, fuelM) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh);
     }
-    const kmUyari = kmUyarilari(C.fuel); return `${heading}${kmUyari.length ? `<div class="card"><b>⚠ Kilometre uyarısı</b><p class="small">${kmUyari.map(esc).join('<br>')}. Kayıtları kontrol et; tüketim hesabı bu aralıkları atlar.</p></div>` : ''}${summary}
+    const kmUyari = kmUyarilari(C.fuel); return sar(`${heading}${kmUyari.length ? `<div class="card"><b>⚠ Kilometre uyarısı</b><p class="small">${kmUyari.map(esc).join('<br>')}. Kayıtları kontrol et; tüketim hesabı bu aralıkları atlar.</p></div>` : ''}${summary}
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt (BÖRÜ)</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
     ${STATE.form === 'fuel' ? fuelForm(C, STATE.fuelEdit ? C.fuel.find(o => o._row === STATE.fuelEdit) : null) : STATE.form === 'cexp' ? cexpForm(C) : ''}
-    <h2>Yakıt alımları</h2>${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard noimg"><div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', (p => p.dsc ? `pompa ${fmt(p.g)} ₩${p.L ? ` (${fmt(p.gL)} ₩/L, litre başı −${fmt(p.dL)})` : ''}` : '')(fuelParts(f)), f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv yakit-fv">${(p => `<b>${money(p.e, 'KRW')}</b>${p.dsc ? `<small class="pos">−${fmt(p.dsc)} ₩ indirim</small>` : ''}${p.L ? `<small>${fmt(p.eL)} ₩/L</small>` : ''}`)(fuelParts(f))}<button class="chip" data-p="fuel-duzenle" data-v="${f._row}" style="margin-top:4px">Düzenle</button></div></div>`).join('')}</div>` : '<div class="empty">Henüz yakıt kaydı yok.</div>'}${fuelReport(C)}
-    <h2>Giderler</h2>${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard noimg"><div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">Henüz gider kaydı yok.</div>'}
-    <p class="note">Yakıt ve giderler Drive’daki Araç tablosundan gelir. Yolculuk kayıtları yalnızca telefonda tutulur, hiçbir yere gönderilmez.</p>`;
+    ${gBaslik('yakit-pompa', 'Yakıt alımları')}${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard">${gIkon('yakit-pompa')}<div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', (p => p.dsc ? `pompa ${fmt(p.g)} ₩${p.L ? ` (${fmt(p.gL)} ₩/L, litre başı −${fmt(p.dL)})` : ''}` : '')(fuelParts(f)), f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv yakit-fv">${(p => `<b>${money(p.e, 'KRW')}</b>${p.dsc ? `<small class="pos">−${fmt(p.dsc)} ₩ indirim</small>` : ''}${p.L ? `<small>${fmt(p.eL)} ₩/L</small>` : ''}`)(fuelParts(f))}<button class="chip" data-p="fuel-duzenle" data-v="${f._row}" style="margin-top:4px">Düzenle</button></div></div>`).join('')}</div>` : '<div class="empty">' + gIkon('yakit-pompa') + '<span>Henüz yakıt kaydı yok.</span></div>'}${fuelReport(C)}
+    ${gBaslik('bakim-anahtar', 'Giderler')}${C.exp.length ? `<div class="list">${C.exp.slice(0, 12).map(e => `<div class="fcard">${gIkon(gGiderIkon(e['Tür']))}<div class="fb"><b>${esc(e['Tür'])}${e['Açıklama'] ? ': ' + esc(e['Açıklama']) : ''}</b><small>${esc([e.d.toLocaleDateString('tr-TR'), e['Kart / hesap'], e['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv"><b>${e['Tutar (₩)'] ? money(e['Tutar (₩)'], 'KRW') : '–'}</b></div></div>`).join('')}</div>` : '<div class="empty">' + gIkon('bakim-anahtar') + '<span>Henüz gider kaydı yok.</span></div>'}
+    <p class="note">Yakıt ve giderler Drive’daki Araç tablosundan gelir. Yolculuk kayıtları yalnızca telefonda tutulur, hiçbir yere gönderilmez.</p>`);
   }
   function carPhotos() {
     if (!inApp() || !window.Android.getCarPhotos) return [];
@@ -2339,27 +2344,27 @@
     const usdTry = rates.TRY > 0 ? rates.TRY : null, gramBugun = rates.GAU > 0 ? rates.GAU : null;
     const isaret = v => (v > 0 ? '+' : v < 0 ? '−' : '') + unitMoney(Math.abs(v), 'TRY');
     const yuzde = (v, baz) => baz > 0 ? ` · %${fmt(Math.abs(v) / baz * 100, 1)}` : '';
-    const satir = (baslik, aciklama, deger, fark, baz) => `<li><span><b>${baslik}</b><small>${aciklama}</small></span><span class="fv"><b>${deger}</b>${fark != null ? `<small class="${fark > 0 ? 'pos' : fark < 0 ? 'neg' : ''}">${isaret(fark)}${yuzde(fark, baz)}</small>` : ''}</span></li>`;
+    const satir = (baslik, aciklama, deger, fark, baz, ikon) => `<li><span class="g-senaryo">${ikon ? gIkon(ikon) : ''}<span><b>${baslik}</b><small>${aciklama}</small></span></span><span class="fv"><b>${deger}</b>${fark != null ? `<small class="${fark > 0 ? 'pos' : fark < 0 ? 'neg' : ''}">${isaret(fark)}${yuzde(fark, baz)}</small>` : ''}</span></li>`;
     const bloklar = [];
     // 1) Araç senaryosu
     if (buyTry != null && cikisTry != null) {
       const fark = cikisTry - buyTry;
-      bloklar.push(satir(guncel ? '1 · Araç (şimdi satsam, TR tahmini)' : '1 · Araç', `Alış ${unitMoney(buyTry, 'TRY')} → ${guncel ? 'tahmini değer' : 'satış'} ${unitMoney(cikisTry, 'TRY')}${guncel ? ' · ' + esc(tahmin.tarih) + ', ' + esc(tahmin.kaynak) : ''}`, unitMoney(cikisTry, 'TRY'), fark, buyTry));
+      bloklar.push(satir(guncel ? '1 · Araç (şimdi satsam, TR tahmini)' : '1 · Araç', `Alış ${unitMoney(buyTry, 'TRY')} → ${guncel ? 'tahmini değer' : 'satış'} ${unitMoney(cikisTry, 'TRY')}${guncel ? ' · ' + esc(tahmin.tarih) + ', ' + esc(tahmin.kaynak) : ''}`, unitMoney(cikisTry, 'TRY'), fark, buyTry, 'arac-suv'));
     }
     // 2) Dolar senaryosu: satış TL'si o günkü kurla dolar, bugün tekrar TL (satılan araçta satış $, güncelde alış $)
     const dolarBaz = guncel ? buyUsd : sellUsd, dolarBazTry = guncel ? buyTry : sellTry;
     if (dolarBaz != null && usdTry) {
       const bugun = dolarBaz * usdTry;
-      bloklar.push(satir(guncel ? '2 · Dolar (alış tutarı dolarda kalsaydı)' : '2 · Dolar (satıp dolar tutsaydım)', `${unitMoney(dolarBazTry, 'TRY')} → $${fmt(dolarBaz)} → bugünkü kurla`, unitMoney(bugun, 'TRY'), dolarBazTry != null ? bugun - dolarBazTry : null, dolarBazTry));
+      bloklar.push(satir(guncel ? '2 · Dolar (alış tutarı dolarda kalsaydı)' : '2 · Dolar (satıp dolar tutsaydım)', `${unitMoney(dolarBazTry, 'TRY')} → $${fmt(dolarBaz)} → bugünkü kurla`, unitMoney(bugun, 'TRY'), dolarBazTry != null ? bugun - dolarBazTry : null, dolarBazTry, 'dolar'));
     }
     // 3) Altın senaryosu: satış TL'si o ayın gram fiyatıyla gram, bugün tekrar TL
     const altinAy = ayAnahtar(guncel ? bought : sold), gramOgun = altinAy ? ALTIN_GECMIS[altinAy] : null;
     const altinBazTry = guncel ? buyTry : sellTry;
     if (altinBazTry != null && gramOgun && gramBugun) {
       const gram = altinBazTry / gramOgun, bugun = gram * gramBugun;
-      bloklar.push(satir(guncel ? '3 · Altın (alış tutarı altında kalsaydı)' : '3 · Altın (satıp altın alsaydım)', `${unitMoney(altinBazTry, 'TRY')} → ${fmt(gram, 1)} g (${altinAy} ort. ${fmt(gramOgun)} ₺/g, TCMB) → bugünkü gramla`, unitMoney(bugun, 'TRY'), bugun - altinBazTry, altinBazTry));
+      bloklar.push(satir(guncel ? '3 · Altın (alış tutarı altında kalsaydı)' : '3 · Altın (satıp altın alsaydım)', `${unitMoney(altinBazTry, 'TRY')} → ${fmt(gram, 1)} g (${altinAy} ort. ${fmt(gramOgun)} ₺/g, TCMB) → bugünkü gramla`, unitMoney(bugun, 'TRY'), bugun - altinBazTry, altinBazTry, 'altin'));
     } else if (altinBazTry != null) {
-      bloklar.push(satir('3 · Altın', gramBugun ? 'Satış ayına ait tarihsel gram fiyatı kayıtlı değil' : 'Bugünkü gram altın fiyatı alınamadı', '–', null, null));
+      bloklar.push(satir('3 · Altın', gramBugun ? 'Satış ayına ait tarihsel gram fiyatı kayıtlı değil' : 'Bugünkü gram altın fiyatı alınamadı', '–', null, null, 'altin'));
     }
     // Sahiplik maliyeti: bu araca kayıtlı yakıt+gider (KRW) varsa göster; yoksa uydurma
     let maliyet = '';
@@ -2374,7 +2379,7 @@
     const cikisSatir = cikisTry != null ? `<div class="gtr"><strong>${guncel ? 'Tahmini değer (TR)' : 'Satış'}</strong>${sold ? `<small>${[sold.month && AY[sold.month - 1], sold.year].filter(Boolean).join(' ')}</small>` : ''}<b>${unitMoney(cikisTry, 'TRY')}</b>${sellUsd != null ? `<b>$${fmt(sellUsd)}</b>` : ''}</div>` : '';
     if (!bloklar.length) return `<div class="gtrade">${alisSatir}${cikisSatir}</div>`;
     return `<div class="gtrade">${alisSatir}${cikisSatir}
-      <section class="gtrade-diff"><h4>Üç senaryo (bugünkü kur/gramla)</h4><ul>${bloklar.join('')}</ul>${maliyet}
+      <section class="gtrade-diff"><h4 class="g-baslik">${gIkon('alim-satim', 'g-ikon-kucuk')}<span>Üç senaryo (bugünkü kur/gramla)</span></h4><ul>${bloklar.join('')}</ul>${maliyet}
       <p class="small mute">Dolar ve altın satırları, satış tutarının o gün çevrilip bugün geri çevrilmesidir; kur farkı araç kârı değildir. Yatırım tavsiyesi değildir.</p></section></div>`;
   }
   function tradeSummary(C) {
@@ -2395,7 +2400,7 @@
       im.removeAttribute('data-drive');
       im.closest('.gimg')?.replaceChildren(Object.assign(document.createElement('span'), { className: 'gnow', textContent: 'Fotoğraf açılamadı' }));
     })), 40);
-    return `<h2>Araç geçmişi</h2>${tradeSummary(C)}<p class="small mute">Her araçta üç senaryo: araç sonucu, satış tutarı dolarda kalsaydı ve altında kalsaydı bugünkü karşılığı. Güncel araçta Türkiye tahmini değeri kullanılır.</p><div class="garage mod20-car-gallery">${items.map(x => { const name = [x['Marka'], x['Model']].filter(Boolean).join(' ');
+    return `${gBaslik('alim-satim', 'Araç geçmişi')}${tradeSummary(C)}<p class="small mute">Her araçta üç senaryo: araç sonucu, satış tutarı dolarda kalsaydı ve altında kalsaydı bugünkü karşılığı. Güncel araçta Türkiye tahmini değeri kullanılır.</p><div class="garage mod20-car-gallery">${items.map(x => { const name = [x['Marka'], x['Model']].filter(Boolean).join(' ');
       const photo = ['Görsel', 'Fotoğraf', 'Fotoğraf bağlantısı', 'Fotoğraf URL'].map(key => vehicleImage(x[key])).find(Boolean);
       const privateCover = garagePhoto(name, privatePhotos);
       const cover = privateCover ? `<img src="${privateCover}" alt="${esc(name)}" loading="lazy">`
@@ -2449,7 +2454,7 @@
       let L = []; try { L = JSON.parse(window.Android.listBtDevices()); } catch (e) { }
       devs = `<div class="list" style="margin-top:8px">${L.length ? L.map(d => `<button class="row" data-p="setcar" data-a="${esc(d.addr)}" data-n="${esc(d.name)}"><span class="d"><b>🚗</b></span><span class="t">${esc(d.name)}<small>${esc(d.addr)}</small></span><span></span></button>`).join('') : '<div class="empty">Eşleşmiş Bluetooth cihazı bulunamadı. Önce Bluetooth iznini verin ve telefonu araca bir kez eşleyin.</div>'}</div>`;
     }
-    return `<h2>Otomatik kayıt</h2><div class="card">
+    return `${gBaslik('surus-direksiyon', 'Otomatik kayıt')}<div class="card">
       ${row('Konum izni', st.fine)}${row('Konum: “Her zaman izin ver”', st.background, 'ayarlardan')}${row('Bluetooth izni', st.bluetooth)}${row('Bildirim izni', st.notify)}
       ${row('Araç Bluetooth’u', !!st.carName, 'seçilmedi')}${st.carName ? `<p class="small mute" style="margin:4px 0">Seçili: ${esc(st.carName)}</p>` : ''}
       ${row('Şu an kayıt', st.recording, 'kapalı')}
@@ -2535,7 +2540,7 @@
     const row = (ad, o) => `<div class="crow"><span>${ad}<small class="mute"> · ${o.n} alım${o.L ? ' · ' + fmt(o.L, 1) + ' L' : ''}</small></span><b>${money(o.e, 'KRW')}<small class="pos" style="display:block;font-weight:600">−${money(o.dsc, 'KRW')} indirim</small></b></div>`;
     const ps = Object.keys(per).sort().reverse().slice(0, 6), ys = Object.keys(yil).sort().reverse();
     if (!ps.length) return '';
-    return `<h2>Ekstre dönemleri ve yıllık toplam</h2><p class="small mute">Kesim günü ${gun}: her dönem önceki ayın ${gun + 1}’inden bu ayın ${gun}’ine kadar. Tutarlar ekstreye yansıyan; altında uygulanan diplomatik indirim.</p>
+    return `${gBaslik('kart-odeme', 'Ekstre dönemleri ve yıllık toplam')}<p class="small mute">Kesim günü ${gun}: her dönem önceki ayın ${gun + 1}’inden bu ayın ${gun}’ine kadar. Tutarlar ekstreye yansıyan; altında uygulanan diplomatik indirim.</p>
       <div class="card">${ps.map(k => { const o = per[k]; return row(`${o.k.start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} – ${o.k.end.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}`, o); }).join('')}</div>
       <div class="card">${ys.map(y => row(`<b>${y} yılı</b>`, yil[y])).join('')}${ys.map(y => { const o = yil[y]; return o.g ? `<p class="small mute" style="margin:4px 0 0">${y}: pompa ${money(o.g, 'KRW')} → ekstre ${money(o.e, 'KRW')} · ortalama indirim %${fmt(o.dsc / o.g * 100, 1)}</p>` : ''; }).join('')}</div>`;
   }
