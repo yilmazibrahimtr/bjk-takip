@@ -57,6 +57,10 @@
         <TextView android:id="@+id/bjk_ozet" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content" android:gravity="end"
             android:textSize="9sp" android:textColor="@color/tw_muted" android:maxLines="1" />
+        <TextView android:id="@+id/bjk_open" android:layout_width="28dp" android:layout_height="24dp"
+            android:layout_marginStart="3dp" android:gravity="center" android:text="↗"
+            android:textSize="15sp" android:textColor="@color/tw_accent"
+            android:contentDescription="Serencebey’de aç" />
     </LinearLayout>
     <LinearLayout android:id="@+id/bjk_compare" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:visibility="gone" android:paddingHorizontal="6dp">

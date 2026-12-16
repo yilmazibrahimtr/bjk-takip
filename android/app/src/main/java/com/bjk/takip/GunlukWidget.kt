@@ -45,8 +45,8 @@ class GunlukWidget : TamgaHomeWidget() {
     /** Saat kartının iç genişliği (dp): pano dolgusu 20, aradaki boşluk 6, kart dolgusu 20. Genişlik bilinmiyorsa 4×4 varsayılır. */
     internal fun kartIci(width: Int) = (if (width > 0) width else 300) / 2 - 33
 
-    /** "HH:mm" (dar, kalın) yaklaşık 2,4 em, payla 2,6; kartın içine sığan en büyük boy (20–30sp). */
-    internal fun saatBoyu(width: Int) = (kartIci(width) / 2.6f).coerceIn(20f, 30f)
+    /** "HH:mm" için kart genişliği sınırı. Üst sınır program listesine yer ayırır. */
+    internal fun saatBoyu(width: Int) = (kartIci(width) / 2.9f).coerceIn(18f, 25f)
 
     /** Dar kartta hava üst satırda şehir adını sıkıştırmasın diye alt satıra iner. */
     internal fun havaAltta(width: Int) = kartIci(width) < 92
@@ -91,7 +91,7 @@ class GunlukWidget : TamgaHomeWidget() {
                 val anlik = if (veriYok) "" else ozet.substringBefore("  ·")
                 val aralik = ozet.substringAfter("  ·  ", "").split(" / ").takeIf { it.size == 2 }?.let { if (altta) "↓${it[0]} ↑${it[1]}" else "↓ ${it[0]}  ↑ ${it[1]}" } ?: ""
                 setTextViewTextSize(saat, android.util.TypedValue.COMPLEX_UNIT_SP,
-                    if (compact) saatBoyu(width).coerceAtMost(22f) else saatBoyu(width))
+                    if (compact) saatBoyu(width).coerceAtMost(20f) else saatBoyu(width))
                 text(hava, if (altta) "" else anlik)
                 visible(hava, !altta && anlik.isNotEmpty())
                 text(minmax, when {

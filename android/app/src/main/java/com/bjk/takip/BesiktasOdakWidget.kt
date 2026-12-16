@@ -207,6 +207,14 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         refreshLegacyCollection(manager, intArrayOf(id))
     }
 
+    private fun commandIntent(context: Context, id: Int, command: String): PendingIntent {
+        val intent = Intent(context, javaClass).setAction(ACTION)
+            .setData(Uri.parse("tamga-widget://besiktas/$tur/$id/$command"))
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("cmd", command)
+        return PendingIntent.getBroadcast(context, 0, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
     internal fun views(context: Context, id: Int, width: Int, height: Int, data: JSONObject = source(context, id)): RemoteViews {
         val selected = selection(context, id, data)
         val rows = metrics(selected)
@@ -257,12 +265,14 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             if (compact) setTextViewTextSize(R.id.bjk_selection, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
             for ((view, cmd) in listOf(R.id.bjk_sport to "sport", R.id.bjk_mode to "mode", R.id.bjk_scope to "scope",
                     R.id.bjk_prev to "prev", R.id.bjk_next to "next", R.id.bjk_position to "position")) {
-                val intent = Intent(context, javaClass).setAction(ACTION)
-                    .setData(Uri.parse("tamga-widget://besiktas/$tur/$id/$cmd"))
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("cmd", cmd)
-                setOnClickPendingIntent(view, PendingIntent.getBroadcast(context, 0, intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                setOnClickPendingIntent(view, commandIntent(context, id, cmd))
             }
+            setOnClickPendingIntent(R.id.bjk_selection, if (navigation) commandIntent(context, id, "next") else null)
+            if (navigation) {
+                val secim = if (selected.sezon) title else matchLabel
+                val sonraki = if (selected.sezon) "Sonraki oyuncu" else "Sonraki maç"
+                setContentDescription(R.id.bjk_selection, "$secim. $sonraki için dokunun.")
+            } else setContentDescription(R.id.bjk_selection, title)
             val route = when {
                 selected.futbol && oyuncu -> "f-kadro"
                 selected.futbol -> "f-maclar"
@@ -272,7 +282,9 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             val open = Intent(context, MainActivity::class.java)
                 .setData(Uri.parse("tamga-widget://besiktas-ac/$route/$id"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("hash", route)
-            setOnClickPendingIntent(R.id.bjk_root, PendingIntent.getActivity(context, 0, open,
+            // Eski 2.54 görünümü aynı kapsayıcıda güncellendiğinde kök tıklamasını temizle.
+            setOnClickPendingIntent(R.id.bjk_root, null)
+            setOnClickPendingIntent(R.id.bjk_open, PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         }
     }

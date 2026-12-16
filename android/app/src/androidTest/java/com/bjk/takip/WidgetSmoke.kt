@@ -2,7 +2,10 @@ package com.bjk.takip
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
@@ -25,6 +28,7 @@ class WidgetSmoke : Instrumentation() {
     override fun onStart() {
         try {
             runOnMainSync { verifyWidgets() }
+            verifyBesiktasClicks()
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK\n") })
         } catch (error: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "\n" + error.stackTraceToString()) })
@@ -203,6 +207,7 @@ class WidgetSmoke : Instrumentation() {
         val gunlukBasliklar = GunlukWidget().bugunKayitlari(gunVeri, bugun).map { it.optString("title") }
         check(gunlukBasliklar == listOf("Sabah ziyareti", "Öğleden sonra toplantı", "Yarın")) { gunlukBasliklar.toString() }
         val daily = GunlukWidget()
+        check(daily.saatBoyu(320) == 25f && daily.saatBoyu(180) < 25f)
         fun mountDaily(data: JSONObject, width: Int, height: Int, hidden: Boolean = false) =
             mount(daily.viewsForSize(targetContext, data, hidden, width, height, 0), width, height, collection = true)
         val pano = mountDaily(gunVeri, 320, 420)
@@ -529,6 +534,71 @@ class WidgetSmoke : Instrumentation() {
         check("Faul · Maç başı" !in basket)
         screenshot(basketballTeam, "besiktas-takim-tam-liste")
     }
+    private fun verifyBesiktasClicks() {
+        val context = targetContext
+        val manager = AppWidgetManager.getInstance(context)
+        val host = AppWidgetHost(context, 25455)
+        val player = BesiktasOyuncuWidget()
+        val snapshot = JSONObject("""
+            {"bjk":{"f":{"maclar":[{"d":"2026-12-15","r":"Deneme","o":"Süper Lig","sc":"1-0","s":{"g":1,"y":0}}],
+            "oyuncular":[{"n":"A Kaleci","pos":"GK","ms":[{"i":0,"s":{"dk":90}}]},
+                         {"n":"B Bek","pos":"RB","ms":[{"i":0,"s":{"dk":90}}]},
+                         {"n":"C Bek","pos":"LB","ms":[{"i":0,"s":{"dk":89}}]}]},
+            "b":{"maclar":[],"oyuncular":[]}}}
+        """)
+        val standalone = host.allocateAppWidgetId()
+        val center = host.allocateAppWidgetId()
+        try {
+            uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
+            try {
+                check(manager.bindAppWidgetIdIfAllowed(standalone, ComponentName(context, BesiktasOyuncuWidget::class.java)))
+                check(manager.bindAppWidgetIdIfAllowed(center, ComponentName(context, BesiktasIstatistikMerkezWidget::class.java)))
+            } finally {
+                uiAutomation.dropShellPermissionIdentity()
+            }
+            runOnMainSync { TamgaWidgetData.put(context, snapshot.toString()) }
+
+            fun tap(id: Int, button: Int) {
+                runOnMainSync {
+                    val views = if (id == standalone) player.views(context, id, 250, 260)
+                        else YiginWidget().views(context, id, 250, 260)
+                    val view = mount(views, 250, 260, collection = true)
+                    check(view.findViewById<View>(R.id.bjk_root).hasOnClickListeners().not())
+                    check(view.findViewById<View>(R.id.bjk_open).hasOnClickListeners())
+                    check(view.findViewById<View>(button).performClick()) { "Widget düğmesine dokunulamadı: $button" }
+                }
+            }
+
+            fun expect(id: Int, key: String, value: String) {
+                repeat(60) {
+                    if (WidgetPrefs.get(context, id, "bjkodak.oyuncu.$key", "") == value) return
+                    Thread.sleep(50)
+                }
+                error("Widget dokunması işlenmedi: $key → $value")
+            }
+
+            for (id in listOf(standalone, center)) {
+                tap(id, R.id.bjk_position)
+                expect(id, "position", "Kaleci")
+                tap(id, R.id.bjk_position)
+                expect(id, "position", "Bek")
+                tap(id, R.id.bjk_selection)
+                expect(id, "player", "1")
+                tap(id, R.id.bjk_prev)
+                expect(id, "player", "0")
+                tap(id, R.id.bjk_scope)
+                expect(id, "scope", "lig")
+                tap(id, R.id.bjk_mode)
+                expect(id, "mode", "mac")
+                tap(id, R.id.bjk_sport)
+                expect(id, "sport", "b")
+            }
+        } finally {
+            host.deleteAppWidgetId(standalone)
+            host.deleteAppWidgetId(center)
+        }
+    }
+
     private fun screenshot(view: View, name: String) {
         check(view.width > 0 && view.height > 0)
         val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
