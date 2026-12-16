@@ -49,21 +49,21 @@
             <TextView android:id="@+id/g_k1_ad" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11.5sp" android:textColor="@color/tw_muted" android:maxLines="1" />
             <TextView android:id="@+id/g_k1_v" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/tw_text" android:maxLines="1" />
             <TextView android:id="@+id/g_k1_delta" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:gravity="center" android:textSize="10.5sp" android:textColor="@color/tw_muted" android:maxLines="2" />
+                android:gravity="center" android:textSize="11.5sp" android:textColor="@color/tw_muted" android:maxLines="2" />
         </LinearLayout>
         <TextView android:layout_width="5dp" android:layout_height="1dp" android:importantForAccessibility="no" />
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingVertical="5dp" android:background="@drawable/tw_kart">
             <TextView android:id="@+id/g_k2_ad" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11.5sp" android:textColor="@color/tw_muted" android:maxLines="1" />
             <TextView android:id="@+id/g_k2_v" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/tw_text" android:maxLines="1" />
             <TextView android:id="@+id/g_k2_delta" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:gravity="center" android:textSize="10.5sp" android:textColor="@color/tw_muted" android:maxLines="2" />
+                android:gravity="center" android:textSize="11.5sp" android:textColor="@color/tw_muted" android:maxLines="2" />
         </LinearLayout>
         <TextView android:layout_width="5dp" android:layout_height="1dp" android:importantForAccessibility="no" />
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingVertical="5dp" android:background="@drawable/tw_kart">
             <TextView android:id="@+id/g_k3_ad" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11.5sp" android:textColor="@color/tw_muted" android:maxLines="1" />
             <TextView android:id="@+id/g_k3_v" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/tw_text" android:maxLines="1" />
             <TextView android:id="@+id/g_k3_delta" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:gravity="center" android:textSize="10.5sp" android:textColor="@color/tw_muted" android:maxLines="2" />
+                android:gravity="center" android:textSize="11.5sp" android:textColor="@color/tw_muted" android:maxLines="2" />
         </LinearLayout>
     </LinearLayout>
     <LinearLayout android:id="@+id/g_bugun" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
