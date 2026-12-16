@@ -204,7 +204,7 @@ test('widget chooser lists only ten consolidated providers; legacy action receiv
   const manifest = await read('AndroidManifest.xml');
   assert.equal((manifest.match(/android:name="android.appwidget.provider"/g)||[]).length,10);
   for(const k of ['TamgaKompaktYiginWidget','TamgaGenisYiginWidget']) assert.ok(manifest.includes(k));
-  assert.match(manifest, /<receiver android:name="\\.MacGunuWidget" android:exported="false" \\/>/);
+  assert.ok(manifest.includes('android:name=".MacGunuWidget" android:exported="false" />'));
 });
 
 test('daily rate cards display amount and percent differences', async () => {
