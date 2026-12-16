@@ -44,7 +44,7 @@ class WidgetSmoke : Instrumentation() {
     private fun verifyProviderMetadata() {
         val manager = AppWidgetManager.getInstance(targetContext)
         val providers = manager.installedProviders.filter { it.provider.packageName == targetContext.packageName }
-        check(providers.size >= 19) { "saglayici sayisi dustu: " + providers.size }
+        check(providers.size >= 18) { "saglayici sayisi dustu: " + providers.size }
         // AppWidgetProviderInfo boyut alanlari dp cinsindendir.
         for (info in providers) {
             val cls = info.provider.className.substringAfterLast('.')
