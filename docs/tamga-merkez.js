@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.54', '2026-12-16', [
+      'Beşiktaş Takım ve Oyuncu widget’ları bağımsız eklenebiliyor. Sezon ve maç listeleri widget içinde kaydırılıyor.',
+      'Futbolcuların verileri mevkiye göre seçiliyor. Sezon görünümünde toplam, maç başı ve oran ayrı etiketleniyor. Verisi bulunmayan satırlar gizleniyor.',
+    ]],
     ['2.53', '2026-12-16', [
       'Bağımsız Bugün widget’ı geri geldi. Bugün ve Yarın programı küçük başlıklarla ayrı gruplarda ve widget içinde kaydırılarak okunabiliyor.',
       'Üç kur kartı aynı boyutta. Günlük farkın tutarı ve yüzdesi tek satırda, Seul ve Ankara silüetleri saatlerin arkasında.',

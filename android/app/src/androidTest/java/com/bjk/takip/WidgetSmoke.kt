@@ -436,105 +436,97 @@ class WidgetSmoke : Instrumentation() {
         check(health.findViewById<TextView>(R.id.sg_meds).text.toString()=="2")
     }
 
+
     private fun verifyBesiktasWrap() {
-        val r = RemoteViews(targetContext.packageName, R.layout.widget_bjk_odak)
-        val longTitle = "Beşiktaş Fuzul İstanbul - Panathinaikos AKTOR Athens"
-        val longFilter = "Panathinaikos AKTOR Athens"
-        r.setTextViewText(R.id.bjk_name, longTitle)
-        r.setTextViewText(R.id.bjk_selection, longFilter)
-        r.setTextViewText(R.id.bjk_sub, "14 Aralık 2026 · EuroLeague · İç saha · 105-98")
-        r.setTextViewText(R.id.bjk_scope, "Tüm kulvarlar")
-        r.setTextViewText(R.id.bjk_sport, "Basketbol")
-        r.setTextViewText(R.id.bjk_metric, "İsabetli şut ↻")
-        val compact = mount(r, 180, 175)
-        for (id in intArrayOf(R.id.bjk_name, R.id.bjk_selection, R.id.bjk_sub,
-                R.id.bjk_scope, R.id.bjk_sport, R.id.bjk_metric)) {
-            val v = compact.findViewById<TextView>(id)
-            check(v.maxLines >= 2) { "Tek satır filtresi bulundu: " + id }
-            check(v.text.isNotBlank()) { "Boş etiket: " + id }
-        }
-        val full = mount(r, 290, 260)
-        check(full.findViewById<TextView>(R.id.bjk_name).text.toString() == longTitle)
-        check(full.findViewById<TextView>(R.id.bjk_selection).text.toString() == longFilter)
+        val title = "Uluslararası Turnuva ve Uzun Oyuncu Adı"
+        val views = RemoteViews(targetContext.packageName, R.layout.widget_bjk_odak)
+        views.setTextViewText(R.id.bjk_selection, title)
+        val text = mount(views, 180, 175).findViewById<TextView>(R.id.bjk_selection)
+        check(text.maxLines >= 2 && text.text.toString() == title)
     }
 
     private fun verifyBesiktasCards() {
         val team = BesiktasTakimWidget()
         val player = BesiktasOyuncuWidget()
         val data = JSONObject("""
-            {"maclar":[{"d":"2026-12-14","r":"Deneme futbol takımı","sc":"3-1","o":"Süper Lig","h":true,
-                         "s":{"g":3,"pos":64,"xg":2.35,"net":4},"vs":{"g":1,"pos":36,"xg":0.76,"net":1}},
-                       {"d":"2026-12-07","r":"Önceki rakip","o":"Süper Lig","s":{"pos":52}}],
-             "oyuncular":[{"n":"Deneme Oyuncusu Uzun Soyadı","pos":"ST","ph":"img/0d7efc1766c9d8-96.png",
-                           "ms":[{"i":0,"s":{"g":2,"dk":90,"pu":8.5}},{"i":1,"s":{"g":1,"dk":60,"pu":7.5}}]}]}
+            {"maclar":[{"d":"2026-12-14","r":"Deneme takımı","sc":"3-0","o":"Süper Lig",
+                         "s":{"g":3,"y":0,"pos":64,"xg":2.35,"xga":0.76,"su":15,"si":6,"net":4},
+                         "vs":{"g":0,"y":3,"pos":36,"xg":0.76,"xga":2.35,"su":22,"si":6,"net":1}},
+                       {"d":"2026-12-07","r":"Önceki rakip","sc":"1-1","o":"Avrupa Ligi",
+                         "s":{"g":1,"y":1,"pos":52,"su":5,"si":1}}],
+             "oyuncular":[
+               {"n":"Deneme Kalecisi","pos":"GK","ms":[{"i":0,"s":{"dk":90,"clean":1,"concede":0,"save":6,"pi":40,"pas":50}}]},
+               {"n":"Deneme Bek Oyuncusu","pos":"RB","ms":[{"i":0,"s":{"dk":90,"g":0,"clean":4,"crossOk":3,"cross":4,"duelWin":6,"duel":10}},
+                                                        {"i":1,"s":{"dk":60,"g":1,"crossOk":0,"cross":2}}]}
+             ]}
         """)
-        val teamSeason = mount(team.views(targetContext, 901, 250, 200, data), 250, 200)
-        check(teamSeason.findViewById<TextView>(R.id.bjk_number).text.toString() == "58%")
-        clickable(teamSeason, R.id.bjk_sport, R.id.bjk_scope, R.id.bjk_prev, R.id.bjk_metric_panel)
+        fun view(provider: BesiktasOdakWidget, id: Int, h: Int, d: JSONObject = data, w: Int = 250) =
+            mount(provider.views(targetContext, id, w, h, d), w, h, collection = true)
+        fun rendered(root: View): List<View> {
+            val list = root.findViewById<ListView>(R.id.bjk_stats)
+            return (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
+        }
+        fun seasonValues(root: View): Map<String, String> = rendered(root).associate {
+            it.findViewById<TextView>(R.id.bjk_stat_label).text.toString() to it.findViewById<TextView>(R.id.bjk_stat_number).text.toString()
+        }
+
+        val teamSeason = view(team, 901, 260)
+        val totals = seasonValues(teamSeason)
+        check(totals["Maç · Toplam"] == "2")
+        check(totals["Galibiyet · Toplam"] == "1")
+        check(totals["Topa sahip olma · Oran"] == "58%")
+        check(totals["Şut isabeti · Oran"] == "35%")
+        check(totals["Şut · Maç başı"] == "10")
+        val compact = view(team, 901, 155)
+        check(compact.findViewById<ListView>(R.id.bjk_stats).canScrollVertically(1))
+        check(rendered(compact).size == totals.size)
+        clickable(teamSeason, R.id.bjk_sport, R.id.bjk_scope, R.id.bjk_mode)
         screenshot(teamSeason, "besiktas-takim-sezon")
 
-        WidgetPrefs.put(targetContext, 902, mapOf("bjkodak.mode" to "mac"))
-        val score = mount(team.views(targetContext, 902, 250, 278, data), 250, 278)
-        check(score.findViewById<TextView>(R.id.bjk_score).text.toString() == "3–1")
-        check(score.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_lb).progress == 64)
-        check(score.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_rb).progress == 36)
-        clickable(score, R.id.bjk_prev, R.id.bjk_next)
-        screenshot(score, "besiktas-takim-mac")
+        WidgetPrefs.put(targetContext, 902, mapOf("bjkodak.takim.mode" to "mac"))
+        val teamMatch = view(team, 902, 290)
+        check(teamMatch.findViewById<TextView>(R.id.bjk_selection).text.contains("3–0"))
+        val possession = rendered(teamMatch).first { it.findViewById<TextView>(R.id.bjk_cmp_name)?.text == "Topa sahip olma" }
+        check(possession.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_lb).progress == 64)
+        check(possession.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_rb).progress == 36)
+        clickable(teamMatch, R.id.bjk_prev, R.id.bjk_next)
+        screenshot(teamMatch, "besiktas-takim-mac")
 
-        val playerCard = mount(player.views(targetContext, 903, 180, 175, data), 180, 175)
-        check(playerCard.findViewById<TextView>(R.id.bjk_number).text.toString() == "150")
-        check(playerCard.findViewById<TextView>(R.id.bjk_value).text.startsWith("Oynanan dakika · toplam"))
-        check(playerCard.findViewById<TextView>(R.id.bjk_name).text.endsWith(" · Forvet"))
-        check(playerCard.findViewById<View>(R.id.bjk_photo).visibility == View.VISIBLE)
-        check(playerCard.findViewById<TextView>(R.id.bjk_name).maxLines >= 2)
-        clickable(playerCard, R.id.bjk_mode, R.id.bjk_metric_panel)
-        screenshot(playerCard, "besiktas-oyuncu-dar")
+        val keeper = view(player, 903, 210, w = 180)
+        val keeperValues = seasonValues(keeper)
+        check(keeperValues["Gol yemeden bitirilen maç · Toplam"] == "1")
+        check(keeperValues["Yenilen gol · Maç başı"] == "0")
+        check("Penaltı kurtarışı · Toplam" !in keeperValues)
+        check("Orta isabeti · Oran" !in keeperValues)
+        clickable(keeper, R.id.bjk_prev, R.id.bjk_next)
+        screenshot(keeper, "besiktas-oyuncu-dar")
 
-        WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.mode" to "mac"))
-        val playerMatch = mount(player.views(targetContext, 904, 250, 235, data), 250, 235)
-        check(playerMatch.findViewById<TextView>(R.id.bjk_cmp_l).text.toString() == "90")
-        check(playerMatch.findViewById<View>(R.id.bjk_cmp_r).visibility == View.GONE)
-        check(playerMatch.findViewById<View>(R.id.bjk_scoreboard).visibility == View.GONE)
-        clickable(playerMatch, R.id.bjk_metric)
-        screenshot(playerMatch, "besiktas-oyuncu-mac")
-        check(score.findViewById<TextView>(R.id.bjk_compare_right).maxLines >= 2)
+        WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.oyuncu.player" to "1"))
+        val back = view(player, 904, 275)
+        val backValues = seasonValues(back)
+        check(back.findViewById<TextView>(R.id.bjk_selection).text.endsWith(" · Bek"))
+        check(backValues["Oynanan dakika · Toplam"] == "150")
+        check(backValues["Gol · Toplam"] == "1")
+        check(backValues["Orta isabeti · Oran"] == "50%")
+        check(backValues.keys.none { it.startsWith("Gol yemeden") || it.startsWith("Kurtarış") || it.startsWith("Performans") })
+        screenshot(back, "besiktas-oyuncu-tam-liste")
 
-        // Dikey boyut istatistik sayısını artırır. Açılan listeler filtre seçimine bağlı değildir.
-        for ((provider, id, mode) in listOf(
-            Triple(team, 905, "genel"), Triple(team, 906, "mac"),
-            Triple(player, 907, "genel"), Triple(player, 908, "mac")
-        )) {
-            WidgetPrefs.put(targetContext, id, mapOf("bjkodak.mode" to mode, "bjkodak.metric" to "5"))
-            val medium = mount(provider.views(targetContext, id, 250, 380, data), 250, 380)
-            val isTeam = id < 907
-            val tallHeight = if (isTeam) 600 else 1050
-            val tall = mount(provider.views(targetContext, id, 250, tallHeight, data), 250, tallHeight)
-            val rowId = if (mode == "genel") R.id.bjk_general_stats else R.id.bjk_compare_rows
-            val labelId = if (mode == "genel") R.id.bjk_stat_label else R.id.bjk_cmp_name
-            val rows = tall.findViewById<LinearLayout>(rowId)
-            check(rows.childCount > medium.findViewById<LinearLayout>(rowId).childCount)
-            val labels = (0 until rows.childCount).map {
-                rows.getChildAt(it).findViewById<TextView>(labelId).text.toString()
-            }
-            check(rows.childCount == if (isTeam) 12 else 26) { "Eksik istatistik: $id, ${rows.childCount}" }
-            check(labels.first() == if (isTeam) "Topa sahip olma %" else "Oynanan dakika")
-            if (!isTeam) {
-                check(labels.last() == "Penaltı kaçırma")
-                val valueId = if (mode == "genel") R.id.bjk_stat_number else R.id.bjk_cmp_l
-                fun value(label: String) = rows.getChildAt(labels.indexOf(label))
-                    .findViewById<TextView>(valueId).text.toString()
-                check(value("Gol") == if (mode == "genel") "3" else "2")
-                check(value("Maç performans puanı") == if (mode == "genel") "8" else "8,5")
-                check(value("Penaltı kaçırma") == "—")
-            }
-            check(rows.getChildAt(rows.childCount - 1).bottom <= rows.height)
-            check(tall.findViewById<View>(R.id.bjk_metric).visibility == View.GONE)
-            clickable(tall, R.id.bjk_mode, R.id.bjk_scope)
-            if (id == 906) screenshot(tall, "besiktas-takim-tam-liste")
-            if (id == 907) screenshot(tall, "besiktas-oyuncu-tam-liste")
-        }
+        WidgetPrefs.put(targetContext, 905, mapOf("bjkodak.oyuncu.player" to "1", "bjkodak.oyuncu.mode" to "mac"))
+        val backMatch = view(player, 905, 260)
+        val backMatchValues = seasonValues(backMatch)
+        check(backMatchValues["Gol"] == "0" && backMatchValues["Oynanan dakika"] == "90")
+        check(backMatch.findViewById<View>(R.id.bjk_compare).visibility == View.GONE)
+        screenshot(backMatch, "besiktas-oyuncu-mac")
+
+        val basketball = JSONObject("""{"maclar":[{"d":"2026-12-14","r":"A","sc":"90-80","o":"BSL",
+            "s":{"g":90,"y":80,"oreb":10,"dreb":25,"two":20,"twoTry":40}}],"oyuncular":[]}""")
+        WidgetPrefs.put(targetContext, 906, mapOf("bjkodak.takim.sport" to "b"))
+        val basketballTeam = view(team, 906, 275, basketball)
+        val basket = seasonValues(basketballTeam)
+        check(basket["Hücum ribaundu · Maç başı"] == "10" && basket["2 sayı isabeti · Oran"] == "50%")
+        check("Faul · Maç başı" !in basket)
+        screenshot(basketballTeam, "besiktas-takim-tam-liste")
     }
-
     private fun screenshot(view: View, name: String) {
         check(view.width > 0 && view.height > 0)
         val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)

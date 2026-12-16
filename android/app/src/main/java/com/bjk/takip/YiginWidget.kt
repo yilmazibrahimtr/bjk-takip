@@ -147,6 +147,7 @@ open class YiginWidget : AppWidgetProvider() {
         val (width, height) = boyut(manager, id)
         manager.updateAppWidget(id, views(context, id, width, height))
         GunlukWidget.refreshLegacyCollection(manager, intArrayOf(id))
+        BesiktasOdakWidget.refreshLegacyCollection(manager, intArrayOf(id))
     }
 
     internal fun views(context: Context, id: Int, width: Int, height: Int): RemoteViews {

@@ -47,71 +47,23 @@
         <TextView android:id="@+id/bjk_next" android:layout_width="26dp" android:layout_height="31dp"
             android:text="›" android:textColor="#D8BA86" android:textSize="24sp" android:gravity="center"
             android:contentDescription="Sonraki maç veya oyuncu" />
-        <TextView android:id="@+id/bjk_metric" android:layout_width="0dp" android:layout_weight="0.72"
-            android:layout_height="wrap_content" android:minHeight="30dp" android:gravity="center"
-            android:background="@drawable/tw_kart_focus" android:textColor="#D8BA86"
-            android:textSize="10sp" android:maxLines="2" android:breakStrategy="high_quality"
-            android:padding="3dp" />
     </LinearLayout>
-    <LinearLayout android:id="@+id/bjk_detail" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center_vertical" android:orientation="horizontal">
-            <FrameLayout android:id="@+id/bjk_portrait" android:layout_width="42dp" android:layout_height="42dp"
-                android:layout_marginEnd="6dp" android:background="@drawable/tw_bjk_portre" android:visibility="gone">
-                <TextView android:id="@+id/bjk_initials" android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:gravity="center" android:textColor="@color/tw_accent" android:textSize="13sp"
-                    android:fontFamily="sans-serif-medium" android:importantForAccessibility="no" />
-                <ImageView android:id="@+id/bjk_photo" android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:padding="2dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" />
-            </FrameLayout>
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:orientation="vertical">
-                <TextView android:id="@+id/bjk_name" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:textSize="15sp"
-                    android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" />
-                <TextView android:id="@+id/bjk_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:textColor="@color/tw_muted" android:textSize="10sp" android:layout_marginTop="3dp"
-                    android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" />
-            </LinearLayout>
-            <LinearLayout android:id="@+id/bjk_metric_panel" android:layout_width="0dp" android:layout_weight="0.65"
-                android:layout_height="wrap_content" android:layout_marginStart="7dp" android:background="@drawable/tw_bjk_panel"
-                android:padding="6dp" android:orientation="vertical" android:gravity="center">
-                <TextView android:id="@+id/bjk_number" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:gravity="center" android:textColor="@color/tw_accent" android:textSize="26sp"
-                    android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:includeFontPadding="false"
-                    android:maxLines="1" android:ellipsize="end" />
-                <TextView android:id="@+id/bjk_value" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:gravity="center" android:textColor="@color/tw_text" android:textSize="10sp"
-                    android:layout_marginTop="2dp" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" />
-            </LinearLayout>
-        </LinearLayout>
-        <LinearLayout android:id="@+id/bjk_general_stats" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="5dp"
-            android:background="@drawable/tw_bjk_panel" android:paddingHorizontal="6dp" android:visibility="gone" />
-        <TextView android:id="@+id/bjk_extra" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="7dp" android:textColor="@color/tw_muted" android:textSize="9sp"
-            android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/bjk_ozet" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="end" android:textSize="9sp" android:textColor="@color/tw_muted" android:maxLines="1" />
+    <LinearLayout android:id="@+id/bjk_compare" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:visibility="gone" android:paddingHorizontal="6dp">
+        <TextView android:id="@+id/bjk_compare_left" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textColor="#74D396" android:textSize="10sp"
+            android:textStyle="bold" android:maxLines="2" />
+        <TextView android:id="@+id/bjk_compare_right" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:gravity="end" android:textColor="#B7ACFE"
+            android:textSize="10sp" android:textStyle="bold" android:maxLines="2" />
     </LinearLayout>
-    <LinearLayout android:id="@+id/bjk_compare" android:layout_width="match_parent"
-       android:layout_height="0dp" android:layout_weight="1" android:visibility="gone"
-       android:orientation="vertical" android:layout_marginTop="4dp" android:padding="6dp" android:background="@drawable/tw_bjk_panel">
-       <LinearLayout android:id="@+id/bjk_scoreboard" android:layout_width="match_parent" android:layout_height="wrap_content"
-           android:gravity="center_vertical" android:layout_marginBottom="4dp" android:visibility="gone">
-           <TextView android:id="@+id/bjk_score" android:layout_width="wrap_content" android:layout_height="wrap_content"
-               android:textColor="@color/tw_accent" android:textSize="22sp" android:fontFamily="sans-serif-medium"
-               android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" />
-           <TextView android:id="@+id/bjk_match_meta" android:layout_width="0dp" android:layout_weight="1"
-               android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="@color/tw_muted"
-               android:textSize="9sp" android:gravity="end" android:maxLines="2" android:ellipsize="end" />
-       </LinearLayout>
-       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-           <TextView android:id="@+id/bjk_compare_left" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-               android:textColor="#74D396" android:textSize="10sp" android:textStyle="bold" android:maxLines="2"/>
-           <TextView android:id="@+id/bjk_compare_right" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-               android:gravity="end" android:textColor="#B7ACFE" android:textSize="10sp" android:textStyle="bold" android:maxLines="2"/>
-       </LinearLayout>
-       <LinearLayout android:id="@+id/bjk_compare_rows" android:layout_width="match_parent"
-           android:layout_height="wrap_content" android:orientation="vertical" />
-    </LinearLayout>
+    <ListView android:id="@+id/bjk_stats" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="3dp" android:divider="@null" android:dividerHeight="0dp"
+        android:scrollbarStyle="insideOverlay" android:fadeScrollbars="false"
+        android:background="@drawable/tw_bjk_panel" android:paddingHorizontal="6dp" />
+    <TextView android:id="@+id/bjk_empty" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Bu seçim için istatistik bulunamadı" android:textSize="11sp" android:textColor="@color/tw_muted"
+        android:paddingTop="5dp" android:visibility="gone" />
 </LinearLayout>

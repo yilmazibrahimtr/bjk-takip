@@ -343,30 +343,39 @@
 
   // Beşiktaş odak widget'ları: mevcut sezon dosyalarından yalın, kişisel veri içermeyen özet.
   function besiktasWidget(f, b) {
-    const say = x => { const n = Number(x); return Number.isFinite(n) ? n : 0; };
+    const say = x => {
+      if (typeof x !== 'number' && (typeof x !== 'string' || !x.trim())) return undefined;
+      const n = Number(typeof x === 'string' ? x.trim().replace(/%$/, '').replace(',', '.') : x);
+      return Number.isFinite(n) ? n : undefined;
+    };
     const dakika = x => {
       const m = /^(\d+):(\d{2})$/.exec(String(x ?? ''));
       return m ? Number(m[1]) + Number(m[2]) / 60 : say(x);
     };
-    const dar = (o, keys) => Object.fromEntries(Object.entries(keys).filter(([,v]) => o?.[v] !== undefined && o[v] !== '').map(([k,v]) => [k, v === 'Dakika' ? dakika(o[v]) : say(o[v])]));
+    const dar = (o, keys) => Object.fromEntries(Object.entries(keys)
+      .map(([k,v]) => [k, v === 'Dakika' ? dakika(o?.[v]) : say(o?.[v])])
+      .filter(([,v]) => v !== undefined));
     const fTakim = {
       g: 'Atılan', y: 'Yenilen', su: 'Toplam Şut', si: 'İsabetli Şut',
-      pas: 'Toplam pas', pi: 'İsabetli Pas', kor: 'Korner', top: 'Top kazanma'
+      pas: 'Toplam pas', pi: 'İsabetli Pas', kor: 'Korner', top: 'Top kazanma',
+      xg: 'Gol beklentisi (xG)', net: 'Net fırsat', ku: 'Kaleci kurtarışı', pos: 'Topa sahip olma (%)'
     };
     const fTakimSatirlari = rows => {
-      if (!Array.isArray(rows)) return dar(rows, fTakim);
+      if (!Array.isArray(rows)) return { bjk: dar(rows, fTakim), rival: {} };
       const alan = {
         'toplam şut':'su', 'isabetli şut':'si', 'toplam pas':'pas',
         'pas':'pas', 'isabetli pas':'pi', 'korner':'kor',
-        'top kazanma':'top', 'top kapma':'top'
+        'top kazanma':'top', 'top kapma':'top', 'ikili mücadele kazanma':'duelPct',
+        'kazanılan ikili mücadele':'duelWin', 'toplam ikili mücadele':'duel'
       };
       const out = {}, rival = {};
       const extra={'topa sahip olma':'pos','topa sahip olma (%)':'pos','gol beklentisi (xg)':'xg','kaleci kurtarışı':'ku','net gol fırsatı':'net','net fırsat':'net'};
       for(const row of rows) {
         const key=alan[String(row.k||'').toLocaleLowerCase('tr-TR')]||extra[String(row.k||'').toLocaleLowerCase('tr-TR')];
         if(!key)continue;
-        if(Number.isFinite(Number(row.b)))out[key]=key==='pos'&&Number(row.b)<=1?Number(row.b)*100:Number(row.b);
-        if(Number.isFinite(Number(row.r)))rival[key]=key==='pos'&&Number(row.r)<=1?Number(row.r)*100:Number(row.r);
+        const home = say(row.b), away = say(row.r);
+        if (home !== undefined) out[key] = key === 'pos' && home > 0 && home < 1 ? home * 100 : home;
+        if (away !== undefined) rival[key] = key === 'pos' && away > 0 && away < 1 ? away * 100 : away;
       }
       return {bjk:out,rival};
     };
@@ -385,6 +394,14 @@
           "xgot": "Karşılaşılan x GOT",
           "g": "Gol",
           "a": "Asist",
+          "penSave": "Penaltı kurtarışı",
+          "penGoal": "Penaltı golü",
+          "concede": "Yenilen gol (kaleci)",
+          "clean": "Gol yemeden bitirilen maç",
+          "chance": "Yaratılan net fırsat",
+          "dribble": "Başarılı dripling",
+          "keypass": "Kilit pas",
+          "boxTouch": "Ceza sahasında topla buluşma",
           "top": "Top kazanma",
           "tackle": "Top çalma müdahalesi",
           "intercept": "Pas Arası",
@@ -422,26 +439,33 @@
       }
       const yellow = s?.['Sarı kart (dk)'];
       if (yellow !== undefined && yellow !== null && String(yellow).trim() !== '') o.yellow = 1;
+      const red = s?.['Kırmızı kart (dk)'];
+      if (red !== undefined && red !== null && String(red).trim() !== '') o.red = 1;
       return o;
     };
     const bTakim = {
       g: 'Atılan sayı', y: 'Yenilen sayı', reb: 'Ribaund',
       ast: 'Asist', u: '3S isabet', ud: '3S deneme',
-      stl: 'Top çalma', kay: 'Top kaybı', pir: 'PIR'
+      stl: 'Top çalma', kay: 'Top kaybı', blok: 'Blok', foul: 'Faul',
+      oreb: 'Hücum rib.', dreb: 'Savunma rib.',
+      two: '2S isabet', twoTry: '2S deneme', ft: 'SA isabet', ftTry: 'SA deneme'
     };
     const bOyuncu = {
       g: 'Sayı', reb: 'Total', ast: 'AST',
       u: '3P İsabet', ud: '3P Deneme', stl: 'STL',
-      kay: 'TO', pir: 'PIR', dk: 'Dakika', blok: 'Blocks F'
+      kay: 'TO', pir: 'PIR', dk: 'Dakika', blok: 'Blocks F',
+      two: '2P İsabet', twoTry: '2P Deneme', ft: 'FT İsabet', ftTry: 'FT Deneme'
     };
     const futbol = { maclar: [], oyuncular: [] };
     if (f?.matches?.length) {
       const maclar = f.matches.filter(m => m.date).slice().sort((a,b) => b.date.localeCompare(a.date));
       futbol.maclar = maclar.map(m => {
         const t=fTakimSatirlari(f.details?.[m.date]?.team);
-        return {d:m.date,r:m.Rakip||'',o:m.Organizasyon||'',sc:m.Skor||'',h:/iç/i.test(m.Saha||''),
-          s:{...t.bjk,g:say(m['Atılan']),y:say(m['Yenilen'])},
-          vs:{...t.rival,g:say(m['Yenilen']),y:say(m['Atılan'])}};
+        const skor = /^(\d+)\s*[-–:]\s*(\d+)$/.exec(m.Skor || '');
+        const g = say(m['Atılan']) ?? (skor ? +skor[1] : undefined);
+        const y = say(m['Yenilen']) ?? (skor ? +skor[2] : undefined);
+        return {d:m.date,r:m.Rakip||'',o:m.Organizasyon||'',sc:m.Skor||(g !== undefined && y !== undefined ? g+'-'+y : ''),h:/iç/i.test(m.Saha||''),
+          s:{...t.bjk,g,y,xga:t.rival.xg}, vs:{...t.rival,g:y,y:g,xga:t.bjk.xg}};
       });
       const ids = new Map(futbol.maclar.map((m,i) => [m.d,i]));
       const foto = new Map((f.players || []).map(p => [p.name,{ph:p.photo || '',pos:p.pos || ''}]));
@@ -449,12 +473,16 @@
       for (const [date, detail] of Object.entries(f.details || {})) {
         const i = ids.get(date); if (i === undefined) continue;
         for (const p of detail.players || []) {
-          if (say(p.s?.Dakika) <= 0) continue;
+          if (!(dakika(p.s?.Dakika) > 0)) continue;
           if (!oyuncular.has(p.name)) oyuncular.set(p.name, {n:p.name, ph:foto.get(p.name)?.ph || '', pos:foto.get(p.name)?.pos || '', ms:[]});
           const s = fEk(p.s);
-          if (maclar[i]?.['Maçın oyuncusu'] === p.name) s.motm = 1;
-          const sourceMatch = f.matches.find(x => x.date === date);
-          if (sourceMatch?.['Maçın oyuncusu'] === p.name) s.motm = 1;
+          const sourceMatch = maclar[i];
+          if (sourceMatch['Maçın oyuncusu']) s.motm = Number(sourceMatch['Maçın oyuncusu'] === p.name);
+          const conceded = futbol.maclar[i].s.y;
+          if (/^(GK|G|KALEC[İI])$/iu.test(oyuncular.get(p.name).pos || '') && s.dk >= 90 && Number.isFinite(conceded)) {
+            s.concede ??= conceded;
+            s.clean ??= Number(conceded === 0);
+          }
           oyuncular.get(p.name).ms.push({i, s});
         }
       }
@@ -466,17 +494,20 @@
       basketbol.maclar = maclar.map(m => ({
         d:m.date, r:m.rival || '', o:m.org || '',
         sc:m.pts != null && m.opp != null ? String(m.pts)+'-'+String(m.opp) : '',
-        h:!!m.bjkHome, s:dar(m.team,bTakim),vs:{g:say(m.opp),y:say(m.pts)},
+        h:!!m.bjkHome,
+        s:{...dar(m.team,bTakim),g:say(m.pts) ?? say(m.team?.['Atılan sayı']),y:say(m.opp) ?? say(m.team?.['Yenilen sayı'])},
+        vs:{g:say(m.opp) ?? say(m.team?.['Yenilen sayı']),y:say(m.pts) ?? say(m.team?.['Atılan sayı'])},
         leaders:Object.fromEntries((m.leadersAway||[]).map(q=>{
           const key={'Sayı':'g','Ribaund':'reb','Asist':'ast','PIR':'pir'}[q.k];
-          return key?[key,{v:say(q.v),n:q.n||''}]:[];
+          const value = say(q.v);
+          return key && value !== undefined ? [key,{v:value,n:q.n||''}] : [];
         }).filter(x=>x.length))
       }));
       const ids = new Map(maclar.map((m,i) => [Number(m.no),i]));
       basketbol.oyuncular = (b.players || []).map(p => ({
         n:p.name || '', ph:p.photo || '',
         ms:(p.games || []).map(g => ({i:ids.get(Number(g['S.N.'])),s:dar(g,bOyuncu)}))
-          .filter(g => g.i !== undefined)
+          .filter(g => g.i !== undefined && g.s.dk > 0)
       })).filter(p => p.n && p.ms.length).sort((a,c) => a.n.localeCompare(c.n,'tr'));
     }
     return {f:futbol,b:basketbol, at:new Date().toISOString()};
@@ -517,7 +548,11 @@
         publish(Promise.resolve(tamga.sporVeri?.()), data => {
           const sonuc = data && liderler(data.f, data.b);
           const besiktas = data && besiktasWidget(data.f, data.b);
-          return sonuc || besiktas ? { ...(sonuc ? { liderler: sonuc } : {}), ...(besiktas ? { bjk: besiktas } : {}) } : null;
+          if (besiktas) {
+            if (data.f) android.setWidgetData(JSON.stringify({ bjk: { at: besiktas.at, f: besiktas.f } }));
+            if (data.b) android.setWidgetData(JSON.stringify({ bjk: { at: besiktas.at, b: besiktas.b } }));
+          }
+          return sonuc ? { liderler: sonuc } : null;
         }),
         publish(Promise.resolve(tamga.duzenliListe?.widgetVeri?.()), items => items && { duzenli: items }),
         publish(Promise.resolve(tamga.ligVeri?.()), data => {

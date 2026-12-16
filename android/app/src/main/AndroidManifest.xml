@@ -98,8 +98,16 @@
         <receiver android:name=".LeadersWidget" android:exported="false" />
         <receiver android:name=".FaturaWidget" android:exported="false" />
         <receiver android:name=".OdemeWidget" android:exported="false" />
-        <receiver android:name=".BesiktasTakimWidget" android:exported="false" />
-        <receiver android:name=".BesiktasOyuncuWidget" android:exported="false" />
+        <receiver android:name=".BesiktasTakimWidget" android:exported="false" android:label="TAMGA · Beşiktaş Takım">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_bjk_takim" />
+        </receiver>
+        <receiver android:name=".BesiktasOyuncuWidget" android:exported="false" android:label="TAMGA · Beşiktaş Oyuncu">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_bjk_oyuncu" />
+        </receiver>
+        <service android:name=".BesiktasListeService" android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
         <receiver android:name=".LigWidget" android:exported="false" />
         <receiver android:name=".BugunWidget" android:exported="false" />
         <receiver android:name=".GarajSaglikWidget" android:exported="false" />

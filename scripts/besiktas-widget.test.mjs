@@ -61,3 +61,26 @@ test('pozisyon, kaynakta olan yüzdeler ve oynanan dakika korunur; olmayan metri
   assert.equal(p.ms[0].s.motm,1);
   assert.equal(p.ms[0].s.penSave,undefined);
 });
+
+test('Beşiktaş widget verisi sıfır, eksik hücre ve basketbol atış çiftlerini ayırır', () => {
+  const result = create({
+    matches: [{date:'2026-12-06', Skor:'0-0'}],
+    details: {'2026-12-06': {team: [{k:'Toplam şut', b:0, r:null}, {k:'Korner', b:''}]}}
+  }, {
+    matches: [{no:1, date:'2026-12-06', pts:84, opp:79,
+      team:{'Hücum rib.':9, 'Savunma rib.':null, '2S isabet':15, '2S deneme':20}}],
+    players: [{name:'Deneme', games:[
+      {'S.N.':1, 'Dakika':20, 'Sayı':0, 'FT İsabet':0, 'FT Deneme':2},
+      {'S.N.':1, 'Dakika':0, 'Sayı':0}
+    ]}]
+  });
+  assert.equal(result.f.maclar[0].s.g, 0);
+  assert.equal(result.f.maclar[0].s.su, 0);
+  assert.equal(result.f.maclar[0].vs.su, undefined);
+  assert.equal(result.f.maclar[0].s.kor, undefined);
+  assert.equal(result.b.maclar[0].s.oreb, 9);
+  assert.equal(result.b.maclar[0].s.dreb, undefined);
+  assert.equal(result.b.maclar[0].s.twoTry, 20);
+  assert.equal(result.b.oyuncular[0].ms.length, 1);
+  assert.equal(result.b.oyuncular[0].ms[0].s.ft, 0);
+});

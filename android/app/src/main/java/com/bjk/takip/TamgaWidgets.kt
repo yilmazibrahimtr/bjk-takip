@@ -46,14 +46,23 @@ object TamgaWidgetData {
 
     @Synchronized
     fun put(context: Context, json: String) {
-        if (json.length > 160_000) return
+        if (json.length > 720_000) return
         val update = runCatching { JSONObject(json) }.getOrNull() ?: return
+        val sport = update.optJSONObject("bjk")
+        if (json.length > 160_000 && (update.length() != 1 || sport == null ||
+                listOf("f", "b").count { sport.optJSONObject(it) != null } != 1 || sport.length() != 2 ||
+                sport.optString("at").isBlank())) return
         val snapshot = get(context)
         // Widget'taki ⟳ ile telefondan okunan adım, uygulamanın daha eski önbelleğiyle ezilmesin.
         val oldHealth = snapshot.optJSONObject("saglik"); val newHealth = update.optJSONObject("saglik")
         if (oldHealth != null && newHealth != null && oldHealth.optString("date") == newHealth.optString("date") &&
             oldHealth.optLong("adim", -1) > newHealth.optLong("adim", -1)) newHealth.put("adim", oldHealth.optLong("adim"))
-        for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "onayTur", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor", "liderler", "lig", "duzenli", "bjk", "tarihler")) {
+        if (sport != null) {
+            val merged = snapshot.optJSONObject("bjk") ?: JSONObject()
+            for (key in listOf("f", "b", "at")) if (sport.has(key)) merged.put(key, sport.get(key))
+            snapshot.put("bjk", merged)
+        }
+        for (key in listOf("ajanda", "ilacAdet", "ilacKilitli", "gun", "arac", "saglik", "onay", "onayTur", "abonelik", "futbol", "basketbol", "ayRandevu", "aySpor", "liderler", "lig", "duzenli", "tarihler")) {
             if (update.has(key)) snapshot.put(key, update.get(key))
         }
         // Older snapshots included medication names. Only a daily count is needed here.

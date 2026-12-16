@@ -1,158 +1,115 @@
 package com.bjk.takip
 
-/** Kullanıcının 16 Aralık 2026'da onayladığı mevki bazlı futbolcu istatistik seti.
- * T = sezon toplamı, O = oynadığı maçlar üzerinden ortalama. Oynanmamış veya kaynağı
- * bulunmayan metrikler sıfıra dönüştürülmez; widget "—" gösterir.
- */
-object FutbolMevki {
-    data class Alan(val key:String, val ad:String, val sekil:String)
-    private val ortak = listOf(
-            Alan("dk","Oynanan dakika","T"),
-            Alan("pu","Maç performans puanı","O"),
-            Alan("km","Koşu mesafesi (km)","O"),
-            Alan("yellow","Sarı kart","T"),
-            Alan("red","Kırmızı kart","T"),
-            Alan("motm","Maçın oyuncusu seçilme","T")
+import java.util.Locale
+import org.json.JSONObject
+
+internal object BesiktasIstatistik {
+    enum class Tur(val etiket: String) { TOPLAM("Toplam"), ORTALAMA("Maç başı"), ORAN("Oran") }
+
+    data class Alan(
+        val key: String,
+        val ad: String,
+        val tur: Tur,
+        val oran: Pair<String, String>? = null
+    ) {
+        fun deger(kayitlar: List<JSONObject>, sezon: Boolean): Double? {
+            fun JSONObject.sayi(key: String) = (opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() }
+            if (oran != null) {
+                val (isabet, deneme) = oran
+                val ciftler = kayitlar.mapNotNull { kayit ->
+                    val a = kayit.sayi(isabet)
+                    val b = kayit.sayi(deneme)
+                    if (a != null && b != null && b > 0 && a in 0.0..b) a to b else null
+                }
+                if (ciftler.isNotEmpty()) return ciftler.sumOf { it.first } * 100 / ciftler.sumOf { it.second }
+            }
+            val degerler = kayitlar.mapNotNull { it.sayi(key) }
+            if (degerler.isEmpty()) return null
+            return if (!sezon) degerler.first() else if (tur == Tur.TOPLAM) degerler.sum() else degerler.average()
+        }
+    }
+
+    private fun toplam(key: String, ad: String) = Alan(key, ad, Tur.TOPLAM)
+    private fun ort(key: String, ad: String) = Alan(key, ad, Tur.ORTALAMA)
+    private fun oran(key: String, ad: String, isabet: String, deneme: String) =
+        Alan(key, ad, Tur.ORAN, isabet to deneme)
+
+    private val pas = oran("pip", "Pas isabeti", "pi", "pas")
+    private val sut = oran("sup", "Şut isabeti", "si", "su")
+    private val ikili = oran("duelPct", "İkili mücadele başarısı", "duelWin", "duel")
+    private val golAsist = listOf(toplam("g", "Gol"), toplam("a", "Asist"))
+    private val defans = golAsist + listOf(
+        ort("top", "Top kazanma"), ort("tackle", "Müdahale"), ort("intercept", "Pas arası"), ikili,
+        oran("airPct", "Hava topu başarısı", "airWin", "air")
     )
-    private val roller:Map<String,List<Alan>> = mapOf(
-        "gk" to listOf(
-            Alan("pip","Pas isabeti (%)","O"),
-            Alan("airPct","Hava topu başarı (%)","O"),
-            Alan("longOk","İsabetli uzun pas","O"),
-            Alan("longPct","Uzun pas başarı (%)","O"),
-            Alan("save","Kaleci kurtarışı","O"),
-            Alan("saveBox","Ceza sahasından kurtarış","O"),
-            Alan("prevent","Engellenen gol","T"),
-            Alan("xgot","Karşılaşılan xGOT","O"),
-            Alan("penSave","Penaltı kurtarışı","T"),
-            Alan("concede","Yenilen gol (kaleci)","O"),
-            Alan("clean","Gol yemeden bitirilen maç","T")
+    private val hucum = golAsist + listOf(
+        ort("keypass", "Kilit pas"), ort("chance", "Yaratılan net fırsat"), ort("dribble", "Başarılı dripling"),
+        pas, ort("xg", "Gol beklentisi (xG)"), ort("xa", "Asist beklentisi (xA)")
+    )
+    private val ortak = listOf(
+        toplam("mp", "Maç"), toplam("dk", "Oynanan dakika"), toplam("yellow", "Sarı kart"),
+        toplam("red", "Kırmızı kart"), toplam("motm", "Maçın oyuncusu seçilme"),
+        ort("pu", "Performans puanı"), ort("km", "Koşu mesafesi (km)")
+    )
+    private val roller = mapOf(
+        "Kaleci" to listOf(
+            toplam("clean", "Gol yemeden bitirilen maç"), toplam("penSave", "Penaltı kurtarışı"),
+            ort("save", "Kurtarış"), ort("concede", "Yenilen gol"), pas,
+            oran("longPct", "Uzun pas isabeti", "longOk", "long")
         ),
-        "cb" to listOf(
-            Alan("g","Gol","T"),
-            Alan("a","Asist","T"),
-            Alan("pip","Pas isabeti (%)","O"),
-            Alan("top","Top kazanma","O"),
-            Alan("tackle","Top çalma müdahalesi","O"),
-            Alan("intercept","Pas arası","O"),
-            Alan("blocked","Engellenen şut","O"),
-            Alan("groundPct","Zemin mücadelesi başarı (%)","O"),
-            Alan("airWin","Kazanılan hava topu","O"),
-            Alan("airPct","Hava topu başarı (%)","O"),
-            Alan("duelPct","İkili mücadele başarı (%)","O"),
-            Alan("longOk","İsabetli uzun pas","O"),
-            Alan("longPct","Uzun pas başarı (%)","O"),
-            Alan("speed","Maksimum hız (km/sa)","O"),
-            Alan("lost","Kaybedilen top","O")
-        ),
-        "fb" to listOf(
-            Alan("g","Gol","T"),
-            Alan("a","Asist","T"),
-            Alan("xa","Asist beklentisi (xA)","O"),
-            Alan("sup","Şut isabeti (%)","O"),
-            Alan("pip","Pas isabeti (%)","O"),
-            Alan("top","Top kazanma","O"),
-            Alan("tackle","Top çalma müdahalesi","O"),
-            Alan("intercept","Pas arası","O"),
-            Alan("groundPct","Zemin mücadelesi başarı (%)","O"),
-            Alan("airPct","Hava topu başarı (%)","O"),
-            Alan("duelPct","İkili mücadele başarı (%)","O"),
-            Alan("longOk","İsabetli uzun pas","O"),
-            Alan("longPct","Uzun pas başarı (%)","O"),
-            Alan("crossOk","İsabetli orta","O"),
-            Alan("crossPct","Orta isabeti (%)","O"),
-            Alan("speed","Maksimum hız (km/sa)","O"),
-            Alan("dribble","Başarılı dripling","O"),
-            Alan("keypass","Kilit pas","O"),
-            Alan("chance","Yaratılan net fırsat","O"),
-            Alan("lost","Kaybedilen top","O")
-        ),
-        "mf" to listOf(
-            Alan("g","Gol","T"),
-            Alan("a","Asist","T"),
-            Alan("xg","Gol beklentisi (xG)","O"),
-            Alan("xa","Asist beklentisi (xA)","O"),
-            Alan("si","İsabetli şut","O"),
-            Alan("sup","Şut isabeti (%)","O"),
-            Alan("pip","Pas isabeti (%)","O"),
-            Alan("top","Top kazanma","O"),
-            Alan("touch","Topla buluşma","O"),
-            Alan("tackle","Top çalma müdahalesi","O"),
-            Alan("intercept","Pas arası","O"),
-            Alan("groundPct","Zemin mücadelesi başarı (%)","O"),
-            Alan("airPct","Hava topu başarı (%)","O"),
-            Alan("duelPct","İkili mücadele başarı (%)","O"),
-            Alan("longOk","İsabetli uzun pas","O"),
-            Alan("longPct","Uzun pas başarı (%)","O"),
-            Alan("crossPct","Orta isabeti (%)","O"),
-            Alan("foul","Yapılan faul","O"),
-            Alan("foulDrawn","Maruz kalınan faul","O"),
-            Alan("speed","Maksimum hız (km/sa)","O"),
-            Alan("dribble","Başarılı dripling","O"),
-            Alan("boxTouch","Ceza sahasında topla buluşma","O"),
-            Alan("keypass","Kilit pas","O"),
-            Alan("chance","Yaratılan net fırsat","T"),
-            Alan("lost","Kaybedilen top","O")
-        ),
-        "wg" to listOf(
-            Alan("g","Gol","T"),
-            Alan("a","Asist","T"),
-            Alan("xg","Gol beklentisi (xG)","O"),
-            Alan("xa","Asist beklentisi (xA)","O"),
-            Alan("sup","Şut isabeti (%)","O"),
-            Alan("pip","Pas isabeti (%)","O"),
-            Alan("groundPct","Zemin mücadelesi başarı (%)","O"),
-            Alan("airPct","Hava topu başarı (%)","O"),
-            Alan("longPct","Uzun pas başarı (%)","O"),
-            Alan("crossOk","İsabetli orta","O"),
-            Alan("crossPct","Orta isabeti (%)","O"),
-            Alan("foulDrawn","Maruz kalınan faul","O"),
-            Alan("speed","Maksimum hız (km/sa)","O"),
-            Alan("dribble","Başarılı dripling","O"),
-            Alan("dribbleTry","Dripling denemesi","O"),
-            Alan("boxTouch","Ceza sahasında topla buluşma","O"),
-            Alan("keypass","Kilit pas","O"),
-            Alan("chance","Yaratılan net fırsat","T"),
-            Alan("lost","Kaybedilen top","O")
-        ),
-        "st" to listOf(
-            Alan("g","Gol","T"),
-            Alan("a","Asist","T"),
-            Alan("xg","Gol beklentisi (xG)","O"),
-            Alan("xa","Asist beklentisi (xA)","O"),
-            Alan("si","İsabetli şut","O"),
-            Alan("sup","Şut isabeti (%)","O"),
-            Alan("pip","Pas isabeti (%)","O"),
-            Alan("touch","Topla buluşma","O"),
-            Alan("groundPct","Zemin mücadelesi başarı (%)","O"),
-            Alan("airPct","Hava topu başarı (%)","O"),
-            Alan("duelPct","İkili mücadele başarı (%)","O"),
-            Alan("foulDrawn","Maruz kalınan faul","O"),
-            Alan("speed","Maksimum hız (km/sa)","O"),
-            Alan("boxTouch","Ceza sahasında topla buluşma","O"),
-            Alan("keypass","Kilit pas","O"),
-            Alan("chance","Yaratılan net fırsat","T"),
-            Alan("lost","Kaybedilen top","O"),
-            Alan("offside","Ofsayt","O"),
-            Alan("penGoal","Penaltı golü","T"),
-            Alan("penMiss","Penaltı kaçırma","T")
+        "Bek" to defans + oran("crossPct", "Orta isabeti", "crossOk", "cross"),
+        "Stoper" to defans,
+        "Orta saha" to hucum,
+        "Kanat" to hucum,
+        "Forvet" to golAsist + listOf(
+            toplam("penGoal", "Penaltı golü"), ort("si", "İsabetli şut"), sut,
+            ort("xg", "Gol beklentisi (xG)"), ort("boxTouch", "Ceza sahasında topla buluşma")
         )
     )
 
-    fun mevki(raw:String):String {
-        val v=raw.trim().uppercase(java.util.Locale.ROOT)
-        return when {
-            v=="GK" || v=="G" || v.contains("KALECİ") -> "gk"
-            v=="LB" || v=="RB" || v=="LWB" || v=="RWB" || v.contains("BEK") -> "fb"
-            v=="CB" || v=="RCB" || v=="LCB" || v.contains("STOPER") -> "cb"
-            v=="LW" || v=="RW" || v=="LM" || v=="RM" || v.contains("KANAT") -> "wg"
-            v=="ST" || v=="CF" || v=="FW" || v.contains("FORVET") -> "st"
-            else -> "mf"
+    private val atislar = listOf(
+        oran("twoPct", "2 sayı isabeti", "two", "twoTry"),
+        oran("threePct", "3 sayı isabeti", "u", "ud"),
+        oran("ftPct", "Serbest atış isabeti", "ft", "ftTry")
+    )
+    private val basketbolOyuncu = listOf(
+        toplam("mp", "Maç"), toplam("dk", "Oynanan dakika"), ort("g", "Sayı"), ort("reb", "Ribaund"),
+        ort("ast", "Asist"), ort("stl", "Top çalma"), ort("kay", "Top kaybı"), ort("blok", "Blok"), ort("pir", "PIR")
+    ) + atislar
+    private val futbolTakim = listOf(
+        toplam("mp", "Maç"), toplam("w", "Galibiyet"), toplam("d", "Beraberlik"), toplam("l", "Mağlubiyet"),
+        toplam("g", "Atılan gol"), toplam("y", "Yenilen gol"), toplam("clean", "Gol yemeden bitirilen maç"),
+        ort("xg", "Gol beklentisi (xG)"), ort("xga", "Rakibin gol beklentisi (xGA)"), ort("su", "Şut"),
+        ort("si", "İsabetli şut"), ort("net", "Net fırsat"), ort("pas", "Pas"), ort("kor", "Korner"),
+        ort("top", "Top kazanma"), ort("ku", "Kurtarış"),
+        Alan("pos", "Topa sahip olma", Tur.ORAN), pas, sut, ikili
+    )
+    private val basketbolTakim = listOf(
+        toplam("mp", "Maç"), toplam("w", "Galibiyet"), toplam("l", "Mağlubiyet"),
+        ort("g", "Atılan sayı"), ort("y", "Yenilen sayı"), ort("margin", "Sayı farkı"),
+        ort("oreb", "Hücum ribaundu"), ort("dreb", "Savunma ribaundu"), ort("ast", "Asist"),
+        ort("stl", "Top çalma"), ort("kay", "Top kaybı"), ort("blok", "Blok"), ort("foul", "Faul")
+    ) + atislar
+
+    fun alanlar(oyuncu: Boolean, futbol: Boolean, mevki: String?, sezon: Boolean): List<Alan> {
+        val alanlar = when {
+            oyuncu && futbol -> ortak + roller[mevki].orEmpty()
+            oyuncu -> basketbolOyuncu
+            futbol -> futbolTakim
+            else -> basketbolTakim
         }
+        return if (sezon) alanlar else alanlar.filterNot { it.key in setOf("mp", "w", "d", "l", "clean") }
     }
-    fun secili(position:String):List<Alan> {
-        val roles = roller.getValue(mevki(position))
-        return (ortak + roles).distinctBy { it.key }
+}
+
+internal object FutbolMevki {
+    fun ad(raw: String): String? = when (raw.trim().uppercase(Locale.ROOT)) {
+        "GK", "G", "KALECİ", "KALECI" -> "Kaleci"
+        "LB", "RB", "LWB", "RWB", "FB", "BEK", "SOL BEK", "SAĞ BEK" -> "Bek"
+        "CB", "RCB", "LCB", "STOPER" -> "Stoper"
+        "DM", "DMD", "CM", "CMD", "CAM", "AM", "MF", "ORTA SAHA" -> "Orta saha"
+        "LW", "RW", "LM", "RM", "KANAT", "SOL KANAT", "SAĞ KANAT" -> "Kanat"
+        "ST", "CF", "FW", "FORVET", "SANTRFOR" -> "Forvet"
+        else -> null
     }
-    fun sekil(position:String,key:String):String = secili(position).firstOrNull { it.key==key }?.sekil ?: "O"
 }
