@@ -185,7 +185,7 @@ test('TAMGA stack widget is registered with its setup screen and stack-friendly 
   const xml = await read('res/xml/tw_yigin.xml');
   assert.match(xml, /android:configure="com\.bjk\.takip\.YiginConfigActivity"/);
   assert.match(xml, /targetCellWidth="2"/);
-  for (const [f, w, h] of [['tw_hizli', 2, 2], ['tw_defterdar', 2, 2], ['tw_garaj', 2, 2], ['tw_saatler', 2, 2], ['tw_bugun', 4, 2], ['widget_lig', 4, 2], ['widget_leaders', 4, 2], ['widget_odeme', 4, 2], ['widget_fixture', 4, 2]]) {
+  for (const [f, w, h] of [['tw_hizli', 2, 2], ['tw_defterdar', 2, 2], ['tw_garaj', 2, 2], ['tw_saatler', 2, 2], ['tw_bugun', 4, 3], ['widget_lig', 4, 2], ['widget_leaders', 4, 3], ['widget_odeme', 4, 2], ['widget_fixture', 4, 2]]) {
     const x = await read('res/xml/' + f + '.xml');
     assert.match(x, new RegExp('targetCellWidth="' + w + '"'), f);
     assert.match(x, new RegExp('targetCellHeight="' + h + '"'), f);
