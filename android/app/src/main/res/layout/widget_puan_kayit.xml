@@ -12,22 +12,22 @@
         android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end"
         android:textColor="#F0F1F2" android:textSize="11sp" android:lineSpacingMultiplier="0.9"
         android:includeFontPadding="false" android:paddingHorizontal="2dp" />
-    <View android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
+    <ImageView android:importantForAccessibility="no" android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
     <TextView android:id="@+id/puan_o" android:layout_width="22dp" android:layout_height="wrap_content"
         android:textColor="#C9D1D9" android:textSize="10.5sp" android:gravity="center" android:includeFontPadding="false" />
-    <View android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
+    <ImageView android:importantForAccessibility="no" android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
     <TextView android:id="@+id/puan_g" android:layout_width="22dp" android:layout_height="wrap_content"
         android:textColor="#C9D1D9" android:textSize="10.5sp" android:gravity="center" android:includeFontPadding="false" />
-    <View android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
+    <ImageView android:importantForAccessibility="no" android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
     <TextView android:id="@+id/puan_b" android:layout_width="22dp" android:layout_height="wrap_content"
         android:textColor="#C9D1D9" android:textSize="10.5sp" android:gravity="center" android:includeFontPadding="false" />
-    <View android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
+    <ImageView android:importantForAccessibility="no" android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
     <TextView android:id="@+id/puan_m" android:layout_width="22dp" android:layout_height="wrap_content"
         android:textColor="#C9D1D9" android:textSize="10.5sp" android:gravity="center" android:includeFontPadding="false" />
-    <View android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
+    <ImageView android:importantForAccessibility="no" android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
     <TextView android:id="@+id/puan_av" android:layout_width="30dp" android:layout_height="wrap_content"
         android:textColor="#C9D1D9" android:textSize="10.5sp" android:gravity="center" android:includeFontPadding="false" />
-    <View android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
+    <ImageView android:importantForAccessibility="no" android:layout_width="1dp" android:layout_height="16dp" android:background="#33D8BA86" />
     <TextView android:id="@+id/puan_p" android:layout_width="26dp" android:layout_height="wrap_content"
         android:textColor="#D8BA86" android:textSize="11.5sp" android:textStyle="bold" android:gravity="center"
         android:includeFontPadding="false" />
