@@ -489,8 +489,15 @@ class WidgetSmoke : Instrumentation() {
             LocalDate.now(ZoneId.of("Asia/Seoul")).toString()).put("adim",8000).put("uyku","7 sa"))
             .put("ilacAdet",2)
         val health=mount(SaglikOdakWidget().buildViews(targetContext,data,false,175),180,175)
-        check(health.findViewById<TextView>(R.id.sg_steps).text.toString()=="8000")
-        check(health.findViewById<TextView>(R.id.sg_meds).text.toString()=="2")
+        check(health.findViewById<TextView>(R.id.sg_steps).text.toString().contains("8.000"))
+        check(health.findViewById<TextView>(R.id.sg_meds).text.toString()=="2 kayıt")
+        check(health.findViewById<TextView>(R.id.sg_sleep).text.toString()=="7 sa")
+        val stale=JSONObject().put("saglik",JSONObject().put("date","2026-12-01").put("adim",9000))
+        val staleView=mount(SaglikWidget().buildViews(targetContext,stale,false,175),285,175)
+        check(staleView.findViewById<TextView>(R.id.sg_date).text.toString().contains("Veri eski"))
+        check(staleView.findViewById<TextView>(R.id.sg_steps).text.toString()=="— adım")
+        val emptyView=mount(SaglikWidget().buildViews(targetContext,JSONObject(),false,175),285,175)
+        check(emptyView.findViewById<TextView>(R.id.sg_date).text.toString().contains("Veri yok"))
     }
 
 

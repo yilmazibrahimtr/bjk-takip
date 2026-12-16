@@ -1,35 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:id="@+id/sg_root" android:layout_width="match_parent" android:layout_height="match_parent"
-  android:orientation="vertical" android:padding="10dp" android:gravity="center_vertical"
+  android:orientation="vertical" android:padding="12dp" android:gravity="center_vertical"
   android:background="@drawable/widget_bg">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:text="TAMGA  ·  SAĞLIK" android:textSize="12sp" android:textStyle="bold"
-      android:textColor="#D8BA86" android:maxLines="2"/>
-    <TextView android:id="@+id/sg_date" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:textSize="10sp" android:textColor="#A5AEB8"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:orientation="horizontal" android:gravity="center_vertical">
+      <ImageView android:layout_width="20dp" android:layout_height="20dp"
+        android:src="@drawable/tw_ik_kalp" android:contentDescription="Sağlık"/>
+      <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:layout_marginStart="7dp"
+        android:text="TAMGA  ·  SAĞLIK" android:textSize="12sp" android:textStyle="bold"
+        android:textColor="#D8BA86" android:maxLines="1" android:ellipsize="end"/>
+      <TextView android:id="@+id/sg_yenile" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:paddingStart="10dp" android:paddingEnd="2dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+        android:text="⟳" android:textSize="15sp" android:textColor="#D8BA86"/>
+    </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
       android:orientation="vertical" android:gravity="center_vertical">
-      <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Günlük adım" android:textSize="11sp" android:textColor="#A5AEB8"/>
-      <TextView android:id="@+id/sg_steps" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textSize="21sp" android:textStyle="bold" android:textColor="#F0F1F2"/>
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="horizontal" android:layout_marginTop="6dp">
-        <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-          android:layout_height="wrap_content" android:orientation="vertical">
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp"
+          android:src="@drawable/tw_ik_adim" android:contentDescription="Adım"/>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+          android:layout_marginStart="8dp" android:orientation="vertical">
           <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Uyku" android:textColor="#A5AEB8" android:textSize="10sp"/>
-          <TextView android:id="@+id/sg_sleep" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:maxLines="2" android:textColor="#F0F1F2" android:textSize="12sp"/>
+            android:text="Bugünkü adım" android:textSize="11sp" android:textColor="#A5AEB8" android:maxLines="1"/>
+          <TextView android:id="@+id/sg_steps" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="21sp" android:textStyle="bold" android:textColor="#F0F1F2"
+            android:maxLines="1" android:ellipsize="end"/>
+        </LinearLayout>
+      </LinearLayout>
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:layout_marginTop="8dp">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+          android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+          <ImageView android:layout_width="20dp" android:layout_height="20dp"
+            android:src="@drawable/tw_ik_uyku" android:contentDescription="Uyku"/>
+          <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:layout_marginStart="6dp" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:text="Son uyku" android:textColor="#A5AEB8" android:textSize="10sp" android:maxLines="1"/>
+            <TextView android:id="@+id/sg_sleep" android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:maxLines="2" android:ellipsize="end" android:textColor="#F0F1F2" android:textSize="12sp"/>
+          </LinearLayout>
         </LinearLayout>
         <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-          android:layout_height="wrap_content" android:orientation="vertical">
-          <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="İlaç kaydı" android:textColor="#A5AEB8" android:textSize="10sp"/>
-          <TextView android:id="@+id/sg_meds" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:maxLines="2" android:textColor="#F0F1F2" android:textSize="12sp"/>
+          android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+          <ImageView android:layout_width="20dp" android:layout_height="20dp"
+            android:src="@drawable/tw_ik_ilac" android:contentDescription="İlaç"/>
+          <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:layout_marginStart="6dp" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:text="Bugünkü ilaç" android:textColor="#A5AEB8" android:textSize="10sp" android:maxLines="1"/>
+            <TextView android:id="@+id/sg_meds" android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:maxLines="2" android:ellipsize="end" android:textColor="#F0F1F2" android:textSize="12sp"/>
+          </LinearLayout>
         </LinearLayout>
       </LinearLayout>
     </LinearLayout>
+    <TextView android:id="@+id/sg_date" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textSize="10sp" android:textColor="#A5AEB8" android:maxLines="1" android:ellipsize="end"/>
 </LinearLayout>

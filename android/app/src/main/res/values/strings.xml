@@ -34,4 +34,5 @@
     <string name="tw_merkez_istatistik_desc">Beşiktaş · İstatistik Merkezi — TAMGA’nın birleşik widget görünümü.</string>
     <string name="tw_yigin_kompakt_desc">TAMGA · Kompakt Yığın (2×2) — TAMGA’nın birleşik widget görünümü.</string>
     <string name="tw_yigin_genis_desc">TAMGA · Geniş Yığın (4×3) — TAMGA’nın birleşik widget görünümü.</string>
+    <string name="tw_saglik_tek_desc">TAMGA · Sağlık özeti — bugünkü adım, son uyku ve ilaç kaydı; ⟳ ile telefondan tazelenir.</string>
 </resources>

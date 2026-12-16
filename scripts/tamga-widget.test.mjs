@@ -206,7 +206,7 @@ test('Bugün: kompakt program satırı ve kaydırılabilir gün grupları', asyn
 
 test('widget chooser offers the standalone Bugün and retains the consolidated widgets', async () => {
   const manifest = await read('AndroidManifest.xml');
-  assert.equal((manifest.match(/android:name="android.appwidget.provider"/g)||[]).length,17);
+  assert.equal((manifest.match(/android:name="android.appwidget.provider"/g)||[]).length,18);
   assert.match(manifest, /android:name="\.GunlukWidget"[^>]*android:label="TAMGA · Bugün"[\s\S]*?android:resource="@xml\/tw_gunluk"/);
   for(const k of ['TamgaKompaktYiginWidget','TamgaGenisYiginWidget']) assert.ok(manifest.includes(k));
   assert.ok(manifest.includes('android:name=".MacGunuWidget" android:exported="false" />'));
@@ -230,4 +230,18 @@ test('puan durumu sütunlu tablo ve bayat veri notu', async () => {
     assert.ok(layout.includes('@+id/' + id), id);
   assert.match(layout, /layout_height="30dp"/);
   assert.ok((layout.match(/layout_width="1dp"/g) || []).length >= 6, 'sütun ayırıcıları');
+});
+
+test('sağlık tek widget: bağımsız sağlayıcı, ikonlar ve tazelik notu', async () => {
+  const manifest = await read('AndroidManifest.xml');
+  assert.match(manifest, /android:name="\.SaglikWidget"[^>]*android:label="TAMGA · Sağlık özeti"[\s\S]*?android:resource="@xml\/tw_saglik_tek"/);
+  const kod = await read('java/com/bjk/takip/SaglikOdakWidget.kt');
+  assert.match(kod, /class SaglikWidget : SaglikOdakWidget/);
+  assert.match(kod, /Veri eski/);
+  assert.match(kod, /WidgetYenileActivity/);
+  const layout = await read('res/layout/widget_saglik_odak.xml');
+  for (const ik of ['tw_ik_kalp', 'tw_ik_adim', 'tw_ik_uyku', 'tw_ik_ilac']) assert.ok(layout.includes(ik), ik);
+  for (const id of ['sg_steps', 'sg_sleep', 'sg_meds', 'sg_date', 'sg_yenile']) assert.ok(layout.includes(id), id);
+  const merkez = await read('java/com/bjk/takip/TamgaWidgets.kt');
+  assert.match(merkez, /SaglikWidget\(\)/);
 });

@@ -125,6 +125,10 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_bugun" />
         </receiver>
         <receiver android:name=".GarajSaglikWidget" android:exported="false" />
+        <receiver android:name=".SaglikWidget" android:exported="false" android:label="TAMGA · Sağlık özeti">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tw_saglik_tek" />
+        </receiver>
         <receiver android:name=".HizliWidget" android:exported="false" />
         <receiver android:name=".TamgaGunlukMerkezWidget" android:exported="false" android:label="TAMGA · Günlük">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

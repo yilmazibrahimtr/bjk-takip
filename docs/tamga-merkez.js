@@ -6,6 +6,7 @@
     ['2.62', '2026-12-16', [
       'Widget spor verisi bayatlığı düzeltildi: Drive Excel aktarımı artık widget.json özetini de yeniden üretir; futbol ve basketbol sonuçları, sıradaki maçlar, puan durumu ve sezonun enleri güncel kalır. Veri 48 saatten eskiyse widget başlığında "veri eski" notu görünür.',
       'Maç merkezi fikstürü kart düzenine geçti: arma, tarih-saat (KST), ev sahibi – konuk, iç/dış saha ve organizasyon etiketi düzenli hiyerarşide; sıradaki maç bordo-altın vurgulu.',
+      'Sağlık artık ayrı tek widget olarak da eklenebilir: ikonlu adım, son uyku ve bugünkü ilaç kaydı; veri bayatsa etiketi görünür, ⟳ düğmesi Health Connect’ten telefonda taze okur.',
       'Puan durumu widgetı sütunlu tablo oldu: sıra, arma, takım, O, G, B, M, Av ve P ayırıcı çizgilerle hizalı, satırlar alçak, Beşiktaş satırı vurgulu ve liste kaydırılabilir.',
     ]],
     ['2.61', '2026-12-16', [
