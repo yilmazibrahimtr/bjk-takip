@@ -222,7 +222,7 @@ test('installs each web asset once and retains caches owned by other apps', asyn
   assert.equal(installed.length, new Set(installed).size);
   const index = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
   const versionedFiles = [...index.matchAll(/(?:src|href)="([a-z0-9.-]+\.(?:js|css|webmanifest)\?v=\d+)"/g)].map(match => match[1]);
-  assert.equal(versionedFiles.filter(asset => asset.includes('.css?')).length, 6);
+  assert.equal(versionedFiles.filter(asset => asset.includes('.css?')).length, 7); // + garaj-estetik.css (2.59)
   assert.ok(versionedFiles.some(asset => /^tamga-tokens\.css\?v=\d+$/.test(asset)));
   for (const asset of [...versionedFiles, 'img/otag-v30/otag-diorama.webp', 'fonts/bricolage-latin-variable.woff2', 'icon-192.png?v=2']) {
     assert.equal(installed.includes(asset), true, asset);
