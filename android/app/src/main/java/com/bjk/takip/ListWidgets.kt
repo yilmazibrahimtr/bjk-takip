@@ -163,7 +163,12 @@ abstract class ListWidget : AppWidgetProvider() {
             setImageViewResource(IMG[i], r.iconRes)
             setViewVisibility(IMG[i], View.VISIBLE)
         } else {
-            val bmp = r.bmp ?: WidgetData.bitmap(ctx, r.img)
+            val original = r.bmp ?: WidgetData.bitmap(ctx, r.img)
+            val bmp = if (scrollRows && original != null && maxOf(original.width, original.height) > 42) {
+                val scale = 42.0 / maxOf(original.width, original.height)
+                android.graphics.Bitmap.createScaledBitmap(original, (original.width * scale).toInt().coerceAtLeast(1),
+                    (original.height * scale).toInt().coerceAtLeast(1), true)
+            } else original
             if (bmp != null) {
                 setImageViewBitmap(IMG[i], bmp)
                 setViewVisibility(IMG[i], View.VISIBLE)
@@ -182,6 +187,10 @@ abstract class ListWidget : AppWidgetProvider() {
 
     internal open fun rowView(ctx: Context, row: Row) = RemoteViews(ctx.packageName, R.layout.widget_list_kayit).apply {
         bindRow(ctx, 0, row)
+        if (row.header) {
+            setInt(R.id.row0, "setBackgroundColor", 0x22D8BA86)
+            setTextColor(R.id.r0_title, 0xFFD8BA86.toInt())
+        }
         setOnClickFillInIntent(R.id.row0, Intent())
     }
 
@@ -289,6 +298,7 @@ class ListeService : RemoteViewsService() {
 
 /** Fikstür: sıradaki maçlar + son sonuçlar. Ayar: dal (futbol/basketbol/ikisi), kapsam (tümü/lig/avrupa). */
 class FixtureWidget : ListWidget() {
+    override val scrollRows = true
     private val scopes = listOf("tumu" to "Tüm maçlar", "lig" to "Yalnız lig", "avrupa" to "Yalnız Avrupa")
     override fun controls(ctx: Context, id: Int, j: JSONObject): Ctl {
         val scope = WidgetPrefs.get(ctx, id, "scope", "tumu")
@@ -308,19 +318,23 @@ class FixtureWidget : ListWidget() {
         for (sp in sports) {
             val b = j.optJSONObject(sp) ?: continue
             val tag = if (sports.size > 1) (if (sp == "futbol") "⚽ " else "🏀 ") else ""
-            // 2.62: ev sahibi – konuk hiyerarşisi; geçmiş tarihli 'sıradaki' bayat veride gösterilmez.
-            val cutoff = java.time.Instant.now().minusSeconds(2 * 3600)
+            // Geçmiş tarihli 'sıradaki' kayıtlar kaydırılabilir listeye girmez.
+            val now = java.time.Instant.now()
             for (n in arr(b.optJSONArray("next")).filter { ok(it.optString("league")) }
-                .filter { runCatching { OffsetDateTime.parse(it.optString("date")).toInstant() > cutoff }.getOrDefault(false) }
-                .take(if (sports.size > 1) 1 else 2)) {
+                .filter {
+                    val date = it.optString("date")
+                    runCatching { OffsetDateTime.parse(date).toInstant() >= now }.getOrElse {
+                        runCatching { LocalDate.parse(date) >= LocalDate.now(Program.zone) }.getOrDefault(false)
+                    }
+                }) {
                 val home = n.optBoolean("home")
                 val place = if (home) "İç saha" else "Deplasman"
                 next.add(n.optString("date") to Row(img = WidgetData.logoPath(j, n.optString("rival"), sp) ?: "",
                     title = tag + if (home) "Beşiktaş – " + n.optString("rival") else n.optString("rival") + " – Beşiktaş",
-                    sub = listOf("Sıradaki", Fmt.date(n.optString("date"), true), n.optString("league"), n.optString("venue").ifEmpty { place }).filter { it.isNotEmpty() }.joinToString(" · "),
+                    sub = listOf(Fmt.date(n.optString("date"), true), n.optString("league"), n.optString("venue").ifBlank { place }).filter { it.isNotEmpty() }.joinToString(" · "),
                     value = if (home) "İç" else "Dep", highlight = true))
             }
-            for (r in arr(b.optJSONArray("results")).filter { ok(it.optString("org")) }.take(6)) {
+            for (r in arr(b.optJSONArray("results")).filter { ok(it.optString("org")) }) {
                 val home = r.optBoolean("home")
                 res.add(r.optString("date") to Row(img = WidgetData.logoPath(j, r.optString("rival"), sp) ?: "",
                     title = tag + if (home) "Beşiktaş – " + r.optString("rival") else r.optString("rival") + " – Beşiktaş",
@@ -329,8 +343,11 @@ class FixtureWidget : ListWidget() {
             }
         }
         next.sortBy { it.first }; res.sortByDescending { it.first }
-        val rows = next.map { it.second } + res.map { it.second }
-        return Triple("Fikstür", if (next.isEmpty()) "sıradaki maç bilgisi yok" else "", rows.take(8))
+        val rows = listOf(Row(title = "Sıradaki maçlar", header = true)) +
+            next.map { it.second }.ifEmpty { listOf(Row(title = "Sıradaki maç bilgisi yok")) } +
+            Row(title = "Tamamlanan maçlar", header = true) +
+            res.map { it.second }.ifEmpty { listOf(Row(title = "Sonuç bulunamadı")) }
+        return Triple("Fikstür", "", rows)
     }
 }
 

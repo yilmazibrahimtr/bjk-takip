@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const JSZip = require('jszip');
 const X = require('./excel.js');
+const { widgetResults } = require('./widget-sonuclari.js');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'docs', 'data');
@@ -177,12 +178,6 @@ function leaderBoards(d) {
     out.dakika = top('En çok süre', g => min2(g['Dakika']));
   }
   return out;
-}
-function results(d, n = 8) {
-  const ms = d.matches.filter(m => m.date).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, n);
-  return ms.map(m => d.sport === 'futbol'
-    ? { date: m.date, rival: m['Rakip'], home: m['Saha'] === 'İç saha', score: `${m['Atılan']}-${m['Yenilen']}`, res: m['Sonuç'], org: m['Organizasyon'], round: m['Tur'] || '', venue: m['Stadyum'] || '' }
-    : { date: m.date, rival: m.rival, home: m.bjkHome, score: `${m.pts}-${m.opp}`, res: m.res, org: m.org, round: m.roundLabel || '', venue: m.venue || '' });
 }
 function nextMatches(apiData, n = 4) {
   if (!apiData || !apiData.teamFixtures) return [];
@@ -388,7 +383,7 @@ function addFootballDetails(data) {
   resolveNames('futbol', logos); resolveNames('basketbol', logosB);
   const block = sp => {
     const d = current[sp]; if (!d) return null;
-    return { season: d.season, results: results(d), next: nextMatches(apiOut[sp]), tables: tablesOf(d, apiOut[sp]), leaders: leaderBoards(d) };
+    return { season: d.season, results: widgetResults(d, TAMGA_DRIVE ? Infinity : 8), next: nextMatches(apiOut[sp]), tables: tablesOf(d, apiOut[sp]), leaders: leaderBoards(d) };
   };
   const widget = { futbol: block('futbol'), basketbol: block('basketbol'), logos, logosB };
   widget.updated = new Date().toISOString();

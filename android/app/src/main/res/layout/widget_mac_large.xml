@@ -25,6 +25,7 @@
 </LinearLayout>
 <TextView android:id="@+id/m_f_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fikstürü aç" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
 <TextView android:id="@+id/m_f_saat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+<TextView android:id="@+id/m_f_yer" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:textSize="9.5sp" android:textColor="@color/tw_text" android:maxLines="1" android:ellipsize="end" />
 <TextView android:id="@+id/m_f_sonra" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:textSize="10sp" android:textColor="@color/tw_muted" android:maxLines="2" android:ellipsize="end" />
 </LinearLayout>
 <TextView android:layout_width="1dp" android:layout_height="6dp" android:importantForAccessibility="no" />
@@ -35,6 +36,7 @@
 </LinearLayout>
 <TextView android:id="@+id/m_b_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fikstürü aç" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/tw_text" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
 <TextView android:id="@+id/m_b_saat" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="11sp" android:textColor="@color/tw_muted" android:fontFamily="sans-serif-medium" android:maxLines="2" android:ellipsize="end" />
+<TextView android:id="@+id/m_b_yer" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:textSize="9.5sp" android:textColor="@color/tw_text" android:maxLines="1" android:ellipsize="end" />
 <TextView android:id="@+id/m_b_sonra" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:textSize="10sp" android:textColor="@color/tw_muted" android:maxLines="2" android:ellipsize="end" />
 </LinearLayout>
 </LinearLayout>

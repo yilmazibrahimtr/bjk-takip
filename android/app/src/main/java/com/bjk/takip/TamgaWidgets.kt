@@ -700,6 +700,12 @@ class MacGunuWidget : TamgaHomeWidget() {
                 text(name, event.line("title", "Sıradaki maç"))
                 val org = Program.orgAd(event.line("org"))
                 text(stamp, if (event != null && org.isNotEmpty() && height >= 125) "$label · $org" else label)
+                val place = if (sport == "f") R.id.m_f_yer else R.id.m_b_yer
+                val venue = event.line("venue").ifBlank {
+                    when (event?.opt("home")) { true -> "İç saha"; false -> "Deplasman"; else -> "" }
+                }
+                visible(place, venue.isNotBlank())
+                text(place, venue)
                 val route = event.line("route").takeIf { sportsRoute.matches(it) && it.startsWith("$sport-") } ?: "$sport-fikstur"
                 link(context, panel, request, route)
             }

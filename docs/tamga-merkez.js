@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.63', '2026-12-16', [
+      'Fikstür widget’ında sıradaki ve tamamlanan maçlar ayrı başlıklarla kaydırılabiliyor. Sıradaki Maçlar kartında stadyum veya salon ayrı satırda.',
+      'Hazine’de birikim hedefi ilerlemesi, kalan tutar ve hedef aşımı gösteriliyor. Düzenli ödemelerde kart adları eşleniyor ve açık dönem harcaması ayrı gösteriliyor.',
+      'ACUN alt sekmeleri telefonda iki sütun ve küçük simgelerle gösteriliyor.',
+    ]],
     ['2.62', '2026-12-16', [
       'Widget spor verisi bayatlığı düzeltildi: Drive Excel aktarımı artık widget.json özetini de yeniden üretir; futbol ve basketbol sonuçları, sıradaki maçlar, puan durumu ve sezonun enleri güncel kalır. Veri 48 saatten eskiyse widget başlığında "veri eski" notu görünür.',
       'Maç merkezi fikstürü kart düzenine geçti: arma, tarih-saat (KST), ev sahibi – konuk, iç/dış saha ve organizasyon etiketi düzenli hiyerarşide; sıradaki maç bordo-altın vurgulu.',

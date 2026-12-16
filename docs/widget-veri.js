@@ -40,6 +40,7 @@
       return [{
         sport: match.sport, title: short(tamga.sports?.clubDisplayName(match.opp) || match.opp),
         date, epoch: expiry, kickoff: match.timed ? kickoff : 0, route: match.route, org: orgAnahtar(match.org, match.sport),
+        venue: short(match.venue).slice(0, 90), home: match.home,
       }];
     }).sort((a, b) => a.date.localeCompare(b.date) || (a.kickoff || Infinity) - (b.kickoff || Infinity));
     return { futbol: rows.find(row => row.sport === 'f') || null, basketbol: rows.find(row => row.sport === 'b') || null };

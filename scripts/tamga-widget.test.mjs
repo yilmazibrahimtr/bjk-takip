@@ -43,10 +43,12 @@ test('the fixture widget selects both sports and ignores expired and finished fi
     { sport: 'f', opp: 'Bitti', timed: true, date: '2026-12-11T03:00:00Z', state: 'final' },
     { sport: 'b', opp: 'Başladı', timed: true, date: '2026-12-11T00:00:00Z', state: 'upcoming' },
     { sport: 'b', opp: 'Yarın', timed: false, date: '2026-12-12', state: 'upcoming', route: 'b-fikstur' },
-    { sport: 'f', opp: 'Bu akşam', timed: true, date: '2026-12-11T10:00:00Z', state: 'upcoming' },
+    { sport: 'f', opp: 'Bu akşam', timed: true, date: '2026-12-11T10:00:00Z', state: 'upcoming', venue: 'Deneme Stadyumu', home: true },
   ], now);
   assert.equal(result.futbol.title, 'Bu akşam');
   assert.equal(result.futbol.date, '2026-12-11');
+  assert.equal(result.futbol.venue, 'Deneme Stadyumu');
+  assert.equal(result.futbol.home, true);
   assert.equal(result.basketbol.title, 'Yarın');
   assert.equal(result.basketbol.kickoff, 0);
 });
