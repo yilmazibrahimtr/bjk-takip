@@ -57,6 +57,10 @@ open class SaglikOdakWidget : TamgaHomeWidget() {
             })
             setTextViewText(R.id.sg_date, freshness)
             setTextViewText(R.id.sg_yenile, "⟳")
+            WidgetIkonlar.bitmap("sg_kalp")?.let { setImageViewBitmap(R.id.sg_ik_kalp, it) }
+            WidgetIkonlar.bitmap("sg_adim")?.let { setImageViewBitmap(R.id.sg_ik_adim, it) }
+            WidgetIkonlar.bitmap("sg_uyku")?.let { setImageViewBitmap(R.id.sg_ik_uyku, it) }
+            WidgetIkonlar.bitmap("sg_ilac")?.let { setImageViewBitmap(R.id.sg_ik_ilac, it) }
             val open = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("hash", "saglik")

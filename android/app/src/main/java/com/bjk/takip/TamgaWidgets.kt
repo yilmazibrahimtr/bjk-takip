@@ -571,17 +571,7 @@ class HizliWidget : TamgaHomeWidget() {
             for (n in slot.indices) visible(slot[n], n in yer)
             for ((i, n) in yer.withIndex()) {
                 val e = eylemler[i]
-                setImageViewResource(ikon[n], when (e.key) {
-                    "kamera" -> R.drawable.tw_hz_kamera; "dosya" -> R.drawable.tw_hz_dosya
-                    "yazi" -> R.drawable.tw_hz_yazi; "onay" -> R.drawable.tw_hz_onay
-                    "harcama" -> R.drawable.tw_hz_harcama; "randevu" -> R.drawable.tw_hz_randevu
-                    "yakit" -> R.drawable.tw_hz_yakit; "not" -> R.drawable.tw_hz_not
-                    "takvim" -> R.drawable.tw_hz_takvim; "duzenli" -> R.drawable.tw_hz_duzenli
-                    "harcamalar" -> R.drawable.tw_hz_harcamalar; "garaj" -> R.drawable.tw_hz_garaj
-                    "saglik" -> R.drawable.tw_hz_saglik; "radar" -> R.drawable.tw_hz_radar
-                    "serencebey" -> R.drawable.tw_hz_serencebey
-                    else -> R.drawable.tw_hz_boru
-                })
+                WidgetIkonlar.bitmap("hz_" + e.key)?.let { setImageViewBitmap(ikon[n], it) }
                 text(ad[n], if (e.key == "onay") e.ad + " (" + sayi + ")" else e.ad)
                 link(context, slot[n], kod(n), e.route, e.eylem)
             }

@@ -6,7 +6,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
       android:orientation="horizontal" android:gravity="center_vertical">
       <ImageView android:layout_width="26dp" android:layout_height="26dp"
-        android:src="@drawable/tw_sg_kalp" android:contentDescription="Sağlık"/>
+        android:id="@+id/sg_ik_kalp" android:contentDescription="Sağlık"/>
       <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
         android:layout_marginStart="7dp"
         android:text="TAMGA  ·  SAĞLIK" android:textSize="12sp" android:textStyle="bold"
@@ -20,7 +20,7 @@
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical">
         <ImageView android:layout_width="34dp" android:layout_height="34dp"
-          android:src="@drawable/tw_sg_adim" android:contentDescription="Adım"/>
+          android:id="@+id/sg_ik_adim" android:contentDescription="Adım"/>
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
           android:layout_marginStart="8dp" android:orientation="vertical">
           <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -35,7 +35,7 @@
         <LinearLayout android:layout_width="0dp" android:layout_weight="1"
           android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
           <ImageView android:layout_width="28dp" android:layout_height="28dp"
-            android:src="@drawable/tw_sg_uyku" android:contentDescription="Uyku"/>
+            android:id="@+id/sg_ik_uyku" android:contentDescription="Uyku"/>
           <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:orientation="vertical">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -47,7 +47,7 @@
         <LinearLayout android:layout_width="0dp" android:layout_weight="1"
           android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
           <ImageView android:layout_width="28dp" android:layout_height="28dp"
-            android:src="@drawable/tw_sg_ilac" android:contentDescription="İlaç"/>
+            android:id="@+id/sg_ik_ilac" android:contentDescription="İlaç"/>
           <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
             android:layout_marginStart="6dp" android:orientation="vertical">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
