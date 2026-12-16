@@ -1221,10 +1221,16 @@
   }
   async function boruYakit(d) {
     const C = await loadCar(true);
-    if (C.fuel.some(f => f.d && ymd(f.d) === d.date && Math.abs((+f['Tutar (₩)'] || 0) - d.amount) < 1)) return false;
+    const existing = C.fuel.find(f => ymd(f.d) === d.date && fuelParts(f).g === Math.round(Number(d.amount))
+      && (!d.station || !f['İstasyon'] || categoryName(d.station) === categoryName(f['İstasyon'])));
+    if (existing) {
+      if (existing['Kaynak'] !== 'BÖRÜ') return false;
+      const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']);
+      return await addFuelExpense(objs(h), existing);
+    }
     const v = value => ({ value: value == null ? '' : String(value) });
-    await saveFuel({ amount: v(d.amount), date: v(d.date), full: v(d.full === 'Evet' ? 'Evet' : 'Hayır'), station: v(d.station), card: v(C.info['Yakıt kartı'] || ''),
-      km: v(d.km || ''), lit: v(d.litre || ''), ekstre: v(''), dip: { checked: d.dip !== false }, toexp: { checked: true } });
+    await saveFuel({ amount: v(d.amount), date: v(d.date), full: v(d.full === 'Evet' ? 'Evet' : 'Hayır'), station: v(d.station),
+      km: v(d.km || ''), lit: v(d.litre || ''), ekstre: v(''), dip: { checked: d.dip !== false }, toexp: { checked: true } }, C);
     return true;
   }
   async function boruNot(d) {
@@ -2104,14 +2110,14 @@
       const records = C.exp.filter(e => e.next || /bakım|sigorta|muayene|servis/i.test(e['Tür']));
       return sar(heading + `${gBaslik('bakim-anahtar', 'Drive bakım kayıtları')}${records.length ? `<div class="list">${records.map(e => `<div class="fcard noimg"><div class="fb"><b>${esc([e['Tür'], e['Açıklama']].filter(Boolean).join(' · '))}</b><small>${esc(e.d.toLocaleDateString('tr-TR'))}${e.next ? ' · Sonraki tarih ' + esc(e.next.toLocaleDateString('tr-TR')) : ''}</small></div></div>`).join('')}</div>` : '<div class="empty">' + gIkon('sigorta-kalkan') + '<span>Bakım veya sigorta kaydı yok.</span></div>'}` + refresh);
     }
-    const m0 = new Date(today0().getFullYear(), today0().getMonth(), 1);
-    const fuelM = C.fuel.filter(f => f.d >= m0).reduce((t, f) => t + fuelParts(f).e, 0);
+    const today = today0(), m0 = new Date(today.getFullYear(), today.getMonth(), 1);
+    const totals = fuelTotals(C.fuel, today, m0);
     const priced = C.fuel.filter(f => +f['Litre'] && +f['Tutar (₩)']); const lastP = priced.length ? priced[priced.length - 1] : null;
     const cons = consumption(C.fuel);
     const T = trips(), ks = carStats(C, T, cons);
     const summary = `<div class="kpis two"><div class="kpi">${gIkon('surus-direksiyon')}<b>${fmt(ks.cityKm, 1)} km</b><span>Şehir içi (kayıtlı yolculuklar)</span></div>
     <div class="kpi">${gIkon('gosterge-km')}<b>${fmt(ks.interKm, 1)} km</b><span>Şehirlerarası (kayıtlı yolculuklar)</span></div>
-    <div class="kpi">${gIkon('yakit-pompa')}<b>${money(fuelM, 'KRW')}</b><span>Bu ay yakıt</span></div>
+    <div class="kpi">${gIkon('yakit-pompa')}<b>${money(totals.month.e, 'KRW')}</b><span>Bu ay yakıt</span></div>
     <div class="kpi">${gIkon('kart-odeme')}<b>${lastP ? fmt(fuelParts(lastP).eL) + ' ₩' : '–'}</b><span>Son litre (indirimli)${lastP && fuelParts(lastP).dL ? ' · pompa ' + fmt(fuelParts(lastP).gL) + ' ₩' : ''}</span></div></div>`;
     if (section === 'guncel') {
       setTimeout(() => { if (document.getElementById('car3d')) draw3d(I).catch(() => { }); }, 30);
@@ -2120,9 +2126,9 @@
         <div class="sel2">${field("Ortalama L/100 km · 0 km'den beri (Trip A)", `<input name="lifeA" inputmode="decimal" placeholder="ör. 13,1" value="${ks.life ? String(Math.round(ks.life * 10) / 10).replace('.', ',') : ''}">`)}${field('Ortalama L/100 km · son yakıttan beri (Trip B)', `<input name="sinceB" inputmode="decimal" placeholder="ör. 14,1" value="${ks.since ? String(Math.round(ks.since * 10) / 10).replace('.', ',') : ''}">`)}</div>
         ${field('Son yakıttan beri km (Trip B)', `<input name="sinceKm" inputmode="decimal" placeholder="ör. 237,1" value="${ks.sinceKm ? String(Math.round(ks.sinceKm * 10) / 10).replace('.', ',') : ''}">`)}<div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>` : '';
       const kayitYok = inApp() && !T.length ? `<div class="card"><p class="small">Henüz kayıtlı sürüş yok, bu yüzden kilometre ilerlemiyor. <a href="#arac/surusler">Sürüşler</a> sekmesinde aracın Bluetooth’unu seç ve izinleri ver; bağlanınca kayıt kendiliğinden başlar.</p></div>` : '';
-      return sar(heading + carHero(I, ks, C.fuel.at(-1)) + garageOverview(C, T, today0(), m0, fuelM) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh);
+      return sar(heading + carHero(I, ks, C.fuel.at(-1)) + fuelSummary(totals, m0) + garageOverview(C, T, today, m0, totals.month.e) + `<div class="inline" style="margin:10px 0"><button class="btn ghost" data-p="form-odo">Gösterge bilgilerini düzenle</button><button type="button" class="btn ghost" data-go="arac/gecmis">Araç galerisi</button><button type="button" class="btn ghost" data-go="arac/yol">Yol tarifi</button></div>` + odo + kayitYok + summary + officialBlock(I, ks, T) + refresh);
     }
-    const kmUyari = kmUyarilari(C.fuel); return sar(`${heading}${kmUyari.length ? `<div class="card"><b>⚠ Kilometre uyarısı</b><p class="small">${kmUyari.map(esc).join('<br>')}. Kayıtları kontrol et; tüketim hesabı bu aralıkları atlar.</p></div>` : ''}${summary}
+    const kmUyari = kmUyarilari(C.fuel); return sar(`${heading}${kmUyari.length ? `<div class="card"><b>⚠ Kilometre uyarısı</b><p class="small">${kmUyari.map(esc).join('<br>')}. Kayıtları kontrol et; tüketim hesabı bu aralıkları atlar.</p></div>` : ''}${fuelSummary(totals, m0)}${summary}
     <div class="inline" style="margin:12px 0"><button class="btn" data-p="form-fuel">+ Yakıt (BÖRÜ)</button><button class="btn ghost" data-p="form-cexp">+ Gider</button>${refresh}</div>
     ${STATE.form === 'fuel' ? fuelForm(C, STATE.fuelEdit ? C.fuel.find(o => o._row === STATE.fuelEdit) : null) : STATE.form === 'cexp' ? cexpForm(C) : ''}
     ${gBaslik('yakit-pompa', 'Yakıt alımları')}${C.fuel.length ? `<div class="list">${C.fuel.slice().reverse().slice(0, 12).map(f => `<div class="fcard">${gIkon('yakit-pompa')}<div class="fb"><b>${esc(f['İstasyon'] || 'Yakıt')}</b><small>${esc([f.d.toLocaleDateString('tr-TR'), +f['Litre'] ? fmt(f['Litre'], 1) + ' L' : '', +f['Km sayacı'] ? fmt(f['Km sayacı']) + ' km' : '', f['Tam depo'] === 'Evet' ? 'tam depo' : '', (p => p.dsc ? `pompa ${fmt(p.g)} ₩${p.L ? ` (${fmt(p.gL)} ₩/L, litre başı −${fmt(p.dL)})` : ''}` : '')(fuelParts(f)), f['Not']].filter(Boolean).join(' · '))}</small></div><div class="fv yakit-fv">${(p => `<b>${money(p.e, 'KRW')}</b>${p.dsc ? `<small class="pos">−${fmt(p.dsc)} ₩ indirim</small>` : ''}${p.L ? `<small>${fmt(p.eL)} ₩/L</small>` : ''}`)(fuelParts(f))}<button class="chip" data-p="fuel-duzenle" data-v="${f._row}" style="margin-top:4px">Düzenle</button></div></div>`).join('')}</div>` : '<div class="empty">' + gIkon('yakit-pompa') + '<span>Henüz yakıt kaydı yok.</span></div>'}${fuelReport(C)}
@@ -2520,12 +2526,13 @@
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     (function loop() { if (!document.body.contains(el)) return; if (auto && !reduce) rot += 0.004; car.rotation.y = rot; r.render(scene, cam); requestAnimationFrame(loop); })();
   }
-  // Diplomatik yakıt indirimi: Shinhan yakıt kartı ekstresine pompa tutarının ~%42,475'i düşülerek yansıyor
-  // (8 Kas 85.957 → 36.511 indirim; 16 Kas 73.000 → 31.006 indirim). Araç sayfasındaki 'Diplomatik indirim (%)' varsa o kullanılır.
+  // Oran Araç tablosundan alınır. Oran bilgisi eksikse mevcut tahmin kullanılır.
   function fuelRate(C) { const v = parseFloat(String((C.info || {})['Diplomatik indirim (%)'] || '').replace(',', '.')); return v > 0 && v < 100 ? v / 100 : 0.42475; }
   function fuelParts(f) {
     const g = Math.max(0, +f['Tutar (₩)'] || 0);
-    const eHam = f['Ekstre tutarı (₩)'] === '' || f['Ekstre tutarı (₩)'] == null ? null : +f['Ekstre tutarı (₩)'] || 0;
+    const value = f['Ekstre tutarı (₩)'];
+    const net = value == null || String(value).trim() === '' ? NaN : num(value);
+    const eHam = Number.isFinite(net) && net >= 0 && net <= g ? net : null;
     const dHam = f['Diplomatik indirim (₩)'] === '' || f['Diplomatik indirim (₩)'] == null ? null : +f['Diplomatik indirim (₩)'] || 0;
     // Tutarlılık: ekstre + indirim = pompa; negatif indirim ya da pompadan büyük ekstre olamaz
     const dsc = Math.min(g, Math.max(0, eHam != null ? g - eHam : (dHam || 0)));
@@ -2536,6 +2543,32 @@
   function kesimDonemi(d, gun) { // ekstre kesim günü 'gun': gun+1 .. sonraki ayın gun'ü bir dönem
     const y = d.getFullYear(), m = d.getMonth(); const end = d.getDate() <= gun ? new Date(y, m, gun) : new Date(y, m + 1, gun);
     return { key: end.getFullYear() + '-' + String(end.getMonth() + 1).padStart(2, '0'), end, start: new Date(end.getFullYear(), end.getMonth() - 1, gun + 1) };
+  }
+  function fuelTotals(fuel, today, monthStart) {
+    const yearStart = new Date(today.getFullYear(), 0, 1);
+    const total = () => ({ g: 0, e: 0, dsc: 0, L: 0, count: 0, measured: 0 });
+    const month = total(), year = total();
+    for (const f of fuel) {
+      if (f.d < yearStart || f.d > today) continue;
+      const parts = fuelParts(f);
+      for (const period of f.d >= monthStart ? [month, year] : [year]) {
+        period.g += parts.g;
+        period.e += parts.e;
+        period.dsc += parts.dsc;
+        period.L += parts.L;
+        period.count++;
+        if (parts.L > 0) period.measured++;
+      }
+    }
+    return { month, year };
+  }
+  function fuelSummary({ month, year }, start) {
+    const card = (label, o) => `<article class="kpi"><span>${esc(label)}</span><b>${o.measured ? fmt(o.L, 1) + ' L' : '–'}</b>
+      ${o.count ? `<span>Pompa <strong>${money(o.g, 'KRW')}</strong></span><span>İndirimli ödeme <strong>${money(o.e, 'KRW')}</strong></span>
+      <span class="pos">Diplomatik indirim <strong>${money(o.dsc, 'KRW')}</strong></span>
+      ${o.measured < o.count ? '<span>Litre toplamı, miktarı girilen kayıtları kapsar</span>' : ''}` : '<span>Yakıt alımı kayıtlı değil</span>'}</article>`;
+    return `<section aria-labelledby="garaj-yakit"><h2 class="g-baslik" id="garaj-yakit">${gIkon('yakit-pompa')}<span>Yakıt ve diplomatik indirim</span></h2>
+      <div class="kpis two">${card(AY[start.getMonth()] + ' ' + start.getFullYear(), month)}${card(start.getFullYear() + ' toplamı', year)}</div></section>`;
   }
   function fuelReport(C) {
     const gun = parseInt((C.info || {})['Ekstre kesim günü'], 10) || 5;
@@ -2561,13 +2594,51 @@
       <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="toexp" checked> ${x ? 'Harcamalar tablosundaki karşılığını da güncelle' : 'Harcamalar tablosuna ekstre tutarıyla “Yakıt” olarak ekle'}</label>
       <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button>${x ? `<button class="btn ghost" type="button" data-p="fuel-sil" data-v="${x._row}" style="margin-left:auto">${STATE.silOnay === x._row ? 'Eminim, sil' : 'Sil'}</button>` : ''}</div></form>`;
   }
-  // Yakıtın Harcamalar'daki karşılığı: aynı gün, Yakıt kategorisi, aynı kart, eski ekstre tutarı
+  const fuelExpenseRef = o => /^GARAJ yakıt #(\d+)(?:\s|$)/.exec(String(o['Not'] || ''))?.[1];
+  function shinhanFuelCard(C, cards) {
+    const configured = String(C.info['Yakıt kartı'] || '').trim();
+    const names = cards.filter(c => c['Tür'] === 'Kredi kartı' && c['Durum'] !== 'Kapalı' && c['Para birimi'] === 'KRW')
+      .map(c => c['Kart / hesap']).filter(name => kartAnahtar(name) === 'shinhancard');
+    if (names.includes(configured)) return configured;
+    if (names.length === 1) return names[0];
+    if (names.length > 1) throw Error('Araç tablosundaki Yakıt kartı alanına kartının Kartlar’daki tam adını yaz.');
+    return kartAnahtar(configured) === 'shinhancard' ? configured : 'Shinhan Card';
+  }
+  function fuelExpenseSchema(H) {
+    if (!['Tarih', 'Kategori', 'Kart / hesap', 'Tutar (kart para birimi)', 'Not'].every(key => H.h.includes(key))) {
+      throw Error('Harcamalar tablosunda yakıtı karta bağlamak için gereken sütunlar eksik.');
+    }
+  }
+  async function addFuelExpense(H, fuel) {
+    fuelExpenseSchema(H);
+    const { g, e, dsc } = fuelParts(fuel);
+    const exists = H.list.some(o => o['Kategori'] === 'Yakıt' && (
+      fuelExpenseRef(o) === String(fuel._row) || (!fuelExpenseRef(o)
+        && !['Onay bekliyor', 'Reddedildi'].includes(o['Durum']) && (!o['Para birimi'] || o['Para birimi'] === 'KRW')
+        && kartAnahtar(o['Kart / hesap']) === kartAnahtar(fuel['Kart'])
+        && typeof o['Tarih'] === 'number' && num(o['Tutar (kart para birimi)']) === e
+        && (+serialDate(o['Tarih']) === +fuel.d || (fuel['İstasyon']
+          && categoryName(o['Açıklama / işyeri']) === categoryName(fuel['İstasyon'])
+          && Math.abs(serialDate(o['Tarih']) - fuel.d) <= 4 * 864e5)))
+    ));
+    if (exists) return false;
+    await write(IDS.fin, cellsFor('Harcamalar', H.h, firstEmpty(H.list, 'Tarih'), {
+      'Tarih': trDate(ymd(fuel.d)), 'Açıklama / işyeri': fuel['İstasyon'] || 'Yakıt', 'Kategori': 'Yakıt',
+      'Kart / hesap': fuel['Kart'], 'Tutar (kart para birimi)': e, 'Para birimi': 'KRW', 'Kaynak': 'Elle',
+      'Not': 'GARAJ yakıt #' + fuel._row + (dsc ? ' · pompa ' + g + ' ₩, diplomatik indirim ' + dsc + ' ₩ (KDV iadesine girmez)' : ''),
+    }));
+    STATE.fin = null;
+    return true;
+  }
+  // Önce kayıt bağlantısı, eski kayıtlar için yalnızca benzersiz tarih/kart/tutar eşleşmesi.
   async function fuelHarcama(x) {
     const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h), e = fuelParts(x).e;
-    const ref = 'GARAJ yakıt #' + x._row;
-    const adaylar = H.list.filter(o => o['Kategori'] === 'Yakıt' && typeof o['Tarih'] === 'number' && +serialDate(o['Tarih']) === +x.d && Math.abs((+o['Tutar (kart para birimi)'] || 0) - e) <= Math.max(1.5, e * 0.01) && (!x['Kart'] || o['Kart / hesap'] === x['Kart']));
-    const r = adaylar.find(o => String(o['Not'] || '').includes(ref)) || adaylar.sort((a, b) => Math.abs((+a['Tutar (kart para birimi)'] || 0) - e) - Math.abs((+b['Tutar (kart para birimi)'] || 0) - e))[0];
-    return { H, r };
+    const rows = H.list.filter(o => o['Kategori'] === 'Yakıt');
+    const linked = rows.find(o => fuelExpenseRef(o) === String(x._row));
+    if (linked) return { H, r: linked };
+    const candidates = rows.filter(o => !fuelExpenseRef(o) && typeof o['Tarih'] === 'number' && +serialDate(o['Tarih']) === +x.d
+      && num(o['Tutar (kart para birimi)']) === e && x['Kart'] && kartAnahtar(o['Kart / hesap']) === kartAnahtar(x['Kart']));
+    return { H, r: candidates.length === 1 ? candidates[0] : null };
   }
   function cexpForm(C) {
     return `<form class="card pform" data-form="cexp">
@@ -2577,41 +2648,42 @@
       ${field('Not', '<input name="note">')}
       <div class="inline"><button class="btn" type="submit">Kaydet</button><button class="btn ghost" type="button" data-p="form-close">Vazgeç</button></div></form>`;
   }
-  async function saveFuel(f) {
-    const amount = num(f.amount.value); if (!amount) throw new Error('Tutar okunamadı');
-    const C = await loadCar(true), editRow = f.row ? +f.row.value : 0, eski = editRow ? C.fuel.find(o => o._row === editRow) : null;
+  async function saveFuel(f, C = null) {
+    const amount = Math.round(num(f.amount.value)); if (!Number.isFinite(amount) || amount <= 0) throw new Error('Tutar okunamadı');
+    C ||= await loadCar(true);
+    const editRow = f.row ? +f.row.value : 0, eski = editRow ? C.fuel.find(o => o._row === editRow) : null;
     if (editRow && !eski) throw new Error('Kayıt bulunamadı; Yenile');
     const row = editRow || firstEmpty(C.Y.list, 'Tarih');
-    const v = { 'Tarih': trDate(f.date.value), 'Tutar (₩)': amount, 'Tam depo': f.full.value, 'İstasyon': f.station.value.trim(), 'Kart': f.card.value.trim(), 'Kaynak': eski ? (eski['Kaynak'] || 'Telefon') : 'Telefon' };
+    const finance = !eski ? await read(IDS.fin, ['Kartlar!A1:Z40', 'Harcamalar!A1:O1501']) : null;
+    const H = finance ? objs(finance[1]) : null;
+    if (H && f.toexp.checked) fuelExpenseSchema(H);
+    const card = eski ? f.card.value.trim() || eski['Kart'] : shinhanFuelCard(C, objs(finance[0]).list);
+    const v = { 'Tarih': trDate(f.date.value), 'Tutar (₩)': amount, 'Tam depo': f.full.value, 'İstasyon': f.station.value.trim(), 'Kart': card,
+      'Kaynak': eski ? (eski['Kaynak'] || 'Telefon') : 'BÖRÜ' };
     if (f.km.value || eski) v['Km sayacı'] = f.km.value ? num(f.km.value) : ''; if (f.lit.value || eski) v['Litre'] = f.lit.value ? num(f.lit.value) : '';
-    const elle = f.ekstre && f.ekstre.value ? num(f.ekstre.value) : 0;
-    if (elle > amount) throw new Error('Ekstre tutarı pompa tutarından büyük olamaz (negatif indirim)');
+    const elle = f.ekstre?.value.trim() ? Math.round(num(f.ekstre.value)) : null;
+    if (elle !== null && (!Number.isFinite(elle) || elle < 0 || elle > amount)) throw new Error('Ekstre tutarı sıfır ile pompa tutarı arasında olmalı.');
     const yeniKm = f.km.value ? num(f.km.value) : 0;
     const oncekiKm = C.fuel.filter(o => o._row !== editRow && +o['Km sayacı'] > 0).map(o => +o['Km sayacı']);
     if (yeniKm && oncekiKm.length && yeniKm < Math.max(...oncekiKm) && !confirm(`Girilen km (${fmt(yeniKm)}) önceki en büyük okumadan (${fmt(Math.max(...oncekiKm))}) küçük. Yine de kaydedilsin mi?`)) throw new Error('Km kaydı iptal edildi');
-    const dsc = !f.dip.checked ? 0 : elle ? amount - elle : Math.round(amount * fuelRate(C)), ekstre = amount - dsc;
+    const dsc = !f.dip.checked ? 0 : elle !== null ? amount - elle : Math.round(amount * fuelRate(C)), ekstre = amount - dsc;
     v['Ekstre tutarı (₩)'] = ekstre; v['Diplomatik indirim (₩)'] = dsc;
+    if (!['Tarih', 'Tutar (₩)', 'Kart', 'Kaynak', 'Ekstre tutarı (₩)', 'Diplomatik indirim (₩)'].every(key => C.Y.h.includes(key))) {
+      throw Error('Yakıt tablosunda tutar, indirim ve kartı kaydetmek için gereken sütunlar eksik.');
+    }
     await write(IDS.car, cellsFor('Yakıt', C.Y.h, row, v));
+    STATE.car = null;
     if (eski) {
       let not = '';
       if (f.toexp.checked) { const { H, r } = await fuelHarcama(eski);
-        if (r) { await write(IDS.fin, cellsFor('Harcamalar', H.h, r._row, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kart / hesap': f.card.value.trim(), 'Tutar (kart para birimi)': ekstre })); STATE.fin = null; not = ' · Harcamalar da güncellendi'; }
+        if (r) { await write(IDS.fin, cellsFor('Harcamalar', H.h, r._row, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kart / hesap': card, 'Tutar (kart para birimi)': ekstre })); STATE.fin = null; not = ' · Harcamalar da güncellendi'; }
         else not = ' · Harcamalar’da eşleşen kayıt bulunamadı, oraya dokunulmadı'; }
       STATE.car = null; STATE.form = null; STATE.fuelEdit = null; toast('Yakıt kaydı güncellendi' + not); return;
     }
-    let ciftNot = '';
-    if (f.toexp.checked) {
-      const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h);
-      const gun = +new Date(f.date.value + 'T00:00:00');
-      const varOlan = H.list.find(o => o['Kategori'] === 'Yakıt' && typeof o['Tarih'] === 'number' && Math.abs(+serialDate(o['Tarih']) - gun) <= 4 * 864e5 && Math.abs((+o['Tutar (kart para birimi)'] || 0) - ekstre) <= Math.max(1.5, ekstre * 0.01) && (!f.card.value.trim() || o['Kart / hesap'] === f.card.value.trim()));
-      if (varOlan) ciftNot = ' · Harcamalar’da eşleşen kayıt zaten var, ikinci kez yazılmadı';
-      else {
-        const r2 = firstEmpty(H.list, 'Tarih');
-        await write(IDS.fin, cellsFor('Harcamalar', H.h, r2, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kategori': 'Yakıt', 'Kart / hesap': f.card.value.trim(), 'Tutar (kart para birimi)': ekstre, 'Kaynak': 'Elle', 'Not': `GARAJ yakıt #${row}` + (dsc ? ` · pompa ${amount} ₩, diplomatik indirim ${dsc} ₩ (KDV iadesine girmez)` : '') }));
-        STATE.fin = null;
-      }
-    }
-    STATE.car = null; STATE.form = null; toast((dsc ? `Yakıt kaydedildi · ekstreye ${fmt(ekstre)} ₩ (−${fmt(dsc)} ₩)` : 'Yakıt kaydedildi') + ciftNot);
+    const added = f.toexp.checked && await addFuelExpense(H, { ...v, _row: row, d: new Date(f.date.value + 'T00:00:00') });
+    STATE.form = null;
+    toast('Yakıt kaydedildi · indirimli tutar ' + money(ekstre, 'KRW')
+      + (f.toexp.checked ? (added ? ' · Harcamalar’a eklendi' : ' · Harcamalar’da karşılığı zaten var') : ''));
   }
   async function saveOdo(f) {
     const km = num(f.km.value); if (!km || km < 0) throw new Error('Kilometre okunamadı');
@@ -3237,7 +3309,9 @@
   }
   function kartAnahtar(name) {
     const normalized = categoryName(name).normalize('NFC').replace(/[^a-z0-9가-힣]/g, '');
-    return /^(samsung(?:card|kart)?|삼성카드)$/.test(normalized) ? 'samsungcard' : normalized;
+    if (/^(samsung(?:card|kart)?|삼성카드)$/.test(normalized)) return 'samsungcard';
+    if (/^(?:shinhan(?:card|kart|karti|yakit|yakitkarti|diplomatik)*|신한카드|신한)$/.test(normalized)) return 'shinhancard';
+    return normalized;
   }
 
   async function kartDonemleri() {

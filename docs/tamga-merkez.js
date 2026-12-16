@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.65', '2026-12-16', [
+      'GARAJ’da aylık ve yıllık litre, pompa tutarı, indirimli ödeme ve diplomatik indirim görünür. Yeni yakıt alımları Shinhan kartına indirimli tutarla işlenir.',
+    ]],
     ['2.64', '2026-12-16', [
       'GARAJ’da tamamlanan sürüşün mesafesi kaydedilir kaydedilmez kilometre sayacına ve Garaj widget’ına yansıyor.',
     ]],

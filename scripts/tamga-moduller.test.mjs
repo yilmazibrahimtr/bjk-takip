@@ -57,7 +57,7 @@ test('Samsung aliases match approved expenses and cut-off gaps stay unknown', as
   assert.equal(missing.sorun, 'Hesap kesim günü eksik.');
 });
 
-function setup({ sheets = {}, silentToken = '', denied = false, trips = [] } = {}) {
+function setup({ sheets = {}, silentToken = '', denied = false, trips = [], simulatedSheets = false, financeWriteFailures = 0, TestDate = Date } = {}) {
   const headings = ['Tarih', 'Açıklama / işyeri', 'Kategori', 'Tutar (kart para birimi)', 'Para birimi', 'Durum'];
   const expenses = [headings,
     [45658, 'Deneme kaydı', 'Yeme içme', 500, 'KRW', 'Onaylandı'],
@@ -79,15 +79,21 @@ function setup({ sheets = {}, silentToken = '', denied = false, trips = [] } = {
     bjkRender() { renders.push(location.hash); },
   };
   const document = { addEventListener() {} };
-  runInNewContext(source, { window, document, location, navigator: window.navigator, URL, URLSearchParams, Blob, setTimeout() {}, clearTimeout() {}, fetch: async (url, options) => {
+  runInNewContext(source, { window, document, location, navigator: window.navigator, URL, URLSearchParams, Blob, Date: TestDate, setTimeout() {}, clearTimeout() {}, fetch: async (url, options) => {
     const path = new URL(url);
     if (path.pathname.endsWith('/values:batchUpdate')) {
       const body = JSON.parse(options.body);
+      if (financeWriteFailures > 0 && body.data.some(({ range }) => range.startsWith("'Harcamalar'!"))) {
+        financeWriteFailures--;
+        return { ok: false, status: 500, json: async () => ({ error: { message: 'Geçici hata' } }) };
+      }
       requests.push(body);
       for (const { range, values } of body.data) {
         const [, sheet, column, row] = /^'([^']+)'!([A-Z])(\d+)$/.exec(range);
         const key = Object.keys(sheets).find(key => key.startsWith(sheet + '!') || key.startsWith("'" + sheet + "'!"));
-        (sheets[key][Number(row) - 1] ||= [])[column.charCodeAt(0) - 65] = values[0][0];
+        const value = values[0][0];
+        const date = simulatedSheets && column === 'A' && /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
+        (sheets[key][Number(row) - 1] ||= [])[column.charCodeAt(0) - 65] = date ? sheetDay(+date[3], +date[2], +date[1]) : value;
       }
       return { ok: true, json: async () => ({}) };
     }
@@ -105,6 +111,54 @@ function setup({ sheets = {}, silentToken = '', denied = false, trips = [] } = {
   } });
   return { api: window.BJKP, login, reads, sheetRequests, requests, location, renders, tripStatusChanged: window.bjkTripStatusChanged };
 }
+
+const sheetDay = (year, month, day) => (Date.UTC(year, month - 1, day) - Date.UTC(1899, 11, 30)) / 864e5;
+class FuelTestDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [2026, 11, 16, 9])); }
+}
+const fuelHeaders = ['Tarih', 'Litre', 'Tutar (₩)', 'Ekstre tutarı (₩)', 'Diplomatik indirim (₩)', 'Kart', 'Kaynak', 'İstasyon', 'Tam depo'];
+const expenseHeaders = ['Tarih', 'Açıklama / işyeri', 'Kategori', 'Kart / hesap', 'Tutar (kart para birimi)', 'Para birimi', 'Kaynak', 'Not', 'Durum'];
+
+test('GARAJ shows calendar month and year fuel totals with saved card amounts and excludes future purchases', async () => {
+  const { api } = setup({ TestDate: FuelTestDate, sheets: {
+    'Yakıt!A1:M2001': [fuelHeaders,
+      [sheetDay(2025, 12, 30), 99, 90000, 30000, 60000],
+      [sheetDay(2026, 11, 30), 15.5, 30000, '', 7000],
+      [sheetDay(2026, 12, 16), 30.5, 100000, 60000, 1],
+      [sheetDay(2026, 12, 17), 99, 90000, 30000, 60000]],
+  } });
+  for (const page of ['guncel', 'giderler']) {
+    const summary = (await api.arac(page)).match(/<section aria-labelledby="garaj-yakit">[\s\S]*?<\/section>/)[0];
+    assert.match(summary, /Aralık 2026[\s\S]*30,5 L[\s\S]*Pompa <strong>100\.000 ₩[\s\S]*İndirimli ödeme <strong>60\.000 ₩[\s\S]*Diplomatik indirim <strong>40\.000 ₩/);
+    assert.match(summary, /2026 toplamı[\s\S]*46,0 L[\s\S]*Pompa <strong>130\.000 ₩[\s\S]*İndirimli ödeme <strong>83\.000 ₩[\s\S]*Diplomatik indirim <strong>47\.000 ₩/);
+  }
+});
+
+test('BÖRÜ applies the configured discount to Shinhan and retries an interrupted finance write without double counting', async () => {
+  const sheets = {
+    'Araç!A1:C40': [['Alan', 'Değer'], ['Diplomatik indirim (%)', '25,0']],
+    'Yakıt!A1:M2001': [fuelHeaders],
+    'Harcamalar!A1:O1501': [expenseHeaders],
+    'Kartlar!A1:Z40': [['Kart / hesap', 'Tür', 'Durum', 'Para birimi', 'Hesap kesim günü', 'Son ödeme günü'],
+      ['신한카드', 'Kredi kartı', 'Aktif', 'KRW', 1, 15]],
+  };
+  const { api } = setup({ sheets, simulatedSheets: true, financeWriteFailures: 1, TestDate: FuelTestDate });
+  const fuel = { date: '2026-12-16', amount: 100000, litre: 35, station: 'Örnek istasyon' };
+  await assert.rejects(api.boruYakit(fuel), /Geçici hata/);
+  assert.equal(sheets['Yakıt!A1:M2001'].length, 2);
+  assert.equal(sheets['Harcamalar!A1:O1501'].length, 1);
+  assert.equal(await api.boruYakit(fuel), true);
+  assert.equal(await api.boruYakit(fuel), false);
+  assert.equal(sheets['Yakıt!A1:M2001'].length, 2);
+  assert.deepEqual(sheets['Yakıt!A1:M2001'][1].slice(1, 7), [35, 100000, 75000, 25000, '신한카드', 'BÖRÜ']);
+  const movement = sheets['Harcamalar!A1:O1501'][1];
+  assert.equal(sheets['Harcamalar!A1:O1501'].length, 2);
+  assert.deepEqual(movement.slice(2, 6), ['Yakıt', '신한카드', 75000, 'KRW']);
+  assert.equal(api.kartAnahtar('Shinhan Kartı'), api.kartAnahtar('신한카드'));
+  const [shinhan] = await api.kartDonemleri();
+  assert.equal(shinhan.donem.tutar, 75000);
+  assert.equal(shinhan.kesin, null);
+});
 
 test('GARAJ refreshes the odometer after Android saves the completed drive', async () => {
   const trips = [{ start: +new Date(2026, 11, 15), km: 85 }];
