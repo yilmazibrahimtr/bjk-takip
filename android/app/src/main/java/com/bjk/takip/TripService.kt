@@ -22,6 +22,7 @@ import com.google.android.gms.location.Priority
 class TripService : Service() {
     companion object {
         const val CH = "trip"
+        const val CHANGED = "com.bjk.takip.TRIP_CHANGED"
         @Volatile var running = false
         fun start(ctx: Context) {
             val i = Intent(ctx, TripService::class.java)
@@ -67,6 +68,7 @@ class TripService : Service() {
         client = LocationServices.getFusedLocationProviderClient(this)
         val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5000L).setMinUpdateDistanceMeters(15f).build()
         try { client?.requestLocationUpdates(req, cb, Looper.getMainLooper()) } catch (e: SecurityException) { stopSelf() }
+        notifyTripChanged(this)
         return START_NOT_STICKY
     }
 
@@ -75,7 +77,18 @@ class TripService : Service() {
         try { client?.removeLocationUpdates(cb) } catch (_: Exception) { }
         val copy = synchronized(pts) { ArrayList(pts) }
         val s = startMs; val e = System.currentTimeMillis(); val ctx = applicationContext
-        Thread { try { TripStore.save(ctx, s, e, copy) } catch (_: Exception) { } }.start()
+        Thread {
+            val saved = runCatching { TripStore.save(ctx, s, e, copy) }.getOrDefault(false)
+            notifyTripChanged(ctx)
+            if (saved) {
+                runCatching { TamgaWidgetData.updateAll(ctx) }
+                if (runCatching { TripStore.addPlaces(ctx, s, copy) }.getOrDefault(false)) notifyTripChanged(ctx)
+            }
+        }.start()
         super.onDestroy()
+    }
+
+    private fun notifyTripChanged(ctx: Context) {
+        ctx.sendBroadcast(Intent(CHANGED).setPackage(ctx.packageName))
     }
 }

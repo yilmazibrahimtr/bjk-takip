@@ -2052,7 +2052,7 @@
   function tripStatus() { try { return inApp() && window.Android.getTripStatus ? JSON.parse(window.Android.getTripStatus()) : null; } catch (e) { return null; } }
   window.bjkTripStatusChanged = () => {
     // Android dosya seçiciden dönünce de bu olay gelir. Araç geçmişi sürüş durumunu kullanmaz.
-    if (/^#arac(?:\/|$)/.test(location.hash) && !/^#arac\/gecmis(?:[/?]|$)/.test(location.hash)) rerender();
+    if (!STATE.form && /^#arac(?:[/?]|$)/.test(location.hash) && !/^#arac\/gecmis(?:[/?]|$)/.test(location.hash)) rerender();
   };
   const periodStart = p => { const d = today0(); if (p === 'hafta') { const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); } else if (p === 'ay') d.setDate(1); return d; };
   function driveHistory(T, st, per, cons, fiyat) {
@@ -2087,9 +2087,9 @@
     </div></section>`;
   }
   async function viewArac(section) {
-    const heading = `<h1 class="garaj-baslik">${gIkon('arac-suv')}<span>GARAJ</span></h1>`, T = trips();
+    const heading = `<h1 class="garaj-baslik">${gIkon('arac-suv')}<span>GARAJ</span></h1>`;
     const sar = html => `<section class="garaj-sahne">${html}</section>`;
-    if (section === 'surusler') { let cons = null, fiyat = null; try { const fl = (await loadCar()).fuel; cons = consumption(fl); const pr = fl.filter(f => +f['Litre'] && +f['Tutar (₩)']); if (pr.length) { const fp = fuelParts(pr[pr.length - 1]); if (fp.eL > 0) fiyat = { eL: fp.eL, gL: fp.gL }; } } catch (e) { } return sar(heading + driveHistory(T, tripStatus(), STATE.tripPer || 'hafta', cons, fiyat)); }
+    if (section === 'surusler') { let cons = null, fiyat = null; try { const fl = (await loadCar()).fuel; cons = consumption(fl); const pr = fl.filter(f => +f['Litre'] && +f['Tutar (₩)']); if (pr.length) { const fp = fuelParts(pr[pr.length - 1]); if (fp.eL > 0) fiyat = { eL: fp.eL, gL: fp.gL }; } } catch (e) { } return sar(heading + driveHistory(trips(), tripStatus(), STATE.tripPer || 'hafta', cons, fiyat)); }
     let C;
     try { C = await loadCar(); }
     catch (e) { return sar(heading + (section === 'gecmis' ? garagePhotoEditor() : '') + errCard(e)); }
@@ -2108,7 +2108,7 @@
     const fuelM = C.fuel.filter(f => f.d >= m0).reduce((t, f) => t + fuelParts(f).e, 0);
     const priced = C.fuel.filter(f => +f['Litre'] && +f['Tutar (₩)']); const lastP = priced.length ? priced[priced.length - 1] : null;
     const cons = consumption(C.fuel);
-    const ks = carStats(C, T, cons);
+    const T = trips(), ks = carStats(C, T, cons);
     const summary = `<div class="kpis two"><div class="kpi">${gIkon('surus-direksiyon')}<b>${fmt(ks.cityKm, 1)} km</b><span>Şehir içi (kayıtlı yolculuklar)</span></div>
     <div class="kpi">${gIkon('gosterge-km')}<b>${fmt(ks.interKm, 1)} km</b><span>Şehirlerarası (kayıtlı yolculuklar)</span></div>
     <div class="kpi">${gIkon('yakit-pompa')}<b>${money(fuelM, 'KRW')}</b><span>Bu ay yakıt</span></div>
@@ -2860,8 +2860,8 @@
     else if (a === 'perm') { window.Android.requestTripPermissions(); }
     else if (a === 'pickcar') { STATE.pickCar = !STATE.pickCar; rerender(); }
     else if (a === 'setcar') { window.Android.setCar(t.dataset.a, t.dataset.n); STATE.pickCar = false; toast('Araç seçildi: ' + t.dataset.n); rerender(); }
-    else if (a === 'tripstart') { window.Android.startTrip(); setTimeout(rerender, 800); }
-    else if (a === 'tripstop') { window.Android.stopTrip(); setTimeout(rerender, 1500); }
+    else if (a === 'tripstart') { window.Android.startTrip(); }
+    else if (a === 'tripstop') { window.Android.stopTrip(); }
     else if (a === 'spendm') {
       const scroll = t.closest('.mod20-months').scrollLeft;
       const focused = t === document.activeElement;

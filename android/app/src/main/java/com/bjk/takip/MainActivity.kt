@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.Manifest
 import android.app.Activity
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -39,10 +41,14 @@ import java.util.concurrent.atomic.AtomicReference
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private val tripChangedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { aiJs("bjkTripStatusChanged") }
+    }
     private val RC_AUTH = 4711
     private val RC_PHOTO = 4712
     private val RC_DOC = 4713
@@ -615,6 +621,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
+        ContextCompat.registerReceiver(this, tripChangedReceiver, IntentFilter(TripService.CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         seyirFiles = SeyirFiles(this).also { it.attach(web) }
         if (packageName == "com.tamga.otag") {
             personalFiles = PersonalFiles(this).also { it.attach(web) }
@@ -790,6 +797,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(tripChangedReceiver)
         aiScope.cancel()
         if (::seyirFiles.isInitialized) seyirFiles.close()
         personalFiles?.close()

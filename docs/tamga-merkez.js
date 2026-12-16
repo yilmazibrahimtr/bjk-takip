@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.64', '2026-12-16', [
+      'GARAJ’da tamamlanan sürüşün mesafesi kaydedilir kaydedilmez kilometre sayacına ve Garaj widget’ına yansıyor.',
+    ]],
     ['2.63', '2026-12-16', [
       'Fikstür widget’ında sıradaki ve tamamlanan maçlar ayrı başlıklarla kaydırılabiliyor. Sıradaki Maçlar kartında stadyum veya salon ayrı satırda.',
       'Hazine’de birikim hedefi ilerlemesi, kalan tutar ve hedef aşımı gösteriliyor. Düzenli ödemelerde kart adları eşleniyor ve açık dönem harcaması ayrı gösteriliyor.',

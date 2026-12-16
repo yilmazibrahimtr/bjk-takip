@@ -109,7 +109,32 @@ class WidgetSmoke : Instrumentation() {
         clickable(empty, R.id.takip_empty)
     }
 
+    private fun verifyGarageTripDistance() {
+        val directory = java.nio.file.Files.createTempDirectory(targetContext.cacheDir.toPath(), "garage-drive").toFile()
+        val context = object : android.content.ContextWrapper(targetContext) {
+            override fun getFilesDir(): java.io.File = directory
+        }
+        try {
+            val start = System.currentTimeMillis()
+            val sample = listOf(doubleArrayOf(0.0, 0.0, 0.0, 0.0), doubleArrayOf(0.0, 0.01, 0.0, 10.0))
+            val car = JSONObject().put("arac", JSONObject().put("capaKm", 1000).put("capaT", start - 1))
+            val garage = GarajSaglikWidget()
+            fun odometer() = mount(garage.viewsForSize(context, car, false, 250, 150, 0), 250, 150)
+                .findViewById<TextView>(R.id.g_km).text.toString()
+            check(odometer() == "1.000 km")
+            check(TripStore.save(context, start, start + 60000, sample))
+            check(!TripStore.save(context, start, start + 60000, sample))
+            check(TripStore.all(context).length() == 1)
+            check(odometer() == "1.001 km")
+            car.getJSONObject("arac").put("capaKm", 1001).put("capaT", start + 60000)
+            check(odometer() == "1.001 km")
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private fun verifyWidgets() {
+        verifyGarageTripDistance()
         verifyFixtureResults()
         verifyUnifiedWidgets()
         verifyBesiktasWrap()

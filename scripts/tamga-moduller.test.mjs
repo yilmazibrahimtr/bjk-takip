@@ -57,7 +57,7 @@ test('Samsung aliases match approved expenses and cut-off gaps stay unknown', as
   assert.equal(missing.sorun, 'Hesap kesim günü eksik.');
 });
 
-function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
+function setup({ sheets = {}, silentToken = '', denied = false, trips = [] } = {}) {
   const headings = ['Tarih', 'Açıklama / işyeri', 'Kategori', 'Tutar (kart para birimi)', 'Para birimi', 'Durum'];
   const expenses = [headings,
     [45658, 'Deneme kaydı', 'Yeme içme', 500, 'KRW', 'Onaylandı'],
@@ -71,6 +71,7 @@ function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
   const window = {
     TAMGA: {}, crypto: { randomUUID }, navigator: { onLine: true },
     Android: {
+      getTrips: () => JSON.stringify(trips),
       requestToken: () => { login.interactive++; window.bjkOnToken('fixture'); },
       requestTokenSilently: id => { login.silent++; window.bjkOnSilentToken(id, silentToken); },
     },
@@ -104,6 +105,21 @@ function setup({ sheets = {}, silentToken = '', denied = false } = {}) {
   } });
   return { api: window.BJKP, login, reads, sheetRequests, requests, location, renders, tripStatusChanged: window.bjkTripStatusChanged };
 }
+
+test('GARAJ refreshes the odometer after Android saves the completed drive', async () => {
+  const trips = [{ start: +new Date(2026, 11, 15), km: 85 }];
+  const garage = setup({ trips, sheets: {
+    'Araç!A1:C40': [['Alan', 'Değer'], ['Başlangıç kilometresi', 1000], ['Kilometre kayıt zamanı', '16.12.2026 09:00']],
+  } });
+  garage.location.hash = '#arac/guncel';
+  assert.match(await garage.api.arac('guncel'), /class="c3stat"><b>1\.000 km/);
+  trips.push({ start: +new Date(2026, 11, 16, 10), km: 12.4 });
+  garage.tripStatusChanged();
+  assert.deepEqual(garage.renders, ['#arac/guncel']);
+  assert.match(await garage.api.arac('guncel'), /class="c3stat"><b>1\.012 km/);
+  assert.match(await garage.api.arac('guncel'), /1 sürüş \(12,4 km\)/);
+  assert.equal(garage.reads.filter(range => range === 'Araç!A1:C40').length, 1);
+});
 
 test('keeps the GARAJ photo chooser mounted on Android resume and available without Sheets', async () => {
   const garage = setup({ denied: true });
