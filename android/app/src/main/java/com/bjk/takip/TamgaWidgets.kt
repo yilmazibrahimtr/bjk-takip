@@ -400,7 +400,7 @@ class BugunWidget : TamgaHomeWidget() {
                 val spor = event.line("kind") in listOf("football", "basketball")
                 val baslik = if (twoLines(if (hidden && !spor) "Randevu" else event.line("title"))) 30 else 15
                 val yerVar = if (spor) event.line("venue").isNotEmpty() else !hidden && event.line("place").isNotEmpty()
-                val h = 2 + baslik + 11 + (if (yerVar) 11 else 0) + 10 // kayıt satırı en az 38dp (widget_ay_etkinlik minHeight)
+                val h = 2 + baslik + 11 + (if (yerVar) 11 else 0) + 10 // kayıt satırı en az 38dp (widget_ay_etkinlik minHeight).
                 if (used2 + h > space || limit >= 10) break
                 used2 += h; limit++
             }
