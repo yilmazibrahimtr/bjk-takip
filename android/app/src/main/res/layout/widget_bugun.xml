@@ -18,6 +18,33 @@
             android:gravity="center" android:text="›" android:textColor="@color/tw_accent" android:textSize="26sp"
             android:contentDescription="Sonraki ay" />
     </LinearLayout>
+    <!-- 2.71: döviz satırı: dolar ikonu, exchange ikonu, won ikonu, TL→won, dolar→won -->
+    <LinearLayout android:id="@+id/ay_kur" android:layout_width="match_parent" android:layout_height="36dp"
+        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="4dp"
+        android:background="@drawable/tw_kart_focus" android:paddingHorizontal="8dp">
+        <ImageView android:layout_width="22dp" android:layout_height="22dp"
+            android:src="@drawable/tw_ikon_dolar" android:contentDescription="Dolar" />
+        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="4dp"
+            android:src="@drawable/tw_ikon_exchange" android:contentDescription="Döviz çevrimi" />
+        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:layout_marginStart="4dp"
+            android:src="@drawable/tw_ikon_won" android:contentDescription="Won" />
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginStart="10dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="TL → Won" android:textSize="9sp" android:textColor="@color/tw_accent" android:maxLines="1" />
+            <TextView android:id="@+id/ay_kur_tl" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="–" android:textSize="13sp" android:textStyle="bold"
+                android:textColor="@color/tw_text" android:maxLines="1" android:fontFeatureSettings="tnum" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginStart="8dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Dolar → Won" android:textSize="9sp" android:textColor="@color/tw_accent" android:maxLines="1" />
+            <TextView android:id="@+id/ay_kur_usd" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="–" android:textSize="13sp" android:textStyle="bold"
+                android:textColor="@color/tw_text" android:maxLines="1" android:fontFeatureSettings="tnum" />
+        </LinearLayout>
+    </LinearLayout>
     <!-- 2.14: proaktif kart (sıradaki iş, yola çıkış, maç, onay) -->
     <LinearLayout android:id="@+id/ay_baglam" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp" android:paddingVertical="3dp"
         android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="6dp"

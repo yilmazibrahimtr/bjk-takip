@@ -5,6 +5,7 @@
   const RELEASES = [
     ['2.71', '2026-12-17', [
       'Beşiktaş Oyuncu ve Beşiktaş Takım widget’ları onaylanan kart tasarımına geçti: oyuncu fotoğrafı / çerçevesiz logo başlığı, mevki ve turnuva filtre çipleri widget içinden dokunarak değişiyor, istatistikler alan alan gruplu ve satırda 3 alan.',
+      'Bugün widget’ına döviz satırı eklendi: dolar, exchange ve won ikonlarıyla TL→Won ve Dolar→Won değerleri yan yana.',
       'Widget’larda branş topu ikonu ve turnuva logoları (Süper Lig, Avrupa Ligi, EuroLeague, BSL) görünür; açık temada beyaz zemin. Takım widget’ında futbol Beşiktaş JK, basketbol Beşiktaş Fuzul İstanbul.',
     ]],
     ['2.70', '2026-12-17', [

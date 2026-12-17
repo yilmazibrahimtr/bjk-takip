@@ -323,6 +323,11 @@ class BugunWidget : TamgaHomeWidget() {
             .sortedWith(compareBy({ it.line("date") < today.toString() }, { it.line("date") }, { it.line("time") }))
         val baglam = Program.baglam(data, java.time.ZonedDateTime.now(seoul), hidden)
         return RemoteViews(context.packageName, R.layout.widget_bugun).apply {
+            val kur = Kur.kayit(context)?.takeIf { System.currentTimeMillis() - it.optLong("t") < 48 * 3600_000L }
+            fun kurBicim(v: Double, ondalik: Int) = if (v > 0) NumberFormat.getNumberInstance(turkish)
+                .apply { minimumFractionDigits = ondalik; maximumFractionDigits = ondalik }.format(v) else "–"
+            text(R.id.ay_kur_tl, kurBicim(kur?.optDouble("tryKrw", 0.0) ?: 0.0, 2))
+            text(R.id.ay_kur_usd, kurBicim(kur?.optDouble("usdKrw", 0.0) ?: 0.0, 0))
             text(R.id.ay_baslik, first.format(DateTimeFormatter.ofPattern("MMMM yyyy", turkish)).replaceFirstChar { it.titlecase(turkish) })
             link(context, R.id.tw_root, 7100, "ajanda/takvim?ay=" + first.toString().take(7))
             link(context, R.id.ay_baslik, 7101, "ajanda/takvim?ay=$selected")
@@ -354,7 +359,7 @@ class BugunWidget : TamgaHomeWidget() {
                 setContentDescription(R.id.ay_baglam, baglam.ust + ", " + baglam.alt)
                 link(context, R.id.ay_baglam, 7105, baglam.route.takeIf { calendarRoute.matches(it) || sportsRoute.matches(it) || it == "finans/onay" || it.startsWith("ajanda/takvim?gun=") } ?: "otag")
             }
-            val chrome = 16 + 5 + 36 + (if (showFilters) (if (ikiSira) 70 else 34) else 0) + (if (showBaglam) (if (baglamTall) 60 else 44) else 0)
+            val chrome = 16 + 5 + 36 + 40 + (if (showFilters) (if (ikiSira) 70 else 34) else 0) + (if (showBaglam) (if (baglamTall) 60 else 44) else 0)
             val calendarSize = (weeks + 1) * 20
             // 2.34: ay ızgarası yalnız altında en az 3 kayıt (ya da kayıtların hepsi) sığıyorsa gösterilir
             val showCalendar = height >= chrome + calendarSize + 6 + 18 + minOf(3, rows.size) * 42
