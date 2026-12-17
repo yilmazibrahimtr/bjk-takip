@@ -599,7 +599,9 @@ class WidgetSmoke : Instrumentation() {
 
         WidgetPrefs.put(targetContext, 902, mapOf("bjkodak.takim.mode" to "mac"))
         val teamMatch = view(team, 902, 290)
-        check(teamMatch.findViewById<TextView>(R.id.bjk_selection).text.contains("3–0"))
+        check(teamMatch.findViewById<TextView>(R.id.bjk_selection).text.toString().endsWith(" vs"))
+        check(!teamMatch.findViewById<TextView>(R.id.bjk_selection).text.contains("Deneme"))
+        check(teamMatch.findViewById<TextView>(R.id.bjk_ozet).text.toString() == "3–0")
         check(seasonValues(teamMatch)["Topa sahip olma"] == "64%")
         clickable(teamMatch, R.id.bjk_prev, R.id.bjk_next)
         screenshot(teamMatch, "besiktas-takim-mac")
@@ -666,6 +668,21 @@ class WidgetSmoke : Instrumentation() {
         val kupa = view(player, 910, 275)
         check(kupa.findViewById<TextView>(R.id.bjk_empty).visibility == View.VISIBLE)
         screenshot(second, "besiktas-oyuncu-ilk11-filtresi")
+        // 2.75: AMD'de ilk 11 çıkan oyuncu olmasa da filtre All'a düşmez, seçili kalır.
+        WidgetPrefs.put(targetContext, 911, mapOf("bjkodak.oyuncu.position" to "AMD"))
+        val amd = view(player, 911, 275)
+        check(amd.findViewById<TextView>(R.id.bjk_pos6).text.toString() == "AMD")
+        check(amd.findViewById<TextView>(R.id.bjk_selection).text.toString() == "AMD oyuncusu yok") {
+            "AMD seçili kalmalıydı: " + amd.findViewById<TextView>(R.id.bjk_selection).text
+        }
+        check(amd.findViewById<TextView>(R.id.bjk_empty).visibility == View.VISIBLE)
+        check(amd.findViewById<TextView>(R.id.bjk_empty).text.contains("AMD"))
+        screenshot(amd, "besiktas-oyuncu-amd-bos")
+        // 2.75: basketbol maç kipinde de başlık tarih + vs sade düzeninde.
+        WidgetPrefs.put(targetContext, 912, mapOf("bjkodak.takim.sport" to "b", "bjkodak.takim.mode" to "mac"))
+        val basketMatch = view(team, 912, 275, basketball)
+        check(basketMatch.findViewById<TextView>(R.id.bjk_selection).text.toString().endsWith(" vs"))
+        check(basketMatch.findViewById<TextView>(R.id.bjk_ozet).text.toString() == "90–80")
     }
     private fun verifyBesiktasClicks() {
         val context = targetContext

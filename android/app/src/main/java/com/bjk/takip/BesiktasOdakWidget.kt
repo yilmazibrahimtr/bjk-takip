@@ -70,12 +70,6 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         return text.takeIf { it.isNotBlank() && it != "0" }
     }
 
-    private fun positionOptions(futbol: Boolean, people: List<JSONObject>): List<String> {
-        val adlar = if (futbol) FutbolMevki.kisaltmalar else listOf("PG", "SG", "SF", "PF", "C")
-        val present = people.mapNotNull { mevkiAd(futbol, it.optString("pos")) }.toSet()
-        return listOf("") + adlar.filter { it in present }
-    }
-
     // Turnuva kapsamı eşlemesi: oyuncu uygunluğu ve maç süzgeci aynı ölçütü kullanır.
     private fun scopeMatches(scope: String, futbol: Boolean, org: String): Boolean {
         val tournament = org.lowercase(TR)
@@ -106,8 +100,11 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val matchesAll = items(data.optJSONArray("maclar"))
         val rosterAll = items(data.optJSONArray("oyuncular"))
         val roster = if (oyuncu) rosterAll.filter { startedInScope(it, matchesAll, futbol, scope) } else rosterAll
+        // 2.75: seçili mevki, kapsamda ilk 11/5 çıkan oyuncusu olmasa da seçili kalır;
+        // yalnız geçerli kısaltma listesine karşı doğrulanır, All'a düşülmez.
+        val gecerliMevkiler = if (futbol) FutbolMevki.kisaltmalar else listOf("PG", "SG", "SF", "PF", "C")
         val position = if (oyuncu) pref(context, id, "position", "")
-            .takeIf { it in positionOptions(futbol, roster) }.orEmpty() else ""
+            .takeIf { it.isEmpty() || it in gecerliMevkiler }.orEmpty() else ""
         val people = if (position.isEmpty()) roster else roster.filter { mevkiAd(futbol, it.optString("pos")) == position }
         val person = if (oyuncu) people.pick(pref(context, id, "player", "0")) else null
         val matches = matchesAll
@@ -237,8 +234,8 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             }
             cmd == "position" -> {
                 if (oyuncu) {
-                    val options = positionOptions(pref(context, id, "sport", "f") == "f",
-                        items(source(context, id).optJSONArray("oyuncular")))
+                    val options = listOf("") + if (pref(context, id, "sport", "f") == "f")
+                        FutbolMevki.kisaltmalar else listOf("PG", "SG", "SF", "PF", "C")
                     val current = pref(context, id, "position", "")
                     val next = options[(options.indexOf(current) + 1).mod(options.size)]
                     save(context, id, "position" to next, "player" to "0", "match" to "0")
@@ -289,13 +286,15 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val match = selected.mac?.bilgi
         val opponent = match?.optString("r").orEmpty()
         val personName = selected.kisi?.optString("n")
-            ?: if (oyuncu && selected.kisiler.isEmpty()) "Bu turnuvada ilk ${if (selected.futbol) "11" else "5"} çıkan oyuncu yok"
+            ?: if (oyuncu && selected.kisiler.isEmpty() && selected.mevkiFiltresi.isNotEmpty())
+                "${selected.mevkiFiltresi} oyuncusu yok"
+            else if (oyuncu && selected.kisiler.isEmpty()) "Bu turnuvada ilk ${if (selected.futbol) "11" else "5"} çıkan oyuncu yok"
             else "Oyuncu verisi bekleniyor"
         val title = if (oyuncu) listOfNotNull(personName, formaNo(selected.kisi)).joinToString(" · ")
             else if (selected.futbol) "Beşiktaş JK" else "Beşiktaş Fuzul İstanbul"
         val score = match?.optString("sc").orEmpty().replace('-', '–')
-        val matchLabel = if (match == null) "Maç verisi yok" else listOf(date(match.optString("d")), opponent, score)
-            .filter { it.isNotBlank() }.joinToString(" · ")
+        // 2.75: maç maç kipinde başlık sade: yalnız tarih + vs + rakip logosu.
+        val matchLabel = if (match == null) "Maç verisi yok" else date(match.optString("d")) + " vs"
         val scope = pref(context, id, "scope", "tum")
         val scopeChips = if (selected.futbol) listOf(
             "tum" to "All", "lig" to "Süper Lig", "avrupa" to "Avrupa Ligi", "kupa" to "Türkiye Kupası"
@@ -340,7 +339,12 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             val photo = if (oyuncu) WidgetData.bitmap(context, selected.kisi?.optString("ph")) else null
             (photo ?: fallback)?.let { setImageViewBitmap(R.id.bjk_logo, it) }
             setTextViewText(R.id.bjk_ozet, if (selected.sezon) "${selected.maclar.size} maç · ${selected.kapsam}"
-                else match?.optString("o").orEmpty())
+                else score)
+            val rakipLogo = if (!selected.sezon && match != null)
+                WidgetData.bitmap(context, WidgetData.logoPath(logos, opponent, if (selected.futbol) "futbol" else "basketbol")) else null
+            setViewVisibility(R.id.bjk_rakip, if (rakipLogo != null) View.VISIBLE else View.GONE)
+            rakipLogo?.let { setImageViewBitmap(R.id.bjk_rakip, it) }
+            setContentDescription(R.id.bjk_rakip, opponent)
             // Branş: yazı yerine fotogerçekçi futbol/basketbol topu çipleri + Sezon/Maç maç
             fun ikonCip(view: Int, bmp: Bitmap?, secili: Boolean, aciklama: String) {
                 setInt(view, "setBackgroundResource", when {
@@ -394,7 +398,9 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 }
             }
             setViewVisibility(R.id.bjk_compare, View.GONE)
-            setTextViewText(R.id.bjk_empty, if (oyuncu && selected.kisiler.isEmpty())
+            setTextViewText(R.id.bjk_empty, if (oyuncu && selected.kisiler.isEmpty() && selected.mevkiFiltresi.isNotEmpty())
+                "${selected.mevkiFiltresi} mevkisinde seçili turnuvada en az 1 kez ilk ${if (selected.futbol) "11" else "5"} çıkmış oyuncu bulunmuyor"
+                else if (oyuncu && selected.kisiler.isEmpty())
                 "Seçili turnuvada en az 1 kez ilk ${if (selected.futbol) "11" else "5"} çıkmış oyuncu bulunmuyor"
                 else "Bu seçim için istatistik bulunamadı")
             setViewVisibility(R.id.bjk_empty, if (rows.isEmpty()) View.VISIBLE else View.GONE)
@@ -415,7 +421,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             setOnClickPendingIntent(R.id.bjk_next, commandIntent(context, id, "next"))
             if (navigation) setOnClickPendingIntent(R.id.bjk_selection, commandIntent(context, id, "next"))
             if (navigation) {
-                val secim = if (selected.sezon) title else matchLabel
+                val secim = if (selected.sezon) title else listOf(matchLabel, opponent, score).filter { it.isNotBlank() }.joinToString(" ")
                 val sonraki = if (selected.sezon) "Sonraki oyuncu" else "Sonraki maç"
                 setContentDescription(R.id.bjk_selection, "$secim. $sonraki için dokunun.")
             } else setContentDescription(R.id.bjk_selection, title)

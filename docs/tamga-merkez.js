@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.75', '2026-12-17', [
+      'AMD mevki filtresi düzeltildi: o mevkide ilk 11 çıkan oyuncu olmasa da filtre All’a düşmez, seçili kalır ve boş durum yazısı görünür.',
+      'Maç maç kipinde başlık sadeleşti: yalnız tarih, vs ve rakip takımın logosu görünür; skor alt satırda.',
+    ]],
     ['2.74', '2026-12-17', [
       'Filtreler amblem ve kısaltma düzenine geçti: turnuva çiplerinde isim yerine yalnız amblem (Süper Lig, Avrupa Ligi, Türkiye Kupası, EuroLeague, BSL), mevkilerde GK/CB/LB/RB/CMD/AMD/RW/LW/ST ve PG/SG/SF/PF/C kısaltmaları.',
       'Branş seçiminde Futbol/Basketbol yazısı yerine fotogerçekçi futbol ve basketbol topu ikonları görünür; Türkiye Kupası amblemi eklendi.',
