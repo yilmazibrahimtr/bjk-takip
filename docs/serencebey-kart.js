@@ -48,6 +48,32 @@
   const MEVKI_B_KISALTMA = { '1 numara': 'PG', '2 numara': 'SG', '3 numara': 'SF', '4 numara': 'PF', '5 numara': 'C' };
   function mevkiBKisaltma(pos) { const m = mevkiB(pos); return m ? MEVKI_B_KISALTMA[m] : null; }
 
+  // 2.75: mevki bazlı istatistik sıralaması. Etiketler uygulama/widget arasında
+  // küçük farklarla yazılabildiği için anahtar sadeleştirilir (parantez eki atılır,
+  // 2P/3P/FT basketbol yazımları widget etiketleriyle eşlenir).
+  function siraAnahtar(etiket) {
+    return String(etiket || '').toLocaleLowerCase('tr')
+      .replace(/\s*\([^)]*\)\s*$/, '')
+      .replace(/^2p /, '2 sayı ').replace(/^3p /, '3 sayı ')
+      .replace(/^ft /, 'serbest atış ').trim();
+  }
+  // groups: [[başlık, [[değer, etiket], ...]], ...]; sira: etiket listesi.
+  // Sıralı alanlar öne gelir (grup başlığı ardışık aynı grupta bir kez), bilinmeyenler sonda.
+  function sirala(groups, sira) {
+    if (!Array.isArray(sira) || !sira.length) return groups;
+    const duz = groups.flatMap(([title, stats]) => stats.map(([v, l]) => ({ title, v, l })));
+    const yer = new Map(sira.map((l, i) => [siraAnahtar(l), i]));
+    const sirali = duz.map((x, i) => ({ ...x, i }))
+      .sort((a, b) => (yer.get(siraAnahtar(a.l)) ?? 1e6 + a.i) - (yer.get(siraAnahtar(b.l)) ?? 1e6 + b.i));
+    const sonuc = [];
+    for (const x of sirali) {
+      const son = sonuc[sonuc.length - 1];
+      if (son && son[0] === x.title) son[1].push([x.v, x.l]);
+      else sonuc.push([x.title, [[x.v, x.l]]]);
+    }
+    return sonuc;
+  }
+
   // rows: [{org, status, s:{...}, conceded}] yalnız süre alanlar
   function futbolOyuncu(rows, mevki) {
     const played = rows.filter(r => (+r.s['Dakika'] || 0) > 0);
@@ -281,5 +307,5 @@
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.kart = { mevkiF, mevkiB, mevkiBAd, mevkiFKisaltma, mevkiBKisaltma, futbolOyuncu, basketOyuncu, futbolTakim, basketTakim };
+  root.TAMGA.kart = { mevkiF, mevkiB, mevkiBAd, mevkiFKisaltma, mevkiBKisaltma, siraAnahtar, sirala, futbolOyuncu, basketOyuncu, futbolTakim, basketTakim };
 })(typeof window !== 'undefined' ? window : globalThis);

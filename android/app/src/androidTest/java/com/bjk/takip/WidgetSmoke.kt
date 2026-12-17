@@ -683,6 +683,17 @@ class WidgetSmoke : Instrumentation() {
         val basketMatch = view(team, 912, 275, basketball)
         check(basketMatch.findViewById<TextView>(R.id.bjk_selection).text.toString().endsWith(" vs"))
         check(basketMatch.findViewById<TextView>(R.id.bjk_ozet).text.toString() == "90–80")
+        // 2.75: mevki bazlı özel sıralama widget'ta da uygulanır.
+        WidgetPrefs.put(targetContext, 913, mapOf("bjkodak.oyuncu.position" to "RB"))
+        val siraliData = JSONObject(data.toString()).put("sira",
+            JSONObject().put("RB", org.json.JSONArray(listOf("Gol", "Maç sayısı"))))
+        val sirali = view(player, 913, 275, siraliData)
+        val etiketler = rendered(sirali).flatMap { row ->
+            listOf(R.id.bjk_stat_label, R.id.bjk_c1l, R.id.bjk_c2l)
+                .mapNotNull { row.findViewById<TextView>(it)?.text?.toString()?.takeIf { t -> t.isNotBlank() } }
+        }
+        check(etiketler.take(2) == listOf("Gol", "Maç sayısı")) { "Özel sıra uygulanmalıydı: $etiketler" }
+        screenshot(sirali, "besiktas-oyuncu-ozel-sira")
     }
     private fun verifyBesiktasClicks() {
         val context = targetContext

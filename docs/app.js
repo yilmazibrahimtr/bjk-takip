@@ -297,8 +297,33 @@ function skartSekmeler(name, opts, cur) {
     return `<button type="button" class="skart-sekme${logo ? ' amblem' : ''}" data-chip="${esc(name)}" data-val="${esc(v)}" aria-pressed="${String(v) === String(cur)}" aria-label="${esc(l)}" title="${esc(l)}">${logo ? `<img src="${logo}" alt="${esc(l)}" loading="lazy">` : esc(l)}</button>`;
   }).join('')}</div>`;
 }
-function skartGruplar(groups) {
-  return groups.map(([title, stats]) => `<h3>${esc(title.toLocaleUpperCase('tr'))}</h3><div class="skart-izgara">${stats.map(([v, l]) => `<div class="skart-alan"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`).join('');
+// 2.75: mevki bazlı istatistik sıralaması cihazda saklanır (localStorage),
+// widget verisine de aynı sıra gider. siraKey örn. "f:AMD" / "b:PG".
+const SKART_SIRA_KEY = 'tamga:skart-sira:v1';
+function skartSiraOku() {
+  try { return JSON.parse(localStorage.getItem(SKART_SIRA_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function skartSira(siraKey) {
+  if (!siraKey) return null;
+  const [spor, mevki] = siraKey.split(':');
+  const liste = skartSiraOku()[spor]?.[mevki];
+  return Array.isArray(liste) && liste.length ? liste : null;
+}
+function skartSiraKaydet(siraKey, etiketler) {
+  const [spor, mevki] = siraKey.split(':');
+  const tumu = skartSiraOku();
+  tumu[spor] = tumu[spor] || {};
+  if (etiketler && etiketler.length) tumu[spor][mevki] = etiketler; else delete tumu[spor][mevki];
+  try { localStorage.setItem(SKART_SIRA_KEY, JSON.stringify(tumu)); } catch (e) { }
+  window.TAMGA.widget?.gonder(true);
+}
+function skartGruplar(groups, siraKey) {
+  const duzen = siraKey && state.filter.skartDuzen === siraKey;
+  const sirali = window.TAMGA.kart.sirala(groups, skartSira(siraKey));
+  const arac = siraKey ? `<div class="skart-arac">${duzen
+    ? `<span class="skart-ipucu">Kartları sürükleyerek sırala (${esc(siraKey.split(':')[1])})</span><button type="button" class="skart-dugme" data-sira-sifirla="${esc(siraKey)}">Varsayılana dön</button><button type="button" class="skart-dugme birincil" data-sira-bitti="1">Bitti</button>`
+    : `<button type="button" class="skart-dugme" data-sira-duzenle="${esc(siraKey)}">⇅ Sıralamayı düzenle</button>`}</div>` : '';
+  return arac + sirali.map(([title, stats]) => `<h3>${esc(title.toLocaleUpperCase('tr'))}</h3><div class="skart-izgara" data-sira-izgara="${esc(siraKey || '')}">${stats.map(([v, l]) => `<div class="skart-alan${duzen ? ' duzenle' : ''}"${duzen ? ` draggable="true" data-sira-alan="${esc(l)}"` : ''}><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`).join('');
 }
 function skartBaslik(foto, ad, meta, rozet, logo) {
   const img = foto ? `<img class="${logo ? 'skart-logo' : 'skart-foto'}" src="${esc(foto)}" alt="" loading="lazy" data-image-error="remove">` : '';
@@ -476,7 +501,7 @@ function viewOyuncuF() {
   const kartMevki = window.TAMGA.kart.mevkiF(p.pos);
   const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, b.height].filter(Boolean).join(' · '), window.TAMGA.kart.mevkiFKisaltma(p.pos))}
   ${skartSekmeler('fKartTurnuva', [['all', 'All'], ['SL', 'Süper Lig'], ['UEL', 'Avrupa Ligi'], ['TK', 'Türkiye Kupası']], kartTurnuva)}
-  ${skartGruplar(window.TAMGA.kart.futbolOyuncu(kartRows, kartMevki))}</div>`;
+  ${skartGruplar(window.TAMGA.kart.futbolOyuncu(kartRows, kartMevki), 'f:' + window.TAMGA.kart.mevkiFKisaltma(p.pos))}</div>`;
   const ratings = ag.played.map(g => ({ r: g.p.s['Maç puanı (kaynağa göre)'], m: g.m })).filter(x => x.r != null);
   const maxR = 10;
   return `${backBtn('f-kadro', 'Kadro')}
@@ -601,7 +626,7 @@ function viewOyuncuB() {
   });
   const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, p.height].filter(Boolean).join(' · '), window.TAMGA.kart.mevkiBKisaltma(p.pos) || p.pos)}
   ${skartSekmeler('bKartTurnuva', [['all', 'All'], ['EuroLeague', 'EuroLeague'], ['BSL', 'BSL']], kartTurnuva)}
-  ${skartGruplar(window.TAMGA.kart.basketOyuncu(kartGames))}</div>`;
+  ${skartGruplar(window.TAMGA.kart.basketOyuncu(kartGames), window.TAMGA.kart.mevkiBKisaltma(p.pos) ? 'b:' + window.TAMGA.kart.mevkiBKisaltma(p.pos) : null)}</div>`;
   const ts = a.s('Sayı') / (2 * (a.s('2P Deneme') + a.s('3P Deneme') + 0.44 * a.s('FT Deneme')) || 1);
   const efg = (a.s('2P İsabet') + 1.5 * a.s('3P İsabet')) / ((a.s('2P Deneme') + a.s('3P Deneme')) || 1);
   const pts = a.gs.map(g => ({ v: +g['Sayı'] || 0, g }));
@@ -1282,7 +1307,62 @@ window.bjkRender = () => render();
 window.bjkNavigate = go;
 
 // ---------- olaylar ----------
+// 2.75: istatistik kartı sürükle-bırak (dokunmatik + fare). Bırakınca sıra
+// mevki bazlı kaydedilir; widget aynı sırayı kullanır.
+(function skartSurukle() {
+  let suruklenen = null;
+  const siraKeyOf = el => el.closest('[data-sira-izgara]')?.dataset.siraIzgara;
+  const kaydet = el => {
+    const kart = el.closest('.skart'); if (!kart) return;
+    const etiketler = [...kart.querySelectorAll('[data-sira-alan]')].map(x => x.dataset.siraAlan);
+    const key = siraKeyOf(el); if (key && etiketler.length) skartSiraKaydet(key, etiketler);
+  };
+  const tasi = (hedef) => {
+    if (!suruklenen || !hedef || hedef === suruklenen) return;
+    const izgara = hedef.closest('[data-sira-izgara]');
+    if (!izgara || siraKeyOf(hedef) !== siraKeyOf(suruklenen)) return;
+    const rect = hedef.getBoundingClientRect();
+    const sonra = (event => event.clientX > rect.left + rect.width / 2 || event.clientY > rect.top + rect.height / 2)(tasi.sonOlay || {});
+    izgara.insertBefore(suruklenen, sonra ? hedef.nextSibling : hedef);
+  };
+  document.addEventListener('dragstart', e => {
+    suruklenen = e.target.closest('[data-sira-alan]');
+    if (suruklenen) { suruklenen.classList.add('surukleniyor'); e.dataTransfer.effectAllowed = 'move'; }
+  });
+  document.addEventListener('dragover', e => {
+    const hedef = e.target.closest('[data-sira-alan]');
+    if (suruklenen && hedef) { e.preventDefault(); tasi.sonOlay = e; tasi(hedef); }
+  });
+  document.addEventListener('dragend', () => {
+    if (suruklenen) { suruklenen.classList.remove('surukleniyor'); kaydet(suruklenen); suruklenen = null; }
+  });
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest('[data-sira-alan]');
+    if (!el || e.pointerType === 'mouse') return;
+    suruklenen = el; el.classList.add('surukleniyor');
+  });
+  document.addEventListener('pointermove', e => {
+    if (!suruklenen || e.pointerType === 'mouse') return;
+    e.preventDefault();
+    const hedef = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-sira-alan]');
+    tasi.sonOlay = e; tasi(hedef);
+  }, { passive: false });
+  const bitir = e => {
+    if (suruklenen && e.pointerType !== 'mouse') {
+      suruklenen.classList.remove('surukleniyor'); kaydet(suruklenen); suruklenen = null;
+    }
+  };
+  document.addEventListener('pointerup', bitir);
+  document.addEventListener('pointercancel', bitir);
+})();
 document.addEventListener('click', e => {
+  const siraDugme = e.target.closest('[data-sira-duzenle],[data-sira-bitti],[data-sira-sifirla]');
+  if (siraDugme) {
+    if (siraDugme.dataset.siraDuzenle) state.filter.skartDuzen = siraDugme.dataset.siraDuzenle;
+    else if (siraDugme.dataset.siraSifirla) { skartSiraKaydet(siraDugme.dataset.siraSifirla, null); toast('Sıralama varsayılana döndü'); }
+    else delete state.filter.skartDuzen;
+    const y = window.scrollY; render().then(() => window.scrollTo(0, y)); return;
+  }
   const t = e.target.closest('[data-go],button[data-sport],[data-tab],[data-chip],[data-refresh],[data-player],#gear');
   if (!t) return;
   if (t.id === 'gear') return go('ayarlar');

@@ -239,3 +239,14 @@ body[data-view="sporxtakibi"] main>h1::after{
 .skart-sekme.amblem{padding:5px 2px;min-height:38px}
 .skart-sekme.amblem img{width:auto;height:28px;max-width:44px}
 .skart-sekme.top img{height:32px;width:32px}
+/* 2.75: istatistik sıralama düzenleme kipi */
+.skart-arac{display:flex;align-items:center;gap:8px;margin:12px 0 2px;flex-wrap:wrap}
+.skart-ipucu{flex:1;font-size:12.5px;color:#c9b8a8}
+.skart-dugme{border:1px solid #4a3640;background:#2a1e24;color:#e8c476;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;font:inherit}
+.skart-dugme.birincil{background:linear-gradient(180deg,#f2d492,#e8c476);color:#2a1a05;border-color:#e8c476}
+.skart-alan.duzenle{cursor:grab;border-style:dashed;border-color:#e8c476;touch-action:none;user-select:none;-webkit-user-select:none}
+.skart-alan.surukleniyor{opacity:.55;cursor:grabbing;outline:2px solid #e8c476}
+:root[data-theme="light"] .skart-ipucu{color:#7a6a62}
+:root[data-theme="light"] .skart-dugme{border-color:#d9be8c;background:#ffffff;color:#8e2434}
+:root[data-theme="light"] .skart-dugme.birincil{background:#c49a3c;color:#2a1a05;border-color:#c49a3c}
+:root[data-theme="light"] .skart-alan.duzenle{border-color:#c49a3c}

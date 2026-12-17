@@ -46,7 +46,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     private data class Secim(
         val futbol: Boolean, val sezon: Boolean, val kapsam: String,
         val kisiler: List<JSONObject>, val kisi: JSONObject?, val maclar: List<Mac>, val mac: Mac?,
-        val mevki: String?, val mevkiFiltresi: String
+        val mevki: String?, val mevkiFiltresi: String, val sira: List<String> = emptyList()
     )
 
     private val scopes = listOf("tum", "lig", "avrupa", "kupa")
@@ -124,8 +124,12 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             "kupa" -> "Türkiye Kupası"
             else -> "Tüm kulvarlar"
         }
+        val mevki = mevkiAd(futbol, person?.optString("pos").orEmpty())
+        // 2.75: mevki bazlı istatistik sıralaması uygulama kartından gelir.
+        val siraDizi = if (oyuncu && mevki != null) data.optJSONObject("sira")?.optJSONArray(mevki) else null
+        val sira = (0 until (siraDizi?.length() ?: 0)).map { siraDizi!!.optString(it) }.filter { it.isNotBlank() }
         return Secim(futbol, sezon, label, people, person, filtered,
-            filtered.pick(pref(context, id, "match", "0")), mevkiAd(futbol, person?.optString("pos").orEmpty()), position)
+            filtered.pick(pref(context, id, "match", "0")), mevki, position, sira)
     }
 
     private fun <T> List<T>.pick(raw: String): T? =
@@ -164,7 +168,21 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 else -> field.deger(rival, false)
             }
             Satir(field, value, other, leader?.optString("n").orEmpty())
+        }.let { satirlar ->
+            if (selected.sira.isEmpty()) satirlar else {
+                val yer = selected.sira.mapIndexed { i, l -> siraAnahtar(l) to i }.toMap()
+                satirlar.withIndex().sortedBy { (i, satir) -> yer[siraAnahtar(satir.alan.ad)] ?: (1000000 + i) }
+                    .map { it.value }
+            }
         }
+    }
+
+    // Uygulama kartındaki etiketlerle widget etiketlerini eşler (2P/3P/FT, parantez eki).
+    private fun siraAnahtar(etiket: String): String {
+        var sonuc = etiket.lowercase(TR).trim()
+        if (sonuc.endsWith(")") && " (" in sonuc) sonuc = sonuc.substringBeforeLast(" (")
+        return sonuc.replace(Regex("^2p "), "2 sayı ").replace(Regex("^3p "), "3 sayı ")
+            .replace(Regex("^ft "), "serbest atış ").trim()
     }
 
     internal fun rows(context: Context, id: Int): List<RemoteViews> =
@@ -177,7 +195,14 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     private fun rowViews(context: Context, selection: Secim, rows: List<Satir>): List<RemoteViews> {
         val acik = acikTema(context)
         val sonuc = mutableListOf<RemoteViews>()
-        rows.groupBy { it.alan.grup }.forEach { (grup, alanlar) ->
+        // Ardışık aynı grup tek başlık altında; özel sıralamada gruplar tekrarlanabilir.
+        val gruplar = mutableListOf<Pair<String, MutableList<Satir>>>()
+        rows.forEach { satir ->
+            val son = gruplar.lastOrNull()
+            if (son != null && son.first == satir.alan.grup) son.second += satir
+            else gruplar += satir.alan.grup to mutableListOf(satir)
+        }
+        gruplar.forEach { (grup, alanlar) ->
             sonuc += RemoteViews(context.packageName, R.layout.widget_bjk_grup_satir).apply {
                 setTextViewText(R.id.bjk_grup, grup)
                 if (acik) setTextColor(R.id.bjk_grup, 0xFF8E2434.toInt())

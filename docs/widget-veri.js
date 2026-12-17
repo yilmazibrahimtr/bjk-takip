@@ -517,6 +517,11 @@
           .filter(g => g.i !== undefined && g.s.dk > 0)
       })).filter(p => p.n && p.ms.length).sort((a,c) => a.n.localeCompare(c.n,'tr'));
     }
+    // 2.75: mevki bazlı istatistik sıralaması (cihazda saklanır) widget'a da gider.
+    try {
+      const sira = JSON.parse(root.localStorage?.getItem('tamga:skart-sira:v1') || '{}') || {};
+      futbol.sira = sira.f || {}; basketbol.sira = sira.b || {};
+    } catch { futbol.sira = {}; basketbol.sira = {}; }
     return {f:futbol,b:basketbol, at:new Date().toISOString()};
   }
 

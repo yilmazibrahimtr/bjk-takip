@@ -79,3 +79,12 @@ test('takım koşu oyuncu başı', () => {
   assert.equal(v['90 dk başı koşu (oyuncu başı)'], '8,35 km');
   assert.equal(v['xG verimi (gol / xG)'], '%120');
 });
+
+test('mevki bazlı istatistik sıralaması', () => {
+  const groups = [['Genel', [['2', 'Maç sayısı'], ['1', 'İlk 11']]], ['Hücum', [['3', 'Gol'], ['%50', '2P isabet yüzdesi']]]];
+  const sirali = kart.sirala(groups, ['Gol', '2 sayı isabet yüzdesi', 'Maç sayısı']);
+  assert.equal(sirali.flatMap(([, stats]) => stats.map(([, l]) => l)).join('|'),
+    'Gol|2P isabet yüzdesi|Maç sayısı|İlk 11');
+  assert.equal(kart.siraAnahtar('90 dk başı koşu (km)'), kart.siraAnahtar('90 dk başı koşu'));
+  assert.equal(kart.sirala(groups, []), groups);
+});
