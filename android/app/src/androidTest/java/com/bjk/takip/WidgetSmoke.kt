@@ -510,7 +510,7 @@ class WidgetSmoke : Instrumentation() {
         check(Program.vergiSonGun(LocalDate.of(2027, 3, 1)) == null)
     }
 
-    /** Beşiktaş odak widget'larında dar boyda başlık, alt yazı ve filtreler çok satırlıdır. */
+    /** Beşiktaş odak widget'larında dar boyda başlık, alt yazı ve filtreler çok satırlıdır (2.70 kart etiketleri). */
     /** 2.69: Merkez/yığın yok; her içerik tek bağımsız sağlayıcı. */
     private fun verifyUnifiedWidgets() {
         val names= listOf("GunlukWidget","BugunWidget","HizliWidget","DefterdarWidget",
