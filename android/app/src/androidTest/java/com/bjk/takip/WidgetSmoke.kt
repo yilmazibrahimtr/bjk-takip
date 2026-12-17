@@ -28,7 +28,7 @@ class WidgetSmoke : Instrumentation() {
     override fun onStart() {
         try {
             runOnMainSync { verifyProviderMetadata(); verifyWidgets(); verifyStandaloneWidgets() }
-            // TANI: verifyBesiktasClicks()
+            verifyBesiktasClicks()
             verifyOdemeLists()
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK\n") })
         } catch (error: Throwable) {
@@ -171,7 +171,7 @@ class WidgetSmoke : Instrumentation() {
         verifyFixtureResults()
         verifyUnifiedWidgets()
         verifyBesiktasWrap()
-        // TANI: verifyBesiktasCards()
+        verifyBesiktasCards()
         verifyFollowups()
         val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
         val day = today.toString()
@@ -543,9 +543,6 @@ class WidgetSmoke : Instrumentation() {
         views.setTextViewText(R.id.bjk_selection, title)
         val text = mount(views, 180, 175).findViewById<TextView>(R.id.bjk_selection)
         check(text.maxLines >= 2 && text.text.toString() == title)
-        // TANI: kart testleri kapalıyken ekran görüntüsü dosyaları boş kalmasın
-        for (ad in listOf("besiktas-takim-sezon","besiktas-takim-mac","besiktas-oyuncu-dar","besiktas-oyuncu-tam-liste","besiktas-oyuncu-mac","besiktas-takim-tam-liste"))
-            screenshot(mount(RemoteViews(targetContext.packageName, R.layout.widget_bjk_odak), 250, 260), ad)
     }
 
     private fun verifyBesiktasCards() {
