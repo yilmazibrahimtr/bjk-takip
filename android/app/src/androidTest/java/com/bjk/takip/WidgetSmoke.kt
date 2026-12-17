@@ -27,9 +27,9 @@ class WidgetSmoke : Instrumentation() {
 
     override fun onStart() {
         try {
-            runOnMainSync { tani(10) { verifyProviderMetadata() }; verifyWidgets(); tani(20) { verifyStandaloneWidgets() } }
-            tani(30) { verifyBesiktasClicks() }
-            tani(45) { verifyOdemeLists() }
+            runOnMainSync { verifyProviderMetadata(); verifyWidgets(); verifyStandaloneWidgets() }
+            verifyBesiktasClicks()
+            verifyOdemeLists()
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK\n") })
         } catch (error: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "\n" + error.stackTraceToString()) })
@@ -166,18 +166,14 @@ class WidgetSmoke : Instrumentation() {
         }
     }
 
-    // TANI: hata bölümünü adım süresinden okumak için bölüm kodu kadar uyur
-    private fun tani(saniye: Long, block: () -> Unit) {
-        try { block() } catch (e: Throwable) { Thread.sleep(saniye * 1000); throw e }
-    }
 
     private fun verifyWidgets() {
-        tani(30) { verifyGarageTripDistance() }
-        tani(40) { verifyFixtureResults() }
-        tani(50) { verifyUnifiedWidgets() }
-        tani(60) { verifyBesiktasWrap() }
-        tani(15) { verifyBesiktasCards() }
-        tani(70) { verifyFollowups() }
+        verifyGarageTripDistance()
+        verifyFixtureResults()
+        verifyUnifiedWidgets()
+        verifyBesiktasWrap()
+        verifyBesiktasCards()
+        verifyFollowups()
         val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
         val day = today.toString()
         val previous = today.withDayOfMonth(1).minusMonths(1).toString()

@@ -19,7 +19,7 @@
             android:contentDescription="Sonraki ay" />
     </LinearLayout>
     <!-- 2.71: döviz satırı: dolar ikonu, exchange ikonu, won ikonu, TL→won, dolar→won -->
-    <LinearLayout android:id="@+id/ay_kur" android:layout_width="match_parent" android:layout_height="36dp"
+    <LinearLayout android:id="@+id/ay_kur" android:layout_width="match_parent" android:layout_height="30dp"
         android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="4dp"
         android:background="@drawable/tw_kart_focus" android:paddingHorizontal="8dp">
         <ImageView android:layout_width="22dp" android:layout_height="22dp"
@@ -59,10 +59,10 @@
         </LinearLayout>
     </LinearLayout>
     <!-- 2.14: kategori filtreleri (3B simge + o ayki sayı), widget başına saklanır -->
-    <LinearLayout android:id="@+id/ay_filters" android:layout_width="match_parent" android:layout_height="34dp"
+    <LinearLayout android:id="@+id/ay_filters" android:layout_width="match_parent" android:layout_height="30dp"
         android:orientation="horizontal" />
     <!-- 2.35: dar widget'ta düğmelerin ikinci yarısı alt sıraya iner -->
-    <LinearLayout android:id="@+id/ay_filters2" android:layout_width="match_parent" android:layout_height="34dp"
+    <LinearLayout android:id="@+id/ay_filters2" android:layout_width="match_parent" android:layout_height="30dp"
         android:layout_marginTop="2dp" android:orientation="horizontal" android:visibility="gone" />
     <LinearLayout android:id="@+id/ay_gunler" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:orientation="vertical" />
