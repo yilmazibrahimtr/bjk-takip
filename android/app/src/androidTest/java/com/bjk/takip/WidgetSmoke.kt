@@ -28,8 +28,8 @@ class WidgetSmoke : Instrumentation() {
     override fun onStart() {
         try {
             runOnMainSync { verifyProviderMetadata(); verifyWidgets(); verifyStandaloneWidgets() }
-            verifyBesiktasClicks()
-            verifyOdemeLists()
+            tani(30) { verifyBesiktasClicks() }
+            tani(45) { verifyOdemeLists() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK\n") })
         } catch (error: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "\n" + error.stackTraceToString()) })
@@ -166,12 +166,17 @@ class WidgetSmoke : Instrumentation() {
         }
     }
 
+    // TANI: hata bölümünü adım süresinden okumak için bölüm kodu kadar uyur
+    private fun tani(saniye: Long, block: () -> Unit) {
+        try { block() } catch (e: Throwable) { Thread.sleep(saniye * 1000); throw e }
+    }
+
     private fun verifyWidgets() {
         verifyGarageTripDistance()
         verifyFixtureResults()
         verifyUnifiedWidgets()
         verifyBesiktasWrap()
-        verifyBesiktasCards()
+        tani(15) { verifyBesiktasCards() }
         verifyFollowups()
         val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
         val day = today.toString()
