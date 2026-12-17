@@ -31,19 +31,22 @@ internal object Program {
 
     /** Filtre düğmeleri: 7 takvim kategorisi + spor. Sıra = bit sırası (değiştirme: kayıtlı filtreler bozulur). */
     val CHIPS = listOf(
-        Chip("buyukelci", "Büyükelçi · dış program", R.drawable.tw_kat_buyukelci),
-        Chip("birlikte", "Büyükelçiyle birlikte", R.drawable.tw_kat_birlikte),
-        Chip("elcilik", "Elçiliğe ziyaretçi", R.drawable.tw_kat_elcilik),
-        Chip("atase", "Ataşelik görevi", R.drawable.tw_kat_atase),
-        Chip("sahsi", "Şahsi plan", R.drawable.tw_kat_sahsi),
-        Chip("doktor", "Doktor randevusu", R.drawable.tw_kat_doktor),
-        Chip("gebelik", "Gebelik · doktor", R.drawable.tw_kat_gebelik),
+        Chip("buyukelci", "Büyükelçi / Dış Program", R.drawable.tw_kat_buyukelci),
+        Chip("birlikte", "Yakın Koruma Görevi", R.drawable.tw_kat_birlikte),
+        Chip("elcilik", "Elçilik Ziyareti", R.drawable.tw_kat_elcilik),
+        Chip("atase", "Ataşe Unvanıyla Katılım", R.drawable.tw_kat_atase),
+        Chip("sahsi", "Kişisel Plan", R.drawable.tw_kat_sahsi),
+        Chip("doktor", "Doktor Randevusu", R.drawable.tw_kat_doktor),
+        Chip("gebelik", "Gebelik Kontrolü", R.drawable.tw_kat_gebelik),
         Chip("spor", "Spor", R.drawable.tw_kat_futbol),
+        Chip("sosyal", "Sosyal Aktivite", R.drawable.tw_kat_sahsi),
+        Chip("milligun", "Milli Gün", R.drawable.tw_kat_buyukelci),
+        Chip("resepsiyon", "Resepsiyon", R.drawable.tw_kat_birlikte),
     )
-    const val ALL = 0xFF
+    const val ALL = 0x7FF
     fun bit(key: String) = CHIPS.indexOfFirst { it.key == key }.let { if (it < 0) 0 else 1 shl it }
-    val GOREV = bit("buyukelci") or bit("birlikte") or bit("elcilik") or bit("atase")
-    val AILE = bit("sahsi") or bit("doktor") or bit("gebelik")
+    val GOREV = bit("buyukelci") or bit("birlikte") or bit("elcilik") or bit("atase") or bit("milligun") or bit("resepsiyon")
+    val AILE = bit("sahsi") or bit("doktor") or bit("gebelik") or bit("sosyal")
     val SPOR = bit("spor")
     val PRESETS = listOf("tumu" to ALL, "gorev" to GOREV, "aile" to AILE, "spor" to SPOR)
 

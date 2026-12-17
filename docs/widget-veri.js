@@ -13,7 +13,8 @@
     const api = katApi(); if (!api) return 'sahsi';
     if (api.norm(row.category) === 'buyukelcilik') return 'buyukelci'; // eski genel "Büyükelçilik" kategorisi
     const ad = api.guncelle(row.category || '', { title: row.title, place: row.place, note: row.note, source: row.source });
-    return api.bul(ad)?.simge || 'sahsi';
+    const KAT_ANAHTAR = { 'Büyükelçi / Dış Program': 'buyukelci', 'Yakın Koruma Görevi': 'birlikte', 'Elçilik Ziyareti': 'elcilik', 'Ataşe Unvanıyla Katılım': 'atase', 'Kişisel Plan': 'sahsi', 'Doktor Randevusu': 'doktor', 'Gebelik Kontrolü': 'gebelik', 'Sosyal Aktivite': 'sosyal', 'Milli Gün': 'milligun', 'Resepsiyon': 'resepsiyon' };
+    return KAT_ANAHTAR[ad] || api.bul(ad)?.simge || 'sahsi';
   }
   const ORG_ANAHTAR = { 'img/lig/superlig.png': 'superlig', 'img/lig/uel.png': 'uel', 'img/lig/tbf.png': 'tbf', 'img/lig/euroleague.png': 'euroleague' };
   const orgAnahtar = (org, sport) => ORG_ANAHTAR[katApi()?.orgBul(org, sport)?.logo] || '';
@@ -51,7 +52,7 @@
     return rows.filter(row => row.title && datePattern.test(row.due) && (!month || row.due.startsWith(month + '-'))).map(row => {
       const kat = katAnahtar(row);
       return { title: short(row.title), date: row.due, time: row.time || '', end: row.end || '', place: short(row.place).slice(0, 50),
-        route: row.route, kat, ...(['Tamamlandı', 'Yapıldı'].includes(row.status) ? { done: true } : {}), kind: ['buyukelci', 'birlikte', 'elcilik', 'atase'].includes(kat) ? 'embassy' : 'appointment' };
+        route: row.route, kat, ...(['Tamamlandı', 'Yapıldı'].includes(row.status) ? { done: true } : {}), kind: ['buyukelci', 'birlikte', 'elcilik', 'atase', 'milligun', 'resepsiyon'].includes(kat) ? 'embassy' : 'appointment' };
     }).slice(0, 400);
   }
 

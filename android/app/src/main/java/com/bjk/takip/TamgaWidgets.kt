@@ -78,7 +78,7 @@ object TamgaWidgetData {
         val prefs = preferences(context)
         val month = runCatching { YearMonth.parse(prefs.getString("month:$id", null)) }.getOrNull()
         // 2.14: 8 düğmeli filtre "kfilters"; eski üç düğmeli seçim bir kez çevrilir.
-        val filters = if (prefs.contains("kfilters:$id")) prefs.getInt("kfilters:$id", Program.ALL)
+        val filters = if (prefs.contains("kfilters:$id")) prefs.getInt("kfilters:$id", Program.ALL).let { if (it == 0xFF) Program.ALL else it }
             else if (prefs.contains("filters:$id")) Program.fromLegacy(prefs.getInt("filters:$id", 7)) else Program.ALL
         return MonthWidgetState(month, filters)
     }
