@@ -592,7 +592,7 @@ class WidgetSmoke : Instrumentation() {
         check(totals["Topa sahip olma"] == "58%")
         check(totals["Şut isabeti"] == "35%")
         check(totals["90 dk başı şut"] == "10")
-        val compact = view(team, 901, 200)
+        val compact = view(team, 901, 240)
         check(compact.findViewById<ListView>(R.id.bjk_stats).canScrollVertically(1))
         check(seasonValues(compact) == totals)
         clickable(teamSeason, R.id.bjk_sport, R.id.bjk_scope, R.id.bjk_mode)
@@ -607,7 +607,7 @@ class WidgetSmoke : Instrumentation() {
         clickable(teamMatch, R.id.bjk_prev, R.id.bjk_next)
         screenshot(teamMatch, "besiktas-takim-mac")
 
-        val keeper = view(player, 903, 210, w = 180)
+        val keeper = view(player, 903, 260, w = 180)
         val keeperValues = seasonValues(keeper)
         check(keeperValues["Gol yemediği maç"] == "1")
                 check("Penaltı kurtarışı" !in keeperValues)
