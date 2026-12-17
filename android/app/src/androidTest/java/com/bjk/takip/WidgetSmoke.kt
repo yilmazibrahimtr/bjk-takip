@@ -27,7 +27,7 @@ class WidgetSmoke : Instrumentation() {
 
     override fun onStart() {
         try {
-            runOnMainSync { verifyProviderMetadata(); verifyWidgets(); verifyStandaloneWidgets() }
+            runOnMainSync { tani(10) { verifyProviderMetadata() }; verifyWidgets(); tani(20) { verifyStandaloneWidgets() } }
             tani(30) { verifyBesiktasClicks() }
             tani(45) { verifyOdemeLists() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nWIDGET_SMOKE_OK\n") })
@@ -172,12 +172,12 @@ class WidgetSmoke : Instrumentation() {
     }
 
     private fun verifyWidgets() {
-        verifyGarageTripDistance()
-        verifyFixtureResults()
-        verifyUnifiedWidgets()
-        verifyBesiktasWrap()
+        tani(30) { verifyGarageTripDistance() }
+        tani(40) { verifyFixtureResults() }
+        tani(50) { verifyUnifiedWidgets() }
+        tani(60) { verifyBesiktasWrap() }
         tani(15) { verifyBesiktasCards() }
-        verifyFollowups()
+        tani(70) { verifyFollowups() }
         val today = LocalDate.now(ZoneId.of("Asia/Seoul"))
         val day = today.toString()
         val previous = today.withDayOfMonth(1).minusMonths(1).toString()
