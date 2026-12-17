@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.73', '2026-12-17', [
+      'Beşiktaş Oyuncu widget’ında ve SERENCEBEY kadro kartlarında yalnız en az 1 kez ilk 11 (basketbolda ilk 5) çıkmış oyuncular görünür; turnuva seçiliyken ölçüt o turnuvada ilk 11/5 çıkmaktır.',
+      'Widget’lar sadeleşti: başlık ve fotoğraf büyüdü, filtre çipleri ve gezinme düğmeleri rahat dokunulacak boyda, istatistik değerleri daha büyük ve okunaklı, grup başlıkları ve kart köşeleri tutarlı.',
+      'Takım ve Bugün widget’larına aynı estetik düzen geçti; Bugün’de ikonlu döviz satırı ve güncel program sınıflandırmaları korundu.',
+    ]],
     ['2.72', '2026-12-17', [
       'Beşiktaş Oyuncu/Takım widget’larında ve SERENCEBEY kartlarında istatistik etiketlerindeki tekrar eden ekler kaldırıldı; etiket yalnız ana adı gösteriyor.',
       'Mevki filtreleri tek satırda: futbolda Tümü/Kaleci/Stoper/Bek/Orta saha/Kanat/Forvet, basketbolda Tümü ve 1–5 numara.',

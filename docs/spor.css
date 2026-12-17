@@ -210,28 +210,28 @@ body[data-view="sporxtakibi"] main>h1::after{
 .fx-sonraki .score{color:#d8ba86;font-weight:700}
 
 /* SERENCEBEY istatistik kartları (2.70) */
-.skart{border:1px solid #a52a3c;background:linear-gradient(160deg,#241a1e,#171114);color:#f5ead9;border-radius:20px;padding:16px;margin:12px 0}
+.skart{border:1px solid #6e5636;background:linear-gradient(160deg,#2a1e24,#171114);color:#f5ead9;border-radius:22px;padding:18px;margin:12px 0;box-shadow:0 10px 28px rgba(0,0,0,.28)}
 .skart-head{display:flex;gap:14px;align-items:center}
-.skart-foto{width:92px;height:92px;border-radius:16px;object-fit:cover;border:2px solid #e8c476;background:#2e2128;flex:none}
+.skart-foto{width:96px;height:96px;border-radius:18px;object-fit:cover;border:2px solid #e8c476;background:#2e2128;flex:none}
 .skart-logo{width:92px;height:92px;object-fit:contain;flex:none}
-.skart-ad{font-size:21px;font-weight:800}
+.skart-ad{font-size:22px;font-weight:800;letter-spacing:.1px}
 .skart-meta{font-size:13px;color:#c9b8a8;margin-top:2px}
 .skart-rozet{display:inline-block;background:#a52a3c;color:#fff3e0;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;margin-top:6px}
-.skart-sekmeler{display:flex;gap:5px;margin:14px 0 4px;flex-wrap:nowrap}
-.skart-sekme{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;text-align:center;white-space:nowrap;border:1px solid #3d2c33;background:#241a1e;color:#c9b8a8;border-radius:999px;padding:8px 2px;font-size:12px;cursor:pointer;font:inherit}
+.skart-sekmeler{display:flex;gap:6px;margin:16px 0 6px;flex-wrap:nowrap}
+.skart-sekme{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;text-align:center;white-space:nowrap;border:1px solid #4a3640;background:#2a1e24;color:#c9b8a8;border-radius:999px;padding:9px 2px;font-size:12px;cursor:pointer;font:inherit}
 .skart-sekme img{width:16px;height:16px;object-fit:contain;flex:none}
-.skart-sekme[aria-pressed="true"]{background:#e8c476;color:#2a1a05;border-color:#e8c476;font-weight:800}
-.skart h3{margin:14px 0 8px;font-size:14px;color:#e8c476;letter-spacing:.4px}
-.skart-izgara{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.skart-alan{border:1px solid #3d2c33;background:#241a1e;border-radius:12px;padding:10px;min-height:62px}
-.skart-alan b{display:block;font-size:17px;font-weight:800}
-.skart-alan span{display:block;font-size:11.5px;color:#c9b8a8;margin-top:2px}
-:root[data-theme="light"] .skart{border-color:#8e2434;background:#ffffff;color:#2b1b20}
+.skart-sekme[aria-pressed="true"]{background:linear-gradient(180deg,#f2d492,#e8c476);color:#2a1a05;border-color:#e8c476;font-weight:800}
+.skart h3{margin:16px 0 8px;font-size:13px;color:#e8c476;letter-spacing:1.1px;text-transform:uppercase}
+.skart-izgara{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.skart-alan{border:1px solid #4a3640;background:#2a1e24;border-radius:14px;padding:11px;min-height:64px}
+.skart-alan b{display:block;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.skart-alan span{display:block;font-size:11.5px;line-height:1.35;color:#c9b8a8;margin-top:3px}
+:root[data-theme="light"] .skart{border-color:#c49a3c;background:#ffffff;color:#2b1b20;box-shadow:0 10px 28px rgba(142,36,52,.10)}
 :root[data-theme="light"] .skart-meta,:root[data-theme="light"] .skart-alan span{color:#7a6a62}
-:root[data-theme="light"] .skart-sekme{border-color:#e3d0a8;background:#ffffff;color:#7a6a62}
+:root[data-theme="light"] .skart-sekme{border-color:#d9be8c;background:#ffffff;color:#7a6a62}
 :root[data-theme="light"] .skart-sekme[aria-pressed="true"]{background:#c49a3c;color:#2a1a05;border-color:#c49a3c}
 :root[data-theme="light"] .skart h3{color:#8e2434}
-:root[data-theme="light"] .skart-alan{border-color:#e3d0a8;background:#ffffff}
+:root[data-theme="light"] .skart-alan{border-color:#d9be8c;background:#ffffff}
 :root[data-theme="light"] .skart-rozet{background:#8e2434;color:#fff8ec}
 [data-theme="dark"] .skart-sekme img[src="img/lig/superlig.png"]{content:url("img/lig/superlig-beyaz.png")}
 [data-theme="dark"] .skart-sekme img[src="img/lig/uel.png"]{content:url("img/lig/uel-beyaz.png")}

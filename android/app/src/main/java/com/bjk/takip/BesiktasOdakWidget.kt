@@ -82,16 +82,41 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         return listOf("") + adlar.filter { it in present }
     }
 
+    // Turnuva kapsamı eşlemesi: oyuncu uygunluğu ve maç süzgeci aynı ölçütü kullanır.
+    private fun scopeMatches(scope: String, futbol: Boolean, org: String): Boolean {
+        val tournament = org.lowercase(TR)
+        return when (scope) {
+            "lig" -> if (futbol) "lig" in tournament && "avrupa" !in tournament else "bsl" in tournament || "süper" in tournament
+            "avrupa" -> if (futbol) "avrupa" in tournament || "uefa" in tournament else "euro" in tournament
+            "kupa" -> futbol && "kupa" in tournament
+            else -> true
+        }
+    }
+
+    // 2.73: oyuncu widget'ında yalnız seçili turnuvada (Tümü'de toplamda) en az 1 kez
+    // ilk 11 (futbol) / ilk 5 (basketbol) çıkmış oyuncular görünür.
+    private fun startedInScope(person: JSONObject, matches: List<JSONObject>, futbol: Boolean, scope: String): Boolean {
+        val key = if (futbol) "ilk11" else "ilk5"
+        return items(person.optJSONArray("ms")).any { row ->
+            val stats = row.optJSONObject("s") ?: return@any false
+            if ((stats.opt(key) as? Number)?.toInt() != 1) return@any false
+            val match = matches.getOrNull(row.optInt("i", -1)) ?: return@any false
+            scopeMatches(scope, futbol, match.optString("o"))
+        }
+    }
+
     private fun selection(context: Context, id: Int, data: JSONObject): Secim {
         val futbol = pref(context, id, "sport", "f") == "f"
         val sezon = pref(context, id, "mode", "genel") == "genel"
         val scope = pref(context, id, "scope", "tum")
-        val roster = items(data.optJSONArray("oyuncular"))
+        val matchesAll = items(data.optJSONArray("maclar"))
+        val rosterAll = items(data.optJSONArray("oyuncular"))
+        val roster = if (oyuncu) rosterAll.filter { startedInScope(it, matchesAll, futbol, scope) } else rosterAll
         val position = if (oyuncu) pref(context, id, "position", "")
             .takeIf { it in positionOptions(futbol, roster) }.orEmpty() else ""
         val people = if (position.isEmpty()) roster else roster.filter { mevkiAd(futbol, it.optString("pos")) == position }
         val person = if (oyuncu) people.pick(pref(context, id, "player", "0")) else null
-        val matches = items(data.optJSONArray("maclar"))
+        val matches = matchesAll
         val books = if (oyuncu) items(person?.optJSONArray("ms")).mapNotNull { row ->
             val match = matches.getOrNull(row.optInt("i", -1))
             val stats = row.optJSONObject("s")
@@ -100,15 +125,8 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             val stats = match.optJSONObject("s") ?: return@mapNotNull null
             if (match.optString("sc").isBlank() || stats.opt("g") !is Number || stats.opt("y") !is Number) null else Mac(match, stats)
         }
-        val filtered = books.filter { match ->
-            val tournament = match.bilgi.optString("o").lowercase(TR)
-            when (scope) {
-                "lig" -> if (futbol) "lig" in tournament && "avrupa" !in tournament else "bsl" in tournament || "süper" in tournament
-                "avrupa" -> if (futbol) "avrupa" in tournament || "uefa" in tournament else "euro" in tournament
-                "kupa" -> futbol && "kupa" in tournament
-                else -> true
-            }
-        }.sortedByDescending { it.bilgi.optString("d") }
+        val filtered = books.filter { scopeMatches(scope, futbol, it.bilgi.optString("o")) }
+            .sortedByDescending { it.bilgi.optString("d") }
         val label = when (scope) {
             "lig" -> if (futbol) "Süper Lig" else "BSL"
             "avrupa" -> if (futbol) "Avrupa Ligi" else "EuroLeague"
@@ -210,7 +228,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         when {
             cmd.startsWith("sport:") -> save(context, id, "sport" to cmd.removePrefix("sport:"),
                 "scope" to "tum", "player" to "0", "match" to "0", "position" to "")
-            cmd.startsWith("scope:") -> save(context, id, "scope" to cmd.removePrefix("scope:"), "match" to "0")
+            cmd.startsWith("scope:") -> save(context, id, "scope" to cmd.removePrefix("scope:"), "match" to "0", "player" to "0")
             cmd.startsWith("position:") -> {
                 if (oyuncu) save(context, id, "position" to cmd.removePrefix("position:"),
                     "player" to "0", "match" to "0")
@@ -221,7 +239,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             cmd == "scope" -> {
                 val usable = if (pref(context, id, "sport", "f") == "f") scopes else scopes.dropLast(1)
                 val index = usable.indexOf(pref(context, id, "scope", "tum"))
-                save(context, id, "scope" to usable[(index + 1).mod(usable.size)], "match" to "0")
+                save(context, id, "scope" to usable[(index + 1).mod(usable.size)], "match" to "0", "player" to "0")
             }
             cmd == "position" -> {
                 if (oyuncu) {
@@ -276,7 +294,9 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val acik = acikTema(context)
         val match = selected.mac?.bilgi
         val opponent = match?.optString("r").orEmpty()
-        val personName = selected.kisi?.optString("n") ?: "Oyuncu verisi bekleniyor"
+        val personName = selected.kisi?.optString("n")
+            ?: if (oyuncu && selected.kisiler.isEmpty()) "Bu turnuvada ilk ${if (selected.futbol) "11" else "5"} çıkan oyuncu yok"
+            else "Oyuncu verisi bekleniyor"
         val title = if (oyuncu) listOfNotNull(personName, formaNo(selected.kisi)).joinToString(" · ")
             else if (selected.futbol) "Beşiktaş JK" else "Beşiktaş Fuzul İstanbul"
         val score = match?.optString("sc").orEmpty().replace('-', '–')
@@ -365,6 +385,9 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 }
             }
             setViewVisibility(R.id.bjk_compare, View.GONE)
+            setTextViewText(R.id.bjk_empty, if (oyuncu && selected.kisiler.isEmpty())
+                "Seçili turnuvada en az 1 kez ilk ${if (selected.futbol) "11" else "5"} çıkmış oyuncu bulunmuyor"
+                else "Bu seçim için istatistik bulunamadı")
             setViewVisibility(R.id.bjk_empty, if (rows.isEmpty()) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.bjk_stats, if (rows.isEmpty()) View.GONE else View.VISIBLE)
             if (rows.isNotEmpty()) {

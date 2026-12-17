@@ -556,9 +556,11 @@ class WidgetSmoke : Instrumentation() {
                        {"d":"2026-12-07","r":"Önceki rakip","sc":"1-1","o":"Avrupa Ligi",
                          "s":{"g":1,"y":1,"pos":52,"su":5,"si":1}}],
              "oyuncular":[
-               {"n":"Deneme Kalecisi","pos":"GK","ms":[{"i":0,"s":{"dk":90,"clean":1,"concede":0,"save":6,"pi":40,"pas":50}}]},
-               {"n":"Deneme Bek Oyuncusu","pos":"RB","no":41,"ms":[{"i":0,"s":{"dk":90,"g":0,"clean":4,"crossOk":3,"cross":4,"duelWin":6,"duel":10}},
-                                                        {"i":1,"s":{"dk":60,"g":1,"crossOk":0,"cross":2}}]}
+               {"n":"Deneme Kalecisi","pos":"GK","ms":[{"i":0,"s":{"dk":90,"ilk11":1,"clean":1,"concede":0,"save":6,"pi":40,"pas":50}}]},
+               {"n":"Yedek Forvet","pos":"ST","ms":[{"i":0,"s":{"dk":12,"ilk11":0,"g":1}}]},
+               {"n":"Deneme Bek Oyuncusu","pos":"RB","no":41,"ms":[{"i":0,"s":{"dk":90,"ilk11":1,"g":0,"clean":4,"crossOk":3,"cross":4,"duelWin":6,"duel":10}},
+                                                        {"i":1,"s":{"dk":60,"ilk11":0,"g":1,"crossOk":0,"cross":2}}]},
+               {"n":"Avrupa Beki","pos":"LB","ms":[{"i":0,"s":{"dk":20,"ilk11":0}},{"i":1,"s":{"dk":90,"ilk11":1,"g":0}}]}
              ]}
         """)
         fun view(provider: BesiktasOdakWidget, id: Int, h: Int, d: JSONObject = data, w: Int = 250) =
@@ -640,13 +642,30 @@ class WidgetSmoke : Instrumentation() {
         check("Faul" !in basket)
         screenshot(basketballTeam, "besiktas-takim-tam-liste")
         val basketPlayerData = JSONObject("""{"maclar":[{"d":"2026-12-14","r":"A","sc":"90-80","o":"EuroLeague","s":{"g":90,"y":80}}],
-            "oyuncular":[{"n":"Deneme Pivot","pos":"Center (5)","no":41,"ms":[{"i":0,"s":{"dk":20,"g":8,"reb":5}}]}]}""")
+            "oyuncular":[{"n":"Deneme Pivot","pos":"Center (5)","no":41,"ms":[{"i":0,"s":{"dk":20,"ilk5":1,"g":8,"reb":5}}]},
+            {"n":"Yedek Gard","pos":"Point Guard (1)","ms":[{"i":0,"s":{"dk":5,"ilk5":0,"g":2}}]}]}""")
         WidgetPrefs.put(targetContext, 907, mapOf("bjkodak.oyuncu.sport" to "b"))
         val basketPlayer = view(player, 907, 275, basketPlayerData)
         check(basketPlayer.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Pivot · 41")
         check(basketPlayer.findViewById<TextView>(R.id.bjk_header).text.toString() == "● Pivot")
         check(basketPlayer.findViewById<TextView>(R.id.bjk_pos5).text.toString() == "5 numara")
         screenshot(basketPlayer, "besiktas-oyuncu-basketbol")
+
+        // 2.73: hiç ilk 11 çıkmamış oyuncu geçişte görünmez; turnuva ölçütü kapsam içindedir.
+        WidgetPrefs.put(targetContext, 908, mapOf("bjkodak.oyuncu.player" to "1"))
+        val second = view(player, 908, 275)
+        check(second.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Bek Oyuncusu · 41") {
+            "Yedek Forvet (ilk 11 yok) atlanmalıydı: " + second.findViewById<TextView>(R.id.bjk_selection).text
+        }
+        WidgetPrefs.put(targetContext, 909, mapOf("bjkodak.oyuncu.scope" to "lig", "bjkodak.oyuncu.position" to "Bek", "bjkodak.oyuncu.player" to "1"))
+        val ligBek = view(player, 909, 275)
+        check(ligBek.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Bek Oyuncusu · 41") {
+            "Süper Lig'de ilk 11 çıkmamış Avrupa Beki görünmemeliydi: " + ligBek.findViewById<TextView>(R.id.bjk_selection).text
+        }
+        WidgetPrefs.put(targetContext, 910, mapOf("bjkodak.oyuncu.scope" to "kupa"))
+        val kupa = view(player, 910, 275)
+        check(kupa.findViewById<TextView>(R.id.bjk_empty).visibility == View.VISIBLE)
+        screenshot(second, "besiktas-oyuncu-ilk11-filtresi")
     }
     private fun verifyBesiktasClicks() {
         val context = targetContext
@@ -655,9 +674,9 @@ class WidgetSmoke : Instrumentation() {
         val player = BesiktasOyuncuWidget()
         val snapshot = JSONObject("""
             {"bjk":{"f":{"maclar":[{"d":"2026-12-15","r":"Deneme","o":"Süper Lig","sc":"1-0","s":{"g":1,"y":0}}],
-            "oyuncular":[{"n":"A Kaleci","pos":"GK","ms":[{"i":0,"s":{"dk":90}}]},
-                         {"n":"B Bek","pos":"RB","ms":[{"i":0,"s":{"dk":90}}]},
-                         {"n":"C Bek","pos":"LB","ms":[{"i":0,"s":{"dk":89}}]}]},
+            "oyuncular":[{"n":"A Kaleci","pos":"GK","ms":[{"i":0,"s":{"dk":90,"ilk11":1}}]},
+                         {"n":"B Bek","pos":"RB","ms":[{"i":0,"s":{"dk":90,"ilk11":1}}]},
+                         {"n":"C Bek","pos":"LB","ms":[{"i":0,"s":{"dk":89,"ilk11":1}}]}]},
             "b":{"maclar":[],"oyuncular":[]}}}
         """)
         val standalone = host.allocateAppWidgetId()

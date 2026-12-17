@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tw_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="8dp" android:background="@drawable/tw_bg_bordo">
+    android:orientation="vertical" android:padding="10dp" android:background="@drawable/tw_bg_bordo">
     <!-- Titanium signature: restrained champagne-metal separator. -->
     <TextView android:layout_width="match_parent" android:layout_height="2dp"
         android:background="@drawable/tw_signature" android:importantForAccessibility="no"
@@ -13,7 +13,7 @@
             android:contentDescription="Önceki ay" />
         <TextView android:id="@+id/ay_baslik" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="match_parent" android:gravity="center" android:text="VAKANÜVİS  /  AYLIK PROGRAM" android:maxLines="1" android:ellipsize="end"
-            android:textColor="@color/tw_text" android:textSize="13sp" android:textStyle="bold" />
+            android:textColor="@color/tw_text" android:textSize="13.5sp" android:textStyle="bold" android:letterSpacing="0.02" />
         <TextView android:id="@+id/ay_sonraki" android:layout_width="36dp" android:layout_height="match_parent"
             android:gravity="center" android:text="›" android:textColor="@color/tw_accent" android:textSize="26sp"
             android:contentDescription="Sonraki ay" />
@@ -21,7 +21,7 @@
     <!-- 2.71: döviz satırı: dolar ikonu, exchange ikonu, won ikonu, TL→won, dolar→won -->
     <LinearLayout android:id="@+id/ay_kur" android:layout_width="match_parent" android:layout_height="30dp"
         android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="4dp"
-        android:background="@drawable/tw_kart_focus" android:paddingHorizontal="8dp">
+        android:background="@drawable/tw_kart_focus" android:paddingHorizontal="10dp">
         <ImageView android:layout_width="22dp" android:layout_height="22dp"
             android:src="@drawable/tw_ikon_dolar" android:contentDescription="Dolar" />
         <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="4dp"
@@ -33,7 +33,7 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="TL → Won" android:textSize="9sp" android:textColor="@color/tw_accent" android:maxLines="1" />
             <TextView android:id="@+id/ay_kur_tl" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="–" android:textSize="13sp" android:textStyle="bold"
+                android:text="–" android:textSize="13.5sp" android:textStyle="bold"
                 android:textColor="@color/tw_text" android:maxLines="1" android:fontFeatureSettings="tnum" />
         </LinearLayout>
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
@@ -41,7 +41,7 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Dolar → Won" android:textSize="9sp" android:textColor="@color/tw_accent" android:maxLines="1" />
             <TextView android:id="@+id/ay_kur_usd" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="–" android:textSize="13sp" android:textStyle="bold"
+                android:text="–" android:textSize="13.5sp" android:textStyle="bold"
                 android:textColor="@color/tw_text" android:maxLines="1" android:fontFeatureSettings="tnum" />
         </LinearLayout>
     </LinearLayout>

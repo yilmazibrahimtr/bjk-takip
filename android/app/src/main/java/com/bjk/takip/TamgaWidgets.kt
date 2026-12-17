@@ -359,7 +359,7 @@ class BugunWidget : TamgaHomeWidget() {
                 setContentDescription(R.id.ay_baglam, baglam.ust + ", " + baglam.alt)
                 link(context, R.id.ay_baglam, 7105, baglam.route.takeIf { calendarRoute.matches(it) || sportsRoute.matches(it) || it == "finans/onay" || it.startsWith("ajanda/takvim?gun=") } ?: "otag")
             }
-            val chrome = 16 + 5 + 36 + 32 + (if (showFilters) (if (ikiSira) 62 else 32) else 0) + (if (showBaglam) (if (baglamTall) 60 else 44) else 0)
+            val chrome = 20 + 5 + 36 + 32  // 2.73: kök dolgu 10dp + (if (showFilters) (if (ikiSira) 62 else 32) else 0) + (if (showBaglam) (if (baglamTall) 60 else 44) else 0)
             val calendarSize = (weeks + 1) * 18
             // 2.34/2.71: ay ızgarası altında en az 2 kayıt sığıyorsa gösterilir (döviz satırı + iki sıra kategori çipleri yer kaplıyor)
             val showCalendar = height >= chrome + calendarSize + 6 + 18 + minOf(2, rows.size) * 42
@@ -400,7 +400,7 @@ class BugunWidget : TamgaHomeWidget() {
                 val spor = event.line("kind") in listOf("football", "basketball")
                 val baslik = if (twoLines(if (hidden && !spor) "Randevu" else event.line("title"))) 30 else 15
                 val yerVar = if (spor) event.line("venue").isNotEmpty() else !hidden && event.line("place").isNotEmpty()
-                val h = 2 + baslik + 11 + (if (yerVar) 11 else 0) + 10 // kayıt satırı en az 38dp (widget_ay_etkinlik minHeight).
+                val h = 4 + baslik + 11 + (if (yerVar) 11 else 0) + 10
                 if (used2 + h > space || limit >= 10) break
                 used2 += h; limit++
             }

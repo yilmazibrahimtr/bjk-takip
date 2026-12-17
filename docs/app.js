@@ -425,11 +425,16 @@ function fPlayerAgg(name) {
 function viewKadroF() {
   const D = DATA.f; if (!D) return noData('f');
   const mevki = state.filter.fMevki || 'all';
+  // 2.73: kadroda yalnız en az 1 kez ilk 11 çıkmış oyuncular görünür.
+  const ilk11 = new Set();
+  for (const det of Object.values(D.details || {}))
+    for (const x of det.players || [])
+      if ((x.s['Dakika'] || 0) > 0 && /ilk 11/i.test(String(x.status || '').toLocaleLowerCase('tr'))) ilk11.add(normName(x.name));
   let html = `<h1>Kadro · futbol</h1>` + skartSekmeler('fMevki', [['all', 'Tümü'], ...POSG.map(([g]) => [g, g])], mevki);
   const used = new Set();
   for (const [g, re] of POSG) {
     if (mevki !== 'all' && g !== mevki) { D.players.forEach((p, i) => { if (re.test(p.pos)) used.add(i); }); continue; }
-    const ps = D.players.map((p, i) => ({ p, i })).filter(({ p, i }) => !used.has(i) && re.test(p.pos));
+    const ps = D.players.map((p, i) => ({ p, i })).filter(({ p, i }) => !used.has(i) && re.test(p.pos) && ilk11.has(normName(p.name)));
     if (!ps.length) continue;
     ps.forEach(({ i }) => used.add(i));
     html += `<h2>${g}</h2><div class="grid2">${ps.map(({ p, i }) => `<button class="pl" data-go="f-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${p.comp.all.m} maç · ${p.comp.all.g} gol · ${p.comp.all.a} asist${p.comp.all.ort ? ' · ' + n1(p.comp.all.ort, 2) : ''}</small></span></button>`).join('')}</div>`;
@@ -571,7 +576,7 @@ function viewKadroB() {
   if (!DATA.b) return noData('b');
   const mevki = state.filter.bMevki || 'all';
   const ps = DATA.b.players.map((p, i) => ({ p, i, a: bAgg(p) }))
-    .filter(({ p }) => mevki === 'all' || window.TAMGA.kart.mevkiB(p.pos) === mevki);
+    .filter(({ p, a }) => a.start >= 1 && (mevki === 'all' || window.TAMGA.kart.mevkiB(p.pos) === mevki));
   return `<h1>Kadro · basketbol</h1>${skartSekmeler('bMevki', [['all', 'Tümü'], ...[1, 2, 3, 4, 5].map(n => [n + ' numara', n + ' numara'])], mevki)}<div class="grid2">${ps.map(({ p, i, a }) => `<button class="pl" data-go="b-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${a.n} maç · ${n1(a.avg('Sayı'))} sayı · ${n1(a.avg('Total'))} rib · ${n1(a.avg('AST'))} ast</small></span></button>`).join('')}</div>`;
 }
 function viewOyuncuB() {
