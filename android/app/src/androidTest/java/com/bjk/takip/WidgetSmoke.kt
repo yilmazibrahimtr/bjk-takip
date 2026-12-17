@@ -202,7 +202,7 @@ class WidgetSmoke : Instrumentation() {
         val large = month.findViewById<LinearLayout>(R.id.ay_etkinlikler)
         // 2.14: proaktif kart yer kapladığı için 4x4'te en az 3 kayıt görünür.
         check(large.childCount >= 3)
-        check(month.findViewById<LinearLayout>(R.id.ay_filters).childCount == Program.CHIPS.size)
+        check(month.findViewById<LinearLayout>(R.id.ay_filters).childCount + month.findViewById<LinearLayout>(R.id.ay_filters2).childCount == Program.CHIPS.size)
         // 2.35: dar Program widget'ında kategori düğmeleri iki sıraya bölünür
         val darAy = mount(BugunWidget().monthViews(targetContext, data, false, 440, 0, MonthWidgetState(), 180), 180, 440)
         check(darAy.findViewById<LinearLayout>(R.id.ay_filters).childCount + darAy.findViewById<LinearLayout>(R.id.ay_filters2).childCount == Program.CHIPS.size)
