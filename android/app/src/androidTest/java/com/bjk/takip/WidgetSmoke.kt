@@ -640,7 +640,7 @@ class WidgetSmoke : Instrumentation() {
         WidgetPrefs.put(targetContext, 906, mapOf("bjkodak.takim.sport" to "b"))
         val basketballTeam = view(team, 906, 275, basketball)
         val basket = seasonValues(basketballTeam)
-        check(basket["Maç başı hücum ribaundu"] == "10" && basket["2 sayı isabet yüzdesi"] == "50%")
+        check(basket["MB hücum ribaundu"] == "10" && basket["2 sayı isabet yüzdesi"] == "50%")
         check("Faul" !in basket)
         screenshot(basketballTeam, "besiktas-takim-tam-liste")
         val basketPlayerData = JSONObject("""{"maclar":[{"d":"2026-12-14","r":"A","sc":"90-80","o":"EuroLeague","s":{"g":90,"y":80}}],

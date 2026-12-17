@@ -181,7 +181,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     private fun siraAnahtar(etiket: String): String {
         var sonuc = etiket.lowercase(TR).trim()
         if (sonuc.endsWith(")") && " (" in sonuc) sonuc = sonuc.substringBeforeLast(" (")
-        return sonuc.replace(Regex("^2p "), "2 sayı ").replace(Regex("^3p "), "3 sayı ")
+        return sonuc.replace(Regex("^maç başı "), "mb ").replace(Regex("^2p "), "2 sayı ").replace(Regex("^3p "), "3 sayı ")
             .replace(Regex("^ft "), "serbest atış ").trim()
     }
 

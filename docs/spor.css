@@ -223,9 +223,9 @@ body[data-view="sporxtakibi"] main>h1::after{
 .skart-sekme[aria-pressed="true"]{background:linear-gradient(180deg,#f2d492,#e8c476);color:#2a1a05;border-color:#e8c476;font-weight:800}
 .skart h3{margin:16px 0 8px;font-size:13px;color:#e8c476;letter-spacing:1.1px;text-transform:uppercase}
 .skart-izgara{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.skart-alan{border:1px solid #4a3640;background:#2a1e24;border-radius:14px;padding:11px;min-height:64px}
-.skart-alan b{display:block;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
-.skart-alan span{display:block;font-size:11.5px;line-height:1.35;color:#c9b8a8;margin-top:3px}
+.skart-alan{border:1px solid #4a3640;background:#2a1e24;border-radius:14px;padding:10px;min-height:74px}
+.skart-alan b{display:block;font-size:25px;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums}
+.skart-alan span{display:block;font-size:11px;line-height:1.35;color:#c9b8a8;margin-top:3px}
 :root[data-theme="light"] .skart{border-color:#c49a3c;background:#ffffff;color:#2b1b20;box-shadow:0 10px 28px rgba(142,36,52,.10)}
 :root[data-theme="light"] .skart-meta,:root[data-theme="light"] .skart-alan span{color:#7a6a62}
 :root[data-theme="light"] .skart-sekme{border-color:#d9be8c;background:#ffffff;color:#7a6a62}

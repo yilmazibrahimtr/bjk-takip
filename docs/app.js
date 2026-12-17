@@ -374,7 +374,7 @@ function viewMaclarF() {
     <div class="kpi"><b>${s.w}-${s.d}-${s.l}</b><span>G-B-M · ${s.n} maç</span></div>
     <div class="kpi"><b>${s.gf}-${s.ga}</b><span>Atılan-yenilen</span></div>
     <div class="kpi"><b>${s.cs}</b><span>Gol yemeden</span></div>
-    <div class="kpi"><b>${cur === 'all' || cur === 'SL' ? slPts : n1(s.n ? (s.w * 3 + s.d) / s.n : 0, 2)}</b><span>${cur === 'all' || cur === 'SL' ? (slRow ? 'Süper Lig · ' + slRow.pos + '. sıra' : 'Süper Lig puanı') : 'Maç başı puan'}</span></div>
+    <div class="kpi"><b>${cur === 'all' || cur === 'SL' ? slPts : n1(s.n ? (s.w * 3 + s.d) / s.n : 0, 2)}</b><span>${cur === 'all' || cur === 'SL' ? (slRow ? 'Süper Lig · ' + slRow.pos + '. sıra' : 'Süper Lig puanı') : 'MB puan'}</span></div>
   </div>
   <div class="card" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="small mute">Son 5 maç</span>${formPills(last5)}</div>
   <h2>Sonuçlar</h2>
@@ -941,8 +941,8 @@ async function viewKarsilastir() {
   const X2 = (k, fn, f, low) => ({ k, a: fn(B), b: fn(R), fa: f, fb: f, low });
   const bb = state.s === 'b';
   const list = [X2('Sıra', r => r.pos, null, true), ...(B.pts != null ? [X2('Puan', r => r.pts)] : []), X2('Oynanan', r => r.p), X2('Galibiyet', r => r.w), ...(!bb ? [X2('Beraberlik', r => r.d)] : []), X2('Mağlubiyet', r => r.l, null, true),
-    X2('Galibiyet oranı', r => r.p ? r.w / r.p : null, pc), ...(!bb && B.pts != null ? [X2('Maç başı puan', r => pm(r, 'pts'), f2)] : []),
-    X2(bb ? 'Atılan sayı / maç' : 'Maç başı gol', r => pm(r, 'f'), bb ? f1 : f2), X2(bb ? 'Yenilen sayı / maç' : 'Maç başı yenilen', r => pm(r, 'a'), bb ? f1 : f2, true),
+    X2('Galibiyet oranı', r => r.p ? r.w / r.p : null, pc), ...(!bb && B.pts != null ? [X2('MB puan', r => pm(r, 'pts'), f2)] : []),
+    X2(bb ? 'Atılan sayı / maç' : 'MB gol', r => pm(r, 'f'), bb ? f1 : f2), X2(bb ? 'Yenilen sayı / maç' : 'MB yenilen', r => pm(r, 'a'), bb ? f1 : f2, true),
     X2(bb ? 'Net fark / maç' : 'Averaj', r => bb ? (r.p ? (r.f - r.a) / r.p : null) : r.f - r.a, bb ? f1 : null)];
   const api = isLatest() ? await ensureApi(state.s) : null;
   const teams = apiTeams(api);
@@ -1228,7 +1228,7 @@ function playerCompare() {
       R('2 sayı %', x => ratio(x.s('2P İsabet'), x.s('2P Deneme')), pc), R('3 sayı %', x => ratio(x.s('3P İsabet'), x.s('3P Deneme')), pc), R('Serbest atış %', x => ratio(x.s('FT İsabet'), x.s('FT Deneme')), pc),
       R('Sayı / 36 dk', x => x.min ? x.s('Sayı') / x.min * 36 : null, f1)];
   }
-  return `<div class="sel2"><div class="field"><label for="pA">1. oyuncu</label>${sel('pA', a)}</div><div class="field"><label for="pB">2. oyuncu</label>${sel('pB', b)}</div></div>${bars(rows)}<p class="note">${isF ? '90 dakika başına değerler Excel’deki maç sayfalarından hesaplanır.' : 'Maç başı ortalamalar; oynamadığı maçlar sayılmaz.'}</p>`;
+  return `<div class="sel2"><div class="field"><label for="pA">1. oyuncu</label>${sel('pA', a)}</div><div class="field"><label for="pB">2. oyuncu</label>${sel('pB', b)}</div></div>${bars(rows)}<p class="note">${isF ? '90 dakika başına değerler Excel’deki maç sayfalarından hesaplanır.' : 'MB ortalamalar; oynamadığı maçlar sayılmaz.'}</p>`;
 }
 
 

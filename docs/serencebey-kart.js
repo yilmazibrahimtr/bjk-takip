@@ -54,7 +54,7 @@
   function siraAnahtar(etiket) {
     return String(etiket || '').toLocaleLowerCase('tr')
       .replace(/\s*\([^)]*\)\s*$/, '')
-      .replace(/^2p /, '2 sayı ').replace(/^3p /, '3 sayı ')
+      .replace(/^maç başı /, 'mb ').replace(/^2p /, '2 sayı ').replace(/^3p /, '3 sayı ')
       .replace(/^ft /, 'serbest atış ').trim();
   }
   // groups: [[başlık, [[değer, etiket], ...]], ...]; sira: etiket listesi.
@@ -90,7 +90,7 @@
     const runMins = runRows.reduce((t, r) => t + (+r.s['Dakika'] || 0), 0);
     const run = runMins ? runKm / (runMins / 90) : null;
     const speed = has('Maksimum Hız (km/sa)') ? Math.max(...played.map(r => +r.s['Maksimum Hız (km/sa)'] || 0)) : null;
-    const genel = [[n0(played.length), 'Maç sayısı'], [n0(starts), 'İlk 11'], [n0(mins), 'Dakika'], [n1(rating, 2), 'Maç başı puan']];
+    const genel = [[n0(played.length), 'Maç sayısı'], [n0(starts), 'İlk 11'], [n0(mins), 'Dakika'], [n1(rating, 2), 'MB puan']];
     const golAsist = [[n0(sum('Gol')), 'Gol'], [n0(sum('Asist')), 'Asist']];
     const pas = [
       [pc(ratio(sum('İsabetli Pas'), sum('Toplam pas'))), 'Pas isabeti'],
@@ -185,26 +185,26 @@
       ['Genel', [
         [n0(n), 'Maç sayısı'],
         [n0(gs.filter(g => g['İLK 5'] === 'Y').length), 'İlk 5 sayısı'],
-        [n1(n ? gs.reduce((t, g) => t + min2(g['Dakika']), 0) / n : null), 'Maç başı dakika'],
+        [n1(n ? gs.reduce((t, g) => t + min2(g['Dakika']), 0) / n : null), 'MB dakika'],
       ]],
       ['Hücum', [
-        [n1(avg('Sayı')), 'Maç başı sayı'],
-        [n1(avg('2P İsabet')), 'Maç başı 2P isabet'],
+        [n1(avg('Sayı')), 'MB sayı'],
+        [n1(avg('2P İsabet')), 'MB 2P isabet'],
         [pc(ratio(s('2P İsabet'), s('2P Deneme'))), '2P isabet yüzdesi'],
-        [n1(avg('3P İsabet')), 'Maç başı 3P isabet'],
+        [n1(avg('3P İsabet')), 'MB 3P isabet'],
         [pc(ratio(s('3P İsabet'), s('3P Deneme'))), '3P isabet yüzdesi'],
-        [n1(avg('FT İsabet')), 'Maç başı FT isabet'],
+        [n1(avg('FT İsabet')), 'MB FT isabet'],
         [pc(ratio(s('FT İsabet'), s('FT Deneme'))), 'FT isabet yüzdesi'],
-        [n1(avg('AST')), 'Maç başı asist'],
-        [n1(avg('TO')), 'Maç başı top kaybı'],
+        [n1(avg('AST')), 'MB asist'],
+        [n1(avg('TO')), 'MB top kaybı'],
       ]],
       ['Ribaund ve savunma', [
-        [n1(avg('O.R.')), 'Maç başı hücum ribaundu'],
-        [n1(avg('D.R.')), 'Maç başı savunma ribaundu'],
-        [n1(avg('Total')), 'Maç başı toplam ribaund'],
-        [n1(avg('STL')), 'Maç başı top çalma'],
-        [n1(avg('Blocks F')), 'Maç başı blok'],
-        [n1(avg('PIR')), 'Maç başı PIR'],
+        [n1(avg('O.R.')), 'MB hücum ribaundu'],
+        [n1(avg('D.R.')), 'MB savunma ribaundu'],
+        [n1(avg('Total')), 'MB toplam ribaund'],
+        [n1(avg('STL')), 'MB top çalma'],
+        [n1(avg('Blocks F')), 'MB blok'],
+        [n1(avg('PIR')), 'MB PIR'],
       ]],
     ];
   }
@@ -286,22 +286,22 @@
     return [
       ['Sonuç', [
         [v('Maç', 0), 'Maç sayısı'], [v('G', 0), 'Galibiyet'], [v('M', 0), 'Mağlubiyet'],
-        [v('Attığı / maç'), 'Maç başı attığı'], [v('Yediği / maç'), 'Maç başı yediği'], [v('Fark / maç'), 'Maç başı fark'],
+        [v('Attığı / maç'), 'MB attığı'], [v('Yediği / maç'), 'MB yediği'], [v('Fark / maç'), 'MB fark'],
       ]],
       ['Hücum', [
         [pc(t['2S %']), '2 sayı isabet yüzdesi'],
         [pc(t['3S %']), '3 sayı isabet yüzdesi'],
         [pc(t['SA %']), 'Serbest atış isabet yüzdesi'],
-        [v('Asist'), 'Maç başı asist'],
-        [v('Top kaybı'), 'Maç başı top kaybı'],
+        [v('Asist'), 'MB asist'],
+        [v('Top kaybı'), 'MB top kaybı'],
       ]],
       ['Ribaund ve savunma', [
-        [rib ? n1(rib.oreb) : '–', 'Maç başı hücum ribaundu'],
-        [rib ? n1(rib.dreb) : '–', 'Maç başı savunma ribaundu'],
-        [v('Ribaund'), 'Maç başı toplam ribaund'],
-        [v('Top çalma'), 'Maç başı top çalma'],
-        [v('Blok'), 'Maç başı blok'],
-        [v('PIR'), 'Maç başı PIR'],
+        [rib ? n1(rib.oreb) : '–', 'MB hücum ribaundu'],
+        [rib ? n1(rib.dreb) : '–', 'MB savunma ribaundu'],
+        [v('Ribaund'), 'MB toplam ribaund'],
+        [v('Top çalma'), 'MB top çalma'],
+        [v('Blok'), 'MB blok'],
+        [v('PIR'), 'MB PIR'],
       ]],
     ];
   }

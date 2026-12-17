@@ -69,8 +69,8 @@ test('forvet bitiricilik ve xG verimi', () => {
 
 test('basketbol ribaund ayrımı', () => {
   const v = flat(kart.basketOyuncu([{ Dakika: '20:00', 'İLK 5': 'Y', Sayı: 10, 'O.R.': 2, 'D.R.': 4, Total: 6 }]));
-  assert.equal(v['Maç başı hücum ribaundu'], '2,0');
-  assert.equal(v['Maç başı savunma ribaundu'], '4,0');
+  assert.equal(v['MB hücum ribaundu'], '2,0');
+  assert.equal(v['MB savunma ribaundu'], '4,0');
   assert.equal(v['İlk 5 sayısı'], '1');
 });
 

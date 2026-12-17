@@ -4,7 +4,7 @@ import java.util.Locale
 import org.json.JSONObject
 
 internal object BesiktasIstatistik {
-    enum class Tur(val etiket: String) { TOPLAM("Toplam"), ORTALAMA("Maç başı"), ORAN("Oran"), PER90("90 dk başı") }
+    enum class Tur(val etiket: String) { TOPLAM("Toplam"), ORTALAMA("MB"), ORAN("Oran"), PER90("90 dk başı") }
 
     data class Alan(
         val key: String,
@@ -51,7 +51,7 @@ internal object BesiktasIstatistik {
     private val golAsist = listOf(toplam("g", "Gol", "HÜCUM"), toplam("a", "Asist", "HÜCUM"))
     private val genel = listOf(
         toplam("mp", "Maç sayısı"), toplam("ilk11", "İlk 11"), toplam("dk", "Dakika"),
-        ort("pu", "Maç başı puan")
+        ort("pu", "MB puan")
     )
     private val fiziksel = listOf(per90("km", "90 dk başı koşu (km)", "FİZİKSEL"), Alan("speed", "Maks. hız", Tur.ORTALAMA, grup = "FİZİKSEL"))
     private val disiplin = listOf(toplam("yellow", "Sarı kart", "DİSİPLİN"), toplam("red", "Kırmızı kart", "DİSİPLİN"))
@@ -93,18 +93,18 @@ internal object BesiktasIstatistik {
         oran("ftPct", "Serbest atış isabet yüzdesi", "ft", "ftTry", "HÜCUM")
     )
     private val basketbolOyuncu = listOf(
-        toplam("mp", "Maç sayısı"), toplam("ilk5", "İlk 5 sayısı"), ort("dk", "Maç başı dakika"),
-        ort("g", "Maç başı sayı", "HÜCUM"), ort("two", "Maç başı 2P isabet", "HÜCUM"), atislar[0],
-        ort("u", "Maç başı 3P isabet", "HÜCUM"), atislar[1], ort("ft", "Maç başı FT isabet", "HÜCUM"), atislar[2],
-        ort("oreb", "Maç başı hücum ribaundu", "RİBAUND VE SAVUNMA"), ort("dreb", "Maç başı savunma ribaundu", "RİBAUND VE SAVUNMA"),
-        ort("reb", "Maç başı toplam ribaund", "RİBAUND VE SAVUNMA"), ort("ast", "Maç başı asist", "HÜCUM"),
-        ort("stl", "Maç başı top çalma", "RİBAUND VE SAVUNMA"), ort("kay", "Maç başı top kaybı", "HÜCUM"),
-        ort("blok", "Maç başı blok", "RİBAUND VE SAVUNMA"), ort("pir", "Maç başı PIR", "RİBAUND VE SAVUNMA")
+        toplam("mp", "Maç sayısı"), toplam("ilk5", "İlk 5 sayısı"), ort("dk", "MB dakika"),
+        ort("g", "MB sayı", "HÜCUM"), ort("two", "MB 2P isabet", "HÜCUM"), atislar[0],
+        ort("u", "MB 3P isabet", "HÜCUM"), atislar[1], ort("ft", "MB FT isabet", "HÜCUM"), atislar[2],
+        ort("oreb", "MB hücum ribaundu", "RİBAUND VE SAVUNMA"), ort("dreb", "MB savunma ribaundu", "RİBAUND VE SAVUNMA"),
+        ort("reb", "MB toplam ribaund", "RİBAUND VE SAVUNMA"), ort("ast", "MB asist", "HÜCUM"),
+        ort("stl", "MB top çalma", "RİBAUND VE SAVUNMA"), ort("kay", "MB top kaybı", "HÜCUM"),
+        ort("blok", "MB blok", "RİBAUND VE SAVUNMA"), ort("pir", "MB PIR", "RİBAUND VE SAVUNMA")
     )
     private val futbolTakim = listOf(
         toplam("mp", "Maç sayısı"), toplam("w", "Galibiyet"), toplam("d", "Beraberlik"), toplam("l", "Mağlubiyet"),
         toplam("g", "Atılan", "SONUÇ"), toplam("y", "Yenilen", "SONUÇ"), toplam("clean", "Gol yemediği maç", "SONUÇ"),
-        ort("xg", "Maç başı xG", "HÜCUM"), ort("xga", "Maç başı xGA", "SAVUNMA"),
+        ort("xg", "MB xG", "HÜCUM"), ort("xga", "MB xGA", "SAVUNMA"),
         Alan("pos", "Topa sahip olma", Tur.ORAN, grup = "PAS"), pas, sut,
         ort("su", "90 dk başı şut", "HÜCUM"), ort("si", "90 dk başı isabetli şut", "HÜCUM"),
         ort("net", "90 dk başı net fırsat", "HÜCUM"), ort("pas", "90 dk başı pas", "PAS"),
@@ -112,12 +112,12 @@ internal object BesiktasIstatistik {
     )
     private val basketbolTakim = listOf(
         toplam("mp", "Maç sayısı"), toplam("w", "Galibiyet"), toplam("l", "Mağlubiyet"),
-        ort("g", "Maç başı attığı", "SONUÇ"), ort("y", "Maç başı yediği", "SONUÇ"), ort("margin", "Maç başı fark", "SONUÇ"),
+        ort("g", "MB attığı", "SONUÇ"), ort("y", "MB yediği", "SONUÇ"), ort("margin", "MB fark", "SONUÇ"),
         atislar[0], atislar[1], atislar[2],
-        ort("oreb", "Maç başı hücum ribaundu", "RİBAUND VE SAVUNMA"), ort("dreb", "Maç başı savunma ribaundu", "RİBAUND VE SAVUNMA"),
-        ort("reb", "Maç başı toplam ribaund", "RİBAUND VE SAVUNMA"), ort("ast", "Maç başı asist", "HÜCUM"),
-        ort("stl", "Maç başı top çalma", "RİBAUND VE SAVUNMA"), ort("kay", "Maç başı top kaybı", "HÜCUM"),
-        ort("blok", "Maç başı blok", "RİBAUND VE SAVUNMA")
+        ort("oreb", "MB hücum ribaundu", "RİBAUND VE SAVUNMA"), ort("dreb", "MB savunma ribaundu", "RİBAUND VE SAVUNMA"),
+        ort("reb", "MB toplam ribaund", "RİBAUND VE SAVUNMA"), ort("ast", "MB asist", "HÜCUM"),
+        ort("stl", "MB top çalma", "RİBAUND VE SAVUNMA"), ort("kay", "MB top kaybı", "HÜCUM"),
+        ort("blok", "MB blok", "RİBAUND VE SAVUNMA")
     )
 
     fun alanlar(oyuncu: Boolean, futbol: Boolean, mevki: String?, sezon: Boolean): List<Alan> {
