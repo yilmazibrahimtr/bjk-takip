@@ -680,19 +680,19 @@ class WidgetSmoke : Instrumentation() {
             }
 
             for (id in listOf(standalone, center)) {
-                tap(id, R.id.bjk_position)
+                tap(id, R.id.bjk_pos1)
                 expect(id, "position", "Kaleci")
-                tap(id, R.id.bjk_position)
+                tap(id, R.id.bjk_pos3)
                 expect(id, "position", "Bek")
                 tap(id, R.id.bjk_selection)
                 expect(id, "player", "1")
                 tap(id, R.id.bjk_prev)
                 expect(id, "player", "0")
-                tap(id, R.id.bjk_scope)
+                tap(id, R.id.bjk_scope1)
                 expect(id, "scope", "lig")
                 tap(id, R.id.bjk_mode)
                 expect(id, "mode", "mac")
-                tap(id, R.id.bjk_sport)
+                tap(id, R.id.bjk_sport2)
                 expect(id, "sport", "b")
             }
         } finally {
