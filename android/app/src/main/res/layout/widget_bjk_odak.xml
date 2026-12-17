@@ -3,10 +3,25 @@
     android:id="@+id/bjk_root" android:orientation="vertical"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:padding="14dp" android:background="@drawable/tw_bjk_zemin">
+    <LinearLayout android:orientation="horizontal" android:gravity="end|center_vertical"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:id="@+id/bjk_prev" android:layout_width="34dp" android:layout_height="36dp"
+            android:layout_marginStart="4dp" android:background="@drawable/tw_bjk_cip"
+            android:text="‹" android:textColor="#E8C476" android:textSize="24sp" android:gravity="center"
+            android:contentDescription="Önceki maç veya oyuncu" />
+        <TextView android:id="@+id/bjk_next" android:layout_width="34dp" android:layout_height="36dp"
+            android:layout_marginStart="4dp" android:background="@drawable/tw_bjk_cip"
+            android:text="›" android:textColor="#E8C476" android:textSize="24sp" android:gravity="center"
+            android:contentDescription="Sonraki maç veya oyuncu" />
+        <TextView android:id="@+id/bjk_open" android:layout_width="34dp" android:layout_height="36dp"
+            android:layout_marginStart="4dp" android:background="@drawable/tw_bjk_cip"
+            android:gravity="center" android:text="↗" android:textSize="15sp" android:textColor="#E8C476"
+            android:contentDescription="Serencebey’de aç" />
+    </LinearLayout>
     <LinearLayout android:id="@+id/bjk_header_row" android:orientation="horizontal"
         android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
-        <ImageView android:id="@+id/bjk_logo" android:layout_width="62dp"
-            android:layout_height="62dp" android:contentDescription="Oyuncu fotoğrafı veya Beşiktaş logosu"
+        <ImageView android:id="@+id/bjk_logo" android:layout_width="86dp"
+            android:layout_height="86dp" android:contentDescription="Oyuncu fotoğrafı veya Beşiktaş logosu"
             android:scaleType="centerCrop" android:layout_marginEnd="10dp" />
         <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="wrap_content">
@@ -14,35 +29,23 @@
                 android:layout_width="match_parent" android:layout_height="wrap_content">
                 <TextView android:id="@+id/bjk_selection" android:layout_width="0dp" android:layout_weight="1"
                     android:layout_height="wrap_content" android:textColor="#F5EAD9"
-                    android:textSize="18sp" android:textStyle="bold" android:maxLines="2"
+                    android:textSize="21sp" android:textStyle="bold" android:maxLines="2"
                     android:breakStrategy="high_quality" />
-                <ImageView android:id="@+id/bjk_rakip" android:layout_width="38dp"
-                    android:layout_height="38dp" android:layout_marginStart="8dp"
+                <ImageView android:id="@+id/bjk_rakip" android:layout_width="44dp"
+                    android:layout_height="44dp" android:layout_marginStart="8dp"
                     android:scaleType="fitCenter" android:visibility="gone"
                     android:contentDescription="Rakip takım logosu" />
             </LinearLayout>
             <TextView android:id="@+id/bjk_header" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="BEŞİKTAŞ" android:textColor="#C9B8A8"
-                android:textSize="11.5sp" android:maxLines="1" android:layout_marginTop="3dp" />
+                android:textSize="13sp" android:maxLines="1" android:layout_marginTop="4dp" />
             <TextView android:id="@+id/bjk_ozet" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:textSize="10.5sp"
+                android:layout_height="wrap_content" android:textSize="12sp"
                 android:textColor="#E8C476" android:maxLines="1" android:layout_marginTop="3dp" />
         </LinearLayout>
-        <TextView android:id="@+id/bjk_prev" android:layout_width="30dp" android:layout_height="44dp"
-            android:layout_marginStart="4dp" android:background="@drawable/tw_bjk_cip"
-            android:text="‹" android:textColor="#E8C476" android:textSize="24sp" android:gravity="center"
-            android:contentDescription="Önceki maç veya oyuncu" />
-        <TextView android:id="@+id/bjk_next" android:layout_width="30dp" android:layout_height="44dp"
-            android:layout_marginStart="4dp" android:background="@drawable/tw_bjk_cip"
-            android:text="›" android:textColor="#E8C476" android:textSize="24sp" android:gravity="center"
-            android:contentDescription="Sonraki maç veya oyuncu" />
-        <TextView android:id="@+id/bjk_open" android:layout_width="30dp" android:layout_height="44dp"
-            android:layout_marginStart="4dp" android:background="@drawable/tw_bjk_cip"
-            android:gravity="center" android:text="↗" android:textSize="15sp" android:textColor="#E8C476"
-            android:contentDescription="Serencebey’de aç" />
     </LinearLayout>
     <LinearLayout android:orientation="horizontal" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="12dp">
+        android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="10dp">
         <ImageView android:id="@+id/bjk_sport" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="36dp" android:padding="3dp" android:scaleType="fitCenter"
             android:background="@drawable/tw_bjk_cip_secili" android:contentDescription="Futbol" />
