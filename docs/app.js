@@ -285,6 +285,21 @@ function formPills(list) { return `<span class="form">${list.map(r => `<span cla
 function chips(name, opts, cur) {
   return `<div class="chips" role="group">${opts.map(([v, l]) => `<button type="button" class="chip" data-chip="${esc(name)}" data-val="${esc(v)}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join('')}</div>`;
 }
+
+// SERENCEBEY kartları (2.70): branş topu + turnuva logosu; istatistik alanı ikonu yok.
+const SKART_LOGO = { all: null, SL: 'img/lig/superlig.png', UEL: 'img/lig/uel.png', TK: 'img/ikon/futbol.png',
+  EuroLeague: 'img/lig/euroleague.png', BSL: 'img/lig/tbf.png' };
+function skartSekmeler(name, opts, cur) {
+  return `<div class="skart-sekmeler" role="group">${opts.map(([v, l]) => `<button type="button" class="skart-sekme" data-chip="${esc(name)}" data-val="${esc(v)}" aria-pressed="${String(v) === String(cur)}">${SKART_LOGO[v] ? `<img src="${SKART_LOGO[v]}" alt="" loading="lazy">` : ''}${esc(l)}</button>`).join('')}</div>`;
+}
+function skartGruplar(groups) {
+  return groups.map(([title, stats]) => `<h3>${esc(title.toLocaleUpperCase('tr'))}</h3><div class="skart-izgara">${stats.map(([v, l]) => `<div class="skart-alan"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`).join('');
+}
+function skartBaslik(foto, ad, meta, rozet, logo) {
+  const img = foto ? `<img class="${logo ? 'skart-logo' : 'skart-foto'}" src="${esc(foto)}" alt="" loading="lazy" data-image-error="remove">` : '';
+  return `<div class="skart-head">${img}<div><div class="skart-ad">${esc(ad)}</div><div class="skart-meta">${esc(meta)}</div>${rozet ? `<span class="skart-rozet">${esc(rozet)}</span>` : ''}</div></div>`;
+}
+
 function bars(rows) { // rows: {k, a, b, fa, fb, low}
   return `<div class="card bars">${rows.map(r => {
     const a = +r.a || 0, b = +r.b || 0, tot = Math.abs(a) + Math.abs(b) || 1;
@@ -392,7 +407,7 @@ function viewMacF() {
 }
 
 // ---------- FUTBOL: kadro ----------
-const POSG = [['Kaleci', /^GK/], ['Defans', /^(LB|RB|RCB|LCB|CB|LWB|RWB)/], ['Orta saha', /^(DMD|CMD|AMD|DM|CM|AM|CDM|CAM)/], ['Hücum', /./]];
+const POSG = [['Kaleci', /^GK/], ['Stoper', /^(RCB|LCB|CB)/], ['Bek', /^(LB|RB|LWB|RWB)/], ['Orta saha', /^(DMD|CMD|AMD|DM|CM|AM|CDM|CAM)/], ['Kanat', /^(LW|RW|LM|RM)/], ['Forvet', /./]];
 function fPlayerAgg(name) {
   const D = DATA.f, key = normName(name), games = [];
   for (const m of fMatches().slice().reverse()) {
@@ -409,9 +424,11 @@ function fPlayerAgg(name) {
 }
 function viewKadroF() {
   const D = DATA.f; if (!D) return noData('f');
-  let html = `<h1>Kadro · futbol</h1>`;
+  const mevki = state.filter.fMevki || 'all';
+  let html = `<h1>Kadro · futbol</h1>` + skartSekmeler('fMevki', [['all', 'Tümü'], ...POSG.map(([g]) => [g, g])], mevki);
   const used = new Set();
   for (const [g, re] of POSG) {
+    if (mevki !== 'all' && g !== mevki) { D.players.forEach((p, i) => { if (re.test(p.pos)) used.add(i); }); continue; }
     const ps = D.players.map((p, i) => ({ p, i })).filter(({ p, i }) => !used.has(i) && re.test(p.pos));
     if (!ps.length) continue;
     ps.forEach(({ i }) => used.add(i));
@@ -443,12 +460,20 @@ function viewOyuncuF() {
     ['Kurtarış', s('Kurtarış sayısı'), n1(per90(s('Kurtarış sayısı')), 2), 'Kurtarış sayısı'],
     ['Koşu mesafesi (ort.)', n1(ratio(s('Koşu Mesafesi (km)'), ag.played.filter(g => g.p.s['Koşu Mesafesi (km)']).length), 2) + ' km', '', 'Koşu Mesafesi (km)']
   ].filter(r => !r[3] || ag.has(r[3])).filter(r => p.pos === 'GK' ? /Pas|Kurtarış|Uzun|Koşu|Hava/.test(r[0]) : r[0] !== 'Kurtarış');
+  const kartTurnuva = state.filter.fKartTurnuva || 'all';
+  const kartRows = ag.played.filter(g => kartTurnuva === 'all' || g.m.org === kartTurnuva)
+    .map(g => ({ org: g.m.org, status: g.p.status, s: g.p.s, conceded: +g.m['Yenilen'] }));
+  const kartMevki = window.TAMGA.kart.mevkiF(p.pos);
+  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.name, `#${p.no || ''} · ${p.country || ''}${b.height ? ' · ' + b.height : ''}`, kartMevki)}
+  ${skartSekmeler('fKartTurnuva', [['all', 'Tümü'], ['SL', 'Süper Lig'], ['UEL', 'Avrupa Ligi'], ['TK', 'Türkiye Kupası']], kartTurnuva)}
+  ${skartGruplar(window.TAMGA.kart.futbolOyuncu(kartRows, kartMevki))}</div>`;
   const ratings = ag.played.map(g => ({ r: g.p.s['Maç puanı (kaynağa göre)'], m: g.m })).filter(x => x.r != null);
   const maxR = 10;
   return `${backBtn('f-kadro', 'Kadro')}
   <div class="hero phero">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'profile')}<div class="meta"><span>#${esc(p.no)} · ${esc(p.pos)}</span></div><div class="nm" style="font-size:34px;margin:6px 0">${esc(p.name)}</div>
   <div class="meta"><span>${p.comp.all.m} maç</span><span>${n0(p.comp.all.dk)} dk</span><span>${p.comp.all.g} gol</span><span>${p.comp.all.a} asist</span>${p.comp.all.ort ? `<span>ort. ${n1(p.comp.all.ort, 2)}</span>` : ''}</div></div>
   ${p.photo ? '' : window.TAMGA.logoSecim?.kart(p.name, 'p') || ''}
+  ${kartHtml}
   <h2>Künye</h2><div class="facts">${facts.map(([k, v]) => `<div><span>${esc(k)}</span><b>${k === 'Önceki takım' ? teamName(v, 'f') : esc(v)}</b></div>`).join('')}</div>
   ${b.teams ? `<p class="note">Oynadığı takımlar: ${esc(b.teams)}</p>` : ''}
   <!--RANKS-->
@@ -544,8 +569,10 @@ function bAgg(p, org) {
 }
 function viewKadroB() {
   if (!DATA.b) return noData('b');
-  const ps = DATA.b.players.map((p, i) => ({ p, i, a: bAgg(p) }));
-  return `<h1>Kadro · basketbol</h1><div class="grid2">${ps.map(({ p, i, a }) => `<button class="pl" data-go="b-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${a.n} maç · ${n1(a.avg('Sayı'))} sayı · ${n1(a.avg('Total'))} rib · ${n1(a.avg('AST'))} ast</small></span></button>`).join('')}</div>`;
+  const mevki = state.filter.bMevki || 'all';
+  const ps = DATA.b.players.map((p, i) => ({ p, i, a: bAgg(p) }))
+    .filter(({ p }) => mevki === 'all' || window.TAMGA.kart.mevkiB(p.pos) === mevki);
+  return `<h1>Kadro · basketbol</h1>${skartSekmeler('bMevki', [['all', 'Tümü'], ...[1, 2, 3, 4, 5].map(n => [n + ' numara', n + ' numara'])], mevki)}<div class="grid2">${ps.map(({ p, i, a }) => `<button class="pl" data-go="b-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${a.n} maç · ${n1(a.avg('Sayı'))} sayı · ${n1(a.avg('Total'))} rib · ${n1(a.avg('AST'))} ast</small></span></button>`).join('')}</div>`;
 }
 function viewOyuncuB() {
   if (!DATA.b) return noData('b');
@@ -556,6 +583,15 @@ function viewOyuncuB() {
     return `<tr class="${lab === 'Toplam' ? 'me' : ''}"><td>${lab}</td><td>${a.n}</td><td>${a.start}</td><td>${a.n ? n1(a.min / a.n) : '–'}</td><td>${n1(a.avg('Sayı'))}</td><td>${n1(a.avg('Total'))}</td><td>${n1(a.avg('AST'))}</td><td>${n1(a.avg('STL'))}</td><td>${n1(a.avg('TO'))}</td><td>${n1(a.avg('PIR'))}</td><td>${pct(fg2)}</td><td>${pct(fg3)}</td><td>${pct(ft)}</td></tr>`;
   };
   const a = bAgg(p);
+  const kartTurnuva = state.filter.bKartTurnuva || 'all';
+  const kartGames = p.games.filter(g => {
+    if (kartTurnuva === 'all') return true;
+    const m = DATA.b.matches.find(x => x.no === +g['S.N.']);
+    return m && m.org === kartTurnuva;
+  });
+  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.name, `#${p.no || ''} · ${p.country || ''}${p.height ? ' · ' + p.height : ''}`, window.TAMGA.kart.mevkiB(p.pos) || p.pos)}
+  ${skartSekmeler('bKartTurnuva', [['all', 'Tümü'], ['EuroLeague', 'EuroLeague'], ['BSL', 'BSL']], kartTurnuva)}
+  ${skartGruplar(window.TAMGA.kart.basketOyuncu(kartGames))}</div>`;
   const ts = a.s('Sayı') / (2 * (a.s('2P Deneme') + a.s('3P Deneme') + 0.44 * a.s('FT Deneme')) || 1);
   const efg = (a.s('2P İsabet') + 1.5 * a.s('3P İsabet')) / ((a.s('2P Deneme') + a.s('3P Deneme')) || 1);
   const pts = a.gs.map(g => ({ v: +g['Sayı'] || 0, g }));
@@ -564,6 +600,7 @@ function viewOyuncuB() {
   <div class="hero phero">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'profile')}<div class="meta"><span>#${esc(p.no)} · ${esc(p.pos)}</span></div><div class="nm" style="font-size:34px;margin:6px 0">${esc(p.name)}</div>
   <div class="meta"><span>${a.n} maç</span><span>${n1(a.avg('Sayı'))} sayı</span><span>${n1(a.avg('Total'))} ribaund</span><span>${n1(a.avg('AST'))} asist</span><span>${n1(a.avg('PIR'))} PIR</span></div></div>
   ${p.photo ? '' : window.TAMGA.logoSecim?.kart(p.name, 'p') || ''}
+  ${kartHtml}
   <h2>Künye</h2><div class="facts">${[['Mevki', p.pos], ['Ülke', p.country], ['Boy', p.height], ['Doğum', p.born], ['Gerçek şut %', pct(ts)], ['Efektif şut %', pct(efg)]].filter(f => f[1]).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
   <!--RANKS-->
   <h2>Sezon ortalamaları</h2><div class="tbl"><table><thead><tr><th>Kulvar</th><th>Maç</th><th>İlk 5</th><th>Dk</th><th>Sayı</th><th>Rib</th><th>Ast</th><th>Top ç.</th><th>Top k.</th><th>PIR</th><th>2S %</th><th>3S %</th><th>SA %</th></tr></thead><tbody>
@@ -793,21 +830,76 @@ function apiSplits(api, id, lgName) {
   const conc = f => f.home.id === id ? f.as : f.hs, scored = f => f.home.id === id ? f.hs : f.as;
   return { homeW: w(h), homeN: h.length, awayW: w(a), awayN: a.length, cs: fx.filter(f => conc(f) === 0).length, fts: fx.filter(f => scored(f) === 0).length, form: fx.slice(-5).map(f => resOf(f, id)) };
 }
+
+async function takimKarti() {
+  const bb = state.s === 'b';
+  const lig = isLatest() ? await ensureLig(state.s) : null;
+  const turnuva = state.filter.takimTurnuva || 'all';
+  const branş = `<div class="skart-sekmeler" role="group">
+    <button type="button" class="skart-sekme" data-sport="f" aria-pressed="${!bb}"><img src="img/ikon/futbol.png" alt="">Futbol</button>
+    <button type="button" class="skart-sekme" data-sport="b" aria-pressed="${bb}"><img src="img/ikon/basket.png" alt="">Basketbol</button></div>`;
+  const logo = logoOf('Beşiktaş', state.s) || 'img/0d7efc1766c9d8-96.png';
+  let groups = [], sekmeler = '';
+  if (!bb) {
+    sekmeler = skartSekmeler('takimTurnuva', [['all', 'Tümü'], ['SL', 'Süper Lig'], ['UEL', 'Avrupa Ligi'], ['TK', 'Türkiye Kupası']], turnuva);
+    const pick = k => lig && lig[k] ? (lig[k].teams || []).find(t => isBJK(t.team)) : null;
+    let sum = null, m = 0;
+    if (turnuva === 'TK') {
+      const ms = fMatches().filter(x => x.org === 'TK');
+      m = ms.length;
+      sum = { 'Atılan': ms.reduce((t, x) => t + (+x['Atılan'] || 0), 0), 'Yenilen': ms.reduce((t, x) => t + (+x['Yenilen'] || 0), 0),
+        'İY atılan': ms.reduce((t, x) => t + (+x['İY atılan'] || 0), 0), 'İY yenilen': ms.reduce((t, x) => t + (+x['İY yenilen'] || 0), 0),
+        'Gol yemedi': ms.filter(x => +x['Yenilen'] === 0).length };
+    } else {
+      const parts = (turnuva === 'all' ? ['sl', 'uel'] : [turnuva === 'SL' ? 'sl' : 'uel']).map(pick).filter(Boolean);
+      sum = {}; m = 0;
+      for (const part of parts) { m += part.m || 0; for (const [k, v] of Object.entries(part.sum || {})) if (typeof v === 'number') sum[k] = (sum[k] || 0) + v; }
+      if (!parts.length) sum = null;
+    }
+    groups = sum ? window.TAMGA.kart.futbolTakim(sum, m) : [];
+  } else {
+    sekmeler = skartSekmeler('takimTurnuva', [['all', 'Tümü'], ['EuroLeague', 'EuroLeague'], ['BSL', 'BSL']], turnuva);
+    const pick = k => lig && lig[k] ? (lig[k].teamStats || []).find(t => isBJK(t['Takım'])) : null;
+    let t = null;
+    if (turnuva === 'all') {
+      const parts = ['el', 'bsl'].map(pick).filter(Boolean);
+      if (parts.length) {
+        const m = parts.reduce((x, p) => x + (p['Maç'] || 0), 0);
+        const wavg = k => m ? parts.reduce((x, p) => x + (p[k] || 0) * (p['Maç'] || 0), 0) / m : null;
+        t = { 'Maç': m, 'G': parts.reduce((x, p) => x + (p.G || 0), 0), 'M': parts.reduce((x, p) => x + (p.M || 0), 0) };
+        for (const k of ['Attığı / maç', 'Yediği / maç', 'Fark / maç', 'Ribaund', 'Asist', 'Top çalma', 'Top kaybı', 'Blok', 'PIR', '2S %', '3S %', 'SA %']) t[k] = wavg(k);
+      }
+    } else t = pick(turnuva === 'EuroLeague' ? 'el' : 'bsl');
+    let rib = null;
+    if (DATA.b) {
+      const ms = DATA.b.matches.filter(x => turnuva === 'all' || x.org === turnuva);
+      if (ms.length) rib = {
+        oreb: ms.reduce((x, m2) => x + (+(m2.team || {})['Hücum rib.'] || 0), 0) / ms.length,
+        dreb: ms.reduce((x, m2) => x + (+(m2.team || {})['Savunma rib.'] || 0), 0) / ms.length,
+      };
+    }
+    groups = window.TAMGA.kart.basketTakim(t, rib);
+  }
+  const ad = bb ? 'Beşiktaş Fuzul İstanbul' : 'Beşiktaş JK';
+  return `<div class="skart">${skartBaslik(logo, ad, bb ? 'Basketbol · Takım' : 'Futbol · Takım', '', true)}${branş}${sekmeler}${groups.length ? skartGruplar(groups) : '<div class="empty">Takım istatistiği verisi yok.</div>'}</div>`;
+}
+
 async function viewKarsilastir() {
   const mode = state.filter.cmpMode || 'takim';
   const top = `<h1>Karşılaştırma</h1>${chips('cmpMode', [['takim', 'Takım'], ['oyuncu', 'Beşiktaş içi'], ['dis', 'Diğer takımların oyuncuları'], ['sira', 'Ligde sıralama']], mode).replace('class="chips"', 'class="chips wrap"')}`;
   if (mode === 'oyuncu') return top + playerCompare();
   if (mode === 'dis') return top + await outsideCompare();
   if (mode === 'sira') return top + await rankView();
+  const kart = await takimKarti();
   const tabs = excelTables().filter(t => t.rows.some(r => isBJK(r.team)));
-  if (!tabs.length) return top + '<div class="empty">Bu sezon için puan tablosu olmadığından takım karşılaştırması yapılamıyor.</div>';
+  if (!tabs.length) return top + kart + '<div class="empty">Bu sezon için puan tablosu olmadığından takım karşılaştırması yapılamıyor.</div>';
   const slug = state.arg || state.filter.cmpTeam || '';
   let ti = state.filter.cmpTbl != null ? +state.filter.cmpTbl : Math.max(0, tabs.findIndex(t => slug && t.rows.some(r => normName(r.team) === slug)));
   ti = Math.min(ti, tabs.length - 1);
   const T = tabs[ti];
   const rows = T.rows.filter(r => !isBJK(r.team));
   const R = rows.find(r => normName(r.team) === slug) || null;
-  let html = top + chips('cmpTbl', tabs.map((t, i) => [i, t.name]), ti) + `<div class="field"><label for="cmpTeam">Rakip</label><select id="cmpTeam"><option value="">Takım seçin…</option>${rows.map(r => `<option value="${normName(r.team)}" ${R && r === R ? 'selected' : ''}>${r.pos}. ${esc(clubDisplayName(r.team))}</option>`).join('')}</select></div>`;
+  let html = top + kart + chips('cmpTbl', tabs.map((t, i) => [i, t.name]), ti) + `<div class="field"><label for="cmpTeam">Rakip</label><select id="cmpTeam"><option value="">Takım seçin…</option>${rows.map(r => `<option value="${normName(r.team)}" ${R && r === R ? 'selected' : ''}>${r.pos}. ${esc(clubDisplayName(r.team))}</option>`).join('')}</select></div>`;
   if (!R) return html + '<div class="empty">Kıyaslamak için bir rakip seçin.</div>';
   const B = T.rows.find(r => isBJK(r.team));
   const pm = (r, k) => r.p ? r[k] / r.p : null, f2 = v => n1(v, 2), f1 = v => n1(v), pc = v => v == null ? '–' : '%' + Math.round(v * 100);

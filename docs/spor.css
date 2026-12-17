@@ -208,3 +208,30 @@ body[data-view="sporxtakibi"] main>h1::after{
 .fx-kart .score{flex:none;text-align:end;font-variant-numeric:tabular-nums}
 .fx-sonraki{border-inline-start-color:#c6a46b;background:linear-gradient(120deg,rgba(165,42,60,.22),rgba(198,164,107,.10) 55%,transparent)}
 .fx-sonraki .score{color:#d8ba86;font-weight:700}
+
+/* SERENCEBEY istatistik kartları (2.70) */
+.skart{border:1px solid #a52a3c;background:linear-gradient(160deg,#241a1e,#171114);color:#f5ead9;border-radius:20px;padding:16px;margin:12px 0}
+.skart-head{display:flex;gap:14px;align-items:center}
+.skart-foto{width:92px;height:92px;border-radius:16px;object-fit:cover;border:2px solid #e8c476;background:#2e2128;flex:none}
+.skart-logo{width:92px;height:92px;object-fit:contain;flex:none}
+.skart-ad{font-size:21px;font-weight:800}
+.skart-meta{font-size:13px;color:#c9b8a8;margin-top:2px}
+.skart-rozet{display:inline-block;background:#a52a3c;color:#fff3e0;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;margin-top:6px}
+.skart-sekmeler{display:flex;gap:5px;margin:14px 0 4px;flex-wrap:nowrap}
+.skart-sekme{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;text-align:center;white-space:nowrap;border:1px solid #3d2c33;background:#241a1e;color:#c9b8a8;border-radius:999px;padding:8px 4px;font-size:12.5px;cursor:pointer;font:inherit}
+.skart-sekme img{width:16px;height:16px;object-fit:contain;flex:none}
+.skart-sekme[aria-pressed="true"]{background:#e8c476;color:#2a1a05;border-color:#e8c476;font-weight:800}
+.skart h3{margin:14px 0 8px;font-size:14px;color:#e8c476;letter-spacing:.4px}
+.skart-izgara{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.skart-alan{border:1px solid #3d2c33;background:#241a1e;border-radius:12px;padding:10px;min-height:62px}
+.skart-alan b{display:block;font-size:17px;font-weight:800}
+.skart-alan span{display:block;font-size:11.5px;color:#c9b8a8;margin-top:2px}
+:root[data-theme="light"] .skart{border-color:#8e2434;background:#ffffff;color:#2b1b20}
+:root[data-theme="light"] .skart-meta,:root[data-theme="light"] .skart-alan span{color:#7a6a62}
+:root[data-theme="light"] .skart-sekme{border-color:#e3d0a8;background:#ffffff;color:#7a6a62}
+:root[data-theme="light"] .skart-sekme[aria-pressed="true"]{background:#c49a3c;color:#2a1a05;border-color:#c49a3c}
+:root[data-theme="light"] .skart h3{color:#8e2434}
+:root[data-theme="light"] .skart-alan{border-color:#e3d0a8;background:#ffffff}
+:root[data-theme="light"] .skart-rozet{background:#8e2434;color:#fff8ec}
+[data-theme="dark"] .skart-sekme img[src="img/lig/superlig.png"]{content:url("img/lig/superlig-beyaz.png")}
+[data-theme="dark"] .skart-sekme img[src="img/lig/uel.png"]{content:url("img/lig/uel-beyaz.png")}

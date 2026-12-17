@@ -49,11 +49,16 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val mevki: String?, val mevkiFiltresi: String
     )
 
-    private val scopes = listOf("tum", "lig", "avrupa")
+    private val scopes = listOf("tum", "lig", "avrupa", "kupa")
 
-    private fun positionOptions(people: List<JSONObject>): List<String> {
-        val present = people.mapNotNull { FutbolMevki.ad(it.optString("pos")) }.toSet()
-        return listOf("") + FutbolMevki.adlar.filter { it in present }
+    private fun mevkiAd(futbol: Boolean, raw: String): String? =
+        if (futbol) FutbolMevki.ad(raw)
+        else Regex("""\(([1-5])\)""").find(raw)?.groupValues?.get(1)?.plus(" numara")
+
+    private fun positionOptions(futbol: Boolean, people: List<JSONObject>): List<String> {
+        val adlar = if (futbol) FutbolMevki.adlar else (1..5).map { "$it numara" }
+        val present = people.mapNotNull { mevkiAd(futbol, it.optString("pos")) }.toSet()
+        return listOf("") + adlar.filter { it in present }
     }
 
     private fun selection(context: Context, id: Int, data: JSONObject): Secim {
@@ -61,9 +66,9 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val sezon = pref(context, id, "mode", "genel") == "genel"
         val scope = pref(context, id, "scope", "tum")
         val roster = items(data.optJSONArray("oyuncular"))
-        val position = if (oyuncu && futbol) pref(context, id, "position", "")
-            .takeIf { it in positionOptions(roster) }.orEmpty() else ""
-        val people = if (position.isEmpty()) roster else roster.filter { FutbolMevki.ad(it.optString("pos")) == position }
+        val position = if (oyuncu) pref(context, id, "position", "")
+            .takeIf { it in positionOptions(futbol, roster) }.orEmpty() else ""
+        val people = if (position.isEmpty()) roster else roster.filter { mevkiAd(futbol, it.optString("pos")) == position }
         val person = if (oyuncu) people.pick(pref(context, id, "player", "0")) else null
         val matches = items(data.optJSONArray("maclar"))
         val books = if (oyuncu) items(person?.optJSONArray("ms")).mapNotNull { row ->
@@ -79,16 +84,18 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             when (scope) {
                 "lig" -> if (futbol) "lig" in tournament && "avrupa" !in tournament else "bsl" in tournament || "süper" in tournament
                 "avrupa" -> if (futbol) "avrupa" in tournament || "uefa" in tournament else "euro" in tournament
+                "kupa" -> futbol && "kupa" in tournament
                 else -> true
             }
         }.sortedByDescending { it.bilgi.optString("d") }
         val label = when (scope) {
             "lig" -> if (futbol) "Süper Lig" else "BSL"
             "avrupa" -> if (futbol) "Avrupa Ligi" else "EuroLeague"
+            "kupa" -> "Türkiye Kupası"
             else -> "Tüm kulvarlar"
         }
         return Secim(futbol, sezon, label, people, person, filtered,
-            filtered.pick(pref(context, id, "match", "0")), FutbolMevki.ad(person?.optString("pos").orEmpty()), position)
+            filtered.pick(pref(context, id, "match", "0")), mevkiAd(futbol, person?.optString("pos").orEmpty()), position)
     }
 
     private fun <T> List<T>.pick(raw: String): T? =
@@ -165,12 +172,14 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 "scope" to "tum", "player" to "0", "match" to "0")
             "mode" -> save(context, id, "mode" to if (pref(context, id, "mode", "genel") == "genel") "mac" else "genel", "match" to "0")
             "scope" -> {
-                val index = scopes.indexOf(pref(context, id, "scope", "tum"))
-                save(context, id, "scope" to scopes[(index + 1).mod(scopes.size)], "match" to "0")
+                val usable = if (pref(context, id, "sport", "f") == "f") scopes else scopes.dropLast(1)
+                val index = usable.indexOf(pref(context, id, "scope", "tum"))
+                save(context, id, "scope" to usable[(index + 1).mod(usable.size)], "match" to "0")
             }
             "position" -> {
-                if (oyuncu && pref(context, id, "sport", "f") == "f") {
-                    val options = positionOptions(items(source(context, id).optJSONArray("oyuncular")))
+                if (oyuncu) {
+                    val options = positionOptions(pref(context, id, "sport", "f") == "f",
+                        items(source(context, id).optJSONArray("oyuncular")))
                     val current = pref(context, id, "position", "")
                     val next = options[(options.indexOf(current) + 1).mod(options.size)]
                     save(context, id, "position" to next, "player" to "0", "match" to "0")
@@ -221,12 +230,12 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val match = selected.mac?.bilgi
         val opponent = match?.optString("r").orEmpty()
         val personName = selected.kisi?.optString("n") ?: "Oyuncu verisi bekleniyor"
-        val title = if (oyuncu) listOfNotNull(personName, selected.mevki).joinToString(" · ") else "Beşiktaş"
+        val title = if (oyuncu) listOfNotNull(personName, selected.mevki).joinToString(" · ") else if (selected.futbol) "Beşiktaş JK" else "Beşiktaş Fuzul İstanbul"
         val score = match?.optString("sc").orEmpty().replace('-', '–')
         val matchLabel = if (match == null) "Maç verisi yok" else listOf(date(match.optString("d")), opponent, score).filter { it.isNotBlank() }.joinToString(" · ")
         return RemoteViews(context.packageName, R.layout.widget_bjk_odak).apply {
             if (oyuncu) setInt(R.id.bjk_root, "setBackgroundResource", R.drawable.tw_bjk_oyuncu_zemin)
-            setTextViewText(R.id.bjk_sport, if (selected.futbol) "⚽ Futbol" else "🏀 Basketbol")
+            setTextViewText(R.id.bjk_sport, if (selected.futbol) "Futbol" else "Basketbol")
             setTextViewText(R.id.bjk_mode, if (selected.sezon) "Sezon" else "Maç maç")
             setTextViewText(R.id.bjk_scope, selected.kapsam)
             val navigation = !selected.sezon || oyuncu
@@ -243,12 +252,12 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             setTextViewText(R.id.bjk_ozet, if (selected.sezon) "${selected.maclar.size} maç"
                 else match?.optString("o").orEmpty())
             val positionLabel = selected.mevkiFiltresi.ifEmpty { "Tüm mevkiler" }
-            setViewVisibility(R.id.bjk_position, if (oyuncu && selected.futbol) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.bjk_position, if (oyuncu) View.VISIBLE else View.GONE)
             setTextViewText(R.id.bjk_position, "$positionLabel ↻")
             setContentDescription(R.id.bjk_position, "Mevki filtresi: $positionLabel. Sonraki mevki için dokun.")
             if (!selected.sezon && rows.any { it.rakip != null }) {
                 setViewVisibility(R.id.bjk_compare, View.VISIBLE)
-                setTextViewText(R.id.bjk_compare_left, if (oyuncu) personName else "Beşiktaş")
+                setTextViewText(R.id.bjk_compare_left, if (oyuncu) personName else title)
                 setTextViewText(R.id.bjk_compare_right, if (oyuncu) "Rakip lider" else opponent)
             }
             setViewVisibility(R.id.bjk_empty, if (rows.isEmpty()) View.VISIBLE else View.GONE)

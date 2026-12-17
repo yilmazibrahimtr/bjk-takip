@@ -453,7 +453,7 @@
       two: '2S isabet', twoTry: '2S deneme', ft: 'SA isabet', ftTry: 'SA deneme'
     };
     const bOyuncu = {
-      g: 'Sayı', reb: 'Total', ast: 'AST',
+      g: 'Sayı', reb: 'Total', oreb: 'O.R.', dreb: 'D.R.', ast: 'AST',
       u: '3P İsabet', ud: '3P Deneme', stl: 'STL',
       kay: 'TO', pir: 'PIR', dk: 'Dakika', blok: 'Blocks F',
       two: '2P İsabet', twoTry: '2P Deneme', ft: 'FT İsabet', ftTry: 'FT Deneme'
@@ -470,22 +470,26 @@
           s:{...t.bjk,g,y,xga:t.rival.xg}, vs:{...t.rival,g:y,y:g,xga:t.bjk.xg}};
       });
       const ids = new Map(futbol.maclar.map((m,i) => [m.d,i]));
-      const foto = new Map((f.players || []).map(p => [p.name,{ph:p.photo || '',pos:p.pos || ''}]));
+      const adAnahtar = n => String(n || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
+      const foto = new Map((f.players || []).map(p => [adAnahtar(p.name),{n:p.name,ph:p.photo || '',pos:p.pos || ''}]));
       const oyuncular = new Map();
       for (const [date, detail] of Object.entries(f.details || {})) {
         const i = ids.get(date); if (i === undefined) continue;
         for (const p of detail.players || []) {
           if (!(dakika(p.s?.Dakika) > 0)) continue;
-          if (!oyuncular.has(p.name)) oyuncular.set(p.name, {n:p.name, ph:foto.get(p.name)?.ph || '', pos:foto.get(p.name)?.pos || '', ms:[]});
+          const anahtar = adAnahtar(p.name), kimlik = foto.get(anahtar);
+          if (!oyuncular.has(anahtar)) oyuncular.set(anahtar, {n:kimlik?.n || p.name, ph:kimlik?.ph || '', pos:kimlik?.pos || '', ms:[]});
           const s = fEk(p.s);
+          s.ilk11 = /ilk 11/i.test(String(p.status || '').toLocaleLowerCase('tr')) ? 1 : 0;
           const sourceMatch = maclar[i];
           if (sourceMatch['Maçın oyuncusu']) s.motm = Number(sourceMatch['Maçın oyuncusu'] === p.name);
           const conceded = futbol.maclar[i].s.y;
-          if (/^(GK|G|KALEC[İI])$/iu.test(oyuncular.get(p.name).pos || '') && s.dk >= 90 && Number.isFinite(conceded)) {
+          if (/^(GK|G|KALEC[İI])$/iu.test(oyuncular.get(anahtar).pos || '') && s.dk >= 90 && Number.isFinite(conceded)) {
             s.concede ??= conceded;
             s.clean ??= Number(conceded === 0);
+            if (Number.isFinite(s.save)) s.saveConcede = s.save + conceded;
           }
-          oyuncular.get(p.name).ms.push({i, s});
+          oyuncular.get(anahtar).ms.push({i, s});
         }
       }
       futbol.oyuncular = [...oyuncular.values()].sort((a,b) => a.n.localeCompare(b.n, 'tr'));
@@ -507,8 +511,8 @@
       }));
       const ids = new Map(maclar.map((m,i) => [Number(m.no),i]));
       basketbol.oyuncular = (b.players || []).map(p => ({
-        n:p.name || '', ph:p.photo || '',
-        ms:(p.games || []).map(g => ({i:ids.get(Number(g['S.N.'])),s:dar(g,bOyuncu)}))
+        n:p.name || '', ph:p.photo || '', pos:p.pos || '',
+        ms:(p.games || []).map(g => ({i:ids.get(Number(g['S.N.'])),s:{...dar(g,bOyuncu), ilk5:g['İLK 5'] === 'Y' ? 1 : 0}}))
           .filter(g => g.i !== undefined && g.s.dk > 0)
       })).filter(p => p.n && p.ms.length).sort((a,c) => a.n.localeCompare(c.n,'tr'));
     }

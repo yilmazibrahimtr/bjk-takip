@@ -4,7 +4,7 @@ import java.util.Locale
 import org.json.JSONObject
 
 internal object BesiktasIstatistik {
-    enum class Tur(val etiket: String) { TOPLAM("Toplam"), ORTALAMA("Maç başı"), ORAN("Oran") }
+    enum class Tur(val etiket: String) { TOPLAM("Toplam"), ORTALAMA("Maç başı"), ORAN("Oran"), PER90("90 dk başı") }
 
     data class Alan(
         val key: String,
@@ -25,75 +25,103 @@ internal object BesiktasIstatistik {
             }
             val degerler = kayitlar.mapNotNull { it.sayi(key) }
             if (degerler.isEmpty()) return null
-            return if (!sezon) degerler.first() else if (tur == Tur.TOPLAM) degerler.sum() else degerler.average()
+            if (!sezon) return degerler.first()
+            if (tur == Tur.PER90) {
+                // Koşu yalnız verisi olan maçların süresiyle; diğer sayımlar toplam süreyle.
+                val sure = kayitlar.filter { it.sayi(key) != null }.sumOf { it.sayi("dk") ?: 0.0 }
+                return if (sure > 0) degerler.sum() / (sure / 90) else null
+            }
+            return if (tur == Tur.TOPLAM) degerler.sum() else degerler.average()
         }
     }
 
     private fun toplam(key: String, ad: String) = Alan(key, ad, Tur.TOPLAM)
     private fun ort(key: String, ad: String) = Alan(key, ad, Tur.ORTALAMA)
+    private fun per90(key: String, ad: String) = Alan(key, ad, Tur.PER90)
     private fun oran(key: String, ad: String, isabet: String, deneme: String) =
         Alan(key, ad, Tur.ORAN, isabet to deneme)
 
     private val pas = oran("pip", "Pas isabeti", "pi", "pas")
+    private val uzunPas = oran("longPct", "Uzun pas isabeti", "longOk", "long")
     private val sut = oran("sup", "Şut isabeti", "si", "su")
-    private val ikili = oran("duelPct", "İkili mücadele başarısı", "duelWin", "duel")
+    private val orta = oran("crossPct", "Orta isabeti", "crossOk", "cross")
+    private val hava = oran("airPct", "Hava topu kazanma", "airWin", "air")
+    private val zemin = oran("groundPct", "Zemin mücadelesi", "groundWin", "ground")
     private val golAsist = listOf(toplam("g", "Gol"), toplam("a", "Asist"))
-    private val defans = golAsist + listOf(
-        ort("top", "Top kazanma"), ort("tackle", "Müdahale"), ort("intercept", "Pas arası"), ikili,
-        oran("airPct", "Hava topu başarısı", "airWin", "air")
+    private val genel = listOf(
+        toplam("mp", "Maç sayısı"), toplam("ilk11", "İlk 11"), toplam("dk", "Dakika"),
+        ort("pu", "Maç başı puan")
     )
-    private val hucum = golAsist + listOf(
-        ort("keypass", "Kilit pas"), ort("chance", "Yaratılan net fırsat"), ort("dribble", "Başarılı dripling"),
-        pas, ort("xg", "Gol beklentisi (xG)"), ort("xa", "Asist beklentisi (xA)")
+    private val fiziksel = listOf(per90("km", "90 dk başı koşu (km)"), Alan("speed", "Maks. hız", Tur.ORTALAMA))
+    private val disiplin = listOf(toplam("yellow", "Sarı kart"), toplam("red", "Kırmızı kart"))
+    private val savunma = listOf(
+        per90("tackle", "90 dk başı top çalma"), per90("intercept", "90 dk başı pas arası"),
+        per90("top", "90 dk başı top kazanma"), per90("blocked", "90 dk başı engellenen şut")
     )
-    private val ortak = listOf(
-        toplam("mp", "Maç"), toplam("dk", "Oynanan dakika"), toplam("yellow", "Sarı kart"),
-        toplam("red", "Kırmızı kart"), toplam("motm", "Maçın oyuncusu seçilme"),
-        ort("pu", "Performans puanı"), ort("km", "Koşu mesafesi (km)")
+    private val hucumCekirdek = golAsist + listOf(
+        per90("xg", "90 dk başı xG"), per90("xa", "90 dk başı xA"),
+        oran("bitiricilik", "Bitiricilik (gol / toplam şut)", "g", "su"),
+        oran("xgVerimi", "xG verimi (gol / xG)", "g", "xg"), sut
+    )
+    private val pasGrup = listOf(
+        pas, per90("pi", "90 dk başı isabetli pas"), per90("touch", "90 dk başı topla buluşma"),
+        uzunPas, per90("longOk", "90 dk başı isabetli uzun pas"),
+        orta, per90("crossOk", "90 dk başı isabetli orta")
     )
     private val roller = mapOf(
         "Kaleci" to listOf(
-            toplam("clean", "Gol yemeden bitirilen maç"), toplam("penSave", "Penaltı kurtarışı"),
-            ort("save", "Kurtarış"), ort("concede", "Yenilen gol"), pas,
-            oran("longPct", "Uzun pas isabeti", "longOk", "long")
+            oran("savePct", "Kurtarış yüzdesi", "save", "saveConcede"),
+            oran("saveBoxPct", "Ceza sahası içi kurtarış (kurtarışların payı)", "saveBox", "save"),
+            toplam("xgot", "Karşılaşılan xGOT"), toplam("prevent", "Engellenen gol"),
+            toplam("clean", "Gol yemediği maç"), pas, uzunPas
         ),
-        "Bek" to defans + oran("crossPct", "Orta isabeti", "crossOk", "cross"),
-        "Stoper" to defans,
-        "Orta saha" to hucum,
-        "Kanat" to hucum,
-        "Forvet" to golAsist + listOf(
-            toplam("penGoal", "Penaltı golü"), ort("si", "İsabetli şut"), sut,
-            ort("xg", "Gol beklentisi (xG)"), ort("boxTouch", "Ceza sahasında topla buluşma")
-        )
+        "Stoper" to golAsist + listOf(pas, uzunPas) + savunma + listOf(hava, zemin),
+        "Bek" to golAsist + listOf(pas, uzunPas, orta) + savunma + listOf(hava, zemin),
+        "Orta saha" to hucumCekirdek + pasGrup + savunma.dropLast(1) +
+            listOf(per90("foulDrawn", "90 dk başı maruz kalınan faul"), hava, zemin),
+        "Kanat" to hucumCekirdek + listOf(per90("su", "90 dk başı toplam şut")) + pasGrup + savunma.dropLast(1) +
+            listOf(per90("foulDrawn", "90 dk başı maruz kalınan faul"), hava, zemin),
+        "Forvet" to hucumCekirdek + listOf(per90("su", "90 dk başı toplam şut"), per90("si", "90 dk başı isabetli şut")) +
+            pasGrup + listOf(per90("pas", "90 dk başı toplam pas")) + savunma.dropLast(1) +
+            listOf(per90("foulDrawn", "90 dk başı maruz kalınan faul"), hava, zemin)
     )
 
     private val atislar = listOf(
-        oran("twoPct", "2 sayı isabeti", "two", "twoTry"),
-        oran("threePct", "3 sayı isabeti", "u", "ud"),
-        oran("ftPct", "Serbest atış isabeti", "ft", "ftTry")
+        oran("twoPct", "2 sayı isabet yüzdesi", "two", "twoTry"),
+        oran("threePct", "3 sayı isabet yüzdesi", "u", "ud"),
+        oran("ftPct", "Serbest atış isabet yüzdesi", "ft", "ftTry")
     )
     private val basketbolOyuncu = listOf(
-        toplam("mp", "Maç"), toplam("dk", "Oynanan dakika"), ort("g", "Sayı"), ort("reb", "Ribaund"),
-        ort("ast", "Asist"), ort("stl", "Top çalma"), ort("kay", "Top kaybı"), ort("blok", "Blok"), ort("pir", "PIR")
-    ) + atislar
+        toplam("mp", "Maç sayısı"), toplam("ilk5", "İlk 5 sayısı"), ort("dk", "Maç başı dakika"),
+        ort("g", "Maç başı sayı"), ort("two", "Maç başı 2P isabet"), atislar[0],
+        ort("u", "Maç başı 3P isabet"), atislar[1], ort("ft", "Maç başı FT isabet"), atislar[2],
+        ort("oreb", "Maç başı hücum ribaundu"), ort("dreb", "Maç başı savunma ribaundu"),
+        ort("reb", "Maç başı toplam ribaund"), ort("ast", "Maç başı asist"),
+        ort("stl", "Maç başı top çalma"), ort("kay", "Maç başı top kaybı"),
+        ort("blok", "Maç başı blok"), ort("pir", "Maç başı PIR")
+    )
     private val futbolTakim = listOf(
-        toplam("mp", "Maç"), toplam("w", "Galibiyet"), toplam("d", "Beraberlik"), toplam("l", "Mağlubiyet"),
-        toplam("g", "Atılan gol"), toplam("y", "Yenilen gol"), toplam("clean", "Gol yemeden bitirilen maç"),
-        ort("xg", "Gol beklentisi (xG)"), ort("xga", "Rakibin gol beklentisi (xGA)"), ort("su", "Şut"),
-        ort("si", "İsabetli şut"), ort("net", "Net fırsat"), ort("pas", "Pas"), ort("kor", "Korner"),
-        ort("top", "Top kazanma"), ort("ku", "Kurtarış"),
-        Alan("pos", "Topa sahip olma", Tur.ORAN), pas, sut, ikili
+        toplam("mp", "Maç sayısı"), toplam("w", "Galibiyet"), toplam("d", "Beraberlik"), toplam("l", "Mağlubiyet"),
+        toplam("g", "Atılan"), toplam("y", "Yenilen"), toplam("clean", "Gol yemediği maç"),
+        ort("xg", "Maç başı xG"), ort("xga", "Maç başı xGA"),
+        Alan("pos", "Topa sahip olma", Tur.ORAN), pas, sut,
+        ort("su", "90 dk başı şut"), ort("si", "90 dk başı isabetli şut"),
+        ort("net", "90 dk başı net fırsat"), ort("pas", "90 dk başı pas"),
+        ort("kor", "90 dk başı korner"), ort("top", "90 dk başı top kazanma"), ort("ku", "90 dk başı kurtarış")
     )
     private val basketbolTakim = listOf(
-        toplam("mp", "Maç"), toplam("w", "Galibiyet"), toplam("l", "Mağlubiyet"),
-        ort("g", "Atılan sayı"), ort("y", "Yenilen sayı"), ort("margin", "Sayı farkı"),
-        ort("oreb", "Hücum ribaundu"), ort("dreb", "Savunma ribaundu"), ort("ast", "Asist"),
-        ort("stl", "Top çalma"), ort("kay", "Top kaybı"), ort("blok", "Blok"), ort("foul", "Faul")
-    ) + atislar
+        toplam("mp", "Maç sayısı"), toplam("w", "Galibiyet"), toplam("l", "Mağlubiyet"),
+        ort("g", "Maç başı attığı"), ort("y", "Maç başı yediği"), ort("margin", "Maç başı fark"),
+        atislar[0], atislar[1], atislar[2],
+        ort("oreb", "Maç başı hücum ribaundu"), ort("dreb", "Maç başı savunma ribaundu"),
+        ort("reb", "Maç başı toplam ribaund"), ort("ast", "Maç başı asist"),
+        ort("stl", "Maç başı top çalma"), ort("kay", "Maç başı top kaybı"),
+        ort("blok", "Maç başı blok")
+    )
 
     fun alanlar(oyuncu: Boolean, futbol: Boolean, mevki: String?, sezon: Boolean): List<Alan> {
         val alanlar = when {
-            oyuncu && futbol -> ortak + roller[mevki].orEmpty()
+            oyuncu && futbol -> genel + roller[mevki].orEmpty() + if (mevki == "Kaleci") emptyList() else fiziksel + disiplin
             oyuncu -> basketbolOyuncu
             futbol -> futbolTakim
             else -> basketbolTakim
