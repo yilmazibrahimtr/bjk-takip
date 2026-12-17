@@ -195,19 +195,8 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     private fun rowViews(context: Context, selection: Secim, rows: List<Satir>): List<RemoteViews> {
         val acik = acikTema(context)
         val sonuc = mutableListOf<RemoteViews>()
-        // Ardışık aynı grup tek başlık altında; özel sıralamada gruplar tekrarlanabilir.
-        val gruplar = mutableListOf<Pair<String, MutableList<Satir>>>()
-        rows.forEach { satir ->
-            val son = gruplar.lastOrNull()
-            if (son != null && son.first == satir.alan.grup) son.second += satir
-            else gruplar += satir.alan.grup to mutableListOf(satir)
-        }
-        gruplar.forEach { (grup, alanlar) ->
-            sonuc += RemoteViews(context.packageName, R.layout.widget_bjk_grup_satir).apply {
-                setTextViewText(R.id.bjk_grup, grup)
-                if (acik) setTextColor(R.id.bjk_grup, 0xFF8E2434.toInt())
-            }
-            alanlar.chunked(4).forEach { uclu ->
+        // 2.75: grup başlığı yok; kutular tek akışta satırda 4'er.
+        rows.chunked(4).forEach { uclu ->
                 sonuc += RemoteViews(context.packageName, R.layout.widget_bjk_izgara_satir).apply {
                     val hucreler = listOf(
                         Triple(R.id.bjk_c0, R.id.bjk_stat_number, R.id.bjk_stat_label),
@@ -231,7 +220,6 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                         }
                     }
                 }
-            }
         }
         return sonuc
     }

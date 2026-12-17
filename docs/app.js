@@ -323,7 +323,9 @@ function skartGruplar(groups, siraKey) {
   const arac = siraKey ? `<div class="skart-arac">${duzen
     ? `<span class="skart-ipucu">Kartları sürükleyerek sırala (${esc(siraKey.split(':')[1])})</span><button type="button" class="skart-dugme" data-sira-sifirla="${esc(siraKey)}">Varsayılana dön</button><button type="button" class="skart-dugme birincil" data-sira-bitti="1">Bitti</button>`
     : `<button type="button" class="skart-dugme" data-sira-duzenle="${esc(siraKey)}">⇅ Sıralamayı düzenle</button>`}</div>` : '';
-  return arac + sirali.map(([title, stats]) => `<h3>${esc(title.toLocaleUpperCase('tr'))}</h3><div class="skart-izgara" data-sira-izgara="${esc(siraKey || '')}">${stats.map(([v, l]) => `<div class="skart-alan${duzen ? ' duzenle' : ''}"${duzen ? ` draggable="true" data-sira-alan="${esc(l)}"` : ''}><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`).join('');
+  // 2.75: grup başlığı yok; kutular tek akışta satırda 4'er (varsayılan sıra korunur).
+  const duz = sirali.flatMap(([, stats]) => stats);
+  return arac + `<div class="skart-izgara" data-sira-izgara="${esc(siraKey || '')}">${duz.map(([v, l]) => `<div class="skart-alan${duzen ? ' duzenle' : ''}"${duzen ? ` draggable="true" data-sira-alan="${esc(l)}"` : ''}><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
 }
 function skartBaslik(foto, ad, meta, rozet, logo) {
   const img = foto ? `<img class="${logo ? 'skart-logo' : 'skart-foto'}" src="${esc(foto)}" alt="" loading="lazy" data-image-error="remove">` : '';
