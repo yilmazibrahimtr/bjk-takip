@@ -121,7 +121,7 @@ internal object BesiktasIstatistik {
 
     fun alanlar(oyuncu: Boolean, futbol: Boolean, mevki: String?, sezon: Boolean): List<Alan> {
         val alanlar = when {
-            oyuncu && futbol -> genel + roller[mevki].orEmpty() + if (mevki == "Kaleci") emptyList() else fiziksel + disiplin
+            oyuncu && futbol -> genel + roller[mevki].orEmpty() + (if (mevki == "Kaleci") emptyList() else fiziksel + disiplin)
             oyuncu -> basketbolOyuncu
             futbol -> futbolTakim
             else -> basketbolTakim
