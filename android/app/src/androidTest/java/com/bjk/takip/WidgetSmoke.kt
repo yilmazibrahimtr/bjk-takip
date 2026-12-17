@@ -610,7 +610,7 @@ class WidgetSmoke : Instrumentation() {
                 check("Penaltı kurtarışı" !in keeperValues)
         check("Orta isabeti" !in keeperValues)
         clickable(keeper, R.id.bjk_prev, R.id.bjk_next, R.id.bjk_position)
-        check(keeper.findViewById<TextView>(R.id.bjk_position).text.toString() == "Tümü")
+        check(keeper.findViewById<TextView>(R.id.bjk_position).text.toString() == "All")
         screenshot(keeper, "besiktas-oyuncu-dar")
 
         WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.oyuncu.position" to "RB"))
@@ -676,7 +676,8 @@ class WidgetSmoke : Instrumentation() {
             {"bjk":{"f":{"maclar":[{"d":"2026-12-15","r":"Deneme","o":"Süper Lig","sc":"1-0","s":{"g":1,"y":0}}],
             "oyuncular":[{"n":"A Kaleci","pos":"GK","ms":[{"i":0,"s":{"dk":90,"ilk11":1}}]},
                          {"n":"B Bek","pos":"RB","ms":[{"i":0,"s":{"dk":90,"ilk11":1}}]},
-                         {"n":"C Bek","pos":"LB","ms":[{"i":0,"s":{"dk":89,"ilk11":1}}]}]},
+                         {"n":"C Bek","pos":"LB","ms":[{"i":0,"s":{"dk":89,"ilk11":1}}]},
+                         {"n":"D Bek","pos":"RB","ms":[{"i":0,"s":{"dk":88,"ilk11":1}}]}]},
             "b":{"maclar":[],"oyuncular":[]}}}
         """)
         val standalone = host.allocateAppWidgetId()

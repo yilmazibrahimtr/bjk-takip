@@ -298,8 +298,8 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             .filter { it.isNotBlank() }.joinToString(" · ")
         val scope = pref(context, id, "scope", "tum")
         val scopeChips = if (selected.futbol) listOf(
-            "tum" to "Tümü", "lig" to "Süper Lig", "avrupa" to "Avrupa Ligi", "kupa" to "Türkiye Kupası"
-        ) else listOf("tum" to "Tümü", "avrupa" to "EuroLeague", "lig" to "BSL")
+            "tum" to "All", "lig" to "Süper Lig", "avrupa" to "Avrupa Ligi", "kupa" to "Türkiye Kupası"
+        ) else listOf("tum" to "All", "avrupa" to "EuroLeague", "lig" to "BSL")
         val posChips = if (selected.futbol) listOf("") + FutbolMevki.kisaltmalar
             else listOf("", "PG", "SG", "SF", "PF", "C")
         return RemoteViews(context.packageName, R.layout.widget_bjk_odak).apply {
@@ -353,7 +353,13 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             }
             ikonCip(R.id.bjk_sport, Amblem3d.bitmap("futbol"), selected.futbol, "Futbol")
             ikonCip(R.id.bjk_sport2, Amblem3d.bitmap("basket"), !selected.futbol, "Basketbol")
-            chip(R.id.bjk_mode, if (selected.sezon) "Sezon" else "Maç maç", false)
+            // Sezon çipi verideki sezondan türetilir (2026-27 → 26/27); maç kipi düdük ikonu.
+            val sezonEtiket = sezonKisa(data.optString("sezon"), selected.maclar.firstOrNull()?.bilgi?.optString("d").orEmpty())
+            setViewVisibility(R.id.bjk_mode, if (selected.sezon) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.bjk_mode_icon, if (selected.sezon) View.GONE else View.VISIBLE)
+            chip(R.id.bjk_mode, sezonEtiket, false)
+            setContentDescription(R.id.bjk_mode, "Sezon $sezonEtiket")
+            ikonCip(R.id.bjk_mode_icon, Amblem3d.bitmap("duduk"), false, "Maç maç")
             // Mevki filtresi çipleri (yalnız oyuncu)
             setViewVisibility(R.id.bjk_pos_row1, if (oyuncu) View.VISIBLE else View.GONE)
             val posIds = listOf(R.id.bjk_position, R.id.bjk_pos1, R.id.bjk_pos2, R.id.bjk_pos3,
@@ -362,7 +368,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 val value = posChips.getOrNull(i)
                 if (value == null) setViewVisibility(view, View.GONE) else {
                     setViewVisibility(view, View.VISIBLE)
-                    chip(view, value.ifEmpty { "Tümü" },
+                    chip(view, value.ifEmpty { "All" },
                         selected.mevkiFiltresi == value)
                     setContentDescription(view, "Mevki filtresi: " + value.ifEmpty { "Tüm mevkiler" })
                     setOnClickPendingIntent(view, commandIntent(context, id, "position:$value"))
@@ -382,7 +388,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 val item = scopeChips.getOrNull(i)
                 if (item == null) setViewVisibility(view, View.GONE) else {
                     setViewVisibility(view, View.VISIBLE)
-                    if (item.first == "tum") chip(view, "Tümü", scope == item.first)
+                    if (item.first == "tum") chip(view, "All", scope == item.first)
                     else ikonCip(view, amblem(item.first, scope == item.first), scope == item.first, item.second)
                     setOnClickPendingIntent(view, commandIntent(context, id, "scope:${item.first}"))
                 }
@@ -404,6 +410,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             setOnClickPendingIntent(R.id.bjk_sport, commandIntent(context, id, "sport:f"))
             setOnClickPendingIntent(R.id.bjk_sport2, commandIntent(context, id, "sport:b"))
             setOnClickPendingIntent(R.id.bjk_mode, commandIntent(context, id, "mode"))
+            setOnClickPendingIntent(R.id.bjk_mode_icon, commandIntent(context, id, "mode"))
             setOnClickPendingIntent(R.id.bjk_prev, commandIntent(context, id, "prev"))
             setOnClickPendingIntent(R.id.bjk_next, commandIntent(context, id, "next"))
             if (navigation) setOnClickPendingIntent(R.id.bjk_selection, commandIntent(context, id, "next"))
@@ -431,6 +438,15 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         private val TR = Locale.forLanguageTag("tr-TR")
         private val DATE = DateTimeFormatter.ofPattern("d MMM", TR)
         private fun date(value: String) = runCatching { LocalDate.parse(value.take(10)).format(DATE) }.getOrDefault(value)
+        // "2026-27" / "2026/2027" → "26/27"; sezon alanı yoksa son maç tarihinden türetilir.
+        internal fun sezonKisa(sezon: String, sonMacTarihi: String): String {
+            Regex("""(\d{4})\s*[-/](\d{2,4})""").find(sezon)?.let {
+                return it.groupValues[1].takeLast(2) + "/" + it.groupValues[2].takeLast(2)
+            }
+            val tarih = runCatching { LocalDate.parse(sonMacTarihi.take(10)) }.getOrNull() ?: LocalDate.now()
+            val baslangic = if (tarih.monthValue >= 7) tarih.year else tarih.year - 1
+            return (baslangic % 100).toString().padStart(2, '0') + "/" + ((baslangic + 1) % 100).toString().padStart(2, '0')
+        }
         private fun format(value: Double, percent: Boolean): String =
             NumberFormat.getNumberInstance(TR).apply { maximumFractionDigits = if (percent) 1 else 2 }.format(value) +
                 if (percent) "%" else ""

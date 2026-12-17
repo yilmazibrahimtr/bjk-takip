@@ -459,7 +459,7 @@
       kay: 'TO', pir: 'PIR', dk: 'Dakika', blok: 'Blocks F',
       two: '2P İsabet', twoTry: '2P Deneme', ft: 'FT İsabet', ftTry: 'FT Deneme'
     };
-    const futbol = { maclar: [], oyuncular: [] };
+    const futbol = { maclar: [], oyuncular: [], sezon: f?.season || '' };
     if (f?.matches?.length) {
       const maclar = f.matches.filter(m => m.date).slice().sort((a,b) => b.date.localeCompare(a.date));
       futbol.maclar = maclar.map(m => {
@@ -495,7 +495,7 @@
       }
       futbol.oyuncular = [...oyuncular.values()].sort((a,b) => a.n.localeCompare(b.n, 'tr'));
     }
-    const basketbol = {maclar:[],oyuncular:[]};
+    const basketbol = {maclar:[],oyuncular:[],sezon:b?.season || ''};
     if (b?.matches?.length) {
       const maclar = b.matches.filter(m => m.date).slice().sort((a,c) => c.date.localeCompare(a.date));
       basketbol.maclar = maclar.map(m => ({

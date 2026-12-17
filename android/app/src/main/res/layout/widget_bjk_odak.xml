@@ -46,7 +46,11 @@
         <TextView android:id="@+id/bjk_mode" android:layout_width="0dp" android:layout_weight="0.8"
             android:layout_height="wrap_content" android:minHeight="36dp" android:layout_marginStart="5dp"
             android:gravity="center" android:padding="3dp" android:background="@drawable/tw_bjk_cip"
-            android:textColor="#C9B8A8" android:textSize="11sp" android:maxLines="1" />
+            android:textColor="#C9B8A8" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" />
+        <ImageView android:id="@+id/bjk_mode_icon" android:layout_width="0dp" android:layout_weight="0.8"
+            android:layout_height="36dp" android:layout_marginStart="5dp" android:padding="3dp"
+            android:scaleType="fitCenter" android:background="@drawable/tw_bjk_cip"
+            android:visibility="gone" android:contentDescription="Maç maç" />
     </LinearLayout>
     <LinearLayout android:id="@+id/bjk_pos_row1" android:orientation="horizontal"
         android:layout_width="match_parent" android:layout_height="wrap_content"

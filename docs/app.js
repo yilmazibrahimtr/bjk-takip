@@ -344,7 +344,7 @@ function viewMaclarF() {
   const slRow = bjkRow((DATA.f.standings || []).find(t => /süper lig/i.test(t.name)));
   const slPts = slRow && slRow.pts != null ? slRow.pts : sl.reduce((t, m) => t + (+m['Puan'] || 0), 0);
   return `<h1>${teamName('Beşiktaş', 'f')} futbol · ${esc(DATA.f.season || '')}</h1>
-  ${chips('fOrg', [['all', 'Tümü'], ...orgs.map(o => [o, ORG_LONG[o] || o])], cur)}
+  ${chips('fOrg', [['all', 'All'], ...orgs.map(o => [o, ORG_LONG[o] || o])], cur)}
   <div class="kpis">
     <div class="kpi"><b>${s.w}-${s.d}-${s.l}</b><span>G-B-M · ${s.n} maç</span></div>
     <div class="kpi"><b>${s.gf}-${s.ga}</b><span>Atılan-yenilen</span></div>
@@ -435,7 +435,7 @@ function viewKadroF() {
   for (const det of Object.values(D.details || {}))
     for (const x of det.players || [])
       if ((x.s['Dakika'] || 0) > 0 && /ilk 11/i.test(String(x.status || '').toLocaleLowerCase('tr'))) ilk11.add(normName(x.name));
-  let html = `<h1>Kadro · futbol</h1>` + skartSekmeler('fMevki', [['all', 'Tümü'], ['Kaleci', 'GK'], ['Stoper', 'CB'], ['Bek', 'LB/RB'], ['Orta saha', 'CMD/AMD'], ['Kanat', 'RW/LW'], ['Forvet', 'ST']], mevki);
+  let html = `<h1>Kadro · futbol</h1>` + skartSekmeler('fMevki', [['all', 'All'], ['Kaleci', 'GK'], ['Stoper', 'CB'], ['Bek', 'LB/RB'], ['Orta saha', 'CMD/AMD'], ['Kanat', 'RW/LW'], ['Forvet', 'ST']], mevki);
   const used = new Set();
   for (const [g, re] of POSG) {
     if (mevki !== 'all' && g !== mevki) { D.players.forEach((p, i) => { if (re.test(p.pos)) used.add(i); }); continue; }
@@ -475,7 +475,7 @@ function viewOyuncuF() {
     .map(g => ({ org: g.m.org, status: g.p.status, s: g.p.s, conceded: +g.m['Yenilen'] }));
   const kartMevki = window.TAMGA.kart.mevkiF(p.pos);
   const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, b.height].filter(Boolean).join(' · '), window.TAMGA.kart.mevkiFKisaltma(p.pos))}
-  ${skartSekmeler('fKartTurnuva', [['all', 'Tümü'], ['SL', 'Süper Lig'], ['UEL', 'Avrupa Ligi'], ['TK', 'Türkiye Kupası']], kartTurnuva)}
+  ${skartSekmeler('fKartTurnuva', [['all', 'All'], ['SL', 'Süper Lig'], ['UEL', 'Avrupa Ligi'], ['TK', 'Türkiye Kupası']], kartTurnuva)}
   ${skartGruplar(window.TAMGA.kart.futbolOyuncu(kartRows, kartMevki))}</div>`;
   const ratings = ag.played.map(g => ({ r: g.p.s['Maç puanı (kaynağa göre)'], m: g.m })).filter(x => x.r != null);
   const maxR = 10;
@@ -506,7 +506,7 @@ function viewMaclarB() {
   const w = ms.filter(m => m.res === 'G').length, l = ms.length - w;
   const pf = ms.reduce((t, m) => t + m.pts, 0), pa = ms.reduce((t, m) => t + m.opp, 0);
   return `<h1>${teamName('Beşiktaş', 'b')} basketbol · ${esc(DATA.b.season || '')}</h1>
-  ${chips('bOrg', [['all', 'Tümü'], ...orgs.map(o => [o, o])], cur)}
+  ${chips('bOrg', [['all', 'All'], ...orgs.map(o => [o, o])], cur)}
   <div class="kpis"><div class="kpi"><b>${w}-${l}</b><span>G-M · ${ms.length} maç</span></div>
   <div class="kpi"><b>${n1(ms.length ? pf / ms.length : null)}</b><span>Atılan sayı / maç</span></div>
   <div class="kpi"><b>${n1(ms.length ? pa / ms.length : null)}</b><span>Yenilen sayı / maç</span></div>
@@ -582,7 +582,7 @@ function viewKadroB() {
   const mevki = state.filter.bMevki || 'all';
   const ps = DATA.b.players.map((p, i) => ({ p, i, a: bAgg(p) }))
     .filter(({ p, a }) => a.start >= 1 && (mevki === 'all' || window.TAMGA.kart.mevkiB(p.pos) === mevki));
-  return `<h1>Kadro · basketbol</h1>${skartSekmeler('bMevki', [['all', 'Tümü'], ['1 numara', 'PG'], ['2 numara', 'SG'], ['3 numara', 'SF'], ['4 numara', 'PF'], ['5 numara', 'C']], mevki)}<div class="grid2">${ps.map(({ p, i, a }) => `<button class="pl" data-go="b-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${a.n} maç · ${n1(a.avg('Sayı'))} sayı · ${n1(a.avg('Total'))} rib · ${n1(a.avg('AST'))} ast</small></span></button>`).join('')}</div>`;
+  return `<h1>Kadro · basketbol</h1>${skartSekmeler('bMevki', [['all', 'All'], ['1 numara', 'PG'], ['2 numara', 'SG'], ['3 numara', 'SF'], ['4 numara', 'PF'], ['5 numara', 'C']], mevki)}<div class="grid2">${ps.map(({ p, i, a }) => `<button class="pl" data-go="b-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${a.n} maç · ${n1(a.avg('Sayı'))} sayı · ${n1(a.avg('Total'))} rib · ${n1(a.avg('AST'))} ast</small></span></button>`).join('')}</div>`;
 }
 function viewOyuncuB() {
   if (!DATA.b) return noData('b');
@@ -600,7 +600,7 @@ function viewOyuncuB() {
     return m && m.org === kartTurnuva;
   });
   const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, p.height].filter(Boolean).join(' · '), window.TAMGA.kart.mevkiBKisaltma(p.pos) || p.pos)}
-  ${skartSekmeler('bKartTurnuva', [['all', 'Tümü'], ['EuroLeague', 'EuroLeague'], ['BSL', 'BSL']], kartTurnuva)}
+  ${skartSekmeler('bKartTurnuva', [['all', 'All'], ['EuroLeague', 'EuroLeague'], ['BSL', 'BSL']], kartTurnuva)}
   ${skartGruplar(window.TAMGA.kart.basketOyuncu(kartGames))}</div>`;
   const ts = a.s('Sayı') / (2 * (a.s('2P Deneme') + a.s('3P Deneme') + 0.44 * a.s('FT Deneme')) || 1);
   const efg = (a.s('2P İsabet') + 1.5 * a.s('3P İsabet')) / ((a.s('2P Deneme') + a.s('3P Deneme')) || 1);
@@ -763,7 +763,7 @@ async function viewFikstur() {
   const note = apiNote(state.s);
   let html = `<h1>Fikstür</h1>`;
   const bb = state.s === 'b', allB = bb && isLatest() ? bFixtures(api) : [];
-  if (bb && allB.length) { const orgs = ['EuroLeague', 'BSL'].filter(o => allB.some(f => f.org === o)); html += chips('bOrg', [['all', 'Tümü'], ...orgs.map(o => [o, o])], state.filter.bOrg || 'all'); }
+  if (bb && allB.length) { const orgs = ['EuroLeague', 'BSL'].filter(o => allB.some(f => f.org === o)); html += chips('bOrg', [['all', 'All'], ...orgs.map(o => [o, o])], state.filter.bOrg || 'all'); }
   const up = bb ? bOrgFilter(allB) : (api && api.teamFixtures ? api.teamFixtures.filter(f => !isDone(f) && !['CANC', 'ABD'].includes(f.status)) : []);
   if (!up.length) return html + `<div class="card"><b>Planlanmış maç görünmüyor</b>${note ? `<p class="small mute">${esc(note)}</p>` : ''}</div>`;
   let month = '';
@@ -851,7 +851,7 @@ async function takimKarti() {
   const logo = logoOf('Beşiktaş', state.s) || 'img/0d7efc1766c9d8-96.png';
   let groups = [], sekmeler = '';
   if (!bb) {
-    sekmeler = skartSekmeler('takimTurnuva', [['all', 'Tümü'], ['SL', 'Süper Lig'], ['UEL', 'Avrupa Ligi'], ['TK', 'Türkiye Kupası']], turnuva);
+    sekmeler = skartSekmeler('takimTurnuva', [['all', 'All'], ['SL', 'Süper Lig'], ['UEL', 'Avrupa Ligi'], ['TK', 'Türkiye Kupası']], turnuva);
     const pick = k => lig && lig[k] ? (lig[k].teams || []).find(t => isBJK(t.team)) : null;
     let sum = null, m = 0;
     if (turnuva === 'TK') {
@@ -868,7 +868,7 @@ async function takimKarti() {
     }
     groups = sum ? window.TAMGA.kart.futbolTakim(sum, m) : [];
   } else {
-    sekmeler = skartSekmeler('takimTurnuva', [['all', 'Tümü'], ['EuroLeague', 'EuroLeague'], ['BSL', 'BSL']], turnuva);
+    sekmeler = skartSekmeler('takimTurnuva', [['all', 'All'], ['EuroLeague', 'EuroLeague'], ['BSL', 'BSL']], turnuva);
     const pick = k => lig && lig[k] ? (lig[k].teamStats || []).find(t => isBJK(t['Takım'])) : null;
     let t = null;
     if (turnuva === 'all') {
