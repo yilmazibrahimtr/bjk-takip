@@ -138,23 +138,22 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     }
 
     internal fun rows(context: Context, id: Int): List<RemoteViews> =
-        selection(context, id, source(context, id)).let { rowViews(context, it, metrics(it)).map { row -> row.second } }
+        selection(context, id, source(context, id)).let { rowViews(context, it, metrics(it)) }
 
     private fun acikTema(context: Context): Boolean =
         (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) !=
             android.content.res.Configuration.UI_MODE_NIGHT_YES
 
-    private fun rowViews(context: Context, selection: Secim, rows: List<Satir>): List<Pair<Int, RemoteViews>> {
+    private fun rowViews(context: Context, selection: Secim, rows: List<Satir>): List<RemoteViews> {
         val acik = acikTema(context)
-        val sonuc = mutableListOf<Pair<Int, RemoteViews>>()
-        // Görünüm türü: 0 grup başlığı, 1 istatistik ızgarası (geri dönüşüm karışmasın)
+        val sonuc = mutableListOf<RemoteViews>()
         rows.groupBy { it.alan.grup }.forEach { (grup, alanlar) ->
-            sonuc += 0 to RemoteViews(context.packageName, R.layout.widget_bjk_grup_satir).apply {
+            sonuc += RemoteViews(context.packageName, R.layout.widget_bjk_grup_satir).apply {
                 setTextViewText(R.id.bjk_grup, grup)
                 if (acik) setTextColor(R.id.bjk_grup, 0xFF8E2434.toInt())
             }
             alanlar.chunked(3).forEach { uclu ->
-                sonuc += 1 to RemoteViews(context.packageName, R.layout.widget_bjk_izgara_satir).apply {
+                sonuc += RemoteViews(context.packageName, R.layout.widget_bjk_izgara_satir).apply {
                     val hucreler = listOf(
                         Triple(R.id.bjk_c0, R.id.bjk_stat_number, R.id.bjk_stat_label),
                         Triple(R.id.bjk_c1, R.id.bjk_c1v, R.id.bjk_c1l),
@@ -352,7 +351,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             if (rows.isNotEmpty()) {
                 if (Build.VERSION.SDK_INT >= 31) {
                     val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(2)
-                    rowViews(context, selected, rows).forEachIndexed { position, row -> items.addItem(position.toLong(), row.first, row.second) }
+                    rowViews(context, selected, rows).forEachIndexed { position, row -> items.addItem(position.toLong(), row) }
                     setRemoteAdapter(R.id.bjk_stats, items.build())
                 } else setRemoteAdapter(R.id.bjk_stats, Intent(context, BesiktasListeService::class.java)
                     .setData(Uri.parse("tamga-widget://besiktas-liste/$tur/$id")))
