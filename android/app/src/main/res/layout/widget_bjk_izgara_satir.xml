@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:paddingVertical="2dp">
+    <LinearLayout android:id="@+id/bjk_c0" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:orientation="vertical"
+        android:background="@drawable/tw_bjk_hucre" android:padding="6dp" android:layout_marginEnd="4dp">
+        <TextView android:id="@+id/bjk_stat_number" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold"
+            android:textColor="#F5EAD9" android:maxLines="1" android:fontFeatureSettings="tnum" />
+        <TextView android:id="@+id/bjk_stat_label" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="9.5sp"
+            android:textColor="#C9B8A8" android:maxLines="2" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/bjk_c1" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:orientation="vertical"
+        android:background="@drawable/tw_bjk_hucre" android:padding="6dp" android:layout_marginEnd="4dp">
+        <TextView android:id="@+id/bjk_c1v" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold"
+            android:textColor="#F5EAD9" android:maxLines="1" android:fontFeatureSettings="tnum" />
+        <TextView android:id="@+id/bjk_c1l" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="9.5sp"
+            android:textColor="#C9B8A8" android:maxLines="2" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/bjk_c2" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:orientation="vertical"
+        android:background="@drawable/tw_bjk_hucre" android:padding="6dp">
+        <TextView android:id="@+id/bjk_c2v" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold"
+            android:textColor="#F5EAD9" android:maxLines="1" android:fontFeatureSettings="tnum" />
+        <TextView android:id="@+id/bjk_c2l" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="9.5sp"
+            android:textColor="#C9B8A8" android:maxLines="2" />
+    </LinearLayout>
+</LinearLayout>

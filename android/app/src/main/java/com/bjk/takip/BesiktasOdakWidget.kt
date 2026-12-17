@@ -140,43 +140,70 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     internal fun rows(context: Context, id: Int): List<RemoteViews> =
         selection(context, id, source(context, id)).let { rowViews(context, it, metrics(it)) }
 
-    private fun rowViews(context: Context, selection: Secim, rows: List<Satir>): List<RemoteViews> =
-        rows.map { row ->
-            val left = format(row.deger, row.alan.tur == BesiktasIstatistik.Tur.ORAN)
-            val right = row.rakip
-            if (right == null || !row.deger.isFinite() || row.deger < 0 || right < 0) {
-                RemoteViews(context.packageName, R.layout.widget_bjk_sezon_satir).apply {
-                    setTextViewText(R.id.bjk_stat_label, row.alan.ad +
-                        if (selection.sezon) " · ${row.alan.tur.etiket}" else "")
-                    setTextViewText(R.id.bjk_stat_number, left)
-                }
-            } else {
-                val sum = row.deger + right
-                RemoteViews(context.packageName, R.layout.widget_bjk_kiyas_satir).apply {
-                    setTextViewText(R.id.bjk_cmp_name, if (row.lider.isBlank()) row.alan.ad else "${row.alan.ad} · ${row.lider}")
-                    setTextViewText(R.id.bjk_cmp_l, left)
-                    setTextViewText(R.id.bjk_cmp_r, format(right, row.alan.tur == BesiktasIstatistik.Tur.ORAN))
-                    setProgressBar(R.id.bjk_cmp_lb, 100, if (sum > 0) (row.deger * 100 / sum).toInt() else 0, false)
-                    setProgressBar(R.id.bjk_cmp_rb, 100, if (sum > 0) (right * 100 / sum).toInt() else 0, false)
+    private fun acikTema(context: Context): Boolean =
+        (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) !=
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    private fun rowViews(context: Context, selection: Secim, rows: List<Satir>): List<RemoteViews> {
+        val acik = acikTema(context)
+        val sonuc = mutableListOf<RemoteViews>()
+        rows.groupBy { it.alan.grup }.forEach { (grup, alanlar) ->
+            sonuc += RemoteViews(context.packageName, R.layout.widget_bjk_grup_satir).apply {
+                setTextViewText(R.id.bjk_grup, grup)
+                if (acik) setTextColor(R.id.bjk_grup, 0xFF8E2434.toInt())
+            }
+            alanlar.chunked(3).forEach { uclu ->
+                sonuc += RemoteViews(context.packageName, R.layout.widget_bjk_izgara_satir).apply {
+                    val hucreler = listOf(
+                        Triple(R.id.bjk_c0, R.id.bjk_stat_number, R.id.bjk_stat_label),
+                        Triple(R.id.bjk_c1, R.id.bjk_c1v, R.id.bjk_c1l),
+                        Triple(R.id.bjk_c2, R.id.bjk_c2v, R.id.bjk_c2l)
+                    )
+                    hucreler.forEachIndexed { i, (kutu, degerId, etiketId) ->
+                        val row = uclu.getOrNull(i)
+                        if (row == null) {
+                            setViewVisibility(kutu, View.INVISIBLE)
+                        } else {
+                            setViewVisibility(kutu, View.VISIBLE)
+                            if (acik) {
+                                setInt(kutu, "setBackgroundResource", R.drawable.tw_bjk_hucre_acik)
+                                setTextColor(degerId, 0xFF2B1B20.toInt())
+                                setTextColor(etiketId, 0xFF7A6A62.toInt())
+                            }
+                            setTextViewText(degerId, format(row.deger, row.alan.tur == BesiktasIstatistik.Tur.ORAN))
+                            setTextViewText(etiketId, row.alan.ad +
+                                if (selection.sezon) " · ${row.alan.tur.etiket}" else "")
+                        }
+                    }
                 }
             }
         }
+        return sonuc
+    }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION) { super.onReceive(context, intent); return }
         val manager = AppWidgetManager.getInstance(context)
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
         if (id !in manager.getAppWidgetIds(ComponentName(context, javaClass))) return
-        when (intent.getStringExtra("cmd")) {
-            "sport" -> save(context, id, "sport" to if (pref(context, id, "sport", "f") == "f") "b" else "f",
+        val cmd = intent.getStringExtra("cmd").orEmpty()
+        when {
+            cmd.startsWith("sport:") -> save(context, id, "sport" to cmd.removePrefix("sport:"),
+                "scope" to "tum", "player" to "0", "match" to "0", "position" to "")
+            cmd.startsWith("scope:") -> save(context, id, "scope" to cmd.removePrefix("scope:"), "match" to "0")
+            cmd.startsWith("position:") -> {
+                if (oyuncu) save(context, id, "position" to cmd.removePrefix("position:"),
+                    "player" to "0", "match" to "0")
+            }
+            cmd == "sport" -> save(context, id, "sport" to if (pref(context, id, "sport", "f") == "f") "b" else "f",
                 "scope" to "tum", "player" to "0", "match" to "0")
-            "mode" -> save(context, id, "mode" to if (pref(context, id, "mode", "genel") == "genel") "mac" else "genel", "match" to "0")
-            "scope" -> {
+            cmd == "mode" -> save(context, id, "mode" to if (pref(context, id, "mode", "genel") == "genel") "mac" else "genel", "match" to "0")
+            cmd == "scope" -> {
                 val usable = if (pref(context, id, "sport", "f") == "f") scopes else scopes.dropLast(1)
                 val index = usable.indexOf(pref(context, id, "scope", "tum"))
                 save(context, id, "scope" to usable[(index + 1).mod(usable.size)], "match" to "0")
             }
-            "position" -> {
+            cmd == "position" -> {
                 if (oyuncu) {
                     val options = positionOptions(pref(context, id, "sport", "f") == "f",
                         items(source(context, id).optJSONArray("oyuncular")))
@@ -185,14 +212,14 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                     save(context, id, "position" to next, "player" to "0", "match" to "0")
                 }
             }
-            "prev", "next" -> {
+            cmd == "prev" || cmd == "next" -> {
                 val selected = selection(context, id, source(context, id))
                 val players = oyuncu && selected.sezon
                 val size = if (players) selected.kisiler.size else selected.maclar.size
                 if (size > 0) {
                     val key = if (players) "player" else "match"
                     val index = pref(context, id, key, "0").toIntOrNull() ?: 0
-                    val step = if (intent.getStringExtra("cmd") == "prev") -1 else 1
+                    val step = if (cmd == "prev") -1 else 1
                     save(context, id, key to (index + step).mod(size).toString())
                 }
             }
@@ -226,40 +253,100 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     internal fun views(context: Context, id: Int, width: Int, height: Int, data: JSONObject = source(context, id)): RemoteViews {
         val selected = selection(context, id, data)
         val rows = metrics(selected)
-        val compact = width < 225 || height < 180
+        val acik = acikTema(context)
         val match = selected.mac?.bilgi
         val opponent = match?.optString("r").orEmpty()
         val personName = selected.kisi?.optString("n") ?: "Oyuncu verisi bekleniyor"
-        val title = if (oyuncu) listOfNotNull(personName, selected.mevki).joinToString(" · ") else if (selected.futbol) "Beşiktaş JK" else "Beşiktaş Fuzul İstanbul"
+        val title = if (oyuncu) listOfNotNull(personName, selected.mevki).joinToString(" · ")
+            else if (selected.futbol) "Beşiktaş JK" else "Beşiktaş Fuzul İstanbul"
         val score = match?.optString("sc").orEmpty().replace('-', '–')
-        val matchLabel = if (match == null) "Maç verisi yok" else listOf(date(match.optString("d")), opponent, score).filter { it.isNotBlank() }.joinToString(" · ")
+        val matchLabel = if (match == null) "Maç verisi yok" else listOf(date(match.optString("d")), opponent, score)
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        val scope = pref(context, id, "scope", "tum")
+        val scopeChips = if (selected.futbol) listOf(
+            "tum" to "Tümü", "lig" to "Süper Lig", "avrupa" to "Avrupa Ligi", "kupa" to "Türkiye Kupası"
+        ) else listOf("tum" to "Tümü", "avrupa" to "EuroLeague", "lig" to "BSL")
+        val posChips = if (selected.futbol) listOf("", "Kaleci", "Stoper", "Bek", "Orta saha", "Kanat", "Forvet")
+            else listOf("") + (1..5).map { "$it numara" }
         return RemoteViews(context.packageName, R.layout.widget_bjk_odak).apply {
-            if (oyuncu) setInt(R.id.bjk_root, "setBackgroundResource", R.drawable.tw_bjk_oyuncu_zemin)
-            setTextViewText(R.id.bjk_sport, if (selected.futbol) "Futbol" else "Basketbol")
-            setTextViewText(R.id.bjk_mode, if (selected.sezon) "Sezon" else "Maç maç")
-            setTextViewText(R.id.bjk_scope, selected.kapsam)
+            if (acik) {
+                setInt(R.id.bjk_root, "setBackgroundResource", R.drawable.tw_bjk_zemin_acik)
+                setTextColor(R.id.bjk_selection, 0xFF2B1B20.toInt())
+                setTextColor(R.id.bjk_header, 0xFF7A6A62.toInt())
+                setTextColor(R.id.bjk_ozet, 0xFF8E2434.toInt())
+                setTextColor(R.id.bjk_empty, 0xFF7A6A62.toInt())
+            }
+            fun chip(view: Int, text: String, secili: Boolean) {
+                setTextViewText(view, text)
+                setInt(view, "setBackgroundResource", when {
+                    secili -> R.drawable.tw_bjk_cip_secili
+                    acik -> R.drawable.tw_bjk_cip_acik
+                    else -> R.drawable.tw_bjk_cip
+                })
+                setTextColor(view, when {
+                    secili -> 0xFF2A1A05.toInt()
+                    acik -> 0xFF7A6A62.toInt()
+                    else -> 0xFFC9B8A8.toInt()
+                })
+                if (secili) setInt(view, "setTypeface", android.graphics.Typeface.BOLD)
+            }
+            // Başlık: oyuncu fotoğrafı / çerçevesiz logo, ad, mevki rozeti
             val navigation = !selected.sezon || oyuncu
             setViewVisibility(R.id.bjk_prev, if (navigation) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.bjk_next, if (navigation) View.VISIBLE else View.GONE)
             setTextViewText(R.id.bjk_selection, if (selected.sezon) title else matchLabel)
-            setViewVisibility(R.id.bjk_header_row, if (height >= 155) View.VISIBLE else View.GONE)
-            setTextViewText(R.id.bjk_header, if (!selected.sezon && oyuncu) title else if (oyuncu) "BEŞİKTAŞ · OYUNCU" else "BEŞİKTAŞ · TAKIM")
+            setTextViewText(R.id.bjk_header, when {
+                !selected.sezon && oyuncu -> title
+                oyuncu -> selected.mevki?.let { "● $it" } ?: "BEŞİKTAŞ · OYUNCU"
+                selected.futbol -> "Futbol · Takım"
+                else -> "Basketbol · Takım"
+            })
             val logos = WidgetData.json(context)
             val path = WidgetData.logoPath(logos, "Beşiktaş", if (selected.futbol) "futbol" else "basketbol")
             val fallback = WidgetData.bitmap(context, path) ?: WidgetData.bitmap(context, "img/0d7efc1766c9d8-96.png")
-            val photo = if (oyuncu) WidgetData.bitmap(context, selected.kisi?.optString("ph"))?.let(::portrait) else null
+            val photo = if (oyuncu) WidgetData.bitmap(context, selected.kisi?.optString("ph")) else null
             (photo ?: fallback)?.let { setImageViewBitmap(R.id.bjk_logo, it) }
-            setTextViewText(R.id.bjk_ozet, if (selected.sezon) "${selected.maclar.size} maç"
+            setTextViewText(R.id.bjk_ozet, if (selected.sezon) "${selected.maclar.size} maç · ${selected.kapsam}"
                 else match?.optString("o").orEmpty())
-            val positionLabel = selected.mevkiFiltresi.ifEmpty { "Tüm mevkiler" }
-            setViewVisibility(R.id.bjk_position, if (oyuncu) View.VISIBLE else View.GONE)
-            setTextViewText(R.id.bjk_position, "$positionLabel ↻")
-            setContentDescription(R.id.bjk_position, "Mevki filtresi: $positionLabel. Sonraki mevki için dokun.")
-            if (!selected.sezon && rows.any { it.rakip != null }) {
-                setViewVisibility(R.id.bjk_compare, View.VISIBLE)
-                setTextViewText(R.id.bjk_compare_left, if (oyuncu) personName else title)
-                setTextViewText(R.id.bjk_compare_right, if (oyuncu) "Rakip lider" else opponent)
+            // Branş: top ikonu + Futbol/Basketbol çipleri + Sezon/Maç maç
+            WidgetData.bitmap(context, if (selected.futbol) "img/ikon/futbol.png" else "img/ikon/basket.png")
+                ?.let { setImageViewBitmap(R.id.bjk_ball, it) }
+            chip(R.id.bjk_sport, "Futbol", selected.futbol)
+            chip(R.id.bjk_sport2, "Basketbol", !selected.futbol)
+            chip(R.id.bjk_mode, if (selected.sezon) "Sezon" else "Maç maç", false)
+            // Mevki filtresi çipleri (yalnız oyuncu)
+            setViewVisibility(R.id.bjk_pos_row1, if (oyuncu) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.bjk_pos_row2, if (oyuncu && selected.futbol) View.VISIBLE else View.GONE)
+            val posIds = listOf(R.id.bjk_position, R.id.bjk_pos1, R.id.bjk_pos2, R.id.bjk_pos3,
+                R.id.bjk_pos4, R.id.bjk_pos5, R.id.bjk_pos6)
+            if (oyuncu) posIds.forEachIndexed { i, view ->
+                val value = posChips.getOrNull(i)
+                if (value == null) setViewVisibility(view, View.GONE) else {
+                    setViewVisibility(view, View.VISIBLE)
+                    chip(view, value.ifEmpty { if (selected.futbol) "Tümü" else "Tümü" },
+                        selected.mevkiFiltresi == value)
+                    setContentDescription(view, "Mevki filtresi: " + value.ifEmpty { "Tüm mevkiler" })
+                    setOnClickPendingIntent(view, commandIntent(context, id, "position:$value"))
+                }
             }
+            // Turnuva filtresi: logo + çipler (futbolda dördü tek satırda)
+            val scopeLogo = when (scope) {
+                "lig" -> if (selected.futbol) "img/lig/superlig.png" else "img/lig/tbf.png"
+                "avrupa" -> if (selected.futbol) "img/lig/uel.png" else "img/lig/euroleague.png"
+                "kupa" -> "img/ikon/futbol.png"
+                else -> if (selected.futbol) "img/ikon/futbol.png" else "img/ikon/basket.png"
+            }
+            WidgetData.bitmap(context, scopeLogo)?.let { setImageViewBitmap(R.id.bjk_scope_logo, it) }
+            val scopeIds = listOf(R.id.bjk_scope, R.id.bjk_scope1, R.id.bjk_scope2, R.id.bjk_scope3)
+            scopeIds.forEachIndexed { i, view ->
+                val item = scopeChips.getOrNull(i)
+                if (item == null) setViewVisibility(view, View.GONE) else {
+                    setViewVisibility(view, View.VISIBLE)
+                    chip(view, item.second, scope == item.first)
+                    setOnClickPendingIntent(view, commandIntent(context, id, "scope:${item.first}"))
+                }
+            }
+            setViewVisibility(R.id.bjk_compare, View.GONE)
             setViewVisibility(R.id.bjk_empty, if (rows.isEmpty()) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.bjk_stats, if (rows.isEmpty()) View.GONE else View.VISIBLE)
             if (rows.isNotEmpty()) {
@@ -270,11 +357,11 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 } else setRemoteAdapter(R.id.bjk_stats, Intent(context, BesiktasListeService::class.java)
                     .setData(Uri.parse("tamga-widget://besiktas-liste/$tur/$id")))
             }
-            if (compact) setTextViewTextSize(R.id.bjk_selection, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
-            for ((view, cmd) in listOf(R.id.bjk_sport to "sport", R.id.bjk_mode to "mode", R.id.bjk_scope to "scope",
-                    R.id.bjk_prev to "prev", R.id.bjk_next to "next", R.id.bjk_position to "position")) {
-                setOnClickPendingIntent(view, commandIntent(context, id, cmd))
-            }
+            setOnClickPendingIntent(R.id.bjk_sport, commandIntent(context, id, "sport:f"))
+            setOnClickPendingIntent(R.id.bjk_sport2, commandIntent(context, id, "sport:b"))
+            setOnClickPendingIntent(R.id.bjk_mode, commandIntent(context, id, "mode"))
+            setOnClickPendingIntent(R.id.bjk_prev, commandIntent(context, id, "prev"))
+            setOnClickPendingIntent(R.id.bjk_next, commandIntent(context, id, "next"))
             setOnClickPendingIntent(R.id.bjk_selection, if (navigation) commandIntent(context, id, "next") else null)
             if (navigation) {
                 val secim = if (selected.sezon) title else matchLabel
@@ -290,7 +377,6 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             val open = Intent(context, MainActivity::class.java)
                 .setData(Uri.parse("tamga-widget://besiktas-ac/$route/$id"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("hash", route)
-            // Eski 2.54 görünümü aynı kapsayıcıda güncellendiğinde kök tıklamasını temizle.
             setOnClickPendingIntent(R.id.bjk_root, null)
             setOnClickPendingIntent(R.id.bjk_open, PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))

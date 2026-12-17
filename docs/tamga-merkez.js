@@ -3,6 +3,10 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.71', '2026-12-17', [
+      'Beşiktaş Oyuncu ve Beşiktaş Takım widget’ları onaylanan kart tasarımına geçti: oyuncu fotoğrafı / çerçevesiz logo başlığı, mevki ve turnuva filtre çipleri widget içinden dokunarak değişiyor, istatistikler alan alan gruplu ve satırda 3 alan.',
+      'Widget’larda branş topu ikonu ve turnuva logoları (Süper Lig, Avrupa Ligi, EuroLeague, BSL) görünür; açık temada beyaz zemin. Takım widget’ında futbol Beşiktaş JK, basketbol Beşiktaş Fuzul İstanbul.',
+    ]],
     ['2.70', '2026-12-17', [
       'SERENCEBEY istatistik kartları yenilendi: oyuncu kartları mevki (Kaleci/Stoper/Bek/Orta saha/Kanat/Forvet, basketbolda 1–5 numara) ve turnuva (Süper Lig/Avrupa Ligi/Türkiye Kupası, EuroLeague/BSL) filtreli; istatistikler alan alan gruplu, satırda 3 alan, oyuncu fotoğrafı görünür.',
       'Hesap düzeni: gol/asist toplam, sayımlar 90 dk başı, koşu verisi olan maçların süresiyle, yüzdeler isabetli/toplam; bitiricilik ve xG verimi eklendi. Kaleci kurtarışları yüzdesel, basketbol ribaundu hücum/savunma ayrı.',

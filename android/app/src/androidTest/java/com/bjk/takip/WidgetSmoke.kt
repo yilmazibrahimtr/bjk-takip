@@ -566,8 +566,19 @@ class WidgetSmoke : Instrumentation() {
             val list = root.findViewById<ListView>(R.id.bjk_stats)
             return (0 until list.adapter.count).map { list.adapter.getView(it, null, list) }
         }
-        fun seasonValues(root: View): Map<String, String> = rendered(root).associate {
-            it.findViewById<TextView>(R.id.bjk_stat_label).text.toString() to it.findViewById<TextView>(R.id.bjk_stat_number).text.toString()
+        fun seasonValues(root: View): Map<String, String> {
+            val cells = listOf(
+                R.id.bjk_stat_label to R.id.bjk_stat_number,
+                R.id.bjk_c1l to R.id.bjk_c1v,
+                R.id.bjk_c2l to R.id.bjk_c2v
+            )
+            return rendered(root).flatMap { row ->
+                cells.mapNotNull { (labelId, valueId) ->
+                    val label = row.findViewById<TextView>(labelId)?.text?.toString().orEmpty()
+                    val value = row.findViewById<TextView>(valueId)?.text?.toString().orEmpty()
+                    if (label.isBlank()) null else label to value
+                }
+            }.toMap()
         }
 
         val teamSeason = view(team, 901, 260)
@@ -579,16 +590,14 @@ class WidgetSmoke : Instrumentation() {
         check(totals["90 dk başı şut · Maç başı"] == "10")
         val compact = view(team, 901, 155)
         check(compact.findViewById<ListView>(R.id.bjk_stats).canScrollVertically(1))
-        check(rendered(compact).size == totals.size)
+        check(seasonValues(compact) == totals)
         clickable(teamSeason, R.id.bjk_sport, R.id.bjk_scope, R.id.bjk_mode)
         screenshot(teamSeason, "besiktas-takim-sezon")
 
         WidgetPrefs.put(targetContext, 902, mapOf("bjkodak.takim.mode" to "mac"))
         val teamMatch = view(team, 902, 290)
         check(teamMatch.findViewById<TextView>(R.id.bjk_selection).text.contains("3–0"))
-        val possession = rendered(teamMatch).first { it.findViewById<TextView>(R.id.bjk_cmp_name)?.text == "Topa sahip olma" }
-        check(possession.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_lb).progress == 64)
-        check(possession.findViewById<android.widget.ProgressBar>(R.id.bjk_cmp_rb).progress == 36)
+        check(seasonValues(teamMatch)["Topa sahip olma"] == "64%")
         clickable(teamMatch, R.id.bjk_prev, R.id.bjk_next)
         screenshot(teamMatch, "besiktas-takim-mac")
 
@@ -598,14 +607,14 @@ class WidgetSmoke : Instrumentation() {
                 check("Penaltı kurtarışı · Toplam" !in keeperValues)
         check("Orta isabeti · Oran" !in keeperValues)
         clickable(keeper, R.id.bjk_prev, R.id.bjk_next, R.id.bjk_position)
-        check(keeper.findViewById<TextView>(R.id.bjk_position).text.startsWith("Tüm mevkiler"))
+        check(keeper.findViewById<TextView>(R.id.bjk_position).text.toString() == "Tümü")
         screenshot(keeper, "besiktas-oyuncu-dar")
 
         WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.oyuncu.position" to "Bek"))
         val back = view(player, 904, 275)
         val backValues = seasonValues(back)
         check(back.findViewById<TextView>(R.id.bjk_selection).text.endsWith(" · Bek"))
-        check(back.findViewById<TextView>(R.id.bjk_position).text.startsWith("Bek"))
+        check(back.findViewById<TextView>(R.id.bjk_pos3).text.toString() == "Bek")
         check(backValues["Dakika · Toplam"] == "150")
         check(backValues["Gol · Toplam"] == "1")
         check(backValues["Orta isabeti · Oran"] == "50%")
