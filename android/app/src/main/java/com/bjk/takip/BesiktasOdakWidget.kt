@@ -288,7 +288,6 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                     acik -> 0xFF7A6A62.toInt()
                     else -> 0xFFC9B8A8.toInt()
                 })
-                if (secili) setInt(view, "setTypeface", android.graphics.Typeface.BOLD)
             }
             // Başlık: oyuncu fotoğrafı / çerçevesiz logo, ad, mevki rozeti
             val navigation = !selected.sezon || oyuncu
