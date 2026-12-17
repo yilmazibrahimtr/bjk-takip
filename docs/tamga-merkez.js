@@ -7,7 +7,7 @@
       'AMD mevki filtresi düzeltildi: o mevkide ilk 11 çıkan oyuncu olmasa da filtre All’a düşmez, seçili kalır ve boş durum yazısı görünür.',
       'Maç maç kipinde başlık sadeleşti: yalnız tarih, vs ve rakip takımın logosu görünür; skor alt satırda.',
       'İstatistik kartları sürükleyerek sıralanabilir: oyuncu kartında Sıralamayı düzenle ile mevki bazlı (GK/CB/LB/RB/CMD/AMD/RW/LW/ST, PG/SG/SF/PF/C) ayrı sıra kaydedilir, widget aynı sırayı kullanır, varsayılana dönülebilir.',
-      'İstatistik etiketlerinde Maç başı yerine MB yazılır; istatistik rakamları widget ve kartlarda büyütüldü; kutu yazıları ortalandı.',
+      'İstatistik etiketlerinde Maç başı yerine MB yazılır; istatistik rakamları widget ve kartlarda büyütüldü; kutu yazıları ortalandı; satırda 4 istatistik kutusu.',
     ]],
     ['2.74', '2026-12-17', [
       'Filtreler amblem ve kısaltma düzenine geçti: turnuva çiplerinde isim yerine yalnız amblem (Süper Lig, Avrupa Ligi, Türkiye Kupası, EuroLeague, BSL), mevkilerde GK/CB/LB/RB/CMD/AMD/RW/LW/ST ve PG/SG/SF/PF/C kısaltmaları.',

@@ -207,12 +207,13 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 setTextViewText(R.id.bjk_grup, grup)
                 if (acik) setTextColor(R.id.bjk_grup, 0xFF8E2434.toInt())
             }
-            alanlar.chunked(3).forEach { uclu ->
+            alanlar.chunked(4).forEach { uclu ->
                 sonuc += RemoteViews(context.packageName, R.layout.widget_bjk_izgara_satir).apply {
                     val hucreler = listOf(
                         Triple(R.id.bjk_c0, R.id.bjk_stat_number, R.id.bjk_stat_label),
                         Triple(R.id.bjk_c1, R.id.bjk_c1v, R.id.bjk_c1l),
-                        Triple(R.id.bjk_c2, R.id.bjk_c2v, R.id.bjk_c2l)
+                        Triple(R.id.bjk_c2, R.id.bjk_c2v, R.id.bjk_c2l),
+                        Triple(R.id.bjk_c3, R.id.bjk_c3v, R.id.bjk_c3l)
                     )
                     hucreler.forEachIndexed { i, (kutu, degerId, etiketId) ->
                         val row = uclu.getOrNull(i)

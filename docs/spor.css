@@ -222,10 +222,10 @@ body[data-view="sporxtakibi"] main>h1::after{
 .skart-sekme img{width:16px;height:16px;object-fit:contain;flex:none}
 .skart-sekme[aria-pressed="true"]{background:linear-gradient(180deg,#f2d492,#e8c476);color:#2a1a05;border-color:#e8c476;font-weight:800}
 .skart h3{margin:16px 0 8px;font-size:13px;color:#e8c476;letter-spacing:1.1px;text-transform:uppercase}
-.skart-izgara{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.skart-alan{border:1px solid #4a3640;background:#2a1e24;border-radius:14px;padding:10px;min-height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.skart-alan b{display:block;font-size:25px;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums}
-.skart-alan span{display:block;font-size:11px;line-height:1.35;color:#c9b8a8;margin-top:3px}
+.skart-izgara{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.skart-alan{border:1px solid #4a3640;background:#2a1e24;border-radius:14px;padding:8px 5px;min-height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.skart-alan b{display:block;font-size:clamp(17px,5.4vw,24px);line-height:1.15;white-space:nowrap;font-weight:800;font-variant-numeric:tabular-nums}
+.skart-alan span{display:block;font-size:10.5px;overflow-wrap:anywhere;line-height:1.35;color:#c9b8a8;margin-top:3px}
 :root[data-theme="light"] .skart{border-color:#c49a3c;background:#ffffff;color:#2b1b20;box-shadow:0 10px 28px rgba(142,36,52,.10)}
 :root[data-theme="light"] .skart-meta,:root[data-theme="light"] .skart-alan span{color:#7a6a62}
 :root[data-theme="light"] .skart-sekme{border-color:#d9be8c;background:#ffffff;color:#7a6a62}

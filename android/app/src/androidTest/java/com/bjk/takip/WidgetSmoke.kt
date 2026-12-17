@@ -573,7 +573,8 @@ class WidgetSmoke : Instrumentation() {
             val cells = listOf(
                 R.id.bjk_stat_label to R.id.bjk_stat_number,
                 R.id.bjk_c1l to R.id.bjk_c1v,
-                R.id.bjk_c2l to R.id.bjk_c2v
+                R.id.bjk_c2l to R.id.bjk_c2v,
+                R.id.bjk_c3l to R.id.bjk_c3v
             )
             return rendered(root).flatMap { row ->
                 cells.mapNotNull { (labelId, valueId) ->
@@ -689,7 +690,7 @@ class WidgetSmoke : Instrumentation() {
             JSONObject().put("RB", org.json.JSONArray(listOf("Gol", "Maç sayısı"))))
         val sirali = view(player, 913, 275, siraliData)
         val etiketler = rendered(sirali).flatMap { row ->
-            listOf(R.id.bjk_stat_label, R.id.bjk_c1l, R.id.bjk_c2l)
+            listOf(R.id.bjk_stat_label, R.id.bjk_c1l, R.id.bjk_c2l, R.id.bjk_c3l)
                 .mapNotNull { row.findViewById<TextView>(it)?.text?.toString()?.takeIf { t -> t.isNotBlank() } }
         }
         check(etiketler.take(2) == listOf("Gol", "Maç sayısı")) { "Özel sıra uygulanmalıydı: $etiketler" }

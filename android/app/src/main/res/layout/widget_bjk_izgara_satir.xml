@@ -7,7 +7,7 @@
         android:background="@drawable/tw_bjk_hucre" android:padding="6dp" android:gravity="center" android:layout_marginEnd="5dp">
         <TextView android:id="@+id/bjk_stat_number" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="20sp" android:textStyle="bold"
-            android:textColor="#F5EAD9" android:maxLines="1" android:gravity="center" android:fontFeatureSettings="tnum" />
+            android:textColor="#F5EAD9" android:maxLines="1" android:gravity="center" android:fontFeatureSettings="tnum" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="20sp" android:autoSizeStepGranularity="1sp" />
         <TextView android:id="@+id/bjk_stat_label" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="9.5sp"
             android:textColor="#C9B8A8" android:maxLines="2" android:gravity="center" />
@@ -17,7 +17,7 @@
         android:background="@drawable/tw_bjk_hucre" android:padding="6dp" android:gravity="center" android:layout_marginEnd="5dp">
         <TextView android:id="@+id/bjk_c1v" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="20sp" android:textStyle="bold"
-            android:textColor="#F5EAD9" android:maxLines="1" android:gravity="center" android:fontFeatureSettings="tnum" />
+            android:textColor="#F5EAD9" android:maxLines="1" android:gravity="center" android:fontFeatureSettings="tnum" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="20sp" android:autoSizeStepGranularity="1sp" />
         <TextView android:id="@+id/bjk_c1l" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="9.5sp"
             android:textColor="#C9B8A8" android:maxLines="2" android:gravity="center" />
@@ -27,8 +27,18 @@
         android:background="@drawable/tw_bjk_hucre" android:padding="6dp" android:gravity="center">
         <TextView android:id="@+id/bjk_c2v" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="20sp" android:textStyle="bold"
-            android:textColor="#F5EAD9" android:maxLines="1" android:gravity="center" android:fontFeatureSettings="tnum" />
+            android:textColor="#F5EAD9" android:maxLines="1" android:gravity="center" android:fontFeatureSettings="tnum" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="20sp" android:autoSizeStepGranularity="1sp" />
         <TextView android:id="@+id/bjk_c2l" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="9.5sp"
+            android:textColor="#C9B8A8" android:maxLines="2" android:gravity="center" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/bjk_c3" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:orientation="vertical"
+        android:background="@drawable/tw_bjk_hucre" android:padding="6dp" android:gravity="center" android:layout_marginStart="5dp">
+        <TextView android:id="@+id/bjk_c3v" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="20sp" android:textStyle="bold"
+            android:textColor="#F5EAD9" android:maxLines="1" android:gravity="center" android:fontFeatureSettings="tnum" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="20sp" android:autoSizeStepGranularity="1sp" />
+        <TextView android:id="@+id/bjk_c3l" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="9.5sp"
             android:textColor="#C9B8A8" android:maxLines="2" android:gravity="center" />
     </LinearLayout>
