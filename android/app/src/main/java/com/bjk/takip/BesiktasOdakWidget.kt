@@ -361,7 +361,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             setOnClickPendingIntent(R.id.bjk_mode, commandIntent(context, id, "mode"))
             setOnClickPendingIntent(R.id.bjk_prev, commandIntent(context, id, "prev"))
             setOnClickPendingIntent(R.id.bjk_next, commandIntent(context, id, "next"))
-            setOnClickPendingIntent(R.id.bjk_selection, if (navigation) commandIntent(context, id, "next") else null)
+            if (navigation) setOnClickPendingIntent(R.id.bjk_selection, commandIntent(context, id, "next"))
             if (navigation) {
                 val secim = if (selected.sezon) title else matchLabel
                 val sonraki = if (selected.sezon) "Sonraki oyuncu" else "Sonraki maç"
@@ -376,7 +376,6 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             val open = Intent(context, MainActivity::class.java)
                 .setData(Uri.parse("tamga-widget://besiktas-ac/$route/$id"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("hash", route)
-            setOnClickPendingIntent(R.id.bjk_root, null)
             setOnClickPendingIntent(R.id.bjk_open, PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         }
