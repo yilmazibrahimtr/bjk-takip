@@ -29,6 +29,8 @@
     if (/center|centre/.test(p)) return '5 numara';
     return null;
   }
+  const MEVKI_B_AD = { '1 numara': 'Oyun Kurucu', '2 numara': 'Şutör Gard', '3 numara': 'Kısa Forvet', '4 numara': 'Uzun Forvet', '5 numara': 'Pivot' };
+  function mevkiBAd(pos) { const m = mevkiB(pos); return m ? MEVKI_B_AD[m] : null; }
 
   // rows: [{org, status, s:{...}, conceded}] yalnız süre alanlar
   function futbolOyuncu(rows, mevki) {
@@ -263,5 +265,5 @@
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.kart = { mevkiF, mevkiB, futbolOyuncu, basketOyuncu, futbolTakim, basketTakim };
+  root.TAMGA.kart = { mevkiF, mevkiB, mevkiBAd, futbolOyuncu, basketOyuncu, futbolTakim, basketTakim };
 })(typeof window !== 'undefined' ? window : globalThis);

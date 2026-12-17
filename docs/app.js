@@ -464,7 +464,7 @@ function viewOyuncuF() {
   const kartRows = ag.played.filter(g => kartTurnuva === 'all' || g.m.org === kartTurnuva)
     .map(g => ({ org: g.m.org, status: g.p.status, s: g.p.s, conceded: +g.m['Yenilen'] }));
   const kartMevki = window.TAMGA.kart.mevkiF(p.pos);
-  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.name, `#${p.no || ''} · ${p.country || ''}${b.height ? ' · ' + b.height : ''}`, kartMevki)}
+  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, b.height].filter(Boolean).join(' · '), kartMevki)}
   ${skartSekmeler('fKartTurnuva', [['all', 'Tümü'], ['SL', 'Süper Lig'], ['UEL', 'Avrupa Ligi'], ['TK', 'Türkiye Kupası']], kartTurnuva)}
   ${skartGruplar(window.TAMGA.kart.futbolOyuncu(kartRows, kartMevki))}</div>`;
   const ratings = ag.played.map(g => ({ r: g.p.s['Maç puanı (kaynağa göre)'], m: g.m })).filter(x => x.r != null);
@@ -589,7 +589,7 @@ function viewOyuncuB() {
     const m = DATA.b.matches.find(x => x.no === +g['S.N.']);
     return m && m.org === kartTurnuva;
   });
-  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.name, `#${p.no || ''} · ${p.country || ''}${p.height ? ' · ' + p.height : ''}`, window.TAMGA.kart.mevkiB(p.pos) || p.pos)}
+  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, p.height].filter(Boolean).join(' · '), window.TAMGA.kart.mevkiBAd(p.pos) || p.pos)}
   ${skartSekmeler('bKartTurnuva', [['all', 'Tümü'], ['EuroLeague', 'EuroLeague'], ['BSL', 'BSL']], kartTurnuva)}
   ${skartGruplar(window.TAMGA.kart.basketOyuncu(kartGames))}</div>`;
   const ts = a.s('Sayı') / (2 * (a.s('2P Deneme') + a.s('3P Deneme') + 0.44 * a.s('FT Deneme')) || 1);

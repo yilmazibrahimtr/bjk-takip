@@ -557,7 +557,7 @@ class WidgetSmoke : Instrumentation() {
                          "s":{"g":1,"y":1,"pos":52,"su":5,"si":1}}],
              "oyuncular":[
                {"n":"Deneme Kalecisi","pos":"GK","ms":[{"i":0,"s":{"dk":90,"clean":1,"concede":0,"save":6,"pi":40,"pas":50}}]},
-               {"n":"Deneme Bek Oyuncusu","pos":"RB","ms":[{"i":0,"s":{"dk":90,"g":0,"clean":4,"crossOk":3,"cross":4,"duelWin":6,"duel":10}},
+               {"n":"Deneme Bek Oyuncusu","pos":"RB","no":41,"ms":[{"i":0,"s":{"dk":90,"g":0,"clean":4,"crossOk":3,"cross":4,"duelWin":6,"duel":10}},
                                                         {"i":1,"s":{"dk":60,"g":1,"crossOk":0,"cross":2}}]}
              ]}
         """)
@@ -584,11 +584,11 @@ class WidgetSmoke : Instrumentation() {
 
         val teamSeason = view(team, 901, 260)
         val totals = seasonValues(teamSeason)
-        check(totals["Maç sayısı · Toplam"] == "2")
-        check(totals["Galibiyet · Toplam"] == "1")
-        check(totals["Topa sahip olma · Oran"] == "58%")
-        check(totals["Şut isabeti · Oran"] == "35%")
-        check(totals["90 dk başı şut · Maç başı"] == "10")
+        check(totals["Maç sayısı"] == "2")
+        check(totals["Galibiyet"] == "1")
+        check(totals["Topa sahip olma"] == "58%")
+        check(totals["Şut isabeti"] == "35%")
+        check(totals["90 dk başı şut"] == "10")
         val compact = view(team, 901, 200)
         check(compact.findViewById<ListView>(R.id.bjk_stats).canScrollVertically(1))
         check(seasonValues(compact) == totals)
@@ -604,9 +604,9 @@ class WidgetSmoke : Instrumentation() {
 
         val keeper = view(player, 903, 210, w = 180)
         val keeperValues = seasonValues(keeper)
-        check(keeperValues["Gol yemediği maç · Toplam"] == "1")
-                check("Penaltı kurtarışı · Toplam" !in keeperValues)
-        check("Orta isabeti · Oran" !in keeperValues)
+        check(keeperValues["Gol yemediği maç"] == "1")
+                check("Penaltı kurtarışı" !in keeperValues)
+        check("Orta isabeti" !in keeperValues)
         clickable(keeper, R.id.bjk_prev, R.id.bjk_next, R.id.bjk_position)
         check(keeper.findViewById<TextView>(R.id.bjk_position).text.toString() == "Tümü")
         screenshot(keeper, "besiktas-oyuncu-dar")
@@ -614,11 +614,13 @@ class WidgetSmoke : Instrumentation() {
         WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.oyuncu.position" to "Bek"))
         val back = view(player, 904, 275)
         val backValues = seasonValues(back)
-        check(back.findViewById<TextView>(R.id.bjk_selection).text.endsWith(" · Bek"))
+        check(back.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Bek Oyuncusu · 41")
+        check(back.findViewById<TextView>(R.id.bjk_header).text.toString() == "● Bek")
+        check(back.findViewById<TextView>(R.id.bjk_pos6).text.toString() == "Forvet")
         check(back.findViewById<TextView>(R.id.bjk_pos3).text.toString() == "Bek")
-        check(backValues["Dakika · Toplam"] == "150")
-        check(backValues["Gol · Toplam"] == "1")
-        check(backValues["Orta isabeti · Oran"] == "50%")
+        check(backValues["Dakika"] == "150")
+        check(backValues["Gol"] == "1")
+        check(backValues["Orta isabeti"] == "50%")
         check(backValues.keys.none { it.startsWith("Gol yemeden") || it.startsWith("Kurtarış") || it.startsWith("Performans") })
         screenshot(back, "besiktas-oyuncu-tam-liste")
 
@@ -634,9 +636,17 @@ class WidgetSmoke : Instrumentation() {
         WidgetPrefs.put(targetContext, 906, mapOf("bjkodak.takim.sport" to "b"))
         val basketballTeam = view(team, 906, 275, basketball)
         val basket = seasonValues(basketballTeam)
-        check(basket["Maç başı hücum ribaundu · Maç başı"] == "10" && basket["2 sayı isabet yüzdesi · Oran"] == "50%")
-        check("Faul · Maç başı" !in basket)
+        check(basket["Maç başı hücum ribaundu"] == "10" && basket["2 sayı isabet yüzdesi"] == "50%")
+        check("Faul" !in basket)
         screenshot(basketballTeam, "besiktas-takim-tam-liste")
+        val basketPlayerData = JSONObject("""{"maclar":[{"d":"2026-12-14","r":"A","sc":"90-80","o":"EuroLeague","s":{"g":90,"y":80}}],
+            "oyuncular":[{"n":"Deneme Pivot","pos":"Center (5)","no":41,"ms":[{"i":0,"s":{"dk":20,"g":8,"reb":5}}]}]}""")
+        WidgetPrefs.put(targetContext, 907, mapOf("bjkodak.oyuncu.sport" to "b"))
+        val basketPlayer = view(player, 907, 275, basketPlayerData)
+        check(basketPlayer.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Pivot · 41")
+        check(basketPlayer.findViewById<TextView>(R.id.bjk_header).text.toString() == "● Pivot")
+        check(basketPlayer.findViewById<TextView>(R.id.bjk_pos5).text.toString() == "5 numara")
+        screenshot(basketPlayer, "besiktas-oyuncu-basketbol")
     }
     private fun verifyBesiktasClicks() {
         val context = targetContext

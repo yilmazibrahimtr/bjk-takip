@@ -55,6 +55,27 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         if (futbol) FutbolMevki.ad(raw)
         else Regex("""\(([1-5])\)""").find(raw)?.groupValues?.get(1)?.plus(" numara")
 
+    // Başlık alt satırında basketbol mevki adı (filtre çipleri "1 numara" kalır)
+    private fun mevkiGorunum(futbol: Boolean, mevki: String?): String? =
+        if (futbol) mevki else when (mevki) {
+            "1 numara" -> "Oyun Kurucu"
+            "2 numara" -> "Şutör Gard"
+            "3 numara" -> "Kısa Forvet"
+            "4 numara" -> "Uzun Forvet"
+            "5 numara" -> "Pivot"
+            else -> mevki
+        }
+
+    private fun formaNo(kisi: JSONObject?): String? {
+        val raw = kisi?.opt("no") ?: return null
+        val text = when (raw) {
+            is Number -> if (raw.toDouble() % 1.0 == 0.0) raw.toInt().toString() else raw.toString()
+            is String -> raw.trim()
+            else -> ""
+        }
+        return text.takeIf { it.isNotBlank() && it != "0" }
+    }
+
     private fun positionOptions(futbol: Boolean, people: List<JSONObject>): List<String> {
         val adlar = if (futbol) FutbolMevki.adlar else (1..5).map { "$it numara" }
         val present = people.mapNotNull { mevkiAd(futbol, it.optString("pos")) }.toSet()
@@ -171,8 +192,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                                 setTextColor(etiketId, 0xFF7A6A62.toInt())
                             }
                             setTextViewText(degerId, format(row.deger, row.alan.tur == BesiktasIstatistik.Tur.ORAN))
-                            setTextViewText(etiketId, row.alan.ad +
-                                if (selection.sezon) " · ${row.alan.tur.etiket}" else "")
+                            setTextViewText(etiketId, row.alan.ad)
                         }
                     }
                 }
@@ -257,7 +277,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val match = selected.mac?.bilgi
         val opponent = match?.optString("r").orEmpty()
         val personName = selected.kisi?.optString("n") ?: "Oyuncu verisi bekleniyor"
-        val title = if (oyuncu) listOfNotNull(personName, selected.mevki).joinToString(" · ")
+        val title = if (oyuncu) listOfNotNull(personName, formaNo(selected.kisi)).joinToString(" · ")
             else if (selected.futbol) "Beşiktaş JK" else "Beşiktaş Fuzul İstanbul"
         val score = match?.optString("sc").orEmpty().replace('-', '–')
         val matchLabel = if (match == null) "Maç verisi yok" else listOf(date(match.optString("d")), opponent, score)
@@ -296,7 +316,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             setTextViewText(R.id.bjk_selection, if (selected.sezon) title else matchLabel)
             setTextViewText(R.id.bjk_header, when {
                 !selected.sezon && oyuncu -> title
-                oyuncu -> selected.mevki?.let { "● $it" } ?: "BEŞİKTAŞ · OYUNCU"
+                oyuncu -> mevkiGorunum(selected.futbol, selected.mevki)?.let { "● $it" } ?: "BEŞİKTAŞ · OYUNCU"
                 selected.futbol -> "Futbol · Takım"
                 else -> "Basketbol · Takım"
             })
@@ -315,7 +335,6 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             chip(R.id.bjk_mode, if (selected.sezon) "Sezon" else "Maç maç", false)
             // Mevki filtresi çipleri (yalnız oyuncu)
             setViewVisibility(R.id.bjk_pos_row1, if (oyuncu) View.VISIBLE else View.GONE)
-            setViewVisibility(R.id.bjk_pos_row2, if (oyuncu && selected.futbol) View.VISIBLE else View.GONE)
             val posIds = listOf(R.id.bjk_position, R.id.bjk_pos1, R.id.bjk_pos2, R.id.bjk_pos3,
                 R.id.bjk_pos4, R.id.bjk_pos5, R.id.bjk_pos6)
             if (oyuncu) posIds.forEachIndexed { i, view ->

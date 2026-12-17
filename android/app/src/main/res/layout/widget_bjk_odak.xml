@@ -51,38 +51,34 @@
     <LinearLayout android:id="@+id/bjk_pos_row1" android:orientation="horizontal"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center_vertical" android:layout_marginTop="5dp">
-        <TextView android:id="@+id/bjk_position" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:minHeight="28dp" android:gravity="center"
-            android:padding="2dp" android:background="@drawable/tw_bjk_cip_secili"
-            android:textColor="#2A1A05" android:textStyle="bold" android:textSize="10sp" android:maxLines="1" />
-        <TextView android:id="@+id/bjk_pos1" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="4dp"
-            android:gravity="center" android:padding="2dp" android:background="@drawable/tw_bjk_cip"
-            android:textColor="#C9B8A8" android:textSize="10sp" android:maxLines="1" />
-        <TextView android:id="@+id/bjk_pos2" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="4dp"
-            android:gravity="center" android:padding="2dp" android:background="@drawable/tw_bjk_cip"
-            android:textColor="#C9B8A8" android:textSize="10sp" android:maxLines="1" />
-        <TextView android:id="@+id/bjk_pos3" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="4dp"
-            android:gravity="center" android:padding="2dp" android:background="@drawable/tw_bjk_cip"
-            android:textColor="#C9B8A8" android:textSize="10sp" android:maxLines="1" />
-    </LinearLayout>
-    <LinearLayout android:id="@+id/bjk_pos_row2" android:orientation="horizontal"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center_vertical" android:layout_marginTop="4dp">
-        <TextView android:id="@+id/bjk_pos4" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:minHeight="28dp" android:gravity="center"
-            android:padding="2dp" android:background="@drawable/tw_bjk_cip"
-            android:textColor="#C9B8A8" android:textSize="10sp" android:maxLines="1" />
-        <TextView android:id="@+id/bjk_pos5" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="4dp"
-            android:gravity="center" android:padding="2dp" android:background="@drawable/tw_bjk_cip"
-            android:textColor="#C9B8A8" android:textSize="10sp" android:maxLines="1" />
-        <TextView android:id="@+id/bjk_pos6" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="4dp"
-            android:gravity="center" android:padding="2dp" android:background="@drawable/tw_bjk_cip"
-            android:textColor="#C9B8A8" android:textSize="10sp" android:maxLines="1" />
+        <TextView android:id="@+id/bjk_position" android:layout_width="0dp" android:layout_weight="0.8"
+            android:layout_height="wrap_content" android:minHeight="28dp"
+            android:gravity="center" android:padding="1dp" android:background="@drawable/tw_bjk_cip_secili"
+            android:textColor="#2A1A05" android:textStyle="bold" android:textSize="8.5sp" android:maxLines="1" />
+        <TextView android:id="@+id/bjk_pos1" android:layout_width="0dp" android:layout_weight="0.95"
+            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="3dp"
+            android:gravity="center" android:padding="1dp" android:background="@drawable/tw_bjk_cip"
+            android:textColor="#C9B8A8" android:textSize="8.5sp" android:maxLines="1" />
+        <TextView android:id="@+id/bjk_pos2" android:layout_width="0dp" android:layout_weight="0.95"
+            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="3dp"
+            android:gravity="center" android:padding="1dp" android:background="@drawable/tw_bjk_cip"
+            android:textColor="#C9B8A8" android:textSize="8.5sp" android:maxLines="1" />
+        <TextView android:id="@+id/bjk_pos3" android:layout_width="0dp" android:layout_weight="0.65"
+            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="3dp"
+            android:gravity="center" android:padding="1dp" android:background="@drawable/tw_bjk_cip"
+            android:textColor="#C9B8A8" android:textSize="8.5sp" android:maxLines="1" />
+        <TextView android:id="@+id/bjk_pos4" android:layout_width="0dp" android:layout_weight="1.35"
+            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="3dp"
+            android:gravity="center" android:padding="1dp" android:background="@drawable/tw_bjk_cip"
+            android:textColor="#C9B8A8" android:textSize="8.5sp" android:maxLines="1" />
+        <TextView android:id="@+id/bjk_pos5" android:layout_width="0dp" android:layout_weight="0.9"
+            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="3dp"
+            android:gravity="center" android:padding="1dp" android:background="@drawable/tw_bjk_cip"
+            android:textColor="#C9B8A8" android:textSize="8.5sp" android:maxLines="1" />
+        <TextView android:id="@+id/bjk_pos6" android:layout_width="0dp" android:layout_weight="0.95"
+            android:layout_height="wrap_content" android:minHeight="28dp" android:layout_marginStart="3dp"
+            android:gravity="center" android:padding="1dp" android:background="@drawable/tw_bjk_cip"
+            android:textColor="#C9B8A8" android:textSize="8.5sp" android:maxLines="1" />
     </LinearLayout>
     <LinearLayout android:orientation="horizontal" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="5dp">

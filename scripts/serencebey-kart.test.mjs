@@ -17,6 +17,11 @@ test('mevki eşlemesi', () => {
   assert.equal(kart.mevkiF('ST'), 'Forvet');
   assert.equal(kart.mevkiB('Point Guard (1)'), '1 numara');
   assert.equal(kart.mevkiB('Center (5)'), '5 numara');
+  assert.equal(kart.mevkiBAd('Point Guard (1)'), 'Oyun Kurucu');
+  assert.equal(kart.mevkiBAd('Shooting Guard (2)'), 'Şutör Gard');
+  assert.equal(kart.mevkiBAd('Small Forward (3)'), 'Kısa Forvet');
+  assert.equal(kart.mevkiBAd('Power Forward (4)'), 'Uzun Forvet');
+  assert.equal(kart.mevkiBAd('Center (5)'), 'Pivot');
 });
 
 test('stoper 90 dk başı ve koşu süresi', () => {

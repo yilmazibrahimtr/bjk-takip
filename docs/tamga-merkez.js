@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.72', '2026-12-17', [
+      'Beşiktaş Oyuncu/Takım widget’larında ve SERENCEBEY kartlarında istatistik etiketlerindeki tekrar eden ekler kaldırıldı; etiket yalnız ana adı gösteriyor.',
+      'Mevki filtreleri tek satırda: futbolda Tümü/Kaleci/Stoper/Bek/Orta saha/Kanat/Forvet, basketbolda Tümü ve 1–5 numara.',
+      'Oyuncu başlığında isimle forma numarası, alt satırda mevki adı görünür; basketbolda Oyun Kurucu, Şutör Gard, Kısa Forvet, Uzun Forvet ve Pivot yazılır.',
+    ]],
     ['2.71', '2026-12-17', [
       'Beşiktaş Oyuncu ve Beşiktaş Takım widget’ları onaylanan kart tasarımına geçti: oyuncu fotoğrafı / çerçevesiz logo başlığı, mevki ve turnuva filtre çipleri widget içinden dokunarak değişiyor, istatistikler alan alan gruplu ve satırda 3 alan.',
       'Bugün widget’ına döviz satırı eklendi: dolar, exchange ve won ikonlarıyla TL→Won ve Dolar→Won değerleri yan yana.',
