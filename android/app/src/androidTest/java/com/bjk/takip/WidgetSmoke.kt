@@ -622,6 +622,9 @@ class WidgetSmoke : Instrumentation() {
         check(back.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Bek Oyuncusu · 41")
         check(back.findViewById<TextView>(R.id.bjk_header).text.toString() == "● RB")
         check(back.findViewById<TextView>(R.id.bjk_pos9).text.toString() == "ST")
+        // 2.75: gezinme okları üstte, büyük fotoğraf altında.
+        check(back.findViewById<View>(R.id.bjk_prev).top < back.findViewById<View>(R.id.bjk_logo).top)
+        check(back.findViewById<View>(R.id.bjk_logo).height >= 80)
         check(back.findViewById<TextView>(R.id.bjk_pos3).text.toString() == "LB")
         check(backValues["Dakika"] == "150")
         check(backValues["Gol"] == "1")
