@@ -588,7 +588,7 @@ class WidgetSmoke : Instrumentation() {
         check(totals["Topa sahip olma · Oran"] == "58%")
         check(totals["Şut isabeti · Oran"] == "35%")
         check(totals["90 dk başı şut · Maç başı"] == "10")
-        val compact = view(team, 901, 155)
+        val compact = view(team, 901, 200)
         check(compact.findViewById<ListView>(R.id.bjk_stats).canScrollVertically(1))
         check(seasonValues(compact) == totals)
         clickable(teamSeason, R.id.bjk_sport, R.id.bjk_scope, R.id.bjk_mode)
