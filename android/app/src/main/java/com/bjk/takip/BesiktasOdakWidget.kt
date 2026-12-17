@@ -51,20 +51,14 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
 
     private val scopes = listOf("tum", "lig", "avrupa", "kupa")
 
+    // 2.74: mevki her yerde kısaltmayla (futbol GK/CB/LB/RB/CMD/AMD/RW/LW/ST, basketbol PG/SG/SF/PF/C).
     private fun mevkiAd(futbol: Boolean, raw: String): String? =
-        if (futbol) FutbolMevki.ad(raw)
-        else Regex("""\(([1-5])\)""").find(raw)?.groupValues?.get(1)?.plus(" numara")
-
-    // Başlık alt satırında basketbol mevki adı (filtre çipleri "1 numara" kalır)
-    private fun mevkiGorunum(futbol: Boolean, mevki: String?): String? =
-        if (futbol) mevki else when (mevki) {
-            "1 numara" -> "Oyun Kurucu"
-            "2 numara" -> "Şutör Gard"
-            "3 numara" -> "Kısa Forvet"
-            "4 numara" -> "Uzun Forvet"
-            "5 numara" -> "Pivot"
-            else -> mevki
+        if (futbol) FutbolMevki.kisaltma(raw)
+        else Regex("""\(([1-5])\)""").find(raw)?.groupValues?.get(1)?.let {
+            listOf("PG", "SG", "SF", "PF", "C")[it.toInt() - 1]
         }
+
+    private fun mevkiGorunum(futbol: Boolean, mevki: String?): String? = mevki
 
     private fun formaNo(kisi: JSONObject?): String? {
         val raw = kisi?.opt("no") ?: return null
@@ -77,7 +71,7 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
     }
 
     private fun positionOptions(futbol: Boolean, people: List<JSONObject>): List<String> {
-        val adlar = if (futbol) FutbolMevki.adlar else (1..5).map { "$it numara" }
+        val adlar = if (futbol) FutbolMevki.kisaltmalar else listOf("PG", "SG", "SF", "PF", "C")
         val present = people.mapNotNull { mevkiAd(futbol, it.optString("pos")) }.toSet()
         return listOf("") + adlar.filter { it in present }
     }
@@ -306,8 +300,8 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
         val scopeChips = if (selected.futbol) listOf(
             "tum" to "Tümü", "lig" to "Süper Lig", "avrupa" to "Avrupa Ligi", "kupa" to "Türkiye Kupası"
         ) else listOf("tum" to "Tümü", "avrupa" to "EuroLeague", "lig" to "BSL")
-        val posChips = if (selected.futbol) listOf("", "Kaleci", "Stoper", "Bek", "Orta saha", "Kanat", "Forvet")
-            else listOf("") + (1..5).map { "$it numara" }
+        val posChips = if (selected.futbol) listOf("") + FutbolMevki.kisaltmalar
+            else listOf("", "PG", "SG", "SF", "PF", "C")
         return RemoteViews(context.packageName, R.layout.widget_bjk_odak).apply {
             if (acik) {
                 setInt(R.id.bjk_root, "setBackgroundResource", R.drawable.tw_bjk_zemin_acik)
@@ -347,40 +341,49 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
             (photo ?: fallback)?.let { setImageViewBitmap(R.id.bjk_logo, it) }
             setTextViewText(R.id.bjk_ozet, if (selected.sezon) "${selected.maclar.size} maç · ${selected.kapsam}"
                 else match?.optString("o").orEmpty())
-            // Branş: top ikonu + Futbol/Basketbol çipleri + Sezon/Maç maç
-            WidgetData.bitmap(context, if (selected.futbol) "img/ikon/futbol.png" else "img/ikon/basket.png")
-                ?.let { setImageViewBitmap(R.id.bjk_ball, it) }
-            chip(R.id.bjk_sport, "Futbol", selected.futbol)
-            chip(R.id.bjk_sport2, "Basketbol", !selected.futbol)
+            // Branş: yazı yerine fotogerçekçi futbol/basketbol topu çipleri + Sezon/Maç maç
+            fun ikonCip(view: Int, bmp: Bitmap?, secili: Boolean, aciklama: String) {
+                setInt(view, "setBackgroundResource", when {
+                    secili -> R.drawable.tw_bjk_cip_secili
+                    acik -> R.drawable.tw_bjk_cip_acik
+                    else -> R.drawable.tw_bjk_cip
+                })
+                if (bmp != null) setImageViewBitmap(view, bmp)
+                setContentDescription(view, aciklama)
+            }
+            ikonCip(R.id.bjk_sport, Amblem3d.bitmap("futbol"), selected.futbol, "Futbol")
+            ikonCip(R.id.bjk_sport2, Amblem3d.bitmap("basket"), !selected.futbol, "Basketbol")
             chip(R.id.bjk_mode, if (selected.sezon) "Sezon" else "Maç maç", false)
             // Mevki filtresi çipleri (yalnız oyuncu)
             setViewVisibility(R.id.bjk_pos_row1, if (oyuncu) View.VISIBLE else View.GONE)
             val posIds = listOf(R.id.bjk_position, R.id.bjk_pos1, R.id.bjk_pos2, R.id.bjk_pos3,
-                R.id.bjk_pos4, R.id.bjk_pos5, R.id.bjk_pos6)
+                R.id.bjk_pos4, R.id.bjk_pos5, R.id.bjk_pos6, R.id.bjk_pos7, R.id.bjk_pos8, R.id.bjk_pos9)
             if (oyuncu) posIds.forEachIndexed { i, view ->
                 val value = posChips.getOrNull(i)
                 if (value == null) setViewVisibility(view, View.GONE) else {
                     setViewVisibility(view, View.VISIBLE)
-                    chip(view, value.ifEmpty { if (selected.futbol) "Tümü" else "Tümü" },
+                    chip(view, value.ifEmpty { "Tümü" },
                         selected.mevkiFiltresi == value)
                     setContentDescription(view, "Mevki filtresi: " + value.ifEmpty { "Tüm mevkiler" })
                     setOnClickPendingIntent(view, commandIntent(context, id, "position:$value"))
                 }
             }
-            // Turnuva filtresi: logo + çipler (futbolda dördü tek satırda)
-            val scopeLogo = when (scope) {
-                "lig" -> if (selected.futbol) "img/lig/superlig.png" else "img/lig/tbf.png"
-                "avrupa" -> if (selected.futbol) "img/lig/uel.png" else "img/lig/euroleague.png"
-                "kupa" -> "img/ikon/futbol.png"
-                else -> if (selected.futbol) "img/ikon/futbol.png" else "img/ikon/basket.png"
+            // Turnuva filtresi: Tümü yazıyla, diğerleri yalnız amblem (futbolda dördü tek satırda)
+            fun amblem(key: String, secili: Boolean): Bitmap? = when (key) {
+                "lig" -> WidgetData.bitmap(context, if (selected.futbol)
+                    if (acik || secili) "img/lig/superlig.png" else "img/lig/superlig-beyaz.png" else "img/lig/tbf.png")
+                "avrupa" -> WidgetData.bitmap(context, if (selected.futbol)
+                    if (acik || secili) "img/lig/uel.png" else "img/lig/uel-beyaz.png" else "img/lig/euroleague.png")
+                "kupa" -> Amblem3d.bitmap("kupa")
+                else -> null
             }
-            WidgetData.bitmap(context, scopeLogo)?.let { setImageViewBitmap(R.id.bjk_scope_logo, it) }
             val scopeIds = listOf(R.id.bjk_scope, R.id.bjk_scope1, R.id.bjk_scope2, R.id.bjk_scope3)
             scopeIds.forEachIndexed { i, view ->
                 val item = scopeChips.getOrNull(i)
                 if (item == null) setViewVisibility(view, View.GONE) else {
                     setViewVisibility(view, View.VISIBLE)
-                    chip(view, item.second, scope == item.first)
+                    if (item.first == "tum") chip(view, "Tümü", scope == item.first)
+                    else ikonCip(view, amblem(item.first, scope == item.first), scope == item.first, item.second)
                     setOnClickPendingIntent(view, commandIntent(context, id, "scope:${item.first}"))
                 }
             }

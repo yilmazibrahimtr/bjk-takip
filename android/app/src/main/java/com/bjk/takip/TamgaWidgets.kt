@@ -657,8 +657,8 @@ class MacGunuWidget : TamgaHomeWidget() {
             if (height < 125) {
                 setTextViewTextSize(R.id.m_f_ad, android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
                 setTextViewTextSize(R.id.m_b_ad, android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
-                setTextViewTextSize(R.id.m_f_saat, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
-                setTextViewTextSize(R.id.m_b_saat, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
+                setTextViewTextSize(R.id.m_f_saat, android.util.TypedValue.COMPLEX_UNIT_SP, 9f)
+                setTextViewTextSize(R.id.m_b_saat, android.util.TypedValue.COMPLEX_UNIT_SP, 9f)
             }
             val header = Intent(context, MacGunuWidget::class.java).setAction(actionName)
                 .setData(Uri.Builder().scheme("tamga-widget").authority("mac").appendPath(id.toString()).build())
@@ -700,6 +700,19 @@ class MacGunuWidget : TamgaHomeWidget() {
                     else -> eventTime(event, today) + " · Saat belirsiz"
                 }
                 text(name, event.line("title", "Sıradaki maç"))
+                // 2.74: maç kartında iki takımın logosu; tarih satırı küçültüldü (düzen dosyası).
+                val logos = WidgetData.json(context)
+                val rival = event.line("title").split(" – ", " - ").map { it.trim() }
+                    .firstOrNull { it.isNotEmpty() && !it.contains("Beşiktaş", ignoreCase = true) }.orEmpty()
+                val sportName = if (sport == "f") "futbol" else "basketbol"
+                val bjkLogo = if (sport == "f") R.id.m_f_logo_bjk else R.id.m_b_logo_bjk
+                val rivalLogo = if (sport == "f") R.id.m_f_logo_rakip else R.id.m_b_logo_rakip
+                WidgetData.bitmap(context, WidgetData.logoPath(logos, "Beşiktaş", sportName))
+                    ?.let { setImageViewBitmap(bjkLogo, it) }
+                val rivalBmp = if (rival.isEmpty()) null
+                    else WidgetData.bitmap(context, WidgetData.logoPath(logos, rival, sportName))
+                if (rivalBmp != null) setImageViewBitmap(rivalLogo, rivalBmp)
+                visible(rivalLogo, rivalBmp != null)
                 val org = Program.orgAd(event.line("org"))
                 text(stamp, if (event != null && org.isNotEmpty() && height >= 125) "$label · $org" else label)
                 val place = if (sport == "f") R.id.m_f_yer else R.id.m_b_yer

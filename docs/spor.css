@@ -235,3 +235,7 @@ body[data-view="sporxtakibi"] main>h1::after{
 :root[data-theme="light"] .skart-rozet{background:#8e2434;color:#fff8ec}
 [data-theme="dark"] .skart-sekme img[src="img/lig/superlig.png"]{content:url("img/lig/superlig-beyaz.png")}
 [data-theme="dark"] .skart-sekme img[src="img/lig/uel.png"]{content:url("img/lig/uel-beyaz.png")}
+/* 2.74: amblem/top çipleri */
+.skart-sekme.amblem{padding:5px 2px;min-height:38px}
+.skart-sekme.amblem img{width:auto;height:28px;max-width:44px}
+.skart-sekme.top img{height:32px;width:32px}

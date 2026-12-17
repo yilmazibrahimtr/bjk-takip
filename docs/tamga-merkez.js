@@ -3,6 +3,11 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.74', '2026-12-17', [
+      'Filtreler amblem ve kısaltma düzenine geçti: turnuva çiplerinde isim yerine yalnız amblem (Süper Lig, Avrupa Ligi, Türkiye Kupası, EuroLeague, BSL), mevkilerde GK/CB/LB/RB/CMD/AMD/RW/LW/ST ve PG/SG/SF/PF/C kısaltmaları.',
+      'Branş seçiminde Futbol/Basketbol yazısı yerine fotogerçekçi futbol ve basketbol topu ikonları görünür; Türkiye Kupası amblemi eklendi.',
+      'Maç günü ve Fikstür widget’larında iki takımın logosu yan yana; maç tarihleri daha küçük yazıyla gösterilir.',
+    ]],
     ['2.73', '2026-12-17', [
       'Beşiktaş Oyuncu widget’ında ve SERENCEBEY kadro kartlarında yalnız en az 1 kez ilk 11 (basketbolda ilk 5) çıkmış oyuncular görünür; turnuva seçiliyken ölçüt o turnuvada ilk 11/5 çıkmaktır.',
       'Widget’lar sadeleşti: başlık ve fotoğraf büyüdü, filtre çipleri ve gezinme düğmeleri rahat dokunulacak boyda, istatistik değerleri daha büyük ve okunaklı, grup başlıkları ve kart köşeleri tutarlı.',

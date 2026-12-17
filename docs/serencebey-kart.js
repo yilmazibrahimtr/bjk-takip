@@ -31,6 +31,22 @@
   }
   const MEVKI_B_AD = { '1 numara': 'Oyun Kurucu', '2 numara': 'Şutör Gard', '3 numara': 'Kısa Forvet', '4 numara': 'Uzun Forvet', '5 numara': 'Pivot' };
   function mevkiBAd(pos) { const m = mevkiB(pos); return m ? MEVKI_B_AD[m] : null; }
+  // 2.74: mevki kısaltmaları (filtre çipleri ve başlık rozeti).
+  function mevkiFKisaltma(pos) {
+    const p = String(pos || '').trim().toUpperCase();
+    if (/^GK/.test(p)) return 'GK';
+    if (/^(RCB|LCB|CB)/.test(p)) return 'CB';
+    if (/^(LB|LWB)/.test(p)) return 'LB';
+    if (/^(RB|RWB)/.test(p)) return 'RB';
+    if (/^(DMD|DM|CDM|CMD|CM)/.test(p)) return 'CMD';
+    if (/^(AMD|CAM|AM)/.test(p)) return 'AMD';
+    if (/^(LW|LM)/.test(p)) return 'LW';
+    if (/^(RW|RM)/.test(p)) return 'RW';
+    if (/^(ST|CF|FW)/.test(p)) return 'ST';
+    return 'CMD';
+  }
+  const MEVKI_B_KISALTMA = { '1 numara': 'PG', '2 numara': 'SG', '3 numara': 'SF', '4 numara': 'PF', '5 numara': 'C' };
+  function mevkiBKisaltma(pos) { const m = mevkiB(pos); return m ? MEVKI_B_KISALTMA[m] : null; }
 
   // rows: [{org, status, s:{...}, conceded}] yalnız süre alanlar
   function futbolOyuncu(rows, mevki) {
@@ -265,5 +281,5 @@
   }
 
   root.TAMGA = root.TAMGA || {};
-  root.TAMGA.kart = { mevkiF, mevkiB, mevkiBAd, futbolOyuncu, basketOyuncu, futbolTakim, basketTakim };
+  root.TAMGA.kart = { mevkiF, mevkiB, mevkiBAd, mevkiFKisaltma, mevkiBKisaltma, futbolOyuncu, basketOyuncu, futbolTakim, basketTakim };
 })(typeof window !== 'undefined' ? window : globalThis);

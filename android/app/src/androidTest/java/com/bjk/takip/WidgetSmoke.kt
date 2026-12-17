@@ -613,13 +613,13 @@ class WidgetSmoke : Instrumentation() {
         check(keeper.findViewById<TextView>(R.id.bjk_position).text.toString() == "Tümü")
         screenshot(keeper, "besiktas-oyuncu-dar")
 
-        WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.oyuncu.position" to "Bek"))
+        WidgetPrefs.put(targetContext, 904, mapOf("bjkodak.oyuncu.position" to "RB"))
         val back = view(player, 904, 275)
         val backValues = seasonValues(back)
         check(back.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Bek Oyuncusu · 41")
-        check(back.findViewById<TextView>(R.id.bjk_header).text.toString() == "● Bek")
-        check(back.findViewById<TextView>(R.id.bjk_pos6).text.toString() == "Forvet")
-        check(back.findViewById<TextView>(R.id.bjk_pos3).text.toString() == "Bek")
+        check(back.findViewById<TextView>(R.id.bjk_header).text.toString() == "● RB")
+        check(back.findViewById<TextView>(R.id.bjk_pos9).text.toString() == "ST")
+        check(back.findViewById<TextView>(R.id.bjk_pos3).text.toString() == "LB")
         check(backValues["Dakika"] == "150")
         check(backValues["Gol"] == "1")
         check(backValues["Orta isabeti"] == "50%")
@@ -647,8 +647,8 @@ class WidgetSmoke : Instrumentation() {
         WidgetPrefs.put(targetContext, 907, mapOf("bjkodak.oyuncu.sport" to "b"))
         val basketPlayer = view(player, 907, 275, basketPlayerData)
         check(basketPlayer.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Pivot · 41")
-        check(basketPlayer.findViewById<TextView>(R.id.bjk_header).text.toString() == "● Pivot")
-        check(basketPlayer.findViewById<TextView>(R.id.bjk_pos5).text.toString() == "5 numara")
+        check(basketPlayer.findViewById<TextView>(R.id.bjk_header).text.toString() == "● C")
+        check(basketPlayer.findViewById<TextView>(R.id.bjk_pos5).text.toString() == "C")
         screenshot(basketPlayer, "besiktas-oyuncu-basketbol")
 
         // 2.73: hiç ilk 11 çıkmamış oyuncu geçişte görünmez; turnuva ölçütü kapsam içindedir.
@@ -657,7 +657,7 @@ class WidgetSmoke : Instrumentation() {
         check(second.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Bek Oyuncusu · 41") {
             "Yedek Forvet (ilk 11 yok) atlanmalıydı: " + second.findViewById<TextView>(R.id.bjk_selection).text
         }
-        WidgetPrefs.put(targetContext, 909, mapOf("bjkodak.oyuncu.scope" to "lig", "bjkodak.oyuncu.position" to "Bek", "bjkodak.oyuncu.player" to "1"))
+        WidgetPrefs.put(targetContext, 909, mapOf("bjkodak.oyuncu.scope" to "lig", "bjkodak.oyuncu.position" to "RB", "bjkodak.oyuncu.player" to "1"))
         val ligBek = view(player, 909, 275)
         check(ligBek.findViewById<TextView>(R.id.bjk_selection).text.toString() == "Deneme Bek Oyuncusu · 41") {
             "Süper Lig'de ilk 11 çıkmamış Avrupa Beki görünmemeliydi: " + ligBek.findViewById<TextView>(R.id.bjk_selection).text
@@ -711,9 +711,9 @@ class WidgetSmoke : Instrumentation() {
 
             for (id in listOf(standalone, center)) {
                 tap(id, R.id.bjk_pos1)
-                expect(id, "position", "Kaleci")
-                tap(id, R.id.bjk_pos3)
-                expect(id, "position", "Bek")
+                expect(id, "position", "GK")
+                tap(id, R.id.bjk_pos4)
+                expect(id, "position", "RB")
                 tap(id, R.id.bjk_selection)
                 expect(id, "player", "1")
                 tap(id, R.id.bjk_prev)

@@ -121,8 +121,14 @@ internal object BesiktasIstatistik {
     )
 
     fun alanlar(oyuncu: Boolean, futbol: Boolean, mevki: String?, sezon: Boolean): List<Alan> {
+        // 2.74: mevki kısaltmayla gelir (GK/CB/LB/RB/CMD/AMD/RW/LW/ST); alan grubu eşlemesi.
+        val grup = when (mevki) {
+            "GK" -> "Kaleci"; "CB" -> "Stoper"; "LB", "RB" -> "Bek"
+            "CMD", "AMD" -> "Orta saha"; "RW", "LW" -> "Kanat"; "ST" -> "Forvet"
+            else -> mevki
+        }
         val alanlar = when {
-            oyuncu && futbol -> genel + roller[mevki].orEmpty() + (if (mevki == "Kaleci") emptyList() else fiziksel + disiplin)
+            oyuncu && futbol -> genel + roller[grup].orEmpty() + (if (grup == "Kaleci") emptyList() else fiziksel + disiplin)
             oyuncu -> basketbolOyuncu
             futbol -> futbolTakim
             else -> basketbolTakim
@@ -133,6 +139,23 @@ internal object BesiktasIstatistik {
 
 internal object FutbolMevki {
     val adlar = listOf("Kaleci", "Bek", "Stoper", "Orta saha", "Kanat", "Forvet")
+    // 2.74: filtre çiplerinde ve başlıkta mevki kısaltmaları.
+    val kisaltmalar = listOf("GK", "CB", "LB", "RB", "CMD", "AMD", "RW", "LW", "ST")
+
+    fun kisaltma(raw: String): String? = when (raw.trim().uppercase(Locale.ROOT)) {
+        "GK", "G", "KALECİ", "KALECI" -> "GK"
+        "CB", "RCB", "LCB", "STOPER" -> "CB"
+        "LB", "LWB", "SOL BEK" -> "LB"
+        "RB", "RWB", "SAĞ BEK" -> "RB"
+        "BEK", "FB" -> "RB"
+        "DM", "DMD", "CDM", "CM", "CMD", "ORTA SAHA" -> "CMD"
+        "CAM", "AM", "AMD" -> "AMD"
+        "LW", "LM", "SOL KANAT" -> "LW"
+        "RW", "RM", "SAĞ KANAT" -> "RW"
+        "KANAT" -> "RW"
+        "ST", "CF", "FW", "FORVET", "SANTRFOR" -> "ST"
+        else -> null
+    }
 
     fun ad(raw: String): String? = when (raw.trim().uppercase(Locale.ROOT)) {
         "GK", "G", "KALECİ", "KALECI" -> "Kaleci"

@@ -6,6 +6,9 @@
         android:textColor="#D8BA86" android:textSize="12sp" android:gravity="end" android:layout_marginEnd="6dp" />
     <ImageView android:id="@id/r0_img" android:layout_width="28dp" android:layout_height="28dp"
         android:scaleType="fitCenter" android:layout_marginEnd="8dp" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/r0_img2" android:layout_width="24dp" android:layout_height="24dp"
+        android:scaleType="fitCenter" android:layout_marginEnd="8dp" android:visibility="gone"
+        android:importantForAccessibility="no" />
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
         android:layout_weight="1" android:orientation="vertical">
         <TextView android:id="@id/r0_title" android:layout_width="match_parent" android:layout_height="wrap_content"

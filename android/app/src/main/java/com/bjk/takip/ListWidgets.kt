@@ -25,7 +25,9 @@ data class Row(
     /** 2.19: hazır simge (telefondaki uygulamanın simgesi) ya da TAMGA çizimi; img'den önce gelir. */
     val bmp: android.graphics.Bitmap? = null, val iconRes: Int? = null,
     /** 2.62: puan durumu sütunları (O, G, B, M, Av, P); doluysa tablo satırı çizilir. */
-    val cells: List<String>? = null, val header: Boolean = false
+    val cells: List<String>? = null, val header: Boolean = false,
+    /** 2.74: ikinci takım logosu (maç satırlarında Beşiktaş) ve alt satır yazı boyu. */
+    val img2: String? = null, val subSize: Float? = null
 )
 
 object Fmt {
@@ -174,6 +176,7 @@ abstract class ListWidget : AppWidgetProvider() {
             } else setViewVisibility(IMG[i], if (r.img != null) View.INVISIBLE else View.GONE)
         }
         setTextViewText(TITLE[i], r.title)
+        if (r.subSize != null) setTextViewTextSize(SUB[i], TypedValue.COMPLEX_UNIT_SP, r.subSize)
         setViewVisibility(SUB[i], if (r.sub.isNullOrEmpty()) View.GONE else View.VISIBLE)
         if (!r.sub.isNullOrEmpty()) setTextViewText(SUB[i], r.sub)
         setTextViewText(VAL[i], r.value.orEmpty())
@@ -186,6 +189,8 @@ abstract class ListWidget : AppWidgetProvider() {
 
     internal open fun rowView(ctx: Context, row: Row) = RemoteViews(ctx.packageName, R.layout.widget_list_kayit).apply {
         bindRow(ctx, 0, row)
+        val ikinci = WidgetData.bitmap(ctx, row.img2)
+        if (ikinci != null) { setImageViewBitmap(R.id.r0_img2, ikinci); setViewVisibility(R.id.r0_img2, View.VISIBLE) }
         if (row.header) {
             setInt(R.id.row0, "setBackgroundColor", 0x22D8BA86)
             setTextColor(R.id.r0_title, 0xFFD8BA86.toInt())
@@ -329,6 +334,7 @@ class FixtureWidget : ListWidget() {
                 val home = n.optBoolean("home")
                 val place = if (home) "İç saha" else "Deplasman"
                 next.add(n.optString("date") to Row(img = WidgetData.logoPath(j, n.optString("rival"), sp) ?: "",
+                    img2 = WidgetData.logoPath(j, "Beşiktaş", sp), subSize = 8.5f,
                     title = tag + if (home) "Beşiktaş – " + n.optString("rival") else n.optString("rival") + " – Beşiktaş",
                     sub = listOf(Fmt.date(n.optString("date"), true), n.optString("league"), n.optString("venue").ifBlank { place }).filter { it.isNotEmpty() }.joinToString(" · "),
                     value = if (home) "İç" else "Dep", highlight = true))
@@ -336,6 +342,7 @@ class FixtureWidget : ListWidget() {
             for (r in arr(b.optJSONArray("results")).filter { ok(it.optString("org")) }) {
                 val home = r.optBoolean("home")
                 res.add(r.optString("date") to Row(img = WidgetData.logoPath(j, r.optString("rival"), sp) ?: "",
+                    img2 = WidgetData.logoPath(j, "Beşiktaş", sp), subSize = 8.5f,
                     title = tag + if (home) "Beşiktaş – " + r.optString("rival") else r.optString("rival") + " – Beşiktaş",
                     sub = listOf(Fmt.date(r.optString("date"), false), r.optString("org"), r.optString("round"), if (home) "İç saha" else "Deplasman").filter { it.isNotEmpty() }.joinToString(" · "),
                     value = r.optString("score"), badge = r.optString("res")))

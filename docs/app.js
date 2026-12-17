@@ -287,10 +287,15 @@ function chips(name, opts, cur) {
 }
 
 // SERENCEBEY kartları (2.70): branş topu + turnuva logosu; istatistik alanı ikonu yok.
-const SKART_LOGO = { all: null, SL: 'img/lig/superlig.png', UEL: 'img/lig/uel.png', TK: 'img/ikon/futbol.png',
+const SKART_LOGO = { all: null, SL: 'img/lig/superlig.png', UEL: 'img/lig/uel.png',
   EuroLeague: 'img/lig/euroleague.png', BSL: 'img/lig/tbf.png' };
+function skartLogo(v) { return v === 'TK' ? (window.TAMGA.amblem || {}).kupa : SKART_LOGO[v]; }
+// 2.74: turnuva çiplerinde isim yerine yalnız amblem; Tümü ve mevki kısaltmaları yazıyla.
 function skartSekmeler(name, opts, cur) {
-  return `<div class="skart-sekmeler" role="group">${opts.map(([v, l]) => `<button type="button" class="skart-sekme" data-chip="${esc(name)}" data-val="${esc(v)}" aria-pressed="${String(v) === String(cur)}">${SKART_LOGO[v] ? `<img src="${SKART_LOGO[v]}" alt="" loading="lazy">` : ''}${esc(l)}</button>`).join('')}</div>`;
+  return `<div class="skart-sekmeler" role="group">${opts.map(([v, l]) => {
+    const logo = skartLogo(v);
+    return `<button type="button" class="skart-sekme${logo ? ' amblem' : ''}" data-chip="${esc(name)}" data-val="${esc(v)}" aria-pressed="${String(v) === String(cur)}" aria-label="${esc(l)}" title="${esc(l)}">${logo ? `<img src="${logo}" alt="${esc(l)}" loading="lazy">` : esc(l)}</button>`;
+  }).join('')}</div>`;
 }
 function skartGruplar(groups) {
   return groups.map(([title, stats]) => `<h3>${esc(title.toLocaleUpperCase('tr'))}</h3><div class="skart-izgara">${stats.map(([v, l]) => `<div class="skart-alan"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`).join('');
@@ -430,7 +435,7 @@ function viewKadroF() {
   for (const det of Object.values(D.details || {}))
     for (const x of det.players || [])
       if ((x.s['Dakika'] || 0) > 0 && /ilk 11/i.test(String(x.status || '').toLocaleLowerCase('tr'))) ilk11.add(normName(x.name));
-  let html = `<h1>Kadro · futbol</h1>` + skartSekmeler('fMevki', [['all', 'Tümü'], ...POSG.map(([g]) => [g, g])], mevki);
+  let html = `<h1>Kadro · futbol</h1>` + skartSekmeler('fMevki', [['all', 'Tümü'], ['Kaleci', 'GK'], ['Stoper', 'CB'], ['Bek', 'LB/RB'], ['Orta saha', 'CMD/AMD'], ['Kanat', 'RW/LW'], ['Forvet', 'ST']], mevki);
   const used = new Set();
   for (const [g, re] of POSG) {
     if (mevki !== 'all' && g !== mevki) { D.players.forEach((p, i) => { if (re.test(p.pos)) used.add(i); }); continue; }
@@ -469,7 +474,7 @@ function viewOyuncuF() {
   const kartRows = ag.played.filter(g => kartTurnuva === 'all' || g.m.org === kartTurnuva)
     .map(g => ({ org: g.m.org, status: g.p.status, s: g.p.s, conceded: +g.m['Yenilen'] }));
   const kartMevki = window.TAMGA.kart.mevkiF(p.pos);
-  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, b.height].filter(Boolean).join(' · '), kartMevki)}
+  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, b.height].filter(Boolean).join(' · '), window.TAMGA.kart.mevkiFKisaltma(p.pos))}
   ${skartSekmeler('fKartTurnuva', [['all', 'Tümü'], ['SL', 'Süper Lig'], ['UEL', 'Avrupa Ligi'], ['TK', 'Türkiye Kupası']], kartTurnuva)}
   ${skartGruplar(window.TAMGA.kart.futbolOyuncu(kartRows, kartMevki))}</div>`;
   const ratings = ag.played.map(g => ({ r: g.p.s['Maç puanı (kaynağa göre)'], m: g.m })).filter(x => x.r != null);
@@ -577,7 +582,7 @@ function viewKadroB() {
   const mevki = state.filter.bMevki || 'all';
   const ps = DATA.b.players.map((p, i) => ({ p, i, a: bAgg(p) }))
     .filter(({ p, a }) => a.start >= 1 && (mevki === 'all' || window.TAMGA.kart.mevkiB(p.pos) === mevki));
-  return `<h1>Kadro · basketbol</h1>${skartSekmeler('bMevki', [['all', 'Tümü'], ...[1, 2, 3, 4, 5].map(n => [n + ' numara', n + ' numara'])], mevki)}<div class="grid2">${ps.map(({ p, i, a }) => `<button class="pl" data-go="b-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${a.n} maç · ${n1(a.avg('Sayı'))} sayı · ${n1(a.avg('Total'))} rib · ${n1(a.avg('AST'))} ast</small></span></button>`).join('')}</div>`;
+  return `<h1>Kadro · basketbol</h1>${skartSekmeler('bMevki', [['all', 'Tümü'], ['1 numara', 'PG'], ['2 numara', 'SG'], ['3 numara', 'SF'], ['4 numara', 'PF'], ['5 numara', 'C']], mevki)}<div class="grid2">${ps.map(({ p, i, a }) => `<button class="pl" data-go="b-oyuncu-${i}">${playerPortrait(p.name, 'Beşiktaş', p.photo, 'roster')}<span class="n">${esc(p.name)}<small>${esc(p.pos)} · ${a.n} maç · ${n1(a.avg('Sayı'))} sayı · ${n1(a.avg('Total'))} rib · ${n1(a.avg('AST'))} ast</small></span></button>`).join('')}</div>`;
 }
 function viewOyuncuB() {
   if (!DATA.b) return noData('b');
@@ -594,7 +599,7 @@ function viewOyuncuB() {
     const m = DATA.b.matches.find(x => x.no === +g['S.N.']);
     return m && m.org === kartTurnuva;
   });
-  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, p.height].filter(Boolean).join(' · '), window.TAMGA.kart.mevkiBAd(p.pos) || p.pos)}
+  const kartHtml = `<div class="skart">${skartBaslik(p.photo, p.no ? `${p.name} · ${p.no}` : p.name, [p.country, p.height].filter(Boolean).join(' · '), window.TAMGA.kart.mevkiBKisaltma(p.pos) || p.pos)}
   ${skartSekmeler('bKartTurnuva', [['all', 'Tümü'], ['EuroLeague', 'EuroLeague'], ['BSL', 'BSL']], kartTurnuva)}
   ${skartGruplar(window.TAMGA.kart.basketOyuncu(kartGames))}</div>`;
   const ts = a.s('Sayı') / (2 * (a.s('2P Deneme') + a.s('3P Deneme') + 0.44 * a.s('FT Deneme')) || 1);
@@ -841,8 +846,8 @@ async function takimKarti() {
   const lig = isLatest() ? await ensureLig(state.s) : null;
   const turnuva = state.filter.takimTurnuva || 'all';
   const branş = `<div class="skart-sekmeler" role="group">
-    <button type="button" class="skart-sekme" data-sport="f" aria-pressed="${!bb}"><img src="img/ikon/futbol.png" alt="">Futbol</button>
-    <button type="button" class="skart-sekme" data-sport="b" aria-pressed="${bb}"><img src="img/ikon/basket.png" alt="">Basketbol</button></div>`;
+    <button type="button" class="skart-sekme amblem top" data-sport="f" aria-pressed="${!bb}" aria-label="Futbol" title="Futbol"><img src="${(window.TAMGA.amblem || {}).futbol || 'img/ikon/futbol.png'}" alt="Futbol"></button>
+    <button type="button" class="skart-sekme amblem top" data-sport="b" aria-pressed="${bb}" aria-label="Basketbol" title="Basketbol"><img src="${(window.TAMGA.amblem || {}).basket || 'img/ikon/basket.png'}" alt="Basketbol"></button></div>`;
   const logo = logoOf('Beşiktaş', state.s) || 'img/0d7efc1766c9d8-96.png';
   let groups = [], sekmeler = '';
   if (!bb) {
