@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="tr" data-wide>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TAMGA 3.0 · Ergenekon Faz 1</title>
+  <style>
+    :root {
+      --bg: #F1F3F5;
+      --surface: #FFFFFF;
+      --surface-2: #E6EAEF;
+      --surface-3: #DCE2E8;
+      --border: #C5CDD6;
+      --text: #111827;
+      --text-2: #374151;
+      --text-muted: #4B5563;
+      --primary: #0F766E;
+      --primary-text: #FFFFFF;
+      --primary-soft: #CCFBF1;
+      --primary-soft-text: #115E59;
+      --blue: #1D4ED8;
+      --blue-soft: #DBEAFE;
+      --blue-soft-text: #1E3A8A;
+      --gold: #854D0E;
+      --gold-soft: #FEF3C7;
+      --gold-soft-text: #713F12;
+      --burgundy: #9F1239;
+      --burgundy-soft: #FFE4E6;
+      --burgundy-soft-text: #881337;
+      --orange: #C2410C;
+      --orange-soft: #FFEDD5;
+      --orange-soft-text: #7C2D12;
+      --green: #15803D;
+      --green-soft: #DCFCE7;
+      --green-soft-text: #14532D;
+      --shadow: 0 2px 10px rgba(17, 24, 39, 0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0E1014;
+      --surface: #181C23;
+      --surface-2: #222732;
+      --surface-3: #2C3341;
+      --border: #3B4354;
+      --text: #F9FAFB;
+      --text-2: #E5E7EB;
+      --text-muted: #CBD5E1;
+      --primary: #0D9488;
+      --primary-text: #FFFFFF;
+      --primary-soft: #134E4A;
+      --primary-soft-text: #CCFBF1;
+      --blue: #2563EB;
+      --blue-soft: #1E3A8A;
+      --blue-soft-text: #DBEAFE;
+      --gold: #CA8A04;
+      --gold-soft: #422006;
+      --gold-soft-text: #FEF08A;
+      --burgundy: #BE123C;
+      --burgundy-soft: #4C0519;
+      --burgundy-soft-text: #FECDD3;
+      --orange: #EA580C;
+      --orange-soft: #431407;
+      --orange-soft-text: #FED7AA;
+      --green: #16A34A;
+      --green-soft: #052E16;
+      --green-soft-text: #BBF7D0;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* Fold Unfolded Rail (≥ 768px) */
+    .side-rail {
+      display: none;
+      width: 248px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      flex-direction: column;
+      gap: 6px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .rail-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .rail-btn:hover {
+      background: var(--surface-2);
+    }
+
+    .rail-btn.active {
+      background: var(--primary);
+      color: var(--primary-text);
+    }
+
+    .rail-badge {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--burgundy);
+      color: #FFFFFF;
+    }
+
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: calc(82px + env(safe-area-inset-bottom));
+    }
+
+    /* Top Header */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .tamga-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: var(--primary-text);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .top-title {
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Content Container */
+    .content {
+      padding: 16px;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .card-hero {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+    }
+
+    .card-hero .muted-hero {
+      color: #E6FFFA;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill-primary { background: var(--primary-soft); color: var(--primary-soft-text); }
+    .pill-blue { background: var(--blue-soft); color: var(--blue-soft-text); }
+    .pill-gold { background: var(--gold-soft); color: var(--gold-soft-text); }
+    .pill-burgundy { background: var(--burgundy-soft); color: var(--burgundy-soft-text); }
+    .pill-orange { background: var(--orange-soft); color: var(--orange-soft-text); }
+    .pill-green { background: var(--green-soft); color: var(--green-soft-text); }
+
+    .big-num {
+      font-size: 26px;
+      font-weight: 800;
+      font-family: var(--mono);
+      letter-spacing: -0.02em;
+    }
+
+    .muted {
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* Buttons */
+    .btn {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+    }
+
+    .btn-blue {
+      background: var(--blue);
+      color: #FFFFFF;
+      border-color: var(--blue);
+    }
+
+    .btn-danger {
+      background: var(--burgundy);
+      color: #FFFFFF;
+      border-color: var(--burgundy);
+    }
+
+    .btn-sm {
+      min-height: 38px;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Lists & Rows */
+    .list-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .row-item-clickable {
+      cursor: pointer;
+    }
+
+    .row-item-clickable:hover {
+      background: var(--surface-3);
+    }
+
+    .row-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .row-title {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+
+    .row-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+
+    /* Chips */
+    .chip-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      min-width: 0;
+    }
+
+    .chip {
+      min-height: 38px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .chip.active {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+    }
+
+    /* Module Tiles */
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .module-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 14px;
+      min-height: 92px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      box-shadow: var(--shadow);
+    }
+
+    .module-tile:hover {
+      border-color: var(--primary);
+    }
+
+    .module-icon {
+      font-size: 22px;
+    }
+
+    .module-name {
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .module-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Inputs */
+    .input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      width: 48px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+
+    .switch.on {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      transition: transform 0.15s;
+    }
+
+    .switch.on::after {
+      transform: translateX(20px);
+    }
+
+    /* Bottom Nav for Fold Cover / Phone (< 768px) */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    }
+
+    .nav-item {
+      min-height: 50px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      border-radius: 10px;
+    }
+
+    .nav-item.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .nav-emoji {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    /* Modal / Drawer Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 560px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      max-height: 82vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      background: var(--text);
+      color: var(--bg);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+      box-shadow: var(--shadow);
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    /* Table */
+    table.mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    table.mini-table th, table.mini-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    table.mini-table th {
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    table.mini-table td.num, table.mini-table th.num {
+      text-align: right;
+      font-family: var(--mono);
+    }
+
+    /* Wide screen / Z Fold Unfolded */
+    @media (min-width: 768px) {
+      .side-rail {
+        display: flex;
+      }
+      .bottom-nav {
+        display: none;
+      }
+      .main-area {
+        padding-bottom: 24px;
+      }
+      .grid-2 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .module-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .modal-backdrop {
+        align-items: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Unfolded Z Fold Left Rail -->
+    <aside class="side-rail" aria-label="TAMGA 3.0 Ana Menü">
+      <div class="brand-box">
+        <div>
+          <div class="brand-title">🦅 TAMGA 3.0</div>
+          <div class="brand-sub">Ergenekon · Seul Sürümü</div>
+        </div>
+      </div>
+      <button class="rail-btn active" data-screen="otag" onclick="goScreen('otag')">🏠 OTAĞ · Bugün</button>
+      <button class="rail-btn" data-screen="moduller" onclick="goScreen('moduller')">🧭 Tüm Modüller (14)</button>
+      <button class="rail-btn" data-screen="meydan" onclick="goScreen('meydan')">⚽ MEYDAN · Maç Merkezi</button>
+      <button class="rail-btn" data-screen="defterdar" onclick="goScreen('defterdar')">💳 DEFTERDAR · Finans <span class="rail-badge" id="rail-onay-badge">3</span></button>
+      <button class="rail-btn" data-screen="boru" onclick="goScreen('boru')">🎙️ BÖRÜ AI · Sesli Asistan</button>
+      <button class="rail-btn" data-screen="yurt" onclick="goScreen('yurt')">🇰🇷 YURT &amp; Seul Radarı</button>
+      <button class="rail-btn" data-screen="yetki" onclick="goScreen('yetki')">🛡️ Görev &amp; Yetki Merkezi <span class="rail-badge" id="rail-yetki-badge">2</span></button>
+    </aside>
+
+    <div class="main-area">
+      <header class="top-bar">
+        <div class="top-left">
+          <div class="tamga-mark">T3</div>
+          <div style="min-width:0">
+            <div class="top-title" id="header-title">OTAĞ · Ana Ekran</div>
+            <div class="top-sub" id="header-sub">Seul · Örnek Simülasyon Verisi</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" onclick="goScreen('yetki')" title="Onay Merkezi">🛡️ <span id="top-pending-count">5</span></button>
+          <button class="icon-btn" id="theme-btn" onclick="toggleTheme()">🌙 Koyu</button>
+        </div>
+      </header>
+
+      <main class="content" id="screen-root"></main>
+    </div>
+  </div>
+
+  <!-- Cover Screen Bottom Nav -->
+  <nav class="bottom-nav" aria-label="Alt Menü">
+    <button class="nav-item active" data-screen="otag" onclick="goScreen('otag')">
+      <span class="nav-emoji">🏠</span><span>OTAĞ</span>
+    </button>
+    <button class="nav-item" data-screen="defterdar" onclick="goScreen('defterdar')">
+      <span class="nav-emoji">💳</span><span>Finans</span>
+    </button>
+    <button class="nav-item" data-screen="boru" onclick="goScreen('boru')">
+      <span class="nav-emoji">🎙️</span><span>BÖRÜ</span>
+    </button>
+    <button class="nav-item" data-screen="yurt" onclick="goScreen('yurt')">
+      <span class="nav-emoji">🇰🇷</span><span>YURT</span>
+    </button>
+    <button class="nav-item" data-screen="moduller" onclick="goScreen('moduller')">
+      <span class="nav-emoji">🧭</span><span>Modüller</span>
+    </button>
+  </nav>
+
+  <!-- Detail Modal -->
+  <div class="modal-backdrop" id="modal-backdrop" onclick="closeModal(event)">
+    <div class="modal-sheet" id="modal-sheet"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Simüle Edilmiş Örnek Veriler (Kişisel / hassas veri içermez)
+    const STATE = {
+      screen: 'otag',
+      theme: 'light',
+      meydanTab: 'bjk',
+      defterdarTab: 'ozet',
+      yurtTab: 'yurt',
+      radarFilter: 'Tümü',
+      moduleQuery: '',
+      boruLog: [
+        { role: 'ai', text: 'Merhaba! Ben BÖRÜ. Tek cümleyle randevu, harcama, yakıt veya Korece arama görevi oluşturabilirsin.' }
+      ],
+      boruDraft: null,
+      approvals: [
+        { id: 'ap1', merchant: 'Coupang Rocket Fresh', cat: 'Market', card: 'Kart A (Samsung)', amount: 34800, date: '18 Ara', taksit: 1, batchOk: true, kdvEligible: false, approved: false },
+        { id: 'ap2', merchant: 'E-Mart Traders Mokdong', cat: 'Ev & Gıda', card: 'Kart A (Samsung)', amount: 128500, date: '17 Ara', taksit: 3, batchOk: true, kdvEligible: true, kdv: 11681, approved: false },
+        { id: 'ap3', merchant: 'GS Caltex Yongsan', cat: 'Yakıt · GARAJ', card: 'Kart B (Hyundai)', amount: 82000, date: '16 Ara', taksit: 1, batchOk: true, kdvEligible: true, kdv: 7454, approved: false }
+      ],
+      callTasks: [
+        { id: 'ct1', target: 'Seul Diş Kliniği (Gangnam)', purpose: 'İmplant & kron ayrı fatura ve fiyat teyidi', status: 'Yanıt Bekleniyor', channel: 'E-posta + Korece Arama' },
+        { id: 'ct2', target: 'Apartman Yönetimi', purpose: 'Otomatik kapı motoru tamir randevusu', status: 'Taslak Hazır', channel: 'Korece Arama' }
+      ],
+      authRequests: [
+        { id: 'au1', title: 'Korece Arama: Diş Kliniği Fiyat Teyidi', risk: 'Harici İletişim', desc: 'Klinik resepsiyonunu Korece arayıp 21 Aralık randevu saatini ve ayrı fatura seçeneğini sorar.', status: 'pending' },
+        { id: 'au2', title: 'Bankacılık Aktarımı: Aylık İnternet Faturası', risk: 'Finansal İşlem', desc: '431 TL tutarındaki fatura özetini hazırlar; onayınızla banka uygulamasını açar (otomatik ödeme yapmaz).', status: 'pending' }
+      ],
+      automations: [
+        { id: 'auto1', name: 'Seul Radarı · Haftalık JSON Senkronu', desc: 'Pazartesi ve Perşembe 09:30 bebek fuarları, pop-up ve KBL maçlarını günceller.', on: true },
+        { id: 'auto2', name: 'KMF Helal & Domuzsuz İçerik Denetimi', desc: 'Restoran ve paketli ürün önerilerinde domuz/jelatin kontrolünü otomatik uygular.', on: true },
+        { id: 'auto3', name: 'Fatura & Otomatik Ödeme 48 Saat Uyarısı', desc: 'Kart ekstresi ve düzenli ödemelerden 2 gün önce OTAĞ’da hatırlatma çıkarır.', on: true },
+        { id: 'auto4', name: 'Coupang Kargo & Gecikme Takibi', desc: 'Teslimat gecikirse müşteri hizmetleri itiraz taslağını hazırlar.', on: false },
+        { id: 'auto5', name: 'Günlük 5 Yeni + 5 Tekrar Korece Föyü', desc: 'Her sabah 08:00’de A1 seviyesinde yazdırılabilir kelime kartı üretir.', on: true }
+      ],
+      permissions: {
+        location: true,
+        calendar: true,
+        contacts: false,
+        mail: true,
+        phoneCall: false,
+        bankLaunch: true
+      }
+    };
+
+    const MODULES = [
+      { id: 'otag', icon: '🏠', name: 'OTAĞ', desc: 'Bugün özeti ve hızlı kartlar', target: 'otag' },
+      { id: 'vakanuvis', icon: '📅', name: 'VAKANÜVİS', desc: 'Takvim, ajanda ve hatırlatmalar', target: null },
+      { id: 'ahval', icon: '📰', name: 'AHVAL', desc: 'Kore & Türkiye gündem özeti', target: 'yurt' },
+      { id: 'meydan', icon: '⚽', name: 'MEYDAN', desc: 'Beşiktaş maç merkezi & fikstür', target: 'meydan' },
+      { id: 'ocak', icon: '🏡', name: 'OCAK', desc: 'Aile, ev düzeni ve bebek takvimi', target: null },
+      { id: 'saglik', icon: '🩺', name: 'SAĞLIK', desc: 'Tahlil sonuçları & ilaç takibi', target: null },
+      { id: 'seyir', icon: '✈️', name: 'SEYİR', desc: 'Şifreli seyahat arşivi (IndexedDB)', target: null },
+      { id: 'garaj', icon: '🚗', name: 'GARAJ', desc: 'Araç, yakıt, km & sigorta', target: null },
+      { id: 'defterdar', icon: '💳', name: 'DEFTERDAR', desc: 'Harcamalar, taksit, KDV iadesi', target: 'defterdar' },
+      { id: 'kasa', icon: '🔐', name: 'KASA', desc: 'Şifreli yerel arşiv & Drive yedek', target: null },
+      { id: 'notlar', icon: '📝', name: 'NOTLAR', desc: 'Hızlı notlar ve sesli kayıtlar', target: null },
+      { id: 'divan', icon: '⚖️', name: 'DİVAN', desc: 'Görev kuralları & yetkilendirme', target: 'yetki' },
+      { id: 'yurt', icon: '🇰🇷', name: 'YURT & Radar', desc: 'Kore dijital hizmetleri & etkinlik', target: 'yurt' },
+      { id: 'boru', icon: '🎙️', name: 'BÖRÜ AI', desc: 'Sesli asistan & belge okuyucu', target: 'boru' }
+    ];
+
+    const RADAR_EVENTS = [
+      { id: 'e1', title: 'Suwon Bebek & Çocuk Fuarı (수원베이비페어)', cat: 'Bebek & Aile', date: '17–20 Ara', place: 'Suwon Messe', note: 'Ön kayıt ücretsiz', added: false },
+      { id: 'e2', title: 'Namyangju Bebek Fuarı (남양주 베이비페어)', cat: 'Bebek & Aile', date: '17–20 Ara', place: 'Dasan Hyundai Premier B1', note: 'Bebek arabası kampanyası', added: false },
+      { id: 'e3', title: 'Seongsu White Towel "Dinlenme" Pop-up', cat: 'Pop-up', date: '18–20 Ara', place: 'Seongsu-dong', note: 'Ücretsiz giriş', added: false },
+      { id: 'e4', title: 'KBL Basketbol: Seoul SK vs Anyang', cat: 'Spor', date: '19 Ara · 14:00', place: 'Jamsil Öğrenci Salonu', note: 'Metro 2/9 Spor Kompleksi', added: false },
+      { id: 'e5', title: 'COEX El Sanatları & Ev Dekor Fuarı', cat: 'Kültür', date: '17–20 Ara', place: 'COEX Hall C', note: '10:00–18:00', added: false }
+    ];
+
+    const SCREEN_META = {
+      otag: ['OTAĞ · Ana Ekran', 'Seul · Örnek Simülasyon Verisi'],
+      moduller: ['Tüm Modüller (14)', 'Tek dokunuşla modül geçişi'],
+      meydan: ['MEYDAN · Maç Merkezi', 'Beşiktaş JK & Seul Spor Takibi'],
+      defterdar: ['DEFTERDAR · Finans', 'Harcamalar, Taksit & KDV İadesi'],
+      boru: ['BÖRÜ AI · Sesli Asistan', 'Doğal dil çözümleme & görev paylaşımı'],
+      yurt: ['YURT & Seul Radarı', 'Kore Dijital Hizmetleri & Etkinlikler'],
+      yetki: ['Görev & Yetki Merkezi', 'Kullanıcı Onayı & Kore Otomasyonları']
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function toggleTheme() {
+      STATE.theme = STATE.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', STATE.theme);
+      document.getElementById('theme-btn').textContent = STATE.theme === 'light' ? '🌙 Koyu' : '☀️ Açık';
+    }
+
+    function updateBadges() {
+      const pendingApprovals = STATE.approvals.filter(a => !a.approved).length;
+      const pendingAuth = STATE.authRequests.filter(a => a.status === 'pending').length;
+      document.getElementById('rail-onay-badge').textContent = pendingApprovals;
+      document.getElementById('rail-yetki-badge').textContent = pendingAuth;
+      document.getElementById('top-pending-count').textContent = pendingApprovals + pendingAuth;
+    }
+
+    function goScreen(id) {
+      STATE.screen = id;
+      document.querySelectorAll('[data-screen]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.screen === id);
+      });
+      const [t, s] = SCREEN_META[id] || ['TAMGA 3.0', ''];
+      document.getElementById('header-title').textContent = t;
+      document.getElementById('header-sub').textContent = s;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openModal(html) {
+      document.getElementById('modal-sheet').innerHTML = html;
+      document.getElementById('modal-backdrop').classList.add('open');
+    }
+
+    function closeModal(e) {
+      if (!e || e.target.id === 'modal-backdrop') {
+        document.getElementById('modal-backdrop').classList.remove('open');
+      }
+    }
+
+    function render() {
+      updateBadges();
+      const root = document.getElementById('screen-root');
+      if (STATE.screen === 'otag') root.innerHTML = renderOtag();
+      else if (STATE.screen === 'moduller') root.innerHTML = renderModuller();
+      else if (STATE.screen === 'meydan') root.innerHTML = renderMeydan();
+      else if (STATE.screen === 'defterdar') root.innerHTML = renderDefterdar();
+      else if (STATE.screen === 'boru') root.innerHTML = renderBoru();
+      else if (STATE.screen === 'yurt') root.innerHTML = renderYurt();
+      else if (STATE.screen === 'yetki') root.innerHTML = renderYetki();
+    }
+
+    function renderOtag() {
+      const pendingApprovals = STATE.approvals.filter(a => !a.approved).length;
+      const pendingAuth = STATE.authRequests.filter(a => a.status === 'pending').length;
+      return `
+        <section class="card card-hero">
+          <div class="card-head" style="margin-bottom:6px">
+            <span class="pill" style="background:rgba(255,255,255,0.2);color:#FFFFFF">📍 Seul · Yongsan</span>
+            <span class="pill" style="background:rgba(255,255,255,0.2);color:#FFFFFF">🌤️ 2°C · PM2.5 좋음</span>
+          </div>
+          <div style="font-size:21px;font-weight:800;margin-bottom:4px">İyi akşamlar! Bugün 3 hızlı işin var.</div>
+          <div class="muted-hero">Toss &amp; One UI esintili minimum dokunuşlu kontrol paneli</div>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn" style="background:#FFFFFF;color:#0F766E;border-color:#FFFFFF" onclick="goScreen('defterdar')">✅ ${pendingApprovals} Fiş Onayla</button>
+            <button class="btn" style="background:rgba(255,255,255,0.16);color:#FFFFFF;border-color:rgba(255,255,255,0.35)" onclick="goScreen('boru')">🎙️ BÖRÜ’ye Söyle</button>
+          </div>
+        </section>
+
+        <div class="grid-2">
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">🛡️ Onay Bekleyenler</h2>
+              <span class="pill pill-burgundy">${pendingApprovals + pendingAuth} İşlem</span>
+            </div>
+            <div class="list-stack">
+              <div class="row-item row-item-clickable" onclick="goScreen('defterdar')">
+                <div class="row-main">
+                  <div class="row-title">DEFTERDAR Fiş Kuyruğu</div>
+                  <div class="row-sub">${pendingApprovals} yeni harcama mühür bekliyor</div>
+                </div>
+                <span class="pill pill-primary">Aç →</span>
+              </div>
+              <div class="row-item row-item-clickable" onclick="goScreen('yetki')">
+                <div class="row-main">
+                  <div class="row-title">Harici Görev Yetkisi</div>
+                  <div class="row-sub">${pendingAuth} Korece arama / fatura taslağı</div>
+                </div>
+                <span class="pill pill-orange">İncele →</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">🇰🇷 Seul Radarı · Öne Çıkanlar</h2>
+              <button class="btn btn-sm" onclick="goScreen('yurt')">Tümü</button>
+            </div>
+            <div class="list-stack">
+              ${RADAR_EVENTS.slice(0, 2).map(ev => `
+                <div class="row-item">
+                  <div class="row-main">
+                    <div class="row-title">${ev.title}</div>
+                    <div class="row-sub">${ev.date} · ${ev.place}</div>
+                  </div>
+                  <span class="pill pill-green">${ev.note}</span>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">⚽ MEYDAN · Sıradaki Maç</h2>
+              <span class="pill pill-gold">Süper Lig</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px">
+              <div>
+                <div style="font-size:17px;font-weight:800">Beşiktaş JK vs Trabzonspor</div>
+                <div class="muted">Pazar · 19:00 TSİ (Seul 01:00) · Tüpraş Stadyumu</div>
+              </div>
+              <button class="btn btn-sm btn-primary" onclick="goScreen('meydan')">Maç Merkezi</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">⚡ Tek Dokunuş Kore Kısayolları</h2>
+              <span class="pill pill-blue">YURT</span>
+            </div>
+            <div class="grid-3">
+              <button class="btn btn-sm" onclick="showToast('Naver Map rota taslağı açıldı (Simülasyon)')">🗺️ Naver Map</button>
+              <button class="btn btn-sm" onclick="showToast('Coupang hızlı yeniden sipariş hazırlandı')">📦 Coupang Su</button>
+              <button class="btn btn-sm" onclick="goScreen('yurt')">📞 Korece Arama</button>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderModuller() {
+      const q = STATE.moduleQuery.trim().toLowerCase();
+      const filtered = MODULES.filter(m => !q || m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q));
+      return `
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">🧭 TAMGA 3.0 Modül Haritası</h2>
+            <span class="pill pill-primary">${MODULES.length} Modül</span>
+          </div>
+          <input class="input" type="search" placeholder="Modül ara (örn. GARAJ, SEYİR, DEFTERDAR...)" value="${STATE.moduleQuery}" oninput="STATE.moduleQuery=this.value;render()" />
+        </section>
+
+        <div class="module-grid">
+          ${filtered.map(m => `
+            <button class="module-tile" onclick="${m.target ? `goScreen('${m.target}')` : `openModulePreview('${m.id}')`}">
+              <span class="module-icon">${m.icon}</span>
+              <span class="module-name">${m.name}</span>
+              <span class="module-desc">${m.desc}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function openModulePreview(id) {
+      const m = MODULES.find(x => x.id === id);
+      if (!m) return;
+      openModal(`
+        <div class="card-head">
+          <h2 class="card-title">${m.icon} ${m.name} Modülü</h2>
+          <button class="btn btn-sm" onclick="closeModal()">Kapat</button>
+        </div>
+        <p class="muted" style="margin-top:0">${m.desc}</p>
+        <div class="row-item" style="margin-bottom:12px">
+          <div class="row-main">
+            <div class="row-title">Veri Koruma Durumu</div>
+            <div class="row-sub">Ergenekon mimarisinde yerel şifreli arşiv ve Google E-Tablolar yapısı korunur.</div>
+          </div>
+          <span class="pill pill-green">Güvenli</span>
+        </div>
+        <button class="btn btn-primary" style="width:100%" onclick="closeModal();goScreen('boru')">🎙️ BÖRÜ ile ${m.name} Kaydı Ekle</button>
+      `);
+    }
+
+    function renderMeydan() {
+      return `
+        <div class="chip-strip">
+          <button class="chip ${STATE.meydanTab === 'bjk' ? 'active' : ''}" onclick="STATE.meydanTab='bjk';render()">🦅 Beşiktaş JK</button>
+          <button class="chip ${STATE.meydanTab === 'puan' ? 'active' : ''}" onclick="STATE.meydanTab='puan';render()">🏆 Puan Durumu</button>
+          <button class="chip ${STATE.meydanTab === 'kbl' ? 'active' : ''}" onclick="STATE.meydanTab='kbl';render()">🏀 Seul KBL</button>
+        </div>
+
+        ${STATE.meydanTab === 'bjk' ? `
+          <section class="card card-hero">
+            <div class="card-head">
+              <span class="pill" style="background:rgba(255,255,255,0.2);color:#fff">Süper Lig · 17. Hafta</span>
+              <span class="pill" style="background:rgba(255,255,255,0.2);color:#fff">Seul Saati: Pzt 01:00</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:center;padding:8px 0">
+              <div style="flex:1"><div style="font-size:28px">🦅</div><div style="font-weight:800">Beşiktaş</div></div>
+              <div style="flex:1"><div class="big-num">VS</div><div class="muted-hero">Pazar 19:00 TSİ</div></div>
+              <div style="flex:1"><div style="font-size:28px">⚓</div><div style="font-weight:800">Trabzonspor</div></div>
+            </div>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn" style="background:#fff;color:#0F766E;border-color:#fff" onclick="showToast('Maç saati için Seul alarmı kuruldu (Simülasyon)')">⏰ Seul Saati Hatırlat</button>
+              <button class="btn" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.35)" onclick="showToast('Maç önü kadro tahmini yenilendi')">📋 Muhtemel 11</button>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">Son 5 Maç Formu</h2><span class="pill pill-green">3G · 1B · 1M</span></div>
+            <div class="btn-row">
+              <span class="pill pill-green">G · 2-0</span>
+              <span class="pill pill-gold">B · 1-1</span>
+              <span class="pill pill-green">G · 3-1</span>
+              <span class="pill pill-green">G · 1-0</span>
+              <span class="pill pill-burgundy">M · 1-2</span>
+            </div>
+          </section>
+        ` : STATE.meydanTab === 'puan' ? `
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">🏆 Süper Lig İlk 4 (Örnek)</h2></div>
+            <table class="mini-table">
+              <thead><tr><th>#</th><th>Takım</th><th class="num">O</th><th class="num">Av</th><th class="num">P</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td><strong>Beşiktaş JK</strong></td><td class="num">16</td><td class="num">+19</td><td class="num"><strong>38</strong></td></tr>
+                <tr><td>2</td><td>Galatasaray</td><td class="num">16</td><td class="num">+17</td><td class="num">37</td></tr>
+                <tr><td>3</td><td>Fenerbahçe</td><td class="num">16</td><td class="num">+15</td><td class="num">35</td></tr>
+                <tr><td>4</td><td>Trabzonspor</td><td class="num">16</td><td class="num">+8</td><td class="num">29</td></tr>
+              </tbody>
+            </table>
+          </section>
+        ` : `
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">🏀 Seul Hafta Sonu KBL Maçları</h2><span class="pill pill-blue">Jamsil</span></div>
+            <div class="list-stack">
+              <div class="row-item">
+                <div class="row-main"><div class="row-title">Seoul SK Knights vs Anyang</div><div class="row-sub">19 Ara · 14:00 · Jamsil Öğrenci Salonu</div></div>
+                <button class="btn btn-sm" onclick="showToast('Jamsil rota bilgisi kopyalandı')">🗺️ Rota</button>
+              </div>
+              <div class="row-item">
+                <div class="row-main"><div class="row-title">Seoul Samsung Thunders vs KT</div><div class="row-sub">20 Ara · 16:00 · Jamsil Arena</div></div>
+                <button class="btn btn-sm" onclick="showToast('Maç takvime eklendi (Simülasyon)')">📅 Ekle</button>
+              </div>
+            </div>
+          </section>
+        `}
+      `;
+    }
+
+    function renderDefterdar() {
+      const pending = STATE.approvals.filter(a => !a.approved);
+      const totalApproved = STATE.approvals.filter(a => a.approved).reduce((s, a) => s + a.amount, 0);
+      return `
+        <div class="chip-strip">
+          <button class="chip ${STATE.defterdarTab === 'ozet' ? 'active' : ''}" onclick="STATE.defterdarTab='ozet';render()">📊 Özet &amp; Kartlar</button>
+          <button class="chip ${STATE.defterdarTab === 'onay' ? 'active' : ''}" onclick="STATE.defterdarTab='onay';render()">✅ Onay Kuyruğu (${pending.length})</button>
+          <button class="chip ${STATE.defterdarTab === 'kdv' ? 'active' : ''}" onclick="STATE.defterdarTab='kdv';render()">🧾 KDV &amp; Sigorta</button>
+        </div>
+
+        ${STATE.defterdarTab === 'ozet' ? `
+          <div class="grid-2">
+            <section class="card">
+              <div class="card-head"><h2 class="card-title">Aralık Harcama Özeti</h2><span class="pill pill-primary">Örnek Veri</span></div>
+              <div class="big-num">${(1842000 + totalApproved).toLocaleString('tr-TR')} ₩</div>
+              <div class="muted">Aylık bütçe hedefi: 2.500.000 ₩</div>
+              <div class="progress-track"><div class="progress-fill" style="width:74%"></div></div>
+              <div class="btn-row" style="margin-top:10px">
+                <button class="btn btn-sm btn-primary" onclick="STATE.defterdarTab='onay';render()">Fiş Onayla (${pending.length})</button>
+                <button class="btn btn-sm" onclick="showToast('Kontrollü banka aktarımı için özet hazırlandı')">🏦 Banka Aktarımı</button>
+              </div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2 class="card-title">Kart Dönemleri &amp; Taksit (할부)</h2></div>
+              <div class="list-stack">
+                <div class="row-item"><div class="row-main"><div class="row-title">Kart A (Samsung)</div><div class="row-sub">Kesim: 25 Aralık · 2 taksit aktif</div></div><span class="pill pill-blue">840.000 ₩</span></div>
+                <div class="row-item"><div class="row-main"><div class="row-title">Kart B (Hyundai)</div><div class="row-sub">Kesim: 1 Ocak · Yakıt indirimi</div></div><span class="pill pill-gold">412.000 ₩</span></div>
+              </div>
+            </section>
+          </div>
+        ` : STATE.defterdarTab === 'onay' ? `
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">✅ BÖRÜ Onay Kuyruğu</h2>
+              ${pending.length > 0 ? `<button class="btn btn-sm btn-primary" onclick="approveBatch()">Toplu Onayla (≤150B ₩)</button>` : ''}
+            </div>
+            <div class="list-stack">
+              ${STATE.approvals.map(a => `
+                <div class="row-item">
+                  <div class="row-main">
+                    <div class="row-title">${a.merchant} ${a.taksit > 1 ? `<span class="pill pill-gold">${a.taksit} Taksit</span>` : ''}</div>
+                    <div class="row-sub">${a.date} · ${a.cat} · ${a.card} ${a.kdvEligible ? '· KDV İadesine Uygun' : ''}</div>
+                  </div>
+                  <div style="text-align:right">
+                    <div style="font-weight:800;font-family:var(--mono)">${a.amount.toLocaleString('tr-TR')} ₩</div>
+                    ${a.approved
+                      ? `<span class="pill pill-green">Mühürlendi ✓</span>`
+                      : `<button class="btn btn-sm btn-primary" style="margin-top:4px" onclick="approveOne('${a.id}')">Mühürle</button>`
+                    }
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        ` : `
+          <div class="grid-2">
+            <section class="card">
+              <div class="card-head"><h2 class="card-title">🧾 Diplomatik KDV İadesi</h2><span class="pill pill-gold">2026 Q4</span></div>
+              <div class="row-item" style="margin-bottom:8px">
+                <div class="row-main"><div class="row-title">Alt Sınır &amp; Kural</div><div class="row-sub">Fiş başına ≥ 50.000 ₩ · Restoran/alkol/sigara hariç</div></div>
+                <span class="pill pill-primary">Aktif</span>
+              </div>
+              <div class="muted">2026 yıllık tavan (2.000.000 ₩) doldu → 2027 Q1’den itibaren yeni dönem açılır.</div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2 class="card-title">🛡️ Sigorta &amp; Abonelik Takibi</h2></div>
+              <div class="list-stack">
+                <div class="row-item"><div class="row-main"><div class="row-title">Araç Sigortası İptal Planı</div><div class="row-sub">22 Aralık 10:00 · Hatırlatıcı aktif</div></div><span class="pill pill-orange">Beklemede</span></div>
+                <div class="row-item"><div class="row-main"><div class="row-title">Kullanılmayan Abonelikler</div><div class="row-sub">4 hesap yanıt izlemede (saatlik)</div></div><span class="pill pill-blue">İzleniyor</span></div>
+              </div>
+            </section>
+          </div>
+        `}
+      `;
+    }
+
+    function approveOne(id) {
+      const item = STATE.approvals.find(a => a.id === id);
+      if (item) { item.approved = true; showToast(`${item.merchant} mühürlendi ✓`); render(); }
+    }
+
+    function approveBatch() {
+      STATE.approvals.forEach(a => { if (a.batchOk) a.approved = true; });
+      showToast('Uygun kalemler toplu mühürlendi ✓');
+      render();
+    }
+
+    function renderBoru() {
+      return `
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">🎙️ BÖRÜ AI · Sesli &amp; Akıllı Görev Girişi</h2>
+            <span class="pill pill-primary">Yerel + Harici İş Bölümü</span>
+          </div>
+          <div class="chip-strip" style="margin-bottom:10px">
+            <button class="chip" onclick="runBoruSample('Yarın 14:00 Gangnam diş randevusu oluştur')">📅 Randevu komutu</button>
+            <button class="chip" onclick="runBoruSample('Bugün 42.500 won market harcaması Kart A')">💳 Harcama komutu</button>
+            <button class="chip" onclick="runBoruSample('Diş kliniğini Korece ara ve fiyat sor')">📞 Korece arama görevi</button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <input id="boru-input" class="input" type="text" placeholder="Örn: Cuma 18:30 Seongsu pop-up randevu ekle" onkeydown="if(event.key==='Enter')sendBoru()" />
+            <button class="btn btn-primary" onclick="sendBoru()">Çözümle</button>
+          </div>
+        </section>
+
+        ${STATE.boruDraft ? `
+          <section class="card" style="border-color:var(--primary)">
+            <div class="card-head">
+              <h2 class="card-title">🔍 Doğrulanmış Önizleme (${STATE.boruDraft.type})</h2>
+              <span class="pill pill-green">✓ Belge/Komut Doğrulandı</span>
+            </div>
+            <div class="list-stack" style="margin-bottom:12px">
+              <div class="row-item"><div class="row-main"><div class="row-title">${STATE.boruDraft.title}</div><div class="row-sub">${STATE.boruDraft.detail}</div></div><span class="pill pill-blue">${STATE.boruDraft.target}</span></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" onclick="confirmBoruDraft()">Onayla &amp; Kaydet</button>
+              <button class="btn" onclick="STATE.boruDraft=null;render()">İptal</button>
+            </div>
+          </section>
+        ` : ''}
+
+        <div class="grid-2">
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">💬 Konuşma Akışı</h2></div>
+            <div class="list-stack">
+              ${STATE.boruLog.map(l => `
+                <div class="row-item" style="background:${l.role === 'user' ? 'var(--primary-soft)' : 'var(--surface-2)'}">
+                  <div class="row-main">
+                    <div class="row-title">${l.role === 'user' ? 'İbrahim' : 'BÖRÜ AI'}</div>
+                    <div class="row-sub" style="color:var(--text)">${l.text}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">🤝 BÖRÜ ↔ Harici Asistan İş Bölümü</h2></div>
+            <div class="list-stack">
+              <div class="row-item"><div class="row-main"><div class="row-title">BÖRÜ (Cihaz İçi)</div><div class="row-sub">Türkçe ses tanıma, fiş OCR, yerel şifreli arşiv, Google E-Tablolar yazımı</div></div><span class="pill pill-primary">Yerel</span></div>
+              <div class="row-item"><div class="row-main"><div class="row-title">Pickle (Harici Otomasyon)</div><div class="row-sub">Korece telefon aramaları, saatlik e-posta takibi, Coupang/kargo kontrolü, Seul Radarı taraması</div></div><span class="pill pill-blue">Bulut</span></div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function runBoruSample(txt) {
+      document.getElementById('boru-input').value = txt;
+      sendBoru();
+    }
+
+    function sendBoru() {
+      const inp = document.getElementById('boru-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      STATE.boruLog.push({ role: 'user', text: val });
+      const lower = val.toLowerCase();
+      if (lower.includes('ara') || lower.includes('telefon')) {
+        STATE.boruDraft = { type: 'Korece Arama Görevi', title: val, detail: 'Onay Merkezine taslak olarak gönderilecek (gerçek arama yapılmaz).', target: 'YURT · Yetki Merkezi' };
+      } else if (lower.includes('won') || lower.includes('harcama') || lower.includes('kart')) {
+        STATE.boruDraft = { type: 'Harcama Kaydı', title: val, detail: 'DEFTERDAR Onay Kuyruğuna tek kalem olarak eklenecek.', target: 'DEFTERDAR' };
+      } else {
+        STATE.boruDraft = { type: 'Takvim Randevusu', title: val, detail: 'Tarih ve saat çözümlendi · VAKANÜVİS taslağı hazır.', target: 'VAKANÜVİS' };
+      }
+      STATE.boruLog.push({ role: 'ai', text: `Komut "${STATE.boruDraft.type}" olarak çözümlendi. Önizlemeden onaylayabilirsin.` });
+      render();
+    }
+
+    function confirmBoruDraft() {
+      if (!STATE.boruDraft) return;
+      if (STATE.boruDraft.type === 'Korece Arama Görevi') {
+        STATE.authRequests.unshift({
+          id: 'au_' + Date.now(),
+          title: STATE.boruDraft.title,
+          risk: 'Harici İletişim',
+          desc: 'BÖRÜ üzerinden oluşturulan simüle Korece arama görevi.',
+          status: 'pending'
+        });
+      }
+      showToast(`${STATE.boruDraft.target} için kaydedildi ✓`);
+      STATE.boruDraft = null;
+      render();
+    }
+
+    function renderYurt() {
+      return `
+        <div class="chip-strip">
+          <button class="chip ${STATE.yurtTab === 'yurt' ? 'active' : ''}" onclick="STATE.yurtTab='yurt';render()">🇰🇷 YURT Hizmetleri</button>
+          <button class="chip ${STATE.yurtTab === 'radar' ? 'active' : ''}" onclick="STATE.yurtTab='radar';render()">📡 Seul Radarı (${RADAR_EVENTS.length})</button>
+          <button class="chip ${STATE.yurtTab === 'ahval' ? 'active' : ''}" onclick="STATE.yurtTab='ahval';render()">📰 AHVAL</button>
+        </div>
+
+        ${STATE.yurtTab === 'yurt' ? `
+          <div class="grid-2">
+            <section class="card">
+              <div class="card-head"><h2 class="card-title">🇰🇷 Kore Dijital Yaşam Kısayolları</h2><span class="pill pill-green">ARC’siz Yollar</span></div>
+              <div class="list-stack">
+                <div class="row-item"><div class="row-main"><div class="row-title">HIRA Diş &amp; Hastane Fiyat Karşılaştırma</div><div class="row-sub">Kimlik doğrulama gerektirmez · Seul klinikleri</div></div><button class="btn btn-sm" onclick="showToast('HIRA rehber kartı açıldı')">Aç</button></div>
+                <div class="row-item"><div class="row-main"><div class="row-title">KMF Helal &amp; Domuzsuz İçerik Denetimi</div><div class="row-sub">원재료명 taraması · Jambon/salam/jelatin uyarısı</div></div><button class="btn btn-sm" onclick="showToast('Domuzsuz ürün filtresi aktif')">Kontrol Et</button></div>
+                <div class="row-item"><div class="row-main"><div class="row-title">Naver Map &amp; Kakao T Geçişi</div><div class="row-sub">intent:// köprüsü ile tek dokunuş rota</div></div><button class="btn btn-sm" onclick="showToast('Naver Map intent şeması hazır')">Rota</button></div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h2 class="card-title">📞 Korece Telefon Görüşmesi Görevleri</h2><button class="btn btn-sm btn-primary" onclick="goScreen('boru')">+ Yeni</button></div>
+              <div class="list-stack">
+                ${STATE.callTasks.map(c => `
+                  <div class="row-item">
+                    <div class="row-main">
+                      <div class="row-title">${c.target}</div>
+                      <div class="row-sub">${c.purpose} · ${c.channel}</div>
+                    </div>
+                    <span class="pill pill-orange">${c.status}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </section>
+          </div>
+        ` : STATE.yurtTab === 'radar' ? `
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">📡 Seul Radarı · Güncel Etkinlikler</h2><span class="pill pill-primary">JSON Senkron</span></div>
+            <div class="chip-strip" style="margin-bottom:10px">
+              ${['Tümü', 'Bebek & Aile', 'Pop-up', 'Spor', 'Kültür'].map(cat => `
+                <button class="chip ${STATE.radarFilter === cat ? 'active' : ''}" onclick="STATE.radarFilter='${cat}';render()">${cat}</button>
+              `).join('')}
+            </div>
+            <div class="list-stack">
+              ${RADAR_EVENTS.filter(e => STATE.radarFilter === 'Tümü' || e.cat === STATE.radarFilter).map(ev => `
+                <div class="row-item">
+                  <div class="row-main">
+                    <div class="row-title">${ev.title}</div>
+                    <div class="row-sub">${ev.date} · ${ev.place} · ${ev.note}</div>
+                  </div>
+                  <button class="btn btn-sm ${ev.added ? '' : 'btn-primary'}" onclick="toggleRadarEvent('${ev.id}')">${ev.added ? 'Takvimde ✓' : '+ Takvim'}</button>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        ` : `
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">📰 AHVAL · Kısa Gündem (Simülasyon)</h2><span class="pill pill-blue">Seul &amp; Türkiye</span></div>
+            <div class="list-stack">
+              <div class="row-item"><div class="row-main"><div class="row-title">Seul Metrosu Kış Sefer Güncellemesi</div><div class="row-sub">9. Hat ekspres yoğun saat ek seferleri devrede.</div></div><span class="pill pill-primary">Kore</span></div>
+              <div class="row-item"><div class="row-main"><div class="row-title">KRW / TRY Kur Özeti</div><div class="row-sub">DEFTERDAR döviz kartıyla senkronize örnek gösterim.</div></div><span class="pill pill-gold">Ekonomi</span></div>
+            </div>
+          </section>
+        `}
+      `;
+    }
+
+    function toggleRadarEvent(id) {
+      const ev = RADAR_EVENTS.find(e => e.id === id);
+      if (ev) {
+        ev.added = !ev.added;
+        showToast(ev.added ? `${ev.title} takvime eklendi (Simülasyon)` : 'Takvimden çıkarıldı');
+        render();
+      }
+    }
+
+    function renderYetki() {
+      return `
+        <div class="grid-2">
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">🛡️ Kullanıcı Onay Merkezi</h2><span class="pill pill-burgundy">Açık İzin Şart</span></div>
+            <div class="list-stack">
+              ${STATE.authRequests.map(req => `
+                <div class="row-item" style="flex-direction:column;align-items:stretch">
+                  <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+                    <div class="row-title">${req.title}</div>
+                    <span class="pill ${req.status === 'approved' ? 'pill-green' : req.status === 'rejected' ? 'pill-burgundy' : 'pill-orange'}">
+                      ${req.status === 'approved' ? 'Onaylandı' : req.status === 'rejected' ? 'Reddedildi' : req.risk}
+                    </span>
+                  </div>
+                  <div class="row-sub">${req.desc}</div>
+                  ${req.status === 'pending' ? `
+                    <div class="btn-row" style="margin-top:6px">
+                      <button class="btn btn-sm btn-primary" onclick="setAuth('${req.id}','approved')">Onayla</button>
+                      <button class="btn btn-sm btn-danger" onclick="setAuth('${req.id}','rejected')">Reddet</button>
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><h2 class="card-title">⚙️ Kore Günlük Yaşam Otomasyonları</h2></div>
+            <div class="list-stack">
+              ${STATE.automations.map(au => `
+                <div class="row-item">
+                  <div class="row-main">
+                    <div class="row-title">${au.name}</div>
+                    <div class="row-sub">${au.desc}</div>
+                  </div>
+                  <button class="switch ${au.on ? 'on' : ''}" aria-label="${au.name}" onclick="toggleAuto('${au.id}')"></button>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="card-head"><h2 class="card-title">🔐 Görev Bazlı Veri İzinleri</h2><span class="pill pill-blue">Minimum Yetki</span></div>
+          <div class="grid-3">
+            ${[
+              ['location', '📍 Konum'],
+              ['calendar', '📅 Takvim'],
+              ['contacts', '👥 Kişiler'],
+              ['mail', '📩 E-posta'],
+              ['phoneCall', '📞 Korece Arama'],
+              ['bankLaunch', '🏦 Banka Deep-Link']
+            ].map(([k, label]) => `
+              <div class="row-item">
+                <span style="font-weight:700;font-size:13px">${label}</span>
+                <button class="switch ${STATE.permissions[k] ? 'on' : ''}" onclick="STATE.permissions['${k}']=!STATE.permissions['${k}'];render()"></button>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function setAuth(id, status) {
+      const req = STATE.authRequests.find(r => r.id === id);
+      if (req) {
+        req.status = status;
+        showToast(status === 'approved' ? 'Görev onaylandı (Simülasyon)' : 'Görev reddedildi');
+        render();
+      }
+    }
+
+    function toggleAuto(id) {
+      const au = STATE.automations.find(a => a.id === id);
+      if (au) { au.on = !au.on; render(); }
+    }
+
+    render();
+  </script>
+</body>
+</html>
