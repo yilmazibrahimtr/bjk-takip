@@ -4,7 +4,7 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
 
 ## 1. Değişmez kurallar
 
-1. Yalnızca `tamga-development` dalında çalış. `main` dalı ve oradaki **Kafkas Kartalı** kurulumu (paket `com.bjk.takip`, `apk.yml`, `site.yml`) korunur, dokunulmaz.
+1. `tamga-development` ortak entegrasyon dalıdır. ERGENEKON çalışmaları için §1.1’deki görev dallarını kullan. `main` dalı ve oradaki **Kafkas Kartalı** kurulumu (paket `com.bjk.takip`, `apk.yml`, `site.yml`) korunur, dokunulmaz.
 2. TAMGA'nın mevcut Android ve web akışlarını koru. Özellikle **SEYİR arşivi** (telefondaki yerel IndexedDB/dosyalar) ve **Finans verileri** (Google E-Tablolar) asla silinmez, yapısı bozulmaz. Uygulamayı kaldırmayı ya da veri temizlemeyi önerme: yerel arşiv silinir.
 3. Google ve imzalama sırları yalnızca GitHub Secrets'ta durur (`TAMGA_DEBUG_KEYSTORE` vb.). Koda, APK'ya, depoya sır yazılmaz.
 4. Kart numarası, CVV, parola, IBAN, banka giriş bilgisi hiçbir dosyaya ya da E-Tabloya yazılmaz.
@@ -14,6 +14,24 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
 8. Her istekte önce ilgili modülün depodaki **mevcut durumunu** incele, değişikliği mevcut yapının üzerine kur. Teslimde: ne değişti, hangi testler geçti, telefonda neyin denenmesi gerektiği açıkça yazılır.
 
 9. Kullanıcıya hiçbir durumda uygulamayı kaldırmasını önerme. Kurulum hatası olursa önce hata metnini iste. Telefondaki şifreli arşiv ve SEYİR, `docs/yerel-yedek.js` ile günde bir kez kullanıcının Drive'ındaki "TAMGA Yedek" klasörüne yedeklenir (arşiv yedeği parolayla şifreli; SEYİR 2.26'dan beri `docs/yedek-sifre.js` kabıyla şifreli, özel anahtar arşivde `sistem/yedek-anahtari`). Saklama: son 7 + son 12 ayın her birinden bir kopya; budama çöp kutusuna taşır, kalıcı silmez; kayıt sayısı yarıdan fazla düşerse budama durur. Bu akışı bozma; yeni bir yerel veri deposu eklersen yedeğe dahil et. Yedek biçimini değiştirirsen `scripts/yedek-guvenlik.test.mjs` geri yükleme provası geçmeli.
+
+### 1.1 ERGENEKON çalışma düzeni
+
+Her asistan güncel `tamga-development` dalını temel alır ve yalnız kendisine ayrılan görev dalına yazar. Görev dağılımı aşağıdadır.
+
+| Asistan | Görev dalı | Sorumluluk |
+| --- | --- | --- |
+| ChatGPT | `tamga-3-chatgpt` | OTAĞ, MEYDAN, DEFTERDAR, entegrasyon |
+| Claude | `tamga-3-claude` | Mimari, veri bütünlüğü, KASA |
+| Gemini | `tamga-3-gemini` | Android, widgetlar, BÖRÜ, VAKANÜVİS |
+| Muse | `tamga-3-muse` | Ortak tasarım, OCAK, SEYİR |
+| Pickle | `tamga-3-pickle` | YURT, Seul Radarı, AHVAL |
+| Copilot | `tamga-3-copilot` | GARAJ, SAĞLIK, NOTLAR, testler |
+
+- İlk aşamada analiz ve prototip hazırla. Uygulama koduna yalnızca proje sahibinin onayladığı kapsamda geç. Ortak dosyaları değiştirmeden önce koordinatörle dosya ve kapsam paylaşımını netleştir.
+- Görev dalına yazamıyorsan rapor veya yama sun. Başka bir dala yazma. Dal adı erişim izni sağlamaz.
+- Değişiklikleri kendi dalından yalnızca `tamga-development` hedefli bir çekme isteğiyle (PR) sun. Test sonuçlarını ve denenmeyen alanları belirt. Doğrudan entegrasyon dalına gönderme, zorla gönderme veya kendiliğinden birleştirme yapma.
+- ChatGPT koordinatör olarak çakışmaları, testleri ve veri korumasını denetler. Birleştirme için proje sahibinin onayı gerekir. Uygulama ve sürüm değişikliklerini yayın öncesinde birlikte değerlendir.
 
 ## 2. Mimari
 
@@ -47,11 +65,11 @@ Bu dosya, projeyi devralan geliştiricinin ya da yapay zekâ asistanının ilk o
 1. `docs/` içinde bir dosyayı değiştirdiysen `index.html`'deki `?v=` değerini **ve** `sw.js`'deki aynı girdiyi artır; `sw.js` önbellek adını (`tamga-vNN`) bir artır. Yeni dosya eklediysen ikisine de ekle.
 2. `node --check docs/<dosya>.js`
 3. `node --test scripts/*.test.mjs` — hepsi geçmeli. Menü sayısı değişirse `scripts/tamga-content.test.mjs` güncellenir.
-4. `git push origin tamga-development` → GitHub Actions **TAMGA Android (ayrı test APK)** imzalı APK'yı üretir ve şuraya koyar:
+4. Onaylı PR birleşince `tamga-development` üzerinde `.github/workflows/tamga-apk.yml` dosyasındaki yol filtreleriyle eşleşen değişikliklerde GitHub Actions **TAMGA Android (ayrı test APK)** imzalı APK'yı üretir ve şuraya koyar:
    `https://github.com/yilmazibrahimtr/bjk-takip/releases/download/tamga-guncel/TAMGA.apk`
    Durum: `gh run list --branch tamga-development --limit 1`. Maven `429 Too Many Requests` hatası geçicidir: `gh run rerun <id> --failed`.
 5. Commit mesajları Türkçe, modül adıyla başlar (ör. `GARAJ: …`).
-6. Sürüm adı **TAMGA 2.x**: her yayınlanan güncellemede alt numara bir artar (2.1 → 2.2 → 2.3 …); köklü geçişte ana numara artar ve alt numara 1'den başlar (3.1 gibi). Hangi asistan çalışırsa çalışsın aynı dizi sürer. `docs/tamga-merkez.js` içindeki `RELEASES` başına yeni girdi ekle (Ayarlar’daki etiket ondan gelir) ve Android `versionName` değerini aynı numaraya getir. CI’ın artan `versionCode` (çalıştırma numarası) düzenini koru. Yayın, sabit `TAMGA.apk` bağlantısının yanında `TAMGA-<sürüm>.apk` adıyla da yüklenir.
+6. Sürüm adı **TAMGA 2.x**: her yayınlanan güncellemede alt numara bir artar (2.1 → 2.2 → 2.3 …); köklü geçişte ana numara artar ve alt numara 1'den başlar (3.1 gibi). Hangi asistan çalışırsa çalışsın aynı dizi sürer. Yalnızca yayın hazırlığında `docs/tamga-merkez.js` içindeki `RELEASES` başına yeni girdi ekle (Ayarlar’daki etiket ondan gelir) ve Android `versionName` değerini aynı numaraya getir. CI’ın artan `versionCode` (çalıştırma numarası) düzenini koru. Yayın, sabit `TAMGA.apk` bağlantısının yanında `TAMGA-<sürüm>.apk` adıyla da yüklenir.
 
 ## 4. Modüller (özet)
 
