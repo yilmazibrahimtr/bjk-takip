@@ -3,6 +3,9 @@
 
   // TAMGA 2.x: her güncellemede alt numara bir artar (2.1, 2.2 …). 4.xx girdileri önceki Codex dizisidir.
   const RELEASES = [
+    ['2.76', '2026-12-18', [
+      'GARAJ araç geçmişi için Torres ile aynı stüdyo düzeninde 3B model görselleri uygulamaya eklendi; bilinen modeller otomatik eşleşir.',
+    ]],
     ['2.75', '2026-12-17', [
       'AMD mevki filtresi düzeltildi: o mevkide ilk 11 çıkan oyuncu olmasa da filtre All’a düşmez, seçili kalır ve boş durum yazısı görünür.',
       'Maç maç kipinde başlık sadeleşti: yalnız tarih, vs ve rakip takımın logosu görünür; skor alt satırda.',

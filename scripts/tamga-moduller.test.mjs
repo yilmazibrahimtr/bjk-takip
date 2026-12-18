@@ -418,6 +418,20 @@ test('DEFTERDAR uses Turkish month names in the selector and offered month chips
   }
 });
 
+test('old car photos resolve from the bundled studio gallery without imports', async () => {
+  const { api } = setup({ sheets: {
+    "'Eski araçlar'!A1:L40": [['Marka', 'Model'], ['Škoda', 'Kamiq'], ['Peugeot', '208'], ['SEAT', 'León'], ['SsangYong', 'Tivoli'], ['Ford', 'Fiesta'], ['Diğer', 'Deneme']],
+    'Araç!A1:C40': [['Alan', 'Değer'], ['Marka / model', 'KGM Torres']],
+  } });
+  const html = await api.arac('gecmis');
+  for (const path of ['kamiq', 'peugeot-208', 'seat-leon', 'tivoli', 'fiesta']) {
+    assert.ok(html.includes('src="img/garaj/' + path + '.jpg"'));
+    const jpeg = await readFile(new URL('../docs/img/garaj/' + path + '.jpg', import.meta.url));
+    assert.deepEqual([...jpeg.slice(0, 2)], [255, 216]);
+  }
+  assert.match(html, /src="img\/otag\/garaj-arac.webp"/);
+  assert.match(html, /Fotoğraf yok/);
+});
 test('GARAJ shows ownership duration and three scenarios (vehicle, dollar, gold)', async () => {
   const { api } = setup({ sheets: {
     'Piyasa!A1:E12': [['Parite', 'Güncel'], ['USD/TRY', 43], ['USD/KRW', 1400], ['Gram altın (TRY, yaklaşık)', 6000]],

@@ -2248,6 +2248,19 @@
     const model = ' ' + modelKey(name) + ' ';
     return photos.find(photo => photo.models.some(alias => model.includes(' ' + alias + ' ')))?.src;
   }
+  // Plakasız, uygulamayla birlikte gelen model görselleri; kullanıcının kendi paketi önceliklidir.
+  function garageStudioPhoto(name) {
+    const key = modelKey(name);
+    const models = [
+      [/\bkamiq\b/, 'kamiq'],
+      [/\b208\b/, 'peugeot-208'],
+      [/\bleon\b/, 'seat-leon'],
+      [/\btivoli\b/, 'tivoli'],
+      [/\bfiesta\b/, 'fiesta'],
+    ];
+    const match = models.find(([pattern]) => pattern.test(key));
+    return match ? 'img/garaj/' + match[1] + '.jpg' : '';
+  }
   function garagePhotoEditor() {
     const count = garagePhotos().length;
     const keepOpen = STATE.garagePhotosOpen;
@@ -2511,8 +2524,10 @@
     return `${gBaslik('alim-satim', 'Araç geçmişi')}${tradeSummary(C)}<p class="small mute">Her araçta üç senaryo: araç sonucu, satış tutarı dolarda kalsaydı ve altında kalsaydı bugünkü karşılığı. Güncel araçta Türkiye tahmini değeri kullanılır.</p><div class="garage mod20-car-gallery">${items.map(x => { const name = [x['Marka'], x['Model']].filter(Boolean).join(' ');
       const photo = ['Görsel', 'Fotoğraf', 'Fotoğraf bağlantısı', 'Fotoğraf URL'].map(key => vehicleImage(x[key])).find(Boolean);
       const privateCover = garagePhoto(name, privatePhotos);
+      const studioCover = !x._now && garageStudioPhoto(name);
       const cover = privateCover ? `<img src="${privateCover}" alt="${esc(name)}" loading="lazy">`
         : x._now ? `<img src="${currentPhoto || 'img/otag/garaj-arac.webp'}" alt="${esc(name)}" loading="lazy">`
+        : studioCover ? `<img src="${studioCover}" alt="${esc(name)} · 3B model görseli" loading="lazy" decoding="async">`
         : photo?.id ? `<img data-drive="${esc(photo.id)}" data-drive-key="${esc(photo.resourceKey)}" alt="${esc(name)}" loading="lazy">`
         : photo?.url ? `<img src="${esc(photo.url)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer">`
         : '<span class="gnow">Fotoğraf yok</span>';
