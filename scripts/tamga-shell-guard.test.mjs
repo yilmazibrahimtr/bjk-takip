@@ -129,3 +129,10 @@ test('W3: queued identity survives Activity recreation and is claimed under a sh
   assert.match(m,/private companion object[\s\S]*synchronized\(delivered\)/);
   assert.match(m,/activeDelivery == id && claimOnce\(id\)/);
 });
+
+test('W3: aynı hedefte iki ayrı dokunuş kuyrukta yalnız teslim kimliğiyle ayrılır',async()=>{
+  const m=await read('java/com/bjk/takip/MainActivity.kt');
+  const enqueue=m.split('private fun enqueueAction(')[1].split('pendingActions.addLast(action)')[0];
+  assert.match(enqueue,/pendingActions\.any \{ it\.delivery == action\.delivery \}/);
+  assert.doesNotMatch(enqueue,/it\.(kind|value)\s*==/);
+});

@@ -883,7 +883,7 @@ class MainActivity : Activity() {
     }
 
     private fun enqueueAction(action: ShellLaunchGuard.PendingAction) {
-        if (pendingActions.any { it.kind == action.kind && it.value == action.value }) return
+        if (pendingActions.any { it.delivery == action.delivery }) return
         pendingActions.addLast(action)
     }
 
