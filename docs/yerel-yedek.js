@@ -154,8 +154,8 @@
   const EK_FORMAT = 'tamga-ek', EK_SURUM = 1, EK_ANAHTAR_SINIR = 4 * 1024 * 1024, EK_SINIR = 32 * 1024 * 1024;
   const EK_ATLANDI = 'Ek yedek (tercihler ve bekleyen işlemler) bugün alınmadı: şifreleme anahtarı hazır değil.';
 
-  /** Yedek kaynakları. İP-2c, uygulamadaki merkezi yazıcı istemcisini şöyle bağlar:
-      TAMGA.yedek.kaynakEkle('gidenKutusu', { al: () => istemci.yedekVerisi(), yukle: v => istemci.yedektenYukle(v) }) */
+  /** Yedek kaynakları. Uygulama canlı merkezi yazıcıyı yaziciBagla(gonder) ile bağlar (aşağıda); bu, giden kutusunu da kaynak olarak
+      kaydeder. kaynakEkle yalnız test ve özel kaynak içindir; canlı istemci bağlandıktan sonra reddedilir. */
   const kaynaklar = new Map();
   function kaynakEkle(ad, kaynak) {
     if (ad !== 'gidenKutusu' || typeof kaynak?.al !== 'function' || typeof kaynak?.yukle !== 'function') throw Error('Yedek kaynağı tanınmadı.');
@@ -175,6 +175,13 @@
     kaynakEkle('gidenKutusu', { al: () => istemci.yedekVerisi(), yukle: v => istemci.yedektenYukle(v) });
     canliIstemci = { gonder, istemci };
     return istemci;
+  }
+  /** İP-3c: KÜNYE–SEYİR bağı. Okuma hatası boş liste sayılmaz (plan "doğrulanamadı" der ve durur). */
+  async function seyirVar(kimlikler) {
+    const S = root.TAMGA.seyirStore;
+    if (!S) throw Error('SEYİR modülü hazır değil.');
+    const var_ = new Set((await S.listTrips()).map(t => t.id));
+    return new Set(kimlikler.filter(k => var_.has(k)));
   }
   let pasifIstemci = null;
   /** Kaynak bağlanmadıysa giden kutusu IndexedDB 'tamga-islem' günlüğünden okunur. Bu istemci hiçbir isteği göndermez. */
@@ -342,10 +349,16 @@
     if (!dosyalar.length) return '<p class="small mute">Drive’da TAMGA yedeği bulunamadı.</p>';
     const yerel = dosyalar.filter(f => f.tur === 'yerel'), seyir = dosyalar.filter(f => f.tur === 'seyir'), ekler = dosyalar.filter(f => f.tur === 'ek');
     const ilk = { yerel: yerel[0], seyir: seyir[0], ek: ekler[0] };
-    const satir = f => `<label class="yedek-satir"><input type="radio" name="yedek-${f.tur}" value="${esc(f.id)}"${f === ilk[f.tur] ? ' checked' : ''}><span><b>${esc(zaman(f.createdTime))}</b><small>${esc(f.name)} · ${esc(boyut(+f.size || 0))}</small></span></label>`;
+    const satir = (f, ad = f.tur) => `<label class="yedek-satir"><input type="radio" name="yedek-${ad}" value="${esc(f.id)}"${f === ilk[f.tur] ? ' checked' : ''}><span><b>${esc(zaman(f.createdTime))}</b><small>${esc(f.name)} · ${esc(boyut(+f.size || 0))}</small></span></label>`;
     return `${yerel.length ? `<form class="content-form" data-yedek-geri="yerel"><h4>Şifreli arşiv</h4>${yerel.map(satir).join('')}
         <div class="field"><label for="yedek-parola">Arşiv parolası (yedeği aldığın parola)</label><input id="yedek-parola" name="parola" type="password" autocomplete="current-password" required></div>
         <button type="submit" class="btn">Arşivi geri yükle</button></form>` : ''}
+      ${yerel.length && archive()?.geriYuklemePlani ? `<form class="content-form" data-yedek-geri="modul"><h4>Seçili modülleri geri yükle</h4>
+        <p class="small mute">Önce plan gösterilir; onaylamadan hiçbir şey yazılmaz. Bu cihazdaki arşiv açık olmalı. Yalnız eksik kayıtlar eklenir.</p>
+        ${yerel.map(f => satir(f, 'modul')).join('')}
+        <div class="field"><label for="yedek-modul-parola">Yedeğin arşiv parolası</label><input id="yedek-modul-parola" name="parola" type="password" autocomplete="current-password" required></div>
+        <div class="yedek-moduller">${Object.entries(archive().MODULLER).filter(([m]) => m !== 'sistem').map(([m, ad]) => `<label class="yedek-satir"><input type="checkbox" name="modul" value="${esc(m)}"><span>${esc(ad)}</span></label>`).join('')}</div>
+        <button type="submit" class="btn ghost">Planı göster</button><div data-yedek-plan></div></form>` : ''}
       ${seyir.length ? `<form class="content-form" data-yedek-geri="seyir"><h4>SEYİR</h4>${seyir.map(satir).join('')}
         <button type="submit" class="btn ghost">SEYİR'i geri yükle</button><small class="mute">Mevcut seyahatler korunur, yalnızca eksikler eklenir.</small></form>` : ''}
       ${ekler.length ? `<form class="content-form" data-yedek-geri="ek"><h4>Tercihler ve bekleyen işlemler</h4>${ekler.map(satir).join('')}
@@ -353,6 +366,21 @@
         <label class="yedek-satir"><input type="checkbox" name="acik" checked><span>Şifresiz arşiv kayıtları (yalnız eksikler)</span></label>
         <label class="yedek-satir"><input type="checkbox" name="giden" checked><span>Gönderilmeyi bekleyen tablo işlemleri</span></label>
         <button type="submit" class="btn ghost">Ek yedeği geri yükle</button><small class="mute">Önce arşivi geri yükle; ek yedek arşivdeki anahtarla açılır.</small></form>` : ''}`;
+  }
+
+  let bekleyenPlan = null;
+  /** İP-3c: planın özeti. Özel anahtar ve kayıt içerikleri gösterilmez; yalnız sayılar ve (anahtar dışı) başlıklar. */
+  function planHtml(plan) {
+    const ad = m => archive().MODULLER[m] || m;
+    const satirlar = Object.entries(plan.modulSayim).map(([m, x]) => `<tr><td>${esc(ad(m))}</td><td>${x.eklenecek}</td><td>${x.korunacak}</td><td>${x.cakisan}</td><td>${x.ek}</td></tr>`).join('')
+      || '<tr><td colspan="5">Seçilen modüllerde yedekte kayıt yok.</td></tr>';
+    const cak = plan.cakismalar.length ? `<p class="small"><b>Çakışan kayıtlar:</b> ${plan.cakismalar.slice(0, 10).map(c => esc(`${c.baslik} (${c.neden})`)).join(' · ')}${plan.cakismalar.length > 10 ? ' …' : ''}</p>` : '';
+    const eksik = plan.eksikBagimlilik.map(d => `<p class="small"><b>Eksik bağımlılık:</b> ${d.sayi} kayıt · ${esc(d.neden)}</p>`).join('');
+    const ekm = plan.ekModuller.map(x => `<label class="yedek-satir"><input type="checkbox" name="ek-modul" value="${esc(x.modul)}"><span>${esc(x.ad)} da eklensin (${x.sayi}) · ${esc(x.neden)}</span></label>`).join('');
+    return `<table class="yedek-plan"><thead><tr><th>Modül</th><th>Eklenecek</th><th>Korunacak</th><th>Çakışan</th><th>Ek dosya</th></tr></thead><tbody>${satirlar}</tbody></table>
+      ${cak}${eksik}${ekm}
+      ${plan.uygulanabilir && plan.sayim.eklenecek + plan.ekModuller.length ? '<button type="button" class="btn" data-yedek="plan-uygula">Onayla ve eksikleri ekle</button>'
+        : `<p class="small">${plan.uygulanabilir ? 'Eklenecek kayıt yok.' : 'Bu plan uygulanamaz; hiçbir şey yazılmayacak.'}</p>`}`;
   }
 
   const kartOf = el => el.closest('[data-yedek-kart]');
@@ -367,6 +395,15 @@
         const r = await yedekle({ zorla: true, etkilesimli: true });
         bildir(kart, r.atlandi ? 'Yedek alınmadı: ' + r.atlandi + '.' : 'Yedek Drive’a yüklendi.');
         const yeni = root.document.createElement('div'); yeni.innerHTML = durumKarti(); kart.replaceWith(yeni.firstElementChild);
+      } else if (b.dataset.yedek === 'plan-uygula') {
+        const f = b.closest('form');
+        const ekModuller = [...f.querySelectorAll('input[name="ek-modul"]:checked')].map(x => x.value);
+        bildir(kart, 'Plan uygulanıyor…');
+        const r = await archive().planiUygula(bekleyenPlan, { ekModuller });
+        bekleyenPlan = null; f.querySelector('[data-yedek-plan]').innerHTML = '';
+        bildir(kart, `${r.eklenen} kayıt eklendi${r.ek ? ` (${r.ek} ek dosyayla)` : ''}. Var olan kayıtlara dokunulmadı.`);
+        setTimeout(() => root.bjkRender?.(), 1200);
+        return;
       } else if (b.dataset.yedek === 'liste') {
         bildir(kart, 'Drive’daki yedekler aranıyor…');
         const t = await token(true);
@@ -385,7 +422,16 @@
     try {
       bildir(kart, 'Yedek indiriliyor…');
       const blob = await indir(await token(true), id);
-      if (tur === 'yerel') {
+      if (tur === 'modul') {
+        const moduller = [...f.querySelectorAll('input[name="modul"]:checked')].map(x => x.value);
+        if (!moduller.length) throw Error('En az bir modül seç.');
+        bildir(kart, 'Yedek doğrulanıyor, plan çıkarılıyor (hiçbir şey yazılmıyor)…');
+        bekleyenPlan = await archive().geriYuklemePlani(blob, f.elements.parola.value, { moduller, seyirVar });
+        f.querySelector('[data-yedek-plan]').innerHTML = planHtml(bekleyenPlan);
+        bildir(kart, 'Planı incele; onaylamadan hiçbir şey yazılmaz.');
+        btn.disabled = false;
+        return;
+      } else if (tur === 'yerel') {
         bildir(kart, 'Yedek doğrulanıyor ve geri yükleniyor…');
         const n = await archive().restoreBackup(blob, f.elements.parola.value);
         const g = archive().sonGeriYukleme?.();
@@ -421,6 +467,6 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.yedek = { yedekle, durum, durumKarti, geriYukleKarti, listeHtml, saglik, budamaPlani, yaziciBagla, kaynakEkle, ekTopla, ekAc, ekGeriYukle, ekDenetle, TERCIHLER, DISARIDA };
+  root.TAMGA.yedek = { yedekle, durum, durumKarti, geriYukleKarti, listeHtml, saglik, budamaPlani, yaziciBagla, kaynakEkle, seyirVar, planHtml, ekTopla, ekAc, ekGeriYukle, ekDenetle, TERCIHLER, DISARIDA };
   if (typeof module === 'object' && module.exports) module.exports = { budamaPlani, TERCIHLER, DISARIDA };
 })(typeof window !== 'undefined' ? window : globalThis);
