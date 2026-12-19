@@ -47,7 +47,7 @@ export function check(old, now, changed, present, push=false) {
 
 // Yalnız yeni satırlarda yüksek güvenli biçimler. İnsan incelemesinin yerine geçmez.
 function cardCandidate(line) {
-  for (const match of line.matchAll(/(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g)) {
+  for (const match of line.matchAll(/(?<![\w.-])(?:\d{13,19}|\d{4}(?:[ -]\d{4}){2}[ -]\d{1,7}|\d{4}[ -]\d{6}[ -]\d{5})(?!\w|\.\d)/g)) {
     const digits = match[0].replace(/\D/g,'');
     let sum = 0;
     for (let i=0; i<digits.length; i++) {

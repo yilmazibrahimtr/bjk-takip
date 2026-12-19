@@ -51,3 +51,22 @@ test('Yayın yalnız onaylı elle çalıştırmada ve sabit imzayla mümkündür
   const gate="github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/tamga-development' && inputs.publish == true && env.IMZA == 'sabit'";
   assert.equal(steps[0].split('\n')[1].trim(),'if: '+gate);
 });
+
+test('Z3 ondalık basamakları atlar, JSON ve gruplu kart adaylarını korur',()=>{
+  const pan='4'+'1'.repeat(15);
+  for (const sep of ['',' ','-']) {
+    assert.ok(sensitive(pan.match(/.{4}/g).join(sep)));
+  }
+  assert.ok(sensitive('[1,'+pan+',2]'));
+  assert.ok(sensitive('Kart '+pan+'.'));
+  for(const value of ['0.123456789012347','0.'+pan,'-31.'+pan,'a'+pan,pan+'x'])
+    assert.equal(sensitive(value),false);
+});
+test('Z3 spor verisi ve SEYİR koordinatları taramadan geçer',async()=>{
+  const {readFileSync,readdirSync}=await import('node:fs');
+  const files=[...readdirSync('docs/data').filter(f=>f.endsWith('.json')).map(f=>'docs/data/'+f),
+    'docs/seyir-map-tr.js','docs/seyir-map-world.js'];
+  assert.ok(files.includes('docs/data/futbol-2026-27.json'));
+  for(const file of files)
+    assert.equal(readFileSync(file,'utf8').split('\n').some(sensitive),false,file);
+});
