@@ -68,7 +68,7 @@ class TripService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (running) return START_NOT_STICKY
         channel(this)
-        val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).putExtra("hash", "arac/surusler"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(this, 1, ShellLaunchGuard.stampInternalIntent(this, Intent(this, MainActivity::class.java).putExtra("hash", "arac/surusler")), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n: Notification = Notification.Builder(this, CH)
             .setContentTitle("Yolculuk kaydediliyor")
             .setContentText("GARAJ · canlı sürüş özetini aç")
