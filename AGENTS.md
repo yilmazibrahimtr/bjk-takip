@@ -62,10 +62,10 @@ Her asistan güncel `tamga-development` dalını temel alır ve yalnız kendisin
 
 ## 3. Her değişiklikte
 
-1. `docs/` içinde bir dosyayı değiştirdiysen `index.html`'deki `?v=` değerini **ve** `sw.js`'deki aynı girdiyi artır; `sw.js` önbellek adını (`tamga-vNN`) bir artır. Yeni dosya eklediysen ikisine de ekle.
+1. Modül yazarı sürüm değerlerini değiştirmez. Entegrasyon sorumlusu değişen sürümlü web kaynakları için `index.html` ve `sw.js` içindeki `?v=` değerlerini birlikte, önbellek adını bir kez artırır. Yeni JS/CSS iki listeye eklenir. Birleşecek son PR ağacı artışları içermelidir. Sonraki bir düzeltme işlemesine bırakma. Yayın etiketi için madde 6 geçerlidir. Ayrıntılar: `docs/ergenekon/SAHIPLIK.md`.
 2. `node --check docs/<dosya>.js`
 3. `node --test scripts/*.test.mjs` — hepsi geçmeli. Menü sayısı değişirse `scripts/tamga-content.test.mjs` güncellenir.
-4. Onaylı PR birleşince `tamga-development` üzerinde `.github/workflows/tamga-apk.yml` dosyasındaki yol filtreleriyle eşleşen değişikliklerde GitHub Actions **TAMGA Android (ayrı test APK)** imzalı APK'yı üretir ve şuraya koyar:
+4. Yol filtresine uyan birleştirmelerde APK derlenir ve Actions çıktısı oluşturulur. Yayın ayrı ürün sahibi onayı gerektirir. Yalnız `tamga-development` dalında **TAMGA Android (ayrı test APK)** elle çalıştırılıp `publish` seçildiğinde ve sabit imza doğrulandığında şu bağlantı yenilenir:
    `https://github.com/yilmazibrahimtr/bjk-takip/releases/download/tamga-guncel/TAMGA.apk`
    Durum: `gh run list --branch tamga-development --limit 1`. Maven `429 Too Many Requests` hatası geçicidir: `gh run rerun <id> --failed`.
 5. Commit mesajları Türkçe, modül adıyla başlar (ör. `GARAJ: …`).
