@@ -1,0 +1,52 @@
+{
+  "aciklama": "ERG-65 yapay eski yedek örnekleri. Elle değiştirmeyin; özetler testte denetlenir.",
+  "dosyalar": {
+    "f1-arsiv.tamgayerel": {
+      "bicim": "tamga-yerel v1",
+      "okuyucu": "docs/yerel-arsiv.js restoreBackup",
+      "kayit": 5,
+      "ek": 1,
+      "boyut": 8301,
+      "sha256": "025cb65f5e7fe3dcbbb7f3c02ea78c63d6a5fdc272b1efdf3466be7b745f5910"
+    },
+    "f2-seyir-sifresiz.tamgaseyir": {
+      "bicim": "TAMGASY2 (şifresiz, 2.26 öncesi)",
+      "okuyucu": "docs/seyir-archive.js unpack",
+      "gezi": 2,
+      "foto": 2,
+      "boyut": 2806,
+      "sha256": "7259b38e1d62623c275df3ef4d0ed41784da1d7c2e20dbb9c683d1be96d47d91"
+    },
+    "f3-seyir-tek-gezi.json": {
+      "bicim": "tamga-seyir-backup-v1",
+      "okuyucu": "docs/seyir-archive.js unpackLegacy",
+      "gezi": 1,
+      "foto": 1,
+      "boyut": 2370,
+      "sha256": "77d93632dd93b2bfd608dbf09fab2d9ff2e6029d346a86db19569861dfadf599"
+    },
+    "f4-seyir-sifreli.tamgaseyir": {
+      "bicim": "TAMGAYK1 v1 + TAMGASY2",
+      "okuyucu": "docs/yedek-sifre.js seyirAc",
+      "gezi": 2,
+      "foto": 2,
+      "kid": "h2GBUZC+JxFBRS9e",
+      "boyut": 3622,
+      "sha256": "f8cc3c97482de99e5afcd110e61280c1648254148c7d08069147061b7fb58fe5"
+    },
+    "f5-kasa-vault.json": {
+      "bicim": "vault.json v1 (iter)",
+      "okuyucu": "android/.../VaultActivity.kt (JS başvuru çözücüsüyle denetlenir)",
+      "kayit": 2,
+      "boyut": 395,
+      "sha256": "c17b7e91bae9949bba527cb04670e25b2be8f017d03d89379c99dbde354b12f2"
+    },
+    "f6-seyir-localstorage.json": {
+      "bicim": "localStorage 'tamga:seyir:trips:v1'",
+      "okuyucu": "docs/seyir-store.js open() göçü",
+      "gezi": 2,
+      "boyut": 369,
+      "sha256": "073b6167c6fd90bab69ebffa05fa082cf4d3bc29e4a621f3520057949d3ef8e9"
+    }
+  }
+}

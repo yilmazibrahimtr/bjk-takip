@@ -209,6 +209,39 @@
     return blob;
   }
 
+  const ANAHTAR_SCOPE = 'sistem/yedek-anahtari';
+  const BASKA_ARSIV = 'Bu yedek başka bir şifreli arşive ait ve bu cihazdaki arşivde kayıt var. Kayıtlar korunsun diye geri yükleme yapılmadı.';
+  const KILIDI_AC = 'Bu yedek başka bir şifreli arşive ait. Bu cihazdaki arşiv boşsa önce kendi parolanla kilidini aç ve yeniden dene; yedekteki kayıtlar bu cihazın parolasıyla şifrelenir.';
+
+  function arsivAnlik() {
+    return transaction(['profile', 'records', 'files'], 'readonly', (tx, done) => {
+      const profile = tx.objectStore('profile').get('v1');
+      const records = tx.objectStore('records').getAll();
+      const files = tx.objectStore('files').getAllKeys();
+      files.onsuccess = () => done({ profile: profile.result, records: records.result, files: files.result });
+    });
+  }
+  const parmakIzi = records => records.map(r => `${r.id}:${r.revision}`).sort().join('|');
+
+  /** ERG-64: yeni cihazda önce parola oluşturulduysa arşiv "boş" sayılır: dosya eki ve şifresiz kayıt yok, şifreli kayıtların
+      hepsi kendiliğinden üretilen SEYİR yedek anahtarı. Boşsa o anki oturum anahtarı döner; değilse hata. Hiçbir şey silinmez. */
+  async function bosArsivAnahtari(anlik) {
+    if (anlik.files.length || anlik.records.some(r => !r.encrypted)) throw Error(BASKA_ARSIV);
+    const key = session;
+    if (!key) throw Error(KILIDI_AC);
+    try {
+      if (decode.decode(await unseal(key, 'profile:v1', anlik.profile.check)) !== profileMessage) throw Error();
+    } catch {
+      throw Error(KILIDI_AC);
+    }
+    for (const row of anlik.records) {
+      const kayit = JSON.parse(decode.decode(await unseal(key, `record:${row.id}`, row.value)));
+      if (kayit.scope !== ANAHTAR_SCOPE || kayit.attachment || !kayit.values?.kid) throw Error(BASKA_ARSIV);
+    }
+    return key;
+  }
+
+  let sonGeri = null;
   async function restoreBackup(file, password) {
     if (!file?.size || file.size > MAX_BACKUP_BYTES) throw Error('En fazla 64 MB boyutunda bir TAMGA yerel yedeği seç.');
     const data = JSON.parse(await file.text());
@@ -222,34 +255,50 @@
     } catch {
       throw Error('Yedek parolası yanlış veya dosya okunamadı.');
     }
+    // ERG-64: başka bir profile ait yedek yalnız boş arşive alınır; kayıtlar bu cihazın anahtarıyla yeniden şifrelenir
+    const once = await arsivAnlik();
+    const baska = Boolean(once.profile) && base64(once.profile.salt) !== data.salt;
+    const hedef = baska ? await bosArsivAnahtari(once) : key;
     const ids = new Set();
     const entries = [];
     for (const entry of data.entries) {
       const { id, revision } = entry;
       if (!/^[a-f0-9-]{36}$/.test(id) || ids.has(id) || !Number.isSafeInteger(revision) || revision < 1) throw Error('Yedek dosyası geçersiz.');
       ids.add(id);
-      const value = deserialize(entry.record, 128 * 1024);
-      const record = JSON.parse(decode.decode(await unseal(key, `record:${id}`, value)));
+      let value = deserialize(entry.record, 128 * 1024);
+      const duz = await unseal(key, `record:${id}`, value);
+      const record = JSON.parse(decode.decode(duz));
       if (record.id !== id || record.revision !== revision || !record.encrypted || typeof record.scope !== 'string' || typeof record.values?.title !== 'string') throw Error('Yedekte geçersiz kayıt var.');
-      const attached = entry.file ? deserialize(entry.file, MAX_FILE_BYTES) : null;
+      let attached = entry.file ? deserialize(entry.file, MAX_FILE_BYTES) : null;
       if (Boolean(attached) !== Boolean(record.attachment)) throw Error('Yedekte belge eki eksik.');
       if (attached) {
         const content = await unseal(key, `file:${id}`, attached);
         if (content.byteLength !== record.attachment.size) throw Error('Yedekte belge eki bozuk.');
+        if (baska) attached = await seal(hedef, `file:${id}`, content);
       }
+      if (baska) value = await seal(hedef, `record:${id}`, duz);
       entries.push({ id, revision, encrypted: true, value, attached });
     }
+    if (baska && hedef !== session) throw Error('Yerel arşiv kilitlendi.');
     const written = await transaction(['profile', 'records', 'files'], 'readwrite', (tx, done, fail) => {
       const profiles = tx.objectStore('profile'), records = tx.objectStore('records'), files = tx.objectStore('files');
       const oldProfile = profiles.get('v1');
-      const oldIds = records.getAllKeys();
-      oldIds.onsuccess = () => {
-        if (oldProfile.result && base64(oldProfile.result.salt) !== data.salt) {
-          fail(Error('Bu yedek başka bir şifreli arşive ait. Boş bir TAMGA profiline geri yükle.'));
+      const oldRecords = records.getAll();
+      const oldFiles = files.getAllKeys();
+      oldFiles.onsuccess = () => {
+        const p = oldProfile.result;
+        if (baska) {
+          // Okumadan bu yana arşiv değiştiyse (başka pencere) hiçbir şey yazılmaz
+          if (!p || base64(p.salt) !== base64(once.profile.salt) || oldFiles.result.length || parmakIzi(oldRecords.result) !== parmakIzi(once.records)) {
+            fail(Error('Arşiv bu sırada değişti. Hiçbir kayıt yazılmadı; yeniden dene.'));
+            return;
+          }
+        } else if (p && base64(p.salt) !== data.salt) {
+          fail(Error(BASKA_ARSIV));
           return;
         }
-        if (!oldProfile.result) profiles.add({ salt, check }, 'v1');
-        const current = new Set(oldIds.result);
+        if (!p) profiles.add({ salt, check }, 'v1');
+        const current = new Set(oldRecords.result.map(r => r.id));
         let count = 0;
         for (const { attached, ...entry } of entries) {
           if (current.has(entry.id)) continue;
@@ -260,7 +309,8 @@
         done(count);
       };
     });
-    session = key;
+    sonGeri = { eklenen: written, yenidenSifrelendi: baska };
+    if (!baska) session = key;
     root.dispatchEvent?.(new Event('tamga:archive-unlocked'));
     return written;
   }
@@ -276,5 +326,5 @@
 
   root.addEventListener?.('pagehide', lock);
   root.TAMGA ||= {};
-  root.TAMGA.localArchive = { available, hasProfile, unlock, unlocked, lock, list, save, remove, attachment, exportBackup, restoreBackup, stats };
+  root.TAMGA.localArchive = { available, hasProfile, unlock, unlocked, lock, list, save, remove, attachment, exportBackup, restoreBackup, stats, sonGeriYukleme: () => sonGeri };
 })(globalThis);
