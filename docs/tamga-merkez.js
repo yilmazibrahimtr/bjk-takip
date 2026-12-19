@@ -652,10 +652,10 @@
   }
 
   function settings() {
-    const appearance = root.TAMGA.theme.get();
+    const appearance = root.TAMGA.theme.palette?.() || (root.TAMGA.theme.get() === 'light' ? 'orhun' : 'koz');
     return `<section class="card merkez-ayar"><h2>Görünüm ve gizlilik</h2>
       <fieldset class="merkez-tema"><legend>Tema</legend><div class="merkez-tema-secimler">
-        ${[['light', 'Açık'], ['dark', 'Koyu']].map(([value, label]) => `<label>
+        ${[['koz', 'KÖZ Premium'], ['orhun', 'Orhun Taşı'], ['ultra', 'KÖZ Ultra'], ['minimal', 'Modern Minimal']].map(([value, label]) => `<label>
           <input type="radio" name="tamga-tema" value="${value}" data-merkez-theme ${appearance === value ? 'checked' : ''}>
           <span class="merkez-tema-ornek" data-ornek="${value}" aria-hidden="true"></span><strong>${label}</strong>
         </label>`).join('')}

@@ -93,3 +93,67 @@
   --gece-bordo-yuzey: #321923;
   --gece-altin-cizgi: #8c704d;
   --gece-bordo-yazi: #ffedf3}
+
+/* ERGENEKON · data-theme Android ve modül uyumu, data-palette görünüm seçimi. */
+:root[data-theme][data-palette="koz"] {
+  --canvas:#0f151c; --surface:#17202a; --surface-soft:#1f2a36; --fg:#f2f4f6;
+  --subtle:#a7b3c1; --edge:#435364; --active:#e8c476; --on-active:#241909;
+  --ota-field:linear-gradient(118deg,#17202a 22%,#442436 76%,#632537);
+  --ota-focus:#ff9442; --ota-radius:19px;
+}
+:root[data-theme][data-palette="orhun"] {
+  --canvas:#e3ddd3; --surface:#f4f0e9; --surface-soft:#eee7dc; --fg:#30291e;
+  --subtle:#625748; --edge:#b6a992; --active:#724e21; --on-active:#fff;
+  --ota-field:repeating-linear-gradient(122deg,#805d3106 0 1px,transparent 1px 6px),linear-gradient(115deg,#faf6ef,#e3d4bb);
+  --ota-focus:#913415; --ota-radius:9px;
+}
+:root[data-theme][data-palette="ultra"] {
+  --canvas:#0b0d23; --surface:#1b1e40; --surface-soft:#292953; --fg:#f5f3ff;
+  --subtle:#c0c2ea; --edge:#525482; --active:#94f3ff; --on-active:#111431;
+  --ota-field:radial-gradient(ellipse at 85% 0%,#553ba0,transparent 65%),linear-gradient(125deg,#133857,#211e49);
+  --ota-focus:#ffae89; --ota-radius:24px;
+}
+:root[data-theme][data-palette="minimal"] {
+  --canvas:#fff; --surface:#f4f7fd; --surface-soft:#e8eefb; --fg:#142441;
+  --subtle:#465975; --edge:#c8d5e9; --active:#254ec2; --on-active:white;
+  --ota-field:linear-gradient(115deg,#f7faff,#e9f2ff);
+  --ota-focus:#ab4315; --ota-radius:14px;
+}
+:root[data-palette] #main .merkez-tema-secimler { max-width:480px; gap:10px }
+:root[data-palette] #main .merkez-tema-secimler label { min-width:0; min-height:56px; border-radius:12px; padding:8px; gap:7px; overflow-wrap:anywhere }
+:root[data-palette] #main .merkez-tema-secimler strong { font-size:.84rem }
+:root[data-palette] #main .merkez-tema-ornek { border:1px solid #8888; width:24px; height:28px }
+:root .merkez-tema-ornek[data-ornek=koz] { background:linear-gradient(135deg,#17202a 55%,#e8c476 55% 62%,#92273d 62%) }
+:root .merkez-tema-ornek[data-ornek=orhun] { background:linear-gradient(135deg,#f4f0e9 55%,#e3d4bb 55% 72%,#803725 72%) }
+:root .merkez-tema-ornek[data-ornek=ultra] { background:linear-gradient(135deg,#0b0d23,#6346c2,#94f3ff) }
+:root .merkez-tema-ornek[data-ornek=minimal] { background:linear-gradient(135deg,#fff 60%,#254ec2 60%) }
+:root[data-palette] #main .otag30.otag5 { gap:16px; font-variant-numeric:tabular-nums; grid-template-columns:minmax(0,1fr) }
+:root[data-palette] #main .otag5 > * { min-width:0 }
+:root[data-palette] #main .otag5-bar {
+  background:var(--ota-field); border:1px solid var(--edge); padding:clamp(9px,2vw,18px);
+  border-radius:var(--ota-radius); gap:8px; box-shadow:inset 0 1px #ffffff19;
+}
+:root[data-palette] #main .otag5-bar h1 { font-family:'Bricolage Grotesque',Inter,sans-serif; color:var(--fg) }
+:root[data-palette] #main .otag5 :is(.otag5-yenile,.otag5-takvim,.otag5-sik-k) { min-width:48px; min-height:48px }
+:root[data-palette] #main .otag5-bugun { border-inline-start:3px solid var(--ota-focus); padding-inline-start:12px; align-content:start }
+:root[data-palette] #main .otag5-sik { margin:0 }
+:root[data-palette] #main .otag5-sik-k { border-radius:var(--ota-radius); background:var(--surface); color:var(--fg) }
+:root[data-palette=ultra] #main .otag5-sik-k { background:linear-gradient(135deg,#353766,#181c3f); box-shadow:inset 0 1px #ffffff30,0 6px 12px #07051b40 }
+@media(max-width:480px) {
+  :root[data-palette] #main .otag5-bar {grid-template-columns:auto minmax(0,1fr) auto}
+  :root[data-palette] #main .otag5-saatler {grid-column:1/-1;justify-content:space-evenly;display:flex}
+}
+@media(min-width:750px) {
+  :root[data-palette] #main .otag30.otag5 {
+    grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+    grid-template-areas:"bar bar" "weather weather" "context context" "today quick" "today stats" "today news";
+    align-items:start; column-gap:20px;
+  }
+  .otag5 > .otag5-bar {grid-area:bar}
+  .otag5 > .otag5-hava {grid-area:weather}
+  .otag5 > [data-otag-baglam] {grid-area:context}
+  .otag5 > .otag5-bugun {grid-area:today}
+  .otag5 > .otag5-sik {grid-area:quick}
+  .otag5 > [data-otag-gosterge] {grid-area:stats}
+  .otag5 > [data-otag-ahval] {grid-area:news}
+}

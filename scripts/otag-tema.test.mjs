@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {runInNewContext} from 'node:vm';
+import {readFileSync} from 'node:fs';
+const read = name => readFileSync(new URL('../docs/'+name,import.meta.url),'utf8');
+const source = read('tamga-tema.js');
+function start(saved,blocked=false){
+  const data={},calls=[],fields={draft:'koru'};
+  const context={document:{documentElement:{dataset:data},querySelector:()=>null,fields},
+    localStorage:{getItem:()=>saved,setItem:(key,value)=>{if(blocked)throw Error();assert.equal(key,'tamga:tema:v1');saved=value}},
+    Android:{setAppearance:b=>calls.push(b)}};
+  runInNewContext(source,context);
+  return {theme:context.TAMGA.theme,data,calls,stored:()=>saved,fields};
+}
+test('OTAĞ · eski seçimler ilk açılışta depoya yazılmaz',()=>{
+  for(const [v,p] of [['dark','koz'],['light','orhun'],[undefined,'koz'],['invalid','koz']]){
+    const app=start(v);assert.equal(app.theme.palette(),p);assert.equal(app.stored(),v);
+  }
+});
+test('OTAĞ · dört tema, Android açık/koyu uyumu ve yeniden açılış',()=>{
+  const app=start();
+  for(const [p,mode] of [['orhun','light'],['ultra','dark'],['minimal','light'],['koz','dark']]){
+    assert.equal(app.theme.set(p),true);assert.equal(app.data.palette,p);
+    assert.equal(app.calls.at(-1),mode==='light');assert.equal(app.data.theme,mode);
+    assert.equal(start(app.stored()).theme.palette(),p);
+    assert.ok(read('tamga-tokens.css').includes('data-palette="'+p+'"'));
+    assert.ok(read('tamga-merkez.js').includes("['"+p+"',"));
+  }
+  assert.equal(app.theme.set('constructor'),false);assert.equal(app.theme.palette(),'koz');
+});
+test('OTAĞ · depolama kapalıyken görünüm yalnız oturumda değişir',()=>{
+  const app=start('dark',true);
+  assert.equal(app.theme.set('orhun'),false);assert.equal(app.data.palette,'orhun');assert.equal(app.stored(),'dark');
+});
