@@ -2,7 +2,10 @@
    - Şifreli yerel arşiv (.tamgayerel) günde bir kez kullanıcının kendi Drive'ındaki "TAMGA Yedek" klasörüne yüklenir.
      Dosya arşiv parolasıyla şifrelidir; Google dahil kimse içeriği okuyamaz. Yedek almak için arşivin açık olması gerekmez.
    - SEYİR arşivi (.tamgaseyir) aynı klasöre ayrıca yüklenir. 2.26'dan itibaren yedek-sifre.js ile şifrelenir
-     (anahtar arşivde; arşiv bir kez açılınca hazırlanır). Anahtar henüz yoksa eskisi gibi şifresiz yüklenir ve uyarı gösterilir.
+     (anahtar arşivde; arşiv bir kez açılınca hazırlanır). İP-3a (ERG-01): anahtar yoksa SEYİR şifresiz YÜKLENMEZ; o gün SEYİR
+     yedeği atlanır, Drive'daki önceki SEYİR yedekleri korunur ve uyarı gösterilir. Eski şifresiz yedekler okunmaya devam eder.
+   - İP-3a (ERG-63): anahtar, arşiv yedeği dışa aktarılmadan ÖNCE hazırlanır; böylece SEYİR'i şifreleyen özel anahtar aynı günün
+     arşiv yedeğinde bulunur. Arşiv açıksa anahtarın o arşivde kayıtlı olduğu da doğrulanır.
    - 2.26: yükleme sonrası boyut doğrulanır; Drive appProperties'e yalnız sayılar yazılır (kayıt/fotoğraf adedi, şifreli mi).
    - Budama: her türden son 7 yedek + son 12 ayın her birinden bir yedek tutulur; eskiler kalıcı silinmez, Drive çöp kutusuna
      taşınır (30 gün geri alınabilir). Yeni yedek öncekilere göre çok küçükse (veri kaybı belirtisi) hiçbir yedek budanmaz.
@@ -99,6 +102,18 @@
     return plan;
   }
 
+  const SEYIR_ATLANDI = 'SEYİR yedeği bugün alınmadı: şifreleme anahtarı hazır değil. Arşivin kilidini bir kez açın; Drive’daki önceki SEYİR yedekleri korunuyor.';
+  /** ERG-01/63: SEYİR'i şifreleyecek açık anahtar. Anahtar yoksa ya da (arşiv açıkken) özel anahtarı arşivde bulunamazsa null döner. */
+  async function seyirAnahtari(A, YS) {
+    const acik = await YS.acikAnahtar().catch(() => null);
+    if (!acik) return null;
+    if (A.unlocked?.()) {
+      const kayitli = await A.list(true).then(l => l.some(r => r.scope === YS.SCOPE && r.values?.kid === acik.kid), () => false);
+      if (!kayitli) return null;
+    }
+    return acik;
+  }
+
   let calisiyor = null;
   async function yedekle({ zorla = false, etkilesimli = false } = {}) {
     if (calisiyor) return calisiyor;
@@ -111,25 +126,34 @@
         const t = await token(etkilesimli);
         const kid = await klasor(t);
         const gun = ymd(), sonuc = { son: Date.now(), hata: '', uyari: '' };
+        const S = root.TAMGA.seyirStore, SA = root.TAMGA.seyirArchive, YS = root.TAMGA.yedekSifre;
+        // ERG-63: anahtar arşiv yedeğinden önce hazırlanır (ilk gün de SEYİR'in özel anahtarı aynı günün arşiv yedeğine girer)
+        if (YS && A.unlocked?.()) await YS.anahtarHazirla(A).catch(() => null);
         const yerel = await A.exportBackup();
         const say = A.stats ? await A.stats().catch(() => null) : null;
         await yukle(t, `TAMGA-YEREL-${gun}.tamgayerel`, yerel, kid, { tur: 'yerel', sifreli: 1, ...(say ? { kayit: say.kayit, ek: say.ek } : {}) });
         sonuc.yerelBoyut = yerel.size; sonuc.yerelKayit = say?.kayit ?? null;
-        const S = root.TAMGA.seyirStore, SA = root.TAMGA.seyirArchive, YS = root.TAMGA.yedekSifre;
-        const geziler = S ? await S.listTrips().catch(() => []) : [];
-        if (S && SA && geziler.length) {
-          const anlik = await S.snapshot();
-          let paket = SA.pack(anlik), sifreli = false;
-          if (YS) {
-            if (A.unlocked?.()) await YS.anahtarHazirla(A).catch(() => null);
-            const acik = await YS.acikAnahtar().catch(() => null);
-            if (acik) { paket = await YS.sifrele(paket, acik.key, acik.kid, { tur: 'seyir', icerik: 'TAMGASY2', uygulama: SURUM }); sifreli = true; }
+        let geziler = null;
+        try {
+          if (S && SA) geziler = await S.listTrips();
+        } catch { /* Okuma hatası boş liste sayılmaz. */ }
+        if (!Array.isArray(geziler)) {
+          Object.assign(sonuc, { seyirAtlandi: true, seyirBoyut: 0, seyirSayi: null, seyirFoto: null, seyirSifreli: null,
+            uyari: 'SEYİR yedeği bugün alınmadı. Gezi listesi okunamadı veya arşiv modülü hazır değil. Önceki yedekler korundu.' });
+        } else if (geziler.length) {
+          const acik = YS ? await seyirAnahtari(A, YS) : null;
+          if (!acik) {
+            // ERG-01: şifresiz SEYİR yüklenmez; önceki SEYİR yedekleri Drive'da kalır
+            Object.assign(sonuc, { seyirAtlandi: true, seyirBoyut: 0, seyirSayi: geziler.length, seyirFoto: null, seyirSifreli: null, uyari: SEYIR_ATLANDI });
+          } else {
+            const anlik = await S.snapshot();
+            const paket = await YS.sifrele(SA.pack(anlik), acik.key, acik.kid, { tur: 'seyir', icerik: 'TAMGASY2', uygulama: SURUM });
+            await yukle(t, `TAMGA-SEYIR-${gun}.tamgaseyir`, paket, kid, { tur: 'seyir', sifreli: 1, ziyaret: anlik.trips.length, foto: anlik.photos.length });
+            sonuc.seyirBoyut = paket.size; sonuc.seyirSayi = geziler.length; sonuc.seyirFoto = anlik.photos.length; sonuc.seyirSifreli = true; sonuc.seyirAtlandi = false;
           }
-          await yukle(t, `TAMGA-SEYIR-${gun}.tamgaseyir`, paket, kid, { tur: 'seyir', sifreli: sifreli ? 1 : 0, ziyaret: anlik.trips.length, foto: anlik.photos.length });
-          sonuc.seyirBoyut = paket.size; sonuc.seyirSayi = geziler.length; sonuc.seyirFoto = anlik.photos.length; sonuc.seyirSifreli = sifreli;
-          if (!sifreli) sonuc.uyari = 'SEYİR yedeği bu sefer şifresiz alındı: şifreleme anahtarı, arşivin kilidi bir kez açıldığında hazırlanır.';
         }
-        const plan = await budama(t, await listele(t, kid));
+        // SEYİR anahtarı eski arşivlerden birinde olabilir. İki türü de koru.
+        const plan = sonuc.seyirAtlandi ? { sil: [], durdu: '' } : await budama(t, await listele(t, kid));
         if (plan.durdu) sonuc.uyari = [sonuc.uyari, plan.durdu].filter(Boolean).join(' · ');
         yaz(sonuc);
         return sonuc;
@@ -163,7 +187,7 @@
 
   function geriYukleKarti() {
     return `<div class="card yedek-drive" data-yedek-kart><h3>Drive'daki yedekten geri yükle</h3>
-      <p class="small mute">TAMGA'yı yeniden kurduysan, yeni parola oluşturmadan önce Drive'daki son yedeği eski arşiv parolanla geri yükle.</p>
+      <p class="small mute">TAMGA'yı yeniden kurduysan Drive'daki son yedeği eski arşiv parolanla geri yükle. Yeni parolayı önce oluşturduysan da olur: boş arşivin kilidini açıp Kasa › Yedekleme'den geri yükle.</p>
       <button type="button" class="btn" data-yedek="liste">Drive'daki yedekleri bul</button>
       <p class="small" role="status" data-yedek-durum></p><div data-yedek-liste></div></div>`;
   }
@@ -212,7 +236,8 @@
       if (tur === 'yerel') {
         bildir(kart, 'Yedek doğrulanıyor ve geri yükleniyor…');
         const n = await archive().restoreBackup(blob, f.elements.parola.value);
-        bildir(kart, `${n} kayıt geri yüklendi. Arşiv açıldı.`);
+        const g = archive().sonGeriYukleme?.();
+        bildir(kart, g?.yenidenSifrelendi ? `${n} kayıt geri yüklendi ve bu cihazın arşiv parolasıyla şifrelendi. Kilidi bu cihazdaki parolanla açmaya devam et.` : `${n} kayıt geri yüklendi. Arşiv açıldı.`);
       } else {
         const veri = root.TAMGA.yedekSifre ? await root.TAMGA.yedekSifre.seyirAc(blob) : await root.TAMGA.seyirArchive.unpack(blob);
         const r = await root.TAMGA.seyirStore.merge(veri);
