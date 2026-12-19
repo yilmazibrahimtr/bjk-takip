@@ -9,7 +9,12 @@
    - 2.26: yükleme sonrası boyut doğrulanır; Drive appProperties'e yalnız sayılar yazılır (kayıt/fotoğraf adedi, şifreli mi).
    - Budama: her türden son 7 yedek + son 12 ayın her birinden bir yedek tutulur; eskiler kalıcı silinmez, Drive çöp kutusuna
      taşınır (30 gün geri alınabilir). Yeni yedek öncekilere göre çok küçükse (veri kaybı belirtisi) hiçbir yedek budanmaz.
-   - Uygulama yeniden kurulduğunda "Arşiv oluştur" ekranında Drive'daki yedekten geri yükleme sunulur. */
+   - Uygulama yeniden kurulduğunda "Arşiv oluştur" ekranında Drive'daki yedekten geri yükleme sunulur.
+   - İP-3b (ERG-04): ek yedek (.tamgaek, yedek-sifre.js kabı, SEYİR ile aynı anahtar): beyaz listedeki tercihler ve cihazda
+     duran kullanıcı içerikleri, şifresiz arşiv kayıtları ve merkezi yazıcının giden kutusu. Anahtar yoksa ek yedek de alınmaz.
+     Geri yüklemede giden kutusu yedektenYukle ile (F1: çakışmada hiçbir şey yazılmaz), tercihler yalnız cihazda yoksa yazılır.
+   - İP-3b: kurtarma zinciri. Aynı çalıştırmanın dosyaları `cift` ile bağlanır; tutulan her şifreli SEYİR/ek yedeğinin
+     anahtarını taşıyan arşiv yedeği budanmaz. */
 (function (root) {
   'use strict';
   const KLASOR = 'TAMGA Yedek', LS = 'tamga:yedek:v1', ARALIK = 20 * 3600e3, SAKLA = 7, AYLIK = 12, SURUM = '2.26';
@@ -34,6 +39,7 @@
     return r;
   }
   const q = s => encodeURIComponent(s);
+  const turOf = ad => /\.tamgaseyir$/i.test(ad) ? 'seyir' : /\.tamgayerel$/i.test(ad) ? 'yerel' : /\.tamgaek$/i.test(ad) ? 'ek' : '';
 
   async function klasor(t) {
     const kayitli = durum().klasor;
@@ -70,27 +76,37 @@
 
   async function listele(t, klasorId) {
     const r = await api(t, `https://www.googleapis.com/drive/v3/files?q=${q(`'${klasorId}' in parents and trashed=false`)}&orderBy=createdTime desc&pageSize=200&fields=files(id,name,size,createdTime,appProperties)`);
-    return ((await r.json()).files || []).map(f => ({ ...f, tur: /\.tamgaseyir$/i.test(f.name) ? 'seyir' : /\.tamgayerel$/i.test(f.name) ? 'yerel' : '' })).filter(f => f.tur);
+    return ((await r.json()).files || []).map(f => ({ ...f, tur: turOf(f.name) })).filter(f => f.tur);
   }
 
   /** Budanacak yedekleri seçer (saf işlev, test edilir). dosyalar: yeniden eskiye. Dönüş: { sil: [...], durdu: 'neden' | '' } */
   function budamaPlani(dosyalar, { sakla = SAKLA, aylik = AYLIK } = {}) {
-    const sil = [];
-    for (const tur of ['yerel', 'seyir']) {
-      const liste = dosyalar.filter(x => x.tur === tur).sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
+    const tut = new Set();
+    const sirala = l => l.sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime)));
+    for (const tur of ['yerel', 'seyir', 'ek']) {
+      const liste = sirala(dosyalar.filter(x => x.tur === tur));
       if (!liste.length) continue;
       // Veri kaybı belirtisi: en yeni yedekteki kayıt sayısı, sayısı bilinen önceki yedeklerin en büyüğünün yarısından azsa budama yapılmaz
       const sayi = f => { const v = +(f.appProperties?.kayit ?? f.appProperties?.ziyaret); return Number.isFinite(v) ? v : null; };
       const yeni = sayi(liste[0]), enCok = Math.max(0, ...liste.slice(1).map(sayi).filter(v => v !== null));
       if (yeni !== null && enCok >= 4 && yeni < enCok / 2) return { sil: [], durdu: `${tur === 'yerel' ? 'Arşiv' : 'SEYİR'} yedeğindeki kayıt sayısı birden düştü (${yeni} / ${enCok}); eski yedekler korunuyor` };
-      const tut = new Set(liste.slice(0, sakla).map(f => f.id));
+      liste.slice(0, sakla).forEach(f => tut.add(f.id));
       // Ay çapası: her ayın en eski yedeği; son `aylik` ay için tutulur
       const capa = new Map();
       for (const f of liste) capa.set(String(f.createdTime).slice(0, 7), f.id);
       [...capa.keys()].sort().reverse().slice(0, aylik).forEach(ay => tut.add(capa.get(ay)));
-      sil.push(...liste.filter(f => !tut.has(f.id)));
     }
-    return { sil, durdu: '' };
+    // İP-3b kurtarma zinciri: tutulan her şifreli SEYİR/ek yedeğini açacak özel anahtar, aynı çalıştırmada (cift) ondan önce
+    // yüklenen arşiv yedeğindedir (ERG-63). O arşiv yedeği budanmaz. cift'i olmayan eski dosyalarda aynı gün, öncesindeki en yeni arşiv.
+    const yereller = sirala(dosyalar.filter(x => x.tur === 'yerel'));
+    for (const f of dosyalar) {
+      if (!tut.has(f.id) || f.tur === 'yerel' || String(f.appProperties?.sifreli) !== '1') continue;
+      const cift = f.appProperties?.cift;
+      const es = cift ? yereller.find(y => y.appProperties?.cift === cift)
+        : yereller.find(y => String(y.createdTime).slice(0, 10) === String(f.createdTime).slice(0, 10) && String(y.createdTime) <= String(f.createdTime));
+      if (es) tut.add(es.id);
+    }
+    return { sil: dosyalar.filter(f => ['yerel', 'seyir', 'ek'].includes(f.tur) && !tut.has(f.id)), durdu: '' };
   }
 
   async function budama(t, dosyalar) {
@@ -114,6 +130,116 @@
     return acik;
   }
 
+  // ---------- ERG-04 · Ek yedek ----------
+  /** Yedeğe giren localStorage anahtarları: tercihler ve yalnız bu cihazda duran kullanıcı içerikleri.
+      Yeni bir kalıcı localStorage anahtarı eklenirse ya buraya ya DISARIDA'ya yazılmalı (test denetler, AGENTS kural 9). */
+  const TERCIHLER = Object.freeze({
+    'tamga:tema:v1': 'Tema', 'tamga:merkez:v1': 'Sabitlenen kısayollar', 'tamga:kurultay-kisayollari:v1': 'Kurultay kısayolları',
+    'tamga:devlet:ulke': 'Devlet kapısı ülkesi', 'tamga:radar:kategori': 'Seul Radarı kategorisi', 'tamga:cv:v1': 'Özgeçmiş seçenekleri',
+    'tamga:tb': 'Tarihte bugün seçenekleri', 'bjk:sport': 'Spor dalı', 'bjk:season:f': 'Futbol sezonu', 'bjk:season:b': 'Basketbol sezonu',
+    'tamga:saglik:kisi': 'Sağlık kişisi', 'tamga:adim:hedef': 'Adım hedefi', 'tamga:baloncuk:v1': 'BÖRÜ baloncuk konumu',
+    'tamga:skart-sira:v1': 'İstatistik sıralaması', 'tamga:harcamalar:gorsel:v1': 'Harcama görünümü',
+    'tamga:life:v1': 'Yaşam merkezi listeleri', 'tamga:yerler:v1': 'Kayıtlı yerler', 'tamga:spor:kayitlar:v1': 'Spor takip kayıtları',
+    'tamga:radar:gecmis:v1': 'Radar geçmişi (futbol)', 'tamga:radar:gecmis:basketbol:v1': 'Radar geçmişi (basketbol)',
+    'tamga:defterdar:otomatik-odemeler:v1': 'Elle kaydedilen otomatik ödemeler', 'tamga:garaj:ozel-fotograflar:v1': 'GARAJ araç fotoğrafları',
+  });
+  /** Bilerek yedeğe alınmayanlar (anahtar ya da önek → neden). */
+  const DISARIDA = Object.freeze({
+    'tamga:yedek:v1': 'Bu cihazın yedek durumu', 'tamga:yedek:anahtar:v1': 'Arşivdeki anahtardan yeniden üretilir',
+    'tamga:hc:son': 'Health Connect önbelleği', 'tamga:hc:gun': 'Health Connect önbelleği', 'tamga:hava:v1': 'Hava önbelleği',
+    'tamga:spor:haberler:v1': 'Haber önbelleği', 'tamga:piyasa:v1': 'Kur önbelleği', 'tamga:logo:onbellek:v1': 'Önbellek (asıl kayıt arşivde)',
+    'tamga:kullanim:v1': 'Bu cihazın kullanım istatistiği', 'tamga:seyir:trips:v1': 'Eski SEYİR listesi (IndexedDB’ye taşındı, SEYİR yedeğinde)',
+    'tamga:ilac:': 'Günlük ilaç işareti', 'tamga:tb:': 'Oturum önbelleği (sessionStorage)', 'tamga:splash:played': 'Oturum işareti (sessionStorage)',
+  });
+  const EK_FORMAT = 'tamga-ek', EK_SURUM = 1, EK_ANAHTAR_SINIR = 4 * 1024 * 1024, EK_SINIR = 32 * 1024 * 1024;
+  const EK_ATLANDI = 'Ek yedek (tercihler ve bekleyen işlemler) bugün alınmadı: şifreleme anahtarı hazır değil.';
+
+  /** Yedek kaynakları. İP-2c, uygulamadaki merkezi yazıcı istemcisini şöyle bağlar:
+      TAMGA.yedek.kaynakEkle('gidenKutusu', { al: () => istemci.yedekVerisi(), yukle: v => istemci.yedektenYukle(v) }) */
+  const kaynaklar = new Map();
+  function kaynakEkle(ad, kaynak) {
+    if (ad !== 'gidenKutusu' || typeof kaynak?.al !== 'function' || typeof kaynak?.yukle !== 'function') throw Error('Yedek kaynağı tanınmadı.');
+    if (canliIstemci) throw Error('Canlı giden kutusu değiştirilemez.');
+    kaynaklar.set(ad, kaynak);
+  }
+  // İP-2c: yalnız uygulama bir gönderici sağladığında etkinleşir. Tek canlı kuyruk.
+  let canliIstemci = null;
+  function yaziciBagla(gonder) {
+    if (typeof gonder !== 'function') throw Error('Gönderici gerekli.');
+    if (canliIstemci) {
+      if (canliIstemci.gonder !== gonder) throw Error('Başka bir gönderici bağlı.');
+      return canliIstemci.istemci;
+    }
+    if (kaynaklar.has('gidenKutusu')) throw Error('Giden kutusu zaten bağlı.');
+    const istemci = root.TAMGA.merkeziYazici.istemci({ gonder, gunluk: root.TAMGA.sheetsYazim.idbGunlugu() });
+    kaynakEkle('gidenKutusu', { al: () => istemci.yedekVerisi(), yukle: v => istemci.yedektenYukle(v) });
+    canliIstemci = { gonder, istemci };
+    return istemci;
+  }
+  let pasifIstemci = null;
+  /** Kaynak bağlanmadıysa giden kutusu IndexedDB 'tamga-islem' günlüğünden okunur. Bu istemci hiçbir isteği göndermez. */
+  function gidenKaynagi() {
+    if (kaynaklar.has('gidenKutusu')) return kaynaklar.get('gidenKutusu');
+    const MY = root.TAMGA?.merkeziYazici, SY = root.TAMGA?.sheetsYazim;
+    if (!MY?.istemci || !SY?.idbGunlugu) return null;
+    pasifIstemci ||= MY.istemci({ gonder: async () => { throw Object.assign(Error('Yedek istemcisi gönderim yapmaz.'), { ulasmadi: true }); }, gunluk: SY.idbGunlugu() });
+    return { al: () => pasifIstemci.yedekVerisi(), yukle: v => pasifIstemci.yedektenYukle(v) };
+  }
+
+  async function ekTopla(A = archive()) {
+    const tercihler = {};
+    for (const k of Object.keys(TERCIHLER)) {
+      let v = null; try { v = root.localStorage?.getItem(k); } catch (e) { }
+      if (typeof v === 'string' && v.length <= EK_ANAHTAR_SINIR) tercihler[k] = v;
+    }
+    const acikKayitlar = A?.acikKayitlar ? await A.acikKayitlar() : [];
+    const g = gidenKaynagi();
+    const gidenKutusu = g ? await g.al() : null;
+    return { format: EK_FORMAT, surum: EK_SURUM, olusturma: new Date().toISOString(), tercihler, acikKayitlar, gidenKutusu };
+  }
+  const ekSayim = ek => ({ tercih: Object.keys(ek.tercihler).length, acik: ek.acikKayitlar.length, istek: ek.gidenKutusu?.istekler?.length || 0 });
+
+  function ekDenetle(ek) {
+    if (!ek || ek.format !== EK_FORMAT || !Array.isArray(ek.acikKayitlar) || !ek.tercihler || typeof ek.tercihler !== 'object' || Array.isArray(ek.tercihler)) throw Error('Ek yedek tanınmadı.');
+    if (ek.surum !== EK_SURUM) throw Error(`Ek yedek sürümü desteklenmiyor (${ek.surum}).`);
+    for (const [k, v] of Object.entries(ek.tercihler)) {
+      if (!Object.prototype.hasOwnProperty.call(TERCIHLER, k) || typeof v !== 'string' || v.length > EK_ANAHTAR_SINIR) throw Error('Ek yedekte tanınmayan ya da geçersiz tercih var; hiçbir şey yüklenmedi.');
+    }
+    if (ek.gidenKutusu != null && (typeof ek.gidenKutusu !== 'object' || !Array.isArray(ek.gidenKutusu.istekler))) throw Error('Ek yedekteki giden kutusu geçersiz; hiçbir şey yüklenmedi.');
+    return ek;
+  }
+
+  async function ekAc(dosya) {
+    const YS = root.TAMGA.yedekSifre;
+    if (!YS || !(await YS.sifreliMi(dosya))) throw Error('Bu dosya şifreli TAMGA ek yedeği değil.');
+    const { blob, baslik } = await YS.coz(dosya, k => YS.ozelBulArsiv(k));
+    if (baslik.tur !== 'ek') throw Error('Bu şifreli yedek ek yedek değil.');
+    if (blob.size > EK_SINIR) throw Error('Ek yedek çok büyük.');
+    let ek; try { ek = JSON.parse(await blob.text()); } catch (e) { throw Error('Ek yedek okunamadı.'); }
+    return ekDenetle(ek);
+  }
+
+  /** Geri yükleme sırası: (1) bütün içerik denetlenir, (2) giden kutusu yedektenYukle ile yüklenir; F1 çakışmasında hiçbir şey
+      yazılmaz ve işlem durur, (3) açık kayıtlar yalnız eklenir, (4) tercihler yalnız cihazda yoksa yazılır, var olan korunur. */
+  async function ekGeriYukle(ek, secim = { tercihler: true, acik: true, giden: true }) {
+    ekDenetle(ek);
+    const A = archive(), r = { istek: 0, acik: 0, tercih: 0, korunanTercih: 0 };
+    if (secim.acik && ek.acikKayitlar.length) await A.acikKayitlariYukle(ek.acikKayitlar, { yalnizDenetle: true });
+    const g = gidenKaynagi();
+    if (secim.giden && ek.gidenKutusu?.istekler?.length) {
+      if (!g) throw Error('Bekleyen işlemler bu sürümde yüklenemiyor; ek yedekten hiçbir şey yüklenmedi.');
+      r.istek = await g.yukle(ek.gidenKutusu);
+    }
+    if (secim.acik && ek.acikKayitlar.length) r.acik = await A.acikKayitlariYukle(ek.acikKayitlar);
+    if (secim.tercihler) {
+      for (const [k, v] of Object.entries(ek.tercihler)) {
+        const m = root.localStorage.getItem(k);
+        if (m === null) { root.localStorage.setItem(k, v); r.tercih++; } else if (m !== v) r.korunanTercih++;
+      }
+    }
+    return r;
+  }
+
   let calisiyor = null;
   async function yedekle({ zorla = false, etkilesimli = false } = {}) {
     if (calisiyor) return calisiyor;
@@ -130,9 +256,13 @@
         // ERG-63: anahtar arşiv yedeğinden önce hazırlanır (ilk gün de SEYİR'in özel anahtarı aynı günün arşiv yedeğine girer)
         if (YS && A.unlocked?.()) await YS.anahtarHazirla(A).catch(() => null);
         const yerel = await A.exportBackup();
-        const say = A.stats ? await A.stats().catch(() => null) : null;
-        await yukle(t, `TAMGA-YEREL-${gun}.tamgayerel`, yerel, kid, { tur: 'yerel', sifreli: 1, ...(say ? { kayit: say.kayit, ek: say.ek } : {}) });
+        // ERG-03: sayılar dışa aktarılan dosyanın kendisinden (eski arşiv modülünde stats'a düşülür)
+        const say = A.disaAktarimOzeti?.(yerel) || (A.stats ? await A.stats().catch(() => null) : null);
+        const cift = sonuc.son.toString(36);
+        await yukle(t, `TAMGA-YEREL-${gun}.tamgayerel`, yerel, kid, { tur: 'yerel', sifreli: 1, cift, ...(say ? { kayit: say.kayit, ek: say.ek } : {}) });
         sonuc.yerelBoyut = yerel.size; sonuc.yerelKayit = say?.kayit ?? null;
+        const uyar = m => { sonuc.uyari = [sonuc.uyari, m].filter(Boolean).join(' · '); };
+        if (say?.sinirAsan) uyar(`${say.sinirAsan} kayıt geri yükleme sınırını (4 MB) aşıyor; bu kayıtlar yedekten geri yüklenemez.`);
         let geziler = null;
         try {
           if (S && SA) geziler = await S.listTrips();
@@ -148,13 +278,29 @@
           } else {
             const anlik = await S.snapshot();
             const paket = await YS.sifrele(SA.pack(anlik), acik.key, acik.kid, { tur: 'seyir', icerik: 'TAMGASY2', uygulama: SURUM });
-            await yukle(t, `TAMGA-SEYIR-${gun}.tamgaseyir`, paket, kid, { tur: 'seyir', sifreli: 1, ziyaret: anlik.trips.length, foto: anlik.photos.length });
-            sonuc.seyirBoyut = paket.size; sonuc.seyirSayi = geziler.length; sonuc.seyirFoto = anlik.photos.length; sonuc.seyirSifreli = true; sonuc.seyirAtlandi = false;
+            await yukle(t, `TAMGA-SEYIR-${gun}.tamgaseyir`, paket, kid, { tur: 'seyir', sifreli: 1, cift, kid: acik.kid, ziyaret: anlik.trips.length, foto: anlik.photos.length });
+            sonuc.seyirBoyut = paket.size; sonuc.seyirSayi = anlik.trips.length; sonuc.seyirFoto = anlik.photos.length; sonuc.seyirSifreli = true; sonuc.seyirAtlandi = false;
           }
         }
-        // SEYİR anahtarı eski arşivlerden birinde olabilir. İki türü de koru.
-        const plan = sonuc.seyirAtlandi ? { sil: [], durdu: '' } : await budama(t, await listele(t, kid));
-        if (plan.durdu) sonuc.uyari = [sonuc.uyari, plan.durdu].filter(Boolean).join(' · ');
+        // ERG-04: ek yedek (tercihler, cihazdaki içerikler, açık kayıtlar, giden kutusu). Şifresiz yüklenmez.
+        let ekAtlandi = false;
+        try {
+          const ek = await ekTopla(A), n = ekSayim(ek);
+          if (n.tercih || n.acik || n.istek) {
+            const acik = YS ? await seyirAnahtari(A, YS) : null;
+            const metin = new Blob([JSON.stringify(ek)]);
+            if (!acik) { ekAtlandi = true; uyar(EK_ATLANDI); }
+            else if (metin.size > EK_SINIR) { ekAtlandi = true; uyar('Ek yedek 32 MB sınırını aşıyor; bugün alınmadı.'); }
+            else {
+              const paket = await YS.sifrele(metin, acik.key, acik.kid, { tur: 'ek', icerik: 'tamga-ek-v1', uygulama: SURUM });
+              await yukle(t, `TAMGA-EK-${gun}.tamgaek`, paket, kid, { tur: 'ek', sifreli: 1, cift, kid: acik.kid, ...n });
+              Object.assign(sonuc, { ekBoyut: paket.size, ekTercih: n.tercih, ekAcik: n.acik, ekIstek: n.istek });
+            }
+          }
+        } catch (e) { ekAtlandi = true; uyar('Ek yedek alınamadı: ' + e.message); }
+        // SEYİR atlandıysa anahtar eski arşivlerden birinde olabilir: hiçbir tür budanmaz (B1). Ek atlandıysa eş arşivleri de koru (B2).
+        const plan = (sonuc.seyirAtlandi || ekAtlandi) ? { sil: [], durdu: '' } : await budama(t, await listele(t, kid));
+        if (plan.durdu) uyar(plan.durdu);
         yaz(sonuc);
         return sonuc;
       } catch (e) {
@@ -174,7 +320,7 @@
   // ---------- Arayüz ----------
   function durumKarti() {
     const d = durum();
-    const satir = d.son ? `Son yedek: <b>${esc(zaman(d.son))}</b> · arşiv ${esc(boyut(d.yerelBoyut || 0))}${d.yerelKayit != null ? ` (${d.yerelKayit} kayıt)` : ''}${d.seyirBoyut ? ` · SEYİR ${esc(boyut(d.seyirBoyut))} (${d.seyirSayi} ziyaret${d.seyirFoto != null ? `, ${d.seyirFoto} fotoğraf` : ''}${d.seyirSifreli ? ', şifreli' : d.seyirSifreli === false ? ', şifresiz' : ''})` : ''}` : 'Henüz Drive yedeği alınmadı.';
+    const satir = d.son ? `Son yedek: <b>${esc(zaman(d.son))}</b> · arşiv ${esc(boyut(d.yerelBoyut || 0))}${d.yerelKayit != null ? ` (${d.yerelKayit} kayıt)` : ''}${d.seyirBoyut ? ` · SEYİR ${esc(boyut(d.seyirBoyut))} (${d.seyirSayi} ziyaret${d.seyirFoto != null ? `, ${d.seyirFoto} fotoğraf` : ''}${d.seyirSifreli ? ', şifreli' : d.seyirSifreli === false ? ', şifresiz' : ''})` : ''}${d.ekBoyut ? ` · ek yedek (${d.ekTercih} tercih${d.ekIstek ? `, ${d.ekIstek} bekleyen işlem` : ''})` : ''}` : 'Henüz Drive yedeği alınmadı.';
     const s = saglik();
     const hata = d.hata && (!d.son || (d.hataZaman || 0) > d.son) ? `<p class="small neg">Son deneme başarısız: ${esc(d.hata)}</p>` : '';
     const uyari = [d.uyari, s && s.kod === 'eski' ? s.alt.split(':')[0] + '.' : ''].filter(Boolean).map(u => `<p class="small neg">${esc(u)}</p>`).join('');
@@ -194,13 +340,19 @@
 
   function listeHtml(dosyalar) {
     if (!dosyalar.length) return '<p class="small mute">Drive’da TAMGA yedeği bulunamadı.</p>';
-    const yerel = dosyalar.filter(f => f.tur === 'yerel'), seyir = dosyalar.filter(f => f.tur === 'seyir');
-    const satir = f => `<label class="yedek-satir"><input type="radio" name="yedek-${f.tur}" value="${esc(f.id)}"${f === (f.tur === 'yerel' ? yerel[0] : seyir[0]) ? ' checked' : ''}><span><b>${esc(zaman(f.createdTime))}</b><small>${esc(f.name)} · ${esc(boyut(+f.size || 0))}</small></span></label>`;
+    const yerel = dosyalar.filter(f => f.tur === 'yerel'), seyir = dosyalar.filter(f => f.tur === 'seyir'), ekler = dosyalar.filter(f => f.tur === 'ek');
+    const ilk = { yerel: yerel[0], seyir: seyir[0], ek: ekler[0] };
+    const satir = f => `<label class="yedek-satir"><input type="radio" name="yedek-${f.tur}" value="${esc(f.id)}"${f === ilk[f.tur] ? ' checked' : ''}><span><b>${esc(zaman(f.createdTime))}</b><small>${esc(f.name)} · ${esc(boyut(+f.size || 0))}</small></span></label>`;
     return `${yerel.length ? `<form class="content-form" data-yedek-geri="yerel"><h4>Şifreli arşiv</h4>${yerel.map(satir).join('')}
         <div class="field"><label for="yedek-parola">Arşiv parolası (yedeği aldığın parola)</label><input id="yedek-parola" name="parola" type="password" autocomplete="current-password" required></div>
         <button type="submit" class="btn">Arşivi geri yükle</button></form>` : ''}
       ${seyir.length ? `<form class="content-form" data-yedek-geri="seyir"><h4>SEYİR</h4>${seyir.map(satir).join('')}
-        <button type="submit" class="btn ghost">SEYİR'i geri yükle</button><small class="mute">Mevcut seyahatler korunur, yalnızca eksikler eklenir.</small></form>` : ''}`;
+        <button type="submit" class="btn ghost">SEYİR'i geri yükle</button><small class="mute">Mevcut seyahatler korunur, yalnızca eksikler eklenir.</small></form>` : ''}
+      ${ekler.length ? `<form class="content-form" data-yedek-geri="ek"><h4>Tercihler ve bekleyen işlemler</h4>${ekler.map(satir).join('')}
+        <label class="yedek-satir"><input type="checkbox" name="tercihler" checked><span>Tercihler ve bu cihazda tutulan listeler (cihazdakiler korunur)</span></label>
+        <label class="yedek-satir"><input type="checkbox" name="acik" checked><span>Şifresiz arşiv kayıtları (yalnız eksikler)</span></label>
+        <label class="yedek-satir"><input type="checkbox" name="giden" checked><span>Gönderilmeyi bekleyen tablo işlemleri</span></label>
+        <button type="submit" class="btn ghost">Ek yedeği geri yükle</button><small class="mute">Önce arşivi geri yükle; ek yedek arşivdeki anahtarla açılır.</small></form>` : ''}`;
   }
 
   const kartOf = el => el.closest('[data-yedek-kart]');
@@ -238,6 +390,9 @@
         const n = await archive().restoreBackup(blob, f.elements.parola.value);
         const g = archive().sonGeriYukleme?.();
         bildir(kart, g?.yenidenSifrelendi ? `${n} kayıt geri yüklendi ve bu cihazın arşiv parolasıyla şifrelendi. Kilidi bu cihazdaki parolanla açmaya devam et.` : `${n} kayıt geri yüklendi. Arşiv açıldı.`);
+      } else if (tur === 'ek') {
+        const r = await ekGeriYukle(await ekAc(blob), { tercihler: f.elements.tercihler.checked, acik: f.elements.acik.checked, giden: f.elements.giden.checked });
+        bildir(kart, `${r.tercih} tercih, ${r.acik} açık kayıt ve ${r.istek} bekleyen işlem geri yüklendi${r.korunanTercih ? `; cihazdaki ${r.korunanTercih} tercih korundu` : ''}.`);
       } else {
         const veri = root.TAMGA.yedekSifre ? await root.TAMGA.yedekSifre.seyirAc(blob) : await root.TAMGA.seyirArchive.unpack(blob);
         const r = await root.TAMGA.seyirStore.merge(veri);
@@ -266,6 +421,6 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.yedek = { yedekle, durum, durumKarti, geriYukleKarti, listeHtml, saglik, budamaPlani };
-  if (typeof module === 'object' && module.exports) module.exports = { budamaPlani };
+  root.TAMGA.yedek = { yedekle, durum, durumKarti, geriYukleKarti, listeHtml, saglik, budamaPlani, yaziciBagla, kaynakEkle, ekTopla, ekAc, ekGeriYukle, ekDenetle, TERCIHLER, DISARIDA };
+  if (typeof module === 'object' && module.exports) module.exports = { budamaPlani, TERCIHLER, DISARIDA };
 })(typeof window !== 'undefined' ? window : globalThis);

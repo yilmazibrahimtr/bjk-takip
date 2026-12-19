@@ -168,7 +168,7 @@ export function sahteDrive() {
   return { fetch, dosyalar, yedekler: tur => [...dosyalar.values()].filter(f => !f.klasor && !f.trashed && f.name.endsWith(tur)) };
 }
 
-const DOSYALAR = ['seyir-dates.js', 'seyir-archive.js', 'seyir-store.js', 'yerel-arsiv.js', 'yedek-sifre.js', 'yerel-yedek.js'];
+const DOSYALAR = ['seyir-dates.js', 'seyir-archive.js', 'seyir-store.js', 'yerel-arsiv.js', 'yedek-sifre.js', 'sheets-yazim.js', 'merkezi-yazici.js', 'yerel-yedek.js'];
 const kaynak = new Map(await Promise.all(DOSYALAR.map(async ad => [ad, await readFile(new URL(`../docs/${ad}`, import.meta.url), 'utf8')])));
 
 /** Ayrı bir "telefon": ayrı IndexedDB, ayrı localStorage, isteğe bağlı sahte Drive.

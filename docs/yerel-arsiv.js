@@ -3,6 +3,9 @@
 
   const DATABASE = 'tamga-content-v1';
   const MAX_FILE_BYTES = 10 * 1024 * 1024;
+  // ERG-03: kaydetme ve geri yükleme aynı kayıt sınırını kullanır (eskiden kaydetmede sınır yoktu, geri yüklemede 128 KB'tı;
+  // büyük ekstre kaydı olan yedek bütünüyle geri yüklenemiyordu). Eski yedekler bu sınırın altında kaldığı için okunur.
+  const MAX_RECORD_BYTES = 4 * 1024 * 1024;
   const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
   const ITERATIONS = 600000;
   const text = new TextEncoder();
@@ -144,7 +147,9 @@
       value.attachment = { name: file.name, size: file.size };
       sealedFile = await seal(key, `file:${id}`, await file.arrayBuffer());
     }
-    const stored = { id, revision, encrypted, value: encrypted ? await seal(key, `record:${id}`, text.encode(JSON.stringify(value))) : value };
+    const json = text.encode(JSON.stringify(value));
+    if (json.byteLength > MAX_RECORD_BYTES) throw Error('Kayıt çok büyük (en fazla 4 MB). Yedekten geri yüklenebilmesi için daha küçük parçalara ayır.');
+    const stored = { id, revision, encrypted, value: encrypted ? await seal(key, `record:${id}`, json) : value };
     if (key && key !== session) throw Error('Yerel arşiv kilitlendi.');
     await change(id, revision - 1, (records, files) => {
       records.put(stored);
@@ -192,6 +197,7 @@
     return { iv, data };
   }
 
+  const disaAktarimOzeti = new WeakMap();
   async function exportBackup() {
     const snapshot = await transaction(['profile', 'records', 'files'], 'readonly', (tx, done) => {
       const profile = tx.objectStore('profile').get('v1');
@@ -206,6 +212,11 @@
       record: serialize(row.value), file: snapshot.files.has(row.id) ? serialize(snapshot.files.get(row.id)) : null }));
     const blob = new Blob([JSON.stringify({ format: 'tamga-yerel', version: 1, salt: base64(salt), check: serialize(check), entries })], { type: 'application/octet-stream' });
     if (blob.size > MAX_BACKUP_BYTES) throw Error('Şifreli yedek 64 MB sınırını aşıyor.');
+    // ERG-03: sayılar dosyayla aynı anlık görüntüden gelir (Drive'daki kayıt sayısı dosyanın içeriğiyle tutarlı)
+    disaAktarimOzeti.set(blob, {
+      kayit: entries.length, ek: entries.filter(e => e.file).length, acik: snapshot.records.length - entries.length,
+      sinirAsan: snapshot.records.filter(r => r.encrypted && r.value.data.byteLength > MAX_RECORD_BYTES + 16).length,
+    });
     return blob;
   }
 
@@ -265,7 +276,7 @@
       const { id, revision } = entry;
       if (!/^[a-f0-9-]{36}$/.test(id) || ids.has(id) || !Number.isSafeInteger(revision) || revision < 1) throw Error('Yedek dosyası geçersiz.');
       ids.add(id);
-      let value = deserialize(entry.record, 128 * 1024);
+      let value = deserialize(entry.record, MAX_RECORD_BYTES);
       const duz = await unseal(key, `record:${id}`, value);
       const record = JSON.parse(decode.decode(duz));
       if (record.id !== id || record.revision !== revision || !record.encrypted || typeof record.scope !== 'string' || typeof record.values?.title !== 'string') throw Error('Yedekte geçersiz kayıt var.');
@@ -309,10 +320,39 @@
         done(count);
       };
     });
-    sonGeri = { eklenen: written, yenidenSifrelendi: baska };
+    // ERG-03: geri yükleme sonrası sayım. Yedekteki her kimlik arşivde olmalı (eklenen + zaten olan = yedekteki).
+    const sonra = new Set(await transaction('records', 'readonly', (tx, done) => { const r = tx.objectStore('records').getAllKeys(); r.onsuccess = () => done(r.result); }));
+    const eksik = entries.filter(e => !sonra.has(e.id)).length;
+    if (eksik) throw Error(`Geri yükleme doğrulanamadı: yedekteki ${eksik} kayıt arşivde görünmüyor.`);
+    sonGeri = { eklenen: written, korunan: entries.length - written, yedekteki: entries.length, yenidenSifrelendi: baska };
     if (!baska) session = key;
     root.dispatchEvent?.(new Event('tamga:archive-unlocked'));
     return written;
+  }
+
+  /** ERG-04: şifresiz ("public") kayıtlar arşiv yedeğine girmiyordu. Ek yedek (yerel-yedek.js, şifreli kap) için dışa aktarılır. */
+  async function acikKayitlar() {
+    return (await get('records')).filter(r => !r.encrypted).map(r => r.value);
+  }
+  /** Şifresiz kayıtları yalnız ekler: aynı kimlik varsa dokunmaz. Önce hepsi denetlenir; biri geçersizse hiçbiri yazılmaz. */
+  async function acikKayitlariYukle(kayitlar, { yalnizDenetle = false } = {}) {
+    if (!Array.isArray(kayitlar)) throw Error('Açık kayıt listesi geçersiz.');
+    const ids = new Set();
+    for (const r of kayitlar) {
+      if (!r || !/^[a-f0-9-]{36}$/.test(r.id) || ids.has(r.id) || !Number.isSafeInteger(r.revision) || r.revision < 1 || r.encrypted !== false ||
+          typeof r.scope !== 'string' || typeof r.values?.title !== 'string' || r.attachment || text.encode(JSON.stringify(r)).byteLength > MAX_RECORD_BYTES) throw Error('Yedekte geçersiz açık kayıt var; hiçbiri yüklenmedi.');
+      ids.add(r.id);
+    }
+    if (yalnizDenetle) return kayitlar.length;
+    return transaction('records', 'readwrite', (tx, done) => {
+      const records = tx.objectStore('records'), mevcut = records.getAllKeys();
+      mevcut.onsuccess = () => {
+        const var_ = new Set(mevcut.result);
+        let n = 0;
+        for (const r of kayitlar) if (!var_.has(r.id)) { records.add({ id: r.id, revision: r.revision, encrypted: false, value: r }); n++; }
+        done(n);
+      };
+    });
   }
 
   // 2.26: yedek denetimi için kilit gerektirmeyen sayım (içerik okunmaz)
@@ -326,5 +366,6 @@
 
   root.addEventListener?.('pagehide', lock);
   root.TAMGA ||= {};
-  root.TAMGA.localArchive = { available, hasProfile, unlock, unlocked, lock, list, save, remove, attachment, exportBackup, restoreBackup, stats, sonGeriYukleme: () => sonGeri };
+  root.TAMGA.localArchive = { available, hasProfile, unlock, unlocked, lock, list, save, remove, attachment, exportBackup, restoreBackup, stats, sonGeriYukleme: () => sonGeri,
+    disaAktarimOzeti: blob => disaAktarimOzeti.get(blob) || null, acikKayitlar, acikKayitlariYukle, MAX_RECORD_BYTES };
 })(globalThis);
