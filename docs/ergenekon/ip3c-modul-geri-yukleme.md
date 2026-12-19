@@ -20,11 +20,12 @@ Değişmeyenler:
      - aynı kapsam ve `documentKey` cihazda başka bir kimlikte. BÖRÜ randevu taslakları (`ajanda/boru-taslak`) ve BÖRÜ gebelik kontrolleri bu anahtarla tekilleşir; ikinci kopya, onay ve takvim akışında mükerrer üretirdi.
    - **KÜNYE–SEYİR:** eklenecek `kunye/*` kayıtlarında `values.seyirId` varsa ziyaretin cihazdaki SEYİR'de olması gerekir. Yoksa "eksik bağımlılık" verilir; öneri önce SEYİR yedeğini geri yüklemektir. Denetleyici yoksa ya da SEYİR okunamazsa "doğrulanamadı" sayılır; boş liste sayılmaz.
    - **Ek modül:** seçilen modüllerin dışında kalıp cihazda olmayan `sistem/yedek-anahtari` kayıtları öneri olarak gösterilir; bunlar SEYİR ve ek yedekleri açan anahtarlardır. Onaysız eklenmez, cihazdaki anahtarlar ezilmez.
-   - **Önizleme:** yalnız sayılar ve başlıklar gösterilir. Anahtar kaydının başlığı yerine "Yedek anahtarı" yazılır; JWK ve kayıt içerikleri plan nesnesine girmez. Test bunu denetler.
+   - **Önizleme (C2):** yalnız sayılar, modül adları ve çakışma nedeni gösterilir. Kayıt başlıkları, içerikler ve JWK plan nesnesine girmez; çakışan kayıt da modül adıyla gösterilir. Test bunu denetler.
 2. **Onay** (`planiUygula(plan, { ekModuller })`):
    - Plan bu oturumda üretilmiş, uygulanmamış ve `uygulanabilir` olmalı.
    - Onaylanan ek modül planda bulunmalı.
    - Arşiv oturumu plandakiyle aynı olmalı; kilitlenip açılmışsa yeniden plan gerekir.
+   - **C1:** KÜNYE–SEYİR bağları onayda yeniden denetlenir. Bağlı ziyaret kaybolduysa ya da SEYİR okunamıyorsa hiçbir kayıt yazılmaz.
    - Tek IndexedDB işleminde hedef yeniden denetlenir: profil tuzu, kayıtların `kimlik:sürüm` izi ve ek dosya kimlikleri. Değiştiyse hiçbir şey yazılmaz.
    - Yalnız eksikler eklenir; mevcut kayıt hiçbir koşulda güncellenmez.
    - Aynı plan ikinci kez uygulanmaz; eşzamanlı ikinci onay da reddedilir. Yeni plan çıkarılırsa önceki eklemeler "korunacak" görünür, mükerrer oluşmaz.
@@ -37,6 +38,7 @@ Arayüz: Kasa › Yedekleme › Drive'daki yedekler › "Seçili modülleri geri
 | --- | --- | --- |
 | Plan ile onay arası | Ayrı adımlar. Arada cihaz arşivi değişebilir. | Onayda iz denetimi. Değiştiyse yazılmaz; plan yeniden çıkarılır. |
 | Yeniden şifreleme (onayda, yazımdan önce) | Bellekte. Kesilirse hiçbir şey yazılmamıştır. | Aynı plan yeniden denenebilir (test). |
+| SEYİR bağı denetimi ile yazım arası | SEYİR ayrı veritabanında; arşiv işlemiyle aynı işleme alınamaz. Onayda yeniden denetlenir (C1); kalan pencere milisaniyelerdir. | Bağ kopuksa KÜNYE görünümü kaydı SEYİR'siz gösterir, veri kaybolmaz; SEYİR geri yüklenince bağ kendiliğinden çözülür. |
 | Kayıt ve ek yazımı | Tek IndexedDB işlemi; kesintide tarayıcı geri alır. | Yeni plan; eklenmiş bir şey yoktur. |
 | Arşiv, SEYİR ve ek yedek | Üç ayrı birim; birbirine göre atomik değil. | Sıra: modüller → SEYİR → (gerekirse) KÜNYE yeniden planlanır → ek yedek. Her adım yalnız ekler; tekrar güvenlidir. |
 | Uygulama kapanırsa | Plan bellektedir, kaybolur. | Yeniden plan; yalnız eksikler görünür. |
@@ -45,7 +47,7 @@ Sınama ortamı notu: `scripts/yedek-ortam.mjs` içindeki sahte IndexedDB, eşza
 
 ## 3. Sınananlar
 
-`scripts/ip3c-modul.test.mjs` 10 test içerir:
+`scripts/ip3c-modul.test.mjs` 12 test içerir (C1 ve C2 dahil):
 - salt okunur plan, seçim kuralları, kilit;
 - farklı parolalı dolu cihaz, sınır eşleşmesi, ekin yeniden şifrelenmesi, önizlemede anahtar olmaması;
 - tekrar ve eşzamanlı onay;

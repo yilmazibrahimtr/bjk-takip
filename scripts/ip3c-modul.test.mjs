@@ -218,3 +218,30 @@ test('İP-3c: kalıcı F1 örneği farklı parolalı cihaza modül modül alın�
   assert.equal((await B.T.yedekSifre.seyirAc(await ornek('f4-seyir-sifreli.tamgaseyir'))).trips.length, 2);
   assert.equal((await B.T.localArchive.list(true)).length, 1 + 1 + 3 + 1 + 1, 'cihaz notu, cihaz anahtarı, 3 not, eski anahtar, belge');
 });
+
+test('C1: onayda kaybolan veya okunamayan SEYİR bağı bütün eklemeleri durdurur', async()=>{
+  const {yedek}=await eskiYedek();
+  const {B}=await yeniTelefon();
+  const once=tablo(B.indexedDB);
+  for(const hata of [false,true]){
+    let ok=true;
+    const p=await planla(B.T,yedek,['kunye','notlar'],{seyirVar:async()=>{
+      if(ok) return new Set(['gezi-bagli']);
+      if(hata) throw Error('okuma');
+      return new Set();
+    }});
+    assert.equal(p.uygulanabilir,true);
+    ok=false;
+    await assert.rejects(B.T.localArchive.planiUygula(p),/SEYİR/);
+    assert.deepEqual(tablo(B.indexedDB),once);
+  }
+});
+
+test('C2: çakışma önizlemesinde yedek başlığı gösterilmez', async()=>{
+  const {yedek}=await eskiYedek();
+  const {B}=await yeniTelefon();
+  await kayit(B.T,'ajanda/boru-taslak','Yerel',{documentKey:'belge-1'});
+  const p=await planla(B.T,yedek,['ajanda']);
+  assert.equal(p.sayim.cakisan,1);
+  assert.doesNotMatch(JSON.stringify(p),/Yapay randevu taslağı/);
+});

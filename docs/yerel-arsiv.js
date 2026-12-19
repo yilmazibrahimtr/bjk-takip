@@ -396,7 +396,7 @@
         const ms = modulSayim[m] ||= sayim();
         ms[d]++; toplam[d]++;
         if (d === 'eklenecek') { ekle.push(a); if (a.icerik) { ms.ek++; toplam.ek++; } }
-        if (d === 'cakisan') cakismalar.push({ modul: m, baslik: m === 'sistem' ? 'Yedek anahtarı' : a.record.values.title,
+        if (d === 'cakisan') cakismalar.push({ modul: m, baslik: MODULLER[m],
           neden: cihaz.has(a.id) ? 'Aynı kayıt cihazda farklı sürümde' : 'Aynı belge anahtarı cihazda başka kayıtta' });
       } else if (m === 'sistem' && d === 'eklenecek') {
         // Seçilen modüllerle birlikte önerilir, onaysız eklenmez: SEYİR ve ek yedeklerini açan anahtar
@@ -417,7 +417,7 @@
       moduller: secim, sayim: toplam, modulSayim, cakismalar, eksikBagimlilik, ekModuller,
       uygulanabilir: !cakismalar.length && !eksikBagimlilik.length,
     });
-    planlar.set(plan, { key, ekle, ekModul: [...ekModulAdaylari.values()], salt: base64(once.profile.salt), iz: parmakIzi(once.records), dosyalar: once.files.join('|') });
+    planlar.set(plan, { key, ekle, seyirVar, baglar: [...new Set(bagli.map(a => a.record.values.seyirId))], ekModul: [...ekModulAdaylari.values()], salt: base64(once.profile.salt), iz: parmakIzi(once.records), dosyalar: once.files.join('|') });
     return plan;
   }
 
@@ -443,6 +443,13 @@
     const yazilacak = [...ic.ekle, ...(ekModuller.includes('sistem') ? ic.ekModul : [])];
     const hazir = [];
     for (const a of yazilacak) hazir.push({ id: a.id, revision: a.revision, encrypted: true, value: await seal(key, `record:${a.id}`, a.duz), attached: a.icerik ? await seal(key, `file:${a.id}`, a.icerik) : null });
+    if (ic.baglar.length) {
+      let mevcut;
+      try { mevcut = await ic.seyirVar([...ic.baglar]); }
+      catch { throw Error('SEYİR doğrulanamadı. Hiçbir kayıt yazılmadı.'); }
+      if (!mevcut || ic.baglar.some(id => !mevcut.has(id)))
+        throw Error('Bağlı SEYİR ziyareti bulunamadı. Planı yeniden çıkar.');
+    }
     if (session !== key) throw Error('Yerel arşiv kilitlendi. Hiçbir kayıt yazılmadı.');
     {
       const n = await transaction(['profile', 'records', 'files'], 'readwrite', (tx, done, fail) => {
