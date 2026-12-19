@@ -821,14 +821,15 @@ test('Merkezi · Karar C: giden kutusu şifreli yedeğe girer, yeni cihazda geri
   await assert.rejects(B.yedektenYukle({ tur: 'baska' }), e => e.kod === 'YEDEK_GECERSIZ');
 });
 
-test('Merkezi · Bağlı silme iki tabloda: sürümler artar, bağlantı doğrulanamazsa iki tarafta da yazım yok', async () => {
+test('Merkezi · Bağlı silme iki tabloda (iki geçerli sürümle): sürümler artar, bağlantı doğrulanamazsa iki tarafta da yazım yok', async () => {
   const { car, fin, sunucu } = merkez(), A = istemci(ulasim(sunucu));
   const yk = mYakit(20000), hr = mGider(20000);
   await bagliMerkez(A, yk, hr);
   const yalniz = mYakit(9000); await A.ekle('car', 'Yakıt', yalniz);
-  await assert.rejects(A.bagliSil({ kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: yalniz.Kimlik }, hedef: { tablo: 'fin', sayfa: 'Harcamalar' } }), e => e.kod === 'BAGLANTI_YOK');
+  await assert.rejects(A.bagliSil({ kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: yalniz.Kimlik, surum: 1 }, hedef: { tablo: 'fin', sayfa: 'Harcamalar', surum: 1 } }), e => e.kod === 'BAGLANTI_YOK');
   assert.equal(car.cagri.guncelle + fin.cagri.guncelle, 0);
-  await A.bagliSil({ kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: yk.Kimlik }, hedef: { tablo: 'fin', sayfa: 'Harcamalar' } });
+  await A.bagliSil({ kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: yk.Kimlik, surum: 1 }, hedef: { tablo: 'fin', sayfa: 'Harcamalar', kimlik: hr.Kimlik, surum: 1 } });
+  assert.notEqual(car.kayitlar('Yakıt').find(o => o.Kimlik === yalniz.Kimlik).Durum, 'Silindi');  // yalnız doğru kayıt silindi
   const y1 = car.kayitlar('Yakıt').find(o => o.Kimlik === yk.Kimlik), g1 = fin.kayitlar('Harcamalar').find(o => o.Kimlik === hr.Kimlik);
   assert.deepEqual([y1.Durum, y1.Sürüm, g1.Durum, g1.Sürüm], ['Silindi', 2, 'Silindi', 2]);
 });
@@ -853,4 +854,142 @@ test('Merkezi · Sözleşme: istek doğrulaması, bilinmeyen tablo, sürüm uyum
   await Y.sheetsApi({ spreadsheetId: 'fin-ornek', istek }).islemOku();
   assert.match(urller[0], /spreadsheets\/arac-ornek\/values/);
   assert.match(urller[1], /spreadsheets\/fin-ornek\/values\/'_TAMGA/);
+});
+
+test('E1 · Aynı istemcide farklı tutar taşıyan eşzamanlı ekleme reddedilir',async()=>{
+ const {sunucu}=merkez(), A=istemci(ulasim(sunucu)),id=k();
+ const first=A.ekle('fin','Harcamalar',harcama(id,100)),second=A.ekle('fin','Harcamalar',harcama(id,200));
+ await Promise.all([first,assert.rejects(second,e=>e.kod==='KIMLIK_ICERIK_FARKLI')]);
+});
+test('E2 · Çevrimdışı bekleyen ilk tutar korunur',async()=>{
+ const {sunucu}=merkez(),A=istemci(ulasim(sunucu,Array(6).fill('once'))),id=k();
+ for (const v of [100,200]) await A.ekle('fin','Harcamalar',harcama(id,v)).catch(()=>{});
+ const q=(await A.yedekVerisi()).istekler;
+ assert.equal(q[0].govde.kayitlar[0]['Tutar (kart para birimi)'],100);
+});
+test('E3 · Sürümsüz çağrı yeni düzenlemeyi ezemez',async()=>{
+ const {fin,sunucu}=merkez(),A=istemci(ulasim(sunucu)),id=k();
+ await A.ekle('fin','Harcamalar',harcama(id,100));
+ await A.guncelle('fin','Harcamalar',id,{Kategori:'Ev'},{surum:1});
+ await A.guncelle('fin','Harcamalar',id,{Kategori:'Eski'}).catch(()=>{});
+ assert.equal(fin.kayitlar('Harcamalar')[0].Kategori,'Ev');
+});
+test('E4 · Gider sürümü eskimişse bağlı silme iki kaydı da korur',async()=>{
+ const {car,fin,sunucu}=merkez(),A=istemci(ulasim(sunucu)),yk=mYakit(20000),hr=mGider(20000);
+ await bagliMerkez(A,yk,hr);
+ await A.guncelle('fin','Harcamalar',hr.Kimlik,{Kategori:'Ev'},{surum:1});
+ await A.bagliSil({kaynak:{tablo:'car',sayfa:'Yakıt',kimlik:yk.Kimlik,surum:1},hedef:{tablo:'fin',sayfa:'Harcamalar',surum:1}}).catch(()=>{});
+ assert.deepEqual([car.kayitlar('Yakıt')[0].Durum,fin.kayitlar('Harcamalar')[0].Durum].map(x=>x==='Silindi'),[false,false]);
+});
+
+// ---------------------------------------------------------------- Üçüncü revizyon · E1–E4 ek sınamalar (Claude)
+test('E1b · Aynı içerikli eşzamanlı tekrar aynı işleme bağlanır; anahtar sırası farkı içerik farkı sayılmaz', async () => {
+  const { fin, sunucu } = merkez(), A = istemci(ulasim(sunucu)), id = k();
+  const kayit = harcama(id, 100), ters = Object.fromEntries(Object.entries(kayit).reverse());
+  const [r1, r2] = await Promise.all([A.ekle('fin', 'Harcamalar', kayit), A.ekle('fin', 'Harcamalar', ters)]);
+  assert.equal(r1.durum, 'eklendi'); assert.deepEqual(r2, r1);
+  assert.equal(fin.cagri.ekle, 1);
+  assert.equal(M.kararli({ b: 1, a: [2, { d: 3, c: 4 }] }), M.kararli({ a: [2, { c: 4, d: 3 }], b: 1 }));
+});
+
+test('E1c · Bağlı eklemede aynı kimlikler farklı içerikle yoldayken reddedilir, aynı içerik tek işlem olur', async () => {
+  const { car, fin, sunucu } = merkez(), A = istemci(ulasim(sunucu)), yk = mYakit(50000), hr = mGider(50000);
+  const p1 = bagliMerkez(A, yk, hr);
+  const [, farkli, ayni] = await Promise.allSettled([p1, bagliMerkez(A, yk, { ...hr, 'Tutar (kart para birimi)': 1 }), bagliMerkez(A, { ...yk }, { ...hr })]);
+  assert.equal(farkli.reason.kod, 'KIMLIK_ICERIK_FARKLI');
+  assert.equal(ayni.status, 'fulfilled');
+  assert.deepEqual([car.cagri.ekle, fin.cagri.ekle], [1, 1]);
+  assert.equal(fin.kayitlar('Harcamalar')[0]['Tutar (kart para birimi)'], 50000);
+});
+
+test('E2b · Çevrimdışında aynı içerikli tekrar reddedilmez, giden kutusunda tek istek kalır; bağlantı dönünce ilk tutar yazılır', async () => {
+  const { fin, sunucu } = merkez(), id = k();
+  const A = istemci(ulasim(sunucu, Array(9).fill('once')));
+  for (const v of [100, 100]) await assert.rejects(A.ekle('fin', 'Harcamalar', harcama(id, v)), e => e.kod === 'BELIRSIZ');
+  await assert.rejects(A.ekle('fin', 'Harcamalar', harcama(id, 200)), e => e.kod === 'KIMLIK_ICERIK_FARKLI');
+  assert.equal((await A.yedekVerisi()).istekler.length, 1);
+  const B = istemci(ulasim(sunucu));
+  await B.yedektenYukle(await A.yedekVerisi());
+  await B.bekleyenleriGonder();
+  assert.equal(fin.kayitlar('Harcamalar')[0]['Tutar (kart para birimi)'], 100);
+});
+
+test('E3b · Sürümsüz güncelleme ve silme istemcide ağa çıkmadan, sunucuda doğrudan gelen istekte reddedilir', async () => {
+  const { fin, sunucu } = merkez(); let cagri = 0;
+  const A = istemci(async g => { cagri++; return sunucu.isle(g); }), id = k();
+  await A.ekle('fin', 'Harcamalar', harcama(id, 100)); cagri = 0;
+  await assert.rejects(A.guncelle('fin', 'Harcamalar', id, { Kategori: 'Eski' }), e => e.kod === 'ISTEK_GECERSIZ');
+  await assert.rejects(A.sil('fin', 'Harcamalar', id), e => e.kod === 'ISTEK_GECERSIZ');
+  await assert.rejects(A.guncelle('fin', 'Harcamalar', id, { Kategori: 'Eski' }, { surum: 0 }), e => e.kod === 'ISTEK_GECERSIZ');
+  assert.equal(cagri, 0);
+  for (const g of [
+    { sozlesme: 1, istekNo: 'x', islem: 'guncelle', tablo: 'fin', sayfa: 'Harcamalar', kimlik: id, degisenler: { Kategori: 'Eski' } },
+    { sozlesme: 1, istekNo: 'y', islem: 'sil', tablo: 'fin', sayfa: 'Harcamalar', kimlik: id, surum: '1' },
+    { sozlesme: 1, istekNo: 'z', islem: 'bagliSil', kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: id }, hedef: { tablo: 'fin', sayfa: 'Harcamalar' } },
+  ]) assert.equal((await sunucu.isle(g)).kod, 'ISTEK_GECERSIZ');
+  assert.equal(fin.cagri.guncelle, 0);
+  assert.equal((await A.sil('fin', 'Harcamalar', id, { surum: 1 })).surum, 2);    // geçerli sürümle başarılı silme korunur
+  assert.equal(fin.kayitlar('Harcamalar')[0].Durum, 'Silindi');
+});
+
+test('E4b · Bağlı silme: kaynak ya da gider sürümü eskiyse veya gider beklenen kayıt değilse iki tabloda da sıfır yazım', async () => {
+  const { car, fin, sunucu } = merkez(), A = istemci(ulasim(sunucu));
+  const yk = mYakit(20000), hr = mGider(20000), baska = mGider(1);
+  await bagliMerkez(A, yk, hr);
+  await A.guncelle('car', 'Yakıt', yk.Kimlik, { İstasyon: 'Yeni istasyon' }, { surum: 1 });   // yakıt sürümü 2 oldu
+  const sil = (ks, hs, hk) => A.bagliSil({ kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: yk.Kimlik, surum: ks }, hedef: { tablo: 'fin', sayfa: 'Harcamalar', kimlik: hk, surum: hs } });
+  const g0 = car.cagri.guncelle + fin.cagri.guncelle;
+  await assert.rejects(sil(1, 1, hr.Kimlik), e => e.kod === 'CAKISMA');       // kaynak eski
+  await A.guncelle('fin', 'Harcamalar', hr.Kimlik, { Kategori: 'Ev' }, { surum: 1 });
+  await assert.rejects(sil(2, 1, hr.Kimlik), e => e.kod === 'CAKISMA');       // gider eski
+  await assert.rejects(sil(2, 2, baska.Kimlik), e => e.kod === 'BAGLANTI_UYUSMAZ');
+  assert.equal(car.cagri.guncelle + fin.cagri.guncelle, g0 + 1);               // yalnız aradaki gider düzenlemesi
+  assert.deepEqual([car.kayitlar('Yakıt')[0].Durum, fin.kayitlar('Harcamalar')[0].Durum].map(x => x === 'Silindi'), [false, false]);
+  await sil(2, 2, hr.Kimlik);
+  assert.deepEqual([car.kayitlar('Yakıt')[0].Sürüm, fin.kayitlar('Harcamalar')[0].Sürüm], [3, 3]);
+});
+
+test('E4c · Yarım bağlı silme: yakıt işaretlendikten sonra yürütme kesildi; sıradaki yürütme gideri sürümle tamamlar', async () => {
+  const { car, fin, sunucu } = merkez(), g = ulasim(sunucu), A = istemci(g, { deneme: 1 }), yk = mYakit(33000), hr = mGider(33000);
+  await bagliMerkez(A, yk, hr);
+  g.kesinti = { ad: 'fin', islem: 'guncelle', zaman: 'once' };
+  const istek = { kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: yk.Kimlik, surum: 1 }, hedef: { tablo: 'fin', sayfa: 'Harcamalar', kimlik: hr.Kimlik, surum: 1 } };
+  await assert.rejects(A.bagliSil(istek), e => e.kod === 'BELIRSIZ');
+  assert.equal(car.kayitlar('Yakıt')[0].Durum, 'Silindi');
+  assert.notEqual(fin.kayitlar('Harcamalar')[0].Durum, 'Silindi');
+  assert.equal((await istemci(ulasim(sunucu)).durum()).durum, 'hazir');      // herhangi bir yürütme
+  assert.equal(fin.kayitlar('Harcamalar')[0].Durum, 'Silindi');
+  assert.equal((await A.bekleyenleriGonder()).gonderildi, 1);                 // istemcinin tekrarı ikinci yazım üretmez
+  assert.deepEqual([car.kayitlar('Yakıt')[0].Sürüm, fin.kayitlar('Harcamalar')[0].Sürüm], [2, 2]);
+  assert.equal(car.cagri.guncelle + fin.cagri.guncelle, 2);
+});
+
+test('E4d · Yarım silmede gider arada değiştiyse sunucu tamamlamaz; gider korunur', async () => {
+  const { car, fin, sunucu } = merkez(), g = ulasim(sunucu), A = istemci(g, { deneme: 1 }), yk = mYakit(34000), hr = mGider(34000);
+  await bagliMerkez(A, yk, hr);
+  g.kesinti = { ad: 'fin', islem: 'guncelle', zaman: 'once' };
+  await assert.rejects(A.bagliSil({ kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: yk.Kimlik, surum: 1 }, hedef: { tablo: 'fin', sayfa: 'Harcamalar', kimlik: hr.Kimlik, surum: 1 } }), e => e.kod === 'BELIRSIZ');
+  const satir = fin.s.get('Harcamalar')[1]; satir[SURUMLU.indexOf('Kategori')] = 'Elle'; satir[SURUMLU.indexOf('Sürüm')] = 2;  // arayüzden düzenleme
+  await istemci(ulasim(sunucu)).durum();
+  assert.notEqual(fin.kayitlar('Harcamalar')[0].Durum, 'Silindi');
+  assert.equal(fin.kayitlar('Harcamalar')[0].Kategori, 'Elle');
+  assert.equal(car.kayitlar('Yakıt')[0].Durum, 'Silindi');                    // tamamlanan adım korunur, durum incelemeye kalır
+});
+
+test('Yedek denetimi · Desteklenmeyen sürüm, gövdeyle uyuşmayan anahtar ve geçersiz istek hiçbir şey yazmadan reddedilir', async () => {
+  const { sunucu } = merkez(), id = k();
+  const A = istemci(ulasim(sunucu, Array(3).fill('once')));
+  await assert.rejects(A.ekle('fin', 'Harcamalar', harcama(id, 5)), e => e.kod === 'BELIRSIZ');
+  const yedek = JSON.parse(JSON.stringify(await A.yedekVerisi()));
+  const B = istemci(ulasim(sunucu));
+  const bos = async () => (await B.yedekVerisi()).istekler.length;
+  await assert.rejects(B.yedektenYukle({ ...yedek, surum: 2 }), e => e.kod === 'YEDEK_GECERSIZ');
+  const anahtarBozuk = JSON.parse(JSON.stringify(yedek)); anahtarBozuk.istekler[0].anahtar = 'ekle|fin|Harcamalar|HR-baska';
+  await assert.rejects(B.yedektenYukle(anahtarBozuk), e => e.kod === 'YEDEK_GECERSIZ');
+  const govdeBozuk = JSON.parse(JSON.stringify(yedek)); govdeBozuk.istekler[0].govde.kayitlar[0].Kimlik = k();
+  await assert.rejects(B.yedektenYukle(govdeBozuk), e => e.kod === 'YEDEK_GECERSIZ');
+  const karisik = JSON.parse(JSON.stringify(yedek)); karisik.istekler.push({ tur: 'merkezi', anahtar: 'x', govde: { sozlesme: 1, islem: 'sil' } });
+  await assert.rejects(B.yedektenYukle(karisik), e => e.kod === 'YEDEK_GECERSIZ');
+  assert.equal(await bos(), 0);                                               // hiçbiri yazılmadı
+  assert.equal(await B.yedektenYukle(yedek), 1);
 });

@@ -475,6 +475,7 @@
       if (!kimlikGecerli(hk)) throw hata('HEDEF_KIMLIK_YOK', `${hedef.sayfa} sayfasındaki bağlı kaydın kimliği boş ya da geçersiz; iki kayıt da korundu`);
       const ayni = bul(H.kayitlar, hk).length;
       if (ayni !== 1) throw hata('HEDEF_KIMLIK_COKLU', `${hedef.sayfa} sayfasında bağlı kaydın kimliği ${ayni} satırda var; iki kayıt da korundu`);
+      if (hedef.kimlik !== undefined && hedef.kimlik !== hk) throw hata('BAGLANTI_UYUSMAZ', `${hedef.sayfa} sayfasındaki bağlı kayıt beklenen kayıt değil; iki kayıt da korundu`);
       if (uygulandi(k, kaynak.degisenler) && uygulandi(h, hedef.degisenler)) return { tamam: true };
       beklenenDenetle(k, kaynak.beklenen, 'Kaynak kayıt');
       beklenenDenetle(h, hedef.beklenen, 'Bağlı kayıt');
@@ -547,12 +548,12 @@
     }
 
     /** Bağlı silme (ör. yakıt ve gideri). İki sayfada da Durum sütunu gerekir. hedefKatman: gider başka tablodaysa. */
-    async function bagliSil(kaynak, hedefSayfa, { kaynakBeklenen, hedefBeklenen, hedefKatman } = {}) {
+    async function bagliSil(kaynak, hedefSayfa, { kaynakBeklenen, hedefBeklenen, hedefKatman, hedefKimlik } = {}) {
       await durumSutunu(self, kaynak.sayfa, 'iki kayıt da korundu');
       await durumSutunu(hedefKatman || self, hedefSayfa, 'iki kayıt da korundu');
       return bagliIslem({
         kaynak: { sayfa: kaynak.sayfa, kimlik: kaynak.kimlik, degisenler: { [DURUM]: SILINDI }, beklenen: kaynakBeklenen },
-        hedef: { katman: hedefKatman, sayfa: hedefSayfa, degisenler: { [DURUM]: SILINDI }, beklenen: hedefBeklenen },
+        hedef: { katman: hedefKatman, sayfa: hedefSayfa, kimlik: hedefKimlik, degisenler: { [DURUM]: SILINDI }, beklenen: hedefBeklenen },
       });
     }
 

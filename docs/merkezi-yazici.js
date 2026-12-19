@@ -33,12 +33,20 @@
     CAKISMA: { surdur: false, anlam: 'Kayıt başka yerde değişti (sürüm ya da beklenen değer)' },
     BULUNAMADI: { surdur: false }, COKLU_ESLESME: { surdur: false }, KAYMA: { surdur: false },
     BAGLANTI_YOK: { surdur: false }, BAGLANTI_COKLU: { surdur: false }, HEDEF_KIMLIK_YOK: { surdur: false },
-    HEDEF_KIMLIK_COKLU: { surdur: false }, KESIN_HATA: { surdur: false }, KISMI: { surdur: false },
+    HEDEF_KIMLIK_COKLU: { surdur: false }, BAGLANTI_UYUSMAZ: { surdur: false }, SURUM_SUTUNU_YOK: { surdur: false },
+    KESIN_HATA: { surdur: false }, KISMI: { surdur: false },
   };
 
   const hata = (kod, mesaj, ek) => new Y.YazimHatasi(kod, mesaj, ek);
   const surdurulur = e => (e instanceof Y.YazimHatasi ? !!(KODLAR[e.kod] && KODLAR[e.kod].surdur) : Y.belirsizMi(e));
-  const ozetle = v => Y.ozetMetin(JSON.stringify(v));
+  /** Anahtar sırasından bağımsız kararlı JSON: aynı içerik her zaman aynı metni verir. */
+  function kararli(v) {
+    if (Array.isArray(v)) return `[${v.map(kararli).join(',')}]`;
+    if (v && typeof v === 'object') return `{${Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => `${JSON.stringify(k)}:${kararli(v[k])}`).join(',')}}`;
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  const ozetle = v => Y.ozetMetin(kararli(v));
+  const surumGecerli = v => Number.isInteger(v) && v >= 1;
 
   /** İstek gövdesini denetler; sunucu da aynı işlevi kullanır. Geçerliyse null, değilse hata iletisi döndürür. */
   function istekDenetle(g, tablolar) {
@@ -52,13 +60,18 @@
     if (g.islem === 'bagliEkle' || g.islem === 'bagliSil') {
       if (!g.kaynak || !g.hedef || !tabloVar(g.kaynak.tablo) || !tabloVar(g.hedef.tablo) || !sayfaVar(g.kaynak.sayfa) || !sayfaVar(g.hedef.sayfa)) return 'kaynak ve hedef tablo/sayfa gerekli';
       if (g.islem === 'bagliEkle' && (!g.kaynak.kayit || !g.hedef.kayit)) return 'kaynak.kayit ve hedef.kayit gerekli';
-      if (g.islem === 'bagliSil' && !Y.kimlikGecerli(g.kaynak.kimlik)) return 'kaynak.kimlik gerekli';
+      if (g.islem === 'bagliSil') {
+        if (!Y.kimlikGecerli(g.kaynak.kimlik)) return 'kaynak.kimlik gerekli';
+        if (!surumGecerli(g.kaynak.surum) || !surumGecerli(g.hedef.surum)) return 'Bağlı silmede kaynak.surum ve hedef.surum gerekli';
+        if (g.hedef.kimlik !== undefined && !Y.kimlikGecerli(g.hedef.kimlik)) return 'hedef.kimlik geçersiz';
+      }
       return null;
     }
     if (!tabloVar(g.tablo) || !sayfaVar(g.sayfa)) return 'tablo ve sayfa gerekli';
     if (g.islem === 'ekle' && !(Array.isArray(g.kayitlar) && g.kayitlar.length)) return 'kayitlar gerekli';
     if ((g.islem === 'guncelle' || g.islem === 'sil') && !Y.kimlikGecerli(g.kimlik)) return 'kimlik gerekli';
     if (g.islem === 'guncelle' && !(g.degisenler && Object.keys(g.degisenler).length)) return 'degisenler gerekli';
+    if ((g.islem === 'guncelle' || g.islem === 'sil') && !surumGecerli(g.surum)) return 'Güncelleme ve silmede geçerli sürüm (surum ≥ 1) gerekli';
     return null;
   }
 
@@ -68,7 +81,7 @@
       case 'ekle': return `ekle|${g.tablo}|${g.sayfa}|${g.kayitlar.map(k => k[Y.KIMLIK]).join(',')}`;
       case 'guncelle': case 'sil': return `${g.islem}|${g.tablo}|${g.sayfa}|${g.kimlik}|${g.surum ?? ''}|${ozetle([g.degisenler || null, g.beklenen || null])}`;
       case 'bagliEkle': return `bagliEkle|${g.kaynak.tablo}|${g.kaynak.kayit[Y.KIMLIK]}|${g.hedef.tablo}|${g.hedef.kayit[Y.KIMLIK]}`;
-      case 'bagliSil': return `bagliSil|${g.kaynak.tablo}|${g.kaynak.kimlik}|${g.hedef.tablo}|${g.hedef.sayfa}`;
+      case 'bagliSil': return `bagliSil|${g.kaynak.tablo}|${g.kaynak.kimlik}|${g.hedef.tablo}|${g.hedef.sayfa}|${g.kaynak.surum}|${g.hedef.surum}`;
       default: return `durum|${Date.now()}`;
     }
   }
@@ -104,19 +117,26 @@
       }
     }
 
+    /** Aynı istekNo için yoldaki ve giden kutusundaki gövde karşılaştırılır (E1, E2). İçerik farklıysa ilk bekleyen
+        gövde korunur, yenisi KIMLIK_ICERIK_FARKLI ile reddedilir. Aynı içerikli tekrar aynı işleme bağlanır. */
     function gonderIslem(govde) {
       const g = { sozlesme: SOZLESME, ...govde };
       g.istekNo = istekNo(g);
       const neden = istekDenetle(g);
       if (neden) return Promise.reject(hata('ISTEK_GECERSIZ', neden));
-      if (yolda.has(g.istekNo)) return yolda.get(g.istekNo);
+      const icerik = kararli(g);
+      const farkli = () => hata('KIMLIK_ICERIK_FARKLI', 'Aynı işlem farklı içerikle bekliyor; ilk gövde korundu, yeni istek gönderilmedi', { istekNo: g.istekNo });
+      const yoldaki = yolda.get(g.istekNo);
+      if (yoldaki) return yoldaki.icerik === icerik ? yoldaki.p : Promise.reject(farkli());
       const p = (async () => {
         const eski = await gunluk.al(g.istekNo);
-        const kayit = eski && eski.tur === 'merkezi' ? { ...eski, govde: g } : { anahtar: g.istekNo, tur: 'merkezi', govde: g, durum: 'bekliyor', deneme: 0, t: saat() };
+        const bekleyen = eski && eski.tur === 'merkezi' && eski.durum !== 'reddedildi';
+        if (bekleyen && kararli(eski.govde) !== icerik) throw farkli();
+        const kayit = bekleyen ? eski : { anahtar: g.istekNo, tur: 'merkezi', govde: g, durum: 'bekliyor', deneme: 0, t: saat() };
         await gunluk.koy(kayit.anahtar, kayit);
         return calistir(kayit);
       })().finally(() => yolda.delete(g.istekNo));
-      yolda.set(g.istekNo, p);
+      yolda.set(g.istekNo, { p, icerik });
       return p;
     }
 
@@ -138,25 +158,33 @@
         }
         return rapor;
       },
-      /** Karar C: şifreli yedeğe girecek bekleyen istekler (sunucuya ulaşıp ulaşmadığı belirsiz olanlar dahil). */
+      /** Karar C: şifreli yedeğe girecek bekleyen istekler (sunucuya ulaşıp ulaşmadığı belirsiz olanlar dahil).
+          Çıktı kayıt değerleri taşır: yalnız şifreli yedek katmanına (yedek-sifre.js kabı, yerel-yedek.js) verilir;
+          düz metin olarak dosyaya, localStorage'a ya da ağa yazılmaz. */
       async yedekVerisi() {
         return { tur: 'tamga-giden-kutusu', surum: 1, istekler: (await gunluk.liste()).filter(k => k.tur === 'merkezi') };
       },
-      /** Yedekten geri yükleme: zaten olan istek ezilmez. Yeniden gönderim sunucuda kimlikle denetlendiği için güvenlidir. */
+      /** Yedekten geri yükleme. Önce bütün içerik denetlenir; desteklenmeyen sürüm, gövdeyle uyuşmayan anahtar ya da
+          geçersiz istek varsa hiçbir şey yazılmadan reddedilir. Zaten bekleyen istek ezilmez. */
       async yedektenYukle(veri) {
         if (!veri || veri.tur !== 'tamga-giden-kutusu' || !Array.isArray(veri.istekler)) throw hata('YEDEK_GECERSIZ', 'Giden kutusu yedeği tanınmadı');
+        if (veri.surum !== 1) throw hata('YEDEK_GECERSIZ', `Giden kutusu yedek sürümü desteklenmiyor (${veri.surum})`);
+        for (const k of veri.istekler) {
+          const g = k && k.govde;
+          if (!k || k.tur !== 'merkezi' || !g || istekDenetle(g)) throw hata('YEDEK_GECERSIZ', 'Yedekte geçersiz istek var; hiçbir şey yüklenmedi');
+          if (k.anahtar !== g.istekNo || g.istekNo !== istekNo(g)) throw hata('YEDEK_GECERSIZ', 'Yedekte gövdeyle uyuşmayan anahtar var; hiçbir şey yüklenmedi');
+        }
         let n = 0;
         for (const k of veri.istekler) {
-          if (k.tur !== 'merkezi' || !k.govde || istekDenetle(k.govde)) continue;
           if (await gunluk.al(k.anahtar)) continue;
-          await gunluk.koy(k.anahtar, { ...k, durum: k.durum === 'reddedildi' ? 'reddedildi' : 'bekliyor' }); n++;
+          await gunluk.koy(k.anahtar, { anahtar: k.anahtar, tur: 'merkezi', govde: k.govde, durum: k.durum === 'reddedildi' ? 'reddedildi' : 'bekliyor', deneme: 0, t: saat() }); n++;
         }
         return n;
       },
     };
   }
 
-  const api = { SOZLESME, ISLEMLER, KODLAR, istekDenetle, istekNo, istemci };
+  const api = { SOZLESME, ISLEMLER, KODLAR, istekDenetle, istekNo, kararli, istemci };
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.merkeziYazici = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

@@ -74,8 +74,12 @@ export function sentetikSunucu({ apiler, sunucuGunlugu = Y.bellekGunlugu(), kili
         kaynak: { sayfa: g.kaynak.sayfa, kayit: g.kaynak.kayit },
         hedef: { katman: kt[g.hedef.tablo], sayfa: g.hedef.sayfa, kayit: g.hedef.kayit },
       });
-      case 'bagliSil': return kt[g.kaynak.tablo].bagliSil({ sayfa: g.kaynak.sayfa, kimlik: g.kaynak.kimlik }, g.hedef.sayfa,
-        { hedefKatman: kt[g.hedef.tablo], kaynakBeklenen: g.kaynak.beklenen || undefined, hedefBeklenen: g.hedef.beklenen || undefined });
+      // E4 · İki sürüm ve (verildiyse) bağlı kaydın kimliği ilk yazımdan önce birlikte doğrulanır; biri tutmazsa sıfır yazım.
+      case 'bagliSil': return kt[g.kaynak.tablo].bagliSil({ sayfa: g.kaynak.sayfa, kimlik: g.kaynak.kimlik }, g.hedef.sayfa, {
+        hedefKatman: kt[g.hedef.tablo], hedefKimlik: g.hedef.kimlik,
+        kaynakBeklenen: { ...(g.kaynak.beklenen || {}), [Y.SURUM_SUTUNU]: g.kaynak.surum },
+        hedefBeklenen: { ...(g.hedef.beklenen || {}), [Y.SURUM_SUTUNU]: g.hedef.surum },
+      });
       default: throw new Y.YazimHatasi('ISTEK_GECERSIZ', 'Bilinmeyen işlem');
     }
   }
