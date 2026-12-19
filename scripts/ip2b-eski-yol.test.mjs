@@ -98,7 +98,7 @@ async function duzenle(o, satirNo, form, araya) {
   await o.env.loadCar(); o.env.tikla('fuel-duzenle', { dataset: { v: satirNo } });
   if (araya) await araya(o);
   const f = { row: { value: String(satirNo) }, amount: { value: String(form.tutar) }, date: { value: '2026-12-15' }, full: { value: 'Evet' }, station: { value: form.istasyon || 'Örnek istasyon' },
-    card: { value: 'Shinhan Card' }, km: { value: '' }, lit: { value: '' }, ekstre: { value: String(form.ekstre) }, dip: { checked: true }, toexp: { checked: true } };
+    card: { value: 'Shinhan Card' }, km: { value: '' }, lit: { value: '' }, ekstre: { value: String(form.ekstre) }, dip: { checked: true }, toexp: { checked: form.toexp ?? true } };
   try { await o.env.saveFuel(f); } catch (e) { o.env.mesajlar.push('Kaydedilemedi: ' + e.message); }
 }
 const yazimYok = o => assert.deepEqual([o.car.yazimlar.length, o.fin.yazimlar.length], [0, 0]);
@@ -217,4 +217,14 @@ test('T10 · Yakıt okuması sağdaki yeni sütunları da kapsar (Kimlik, Bağla
   assert.doesNotMatch(src, /'Yakıt!A1:M2001'/);
   const fh = parca('  async function fuelHarcama', '  function cexpForm');
   assert.match(fh, /'Harcamalar!A1:AZ'/); assert.doesNotMatch(fh, /O1501/);
+});
+
+test('X23 · Harcamalar seçimi kapalıysa yalnız yakıt güncellenir', async () => {
+  const o = ortam({ yakitlar: [yakitS(100, 100)], giderler: [giderS(100, 'GARAJ yakıt #2')] });
+  const once = [...o.fin.satir(2)];
+  await duzenle(o, 2, { tutar: 150, ekstre: 150, toexp: false });
+  assert.equal(o.car.satir(2)[YH.indexOf('Tutar (₩)')], 150);
+  assert.equal(o.fin.yazimlar.length, 0);
+  assert.deepEqual(o.fin.satir(2), once);
+  assert.doesNotMatch(o.env.mesajlar[0], /Harcamalar da güncellendi|YARIM İŞLEM/);
 });

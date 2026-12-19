@@ -2804,8 +2804,8 @@
       const plan = window.TAMGA.garajDefterdar.duzenlemePlani(esle, f.toexp.checked);
       if (plan.dur) throw new Error(plan.neden);
       if (!await satirHalaAyni(IDS.car, 'Yakıt', C.Y.h, eski, yakitAlan(C.Y.h))) throw new Error('Yakıt satırı okumadan sonra değişti; hiçbir şey yazılmadı, Yenile');
-      if (r && !await satirHalaAyni(IDS.fin, 'Harcamalar', H.h, r, giderAlan(H.h))) throw new Error('Harcamalar satırı okumadan sonra değişti; hiçbir şey yazılmadı, Yenile');
-      duz = { H, r, not: plan.not };
+      if (plan.gider != null && r && !await satirHalaAyni(IDS.fin, 'Harcamalar', H.h, r, giderAlan(H.h))) throw new Error('Harcamalar satırı okumadan sonra değişti; hiçbir şey yazılmadı, Yenile');
+      duz = { H, r: plan.gider != null ? r : null, not: plan.not };
     }
     await write(IDS.car, cellsFor('Yakıt', C.Y.h, row, v));
     STATE.car = null;
