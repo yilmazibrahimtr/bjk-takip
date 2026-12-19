@@ -188,9 +188,14 @@
       ${yarinListe.length ? `<h3 class="otag5-alt-baslik">Yarın</h3><ol>${yarinListe.map(r => satir({ ...r, bitti: false })).join('')}</ol>` : ''}
       ${void ad || ''}</div>`;
   }
-  function renderBaglam(rows, trips, privatePreview, now = new Date()) {
+  function macKartlari(rows, now) {
+    const today = ymd.format(now);
+    return rows.filter(r => r.due === today && r.kind === 'mac')
+      .sort((a,b) => Number(b.match?.state === 'live') - Number(a.match?.state === 'live')).slice(0, 2);
+  }
+  function renderBaglam(rows, trips, privatePreview, now = new Date(), cards = macKartlari(rows, now)) {
     const today = ymd.format(now), kartlar = [];
-    for (const m of rows.filter(r => r.due === today && r.kind === 'mac').slice(0, 2)) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-spor" data-go="${esc(m.route)}">${root.TAMGA.logoSecim?.al(m.match?.opp, m.match?.sport) ? `<img src="${root.TAMGA.logoSecim.al(m.match.opp, m.match.sport)}" alt="" width="40" height="40">` : '<img src="img/simge/spor.webp" alt="" width="40" height="40">'}<span><small>SERENCEBEY · maç günü</small><strong>${esc(m.title)}</strong><small>${esc([m.time, m.label].filter(Boolean).join(' · '))}</small></span></button>`);
+    for (const m of cards) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-spor" data-canli="${m.match?.state === 'live'}" data-go="${esc(m.route)}">${root.TAMGA.logoSecim?.al(m.match?.opp, m.match?.sport) ? `<img src="${root.TAMGA.logoSecim.al(m.match.opp, m.match.sport)}" alt="" width="40" height="40">` : '<img src="img/simge/spor.webp" alt="" width="40" height="40">'}<span><small>SERENCEBEY · ${m.match?.state === 'live' ? 'CANLI' : 'Maç günü'}</small><strong>${esc(m.title)}</strong><small>${esc([m.time, m.label].filter(Boolean).join(' · '))}</small></span></button>`);
     const kontrol = rows.find(r => r.due === today && r.health);
     if (kontrol) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-ocak" data-go="ocak/kontroller"><img src="img/simge/saglik.webp" alt="" width="40" height="40"><span><small>OCAK · kontrol günü</small><strong>${esc(privatePreview ? 'Sağlık kontrolü' : kontrol.title)}</strong><small>${esc(kontrol.time || 'Bugün')}</small></span></button>`);
     for (const t of (trips || []).filter(t => t.start && t.start <= today && (t.end || t.start) >= today).slice(0, 1)) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-seyir" data-go="seyahat/ziyaretler?ziyaret=${encodeURIComponent(t.id)}"><img src="img/simge/seyahat.webp" alt="" width="40" height="40"><span><small>SEYİR · yoldasın</small><strong>${esc([t.city, t.country].filter(Boolean).join(', '))}</strong><small>${esc(t.end && t.end !== t.start ? 'dönüş ' + t.end.split('-').reverse().slice(0, 2).join('.') : 'bugün')}</small></span></button>`);
@@ -254,10 +259,19 @@
         if (!node.isConnected || paints.get(node) !== paintId) return;
         const rows = calendarRows(data.items, data.matches, privatePreview, new Date());
         const baglam = node.closest('.otag5')?.querySelector('[data-otag-baglam]');
-        if (baglam) baglam.innerHTML = renderBaglam(rows, data.trips, privatePreview);
+        const an = new Date();
+        const cards = baglam ? macKartlari(rows, an) : [];
+        const program = rows.filter(row => !cards.includes(row));
+        if (baglam) {
+          const content = renderBaglam(rows, data.trips, privatePreview, an, cards);
+          if (renderedSummaries.get(baglam) !== content) {
+            baglam.innerHTML = content;
+            renderedSummaries.set(baglam, content);
+          }
+        }
         const baslik = node.closest('.otag30-today')?.querySelector('[data-otag-donem]');
         if (baslik) baslik.textContent = donem()[1];
-        const html = renderOnay(data, privatePreview) + renderSiradaki(rows, data.appointments, privatePreview) + renderAkis(rows, privatePreview);
+        const html = renderOnay(data, privatePreview) + renderSiradaki(program, data.appointments, privatePreview, an) + renderAkis(program, privatePreview, an);
         if (html !== renderedSummaries.get(node)) {
           node.innerHTML = html;
           renderedSummaries.set(node, html);
@@ -425,7 +439,7 @@
 
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.otag = home;
-  root.TAMGA.otagParca = { onayDagilim, siradaki, gunAkisi, donem, selam, muhruBagla, kalanYazi, renderGosterge };
+  root.TAMGA.otagParca = { onayDagilim, siradaki, gunAkisi, donem, selam, muhruBagla, macKartlari, renderBaglam, kalanYazi, renderGosterge };
   root.TAMGA.otagAfter = after;
   root.TAMGA.otagSummary = summary;
   root.TAMGA.otagAgenda = { load: loadAgenda, rows: calendarRows, nextAppointment, today: () => ymd.format() };

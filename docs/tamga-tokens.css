@@ -216,3 +216,35 @@
 #otag-ors [data-go="ekle"] {grid-column:1/-1;background:var(--active);color:var(--on-active)}
 #main :is(.otag-dok,#otag-ors) button:focus-visible {outline:3px solid var(--ota-focus)}
 body:has(.otag-dok) #boru-baloncuk {display:none}
+
+/* OTAĞ · hava, gün akışı ve maç günü */
+#main .otag5-hava .hava {
+  border-radius:var(--ota-radius); border:1px solid var(--edge);
+  background:linear-gradient(115deg,color-mix(in srgb,var(--hava-ust,var(--active)) 24%,var(--surface)),var(--surface) 80%);
+  color:var(--fg);
+}
+#main .otag5-hava .hava-serit {color:var(--fg);min-height:64px;gap:clamp(4px,1.7vw,12px)}
+#main .otag5-hava .hava-ana b {font-size:clamp(1.5rem,6vw,2rem);letter-spacing:-.045em}
+#main .otag5-hava .hava-gun {border-inline-start:1px solid var(--edge);padding-inline-start:8px}
+#main .otag5-hava .hava-saatlik {overflow-x:auto;scroll-snap-type:x proximity}
+#main .otag5-hava .hava-saatlik li {scroll-snap-align:start}
+#main .otag5-akis li button {min-height:56px;color:var(--fg);gap:8px}
+#main .otag5-akis li+li {border-top:1px solid var(--edge)}
+#main .otag5-akis time {color:var(--active);font-variant-numeric:tabular-nums}
+#main .otag5-akis strong {overflow-wrap:anywhere}
+#main .otag5-siradaki {background:var(--surface-soft);border-radius:var(--ota-radius);border-inline-start:4px solid var(--active)}
+#main .otag5-b-spor {
+  background:var(--ota-field);color:var(--fg);border-radius:var(--ota-radius);
+  padding:16px;gap:16px;grid-template-columns:48px minmax(0,1fr);border-color:var(--edge);
+}
+#main .otag5-b-spor img {width:48px;height:48px}
+#main .otag5-b-spor strong {display:block;margin:4px 0;font:700 1.18rem/1.2 'Bricolage Grotesque',Inter,sans-serif;overflow-wrap:anywhere}
+#main .otag5-b-spor small,#main .otag5-akis small {color:var(--subtle)}
+#main .otag5-b-spor[data-canli="true"] small:first-child {font-weight:800;color:var(--fg)}
+#main .otag5-b-spor[data-canli="true"] small:first-child::before {
+  content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--ota-focus);
+}
+@media(max-width:380px){
+  #main .otag5-hava .hava-serit:not(.hava-bos){grid-template-columns:auto minmax(0,1fr) auto}
+  #main .otag5-hava .hava-toz {grid-column:2/-1;display:flex;gap:6px;align-items:center}
+}

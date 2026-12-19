@@ -60,3 +60,16 @@ test('OTAĞ · Mühür kısa basış ve klavyede ÖRS, uzun basışta yalnız B�
   button.click({detail:0});
   assert.deepEqual(events,['ÖRS','ekle','ÖRS']);
 });
+test('OTAĞ · canlı maç öne çıkar, kart sınırını aşan maç ve randevu programda kalır',()=>{
+  const app={};
+  runInNewContext(read('otag.js'),app);
+  const now=new Date('2026-12-20T09:30:00+09:00');
+  const rows=['A','B','C'].map(title=>({title,kind:'mac',due:'2026-12-20',route:'f-fikstur',match:{state:title==='C'?'live':'upcoming'}}));
+  rows.push({...rows[0],kind:'randevu'});
+  const p=app.TAMGA.otagParca, cards=p.macKartlari(rows,now);
+  assert.deepEqual(cards,[rows[2],rows[0]]);
+  assert.deepEqual(rows.filter(r=>!cards.includes(r)),[rows[1],rows[3]]);
+  const html=p.renderBaglam(rows,[],false,now);
+  assert.equal(html.match(/CANLI/g).length,1);
+  assert.match(html,/CANLI[\s\S]*Maç günü/);
+});
