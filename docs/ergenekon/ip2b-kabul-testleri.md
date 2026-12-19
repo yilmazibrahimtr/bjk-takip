@@ -88,6 +88,22 @@ Bu koşullarda `Bağlantı` yazılır ve `Sürüm` bir artar. Başka bir alan fa
 - `belirsiz` ve `coklu` durumlarında silme ve düzenleme durur; yakıt da gider de korunur.
 - Yazımdan hemen önce hedef satırlar yeniden okunur. Satır değişmişse hiçbir şey yazılmaz.
 
+## X20–X22 ve T10 okuma sınırı
+
+ChatGPT'nin İP-2b ilk denetimi gerçek silme kodunun sentetik provasında (`PR5-prova.cjs`) bu sorunları buldu.
+
+Kalıcı testler `scripts/ip2b-eski-yol.test.mjs` dosyasındadır. Testler gerçek `kisisel.js` kodunu (yardımcılar, `fuelHarcama`, `saveFuel`, `fuel-duzenle` ve `fuel-sil`) kaynaktan alıp sahte tablolarla çalıştırır. Sahte tablo:
+- aralık sınırına uyar
+- FORMULA görünümünü destekler
+- yazımda boş (null) hücreyi atlar
+
+| Kod | Güvence | Test |
+|---|---|---|
+| X20 | Düzenleme açılırken ya da silme ilk onaylanırken seçili yakıtın değişmez kopyası alınır (`secimKopyasi`). Onay satır numarasına bağlanmaz. Yazmadan önce güncel veri kopyayla karşılaştırılır (`secimDogrula`). Aşağıdaki durumlarda hiçbir yazım yapılmaz: sıralama, farklı kayıt, aynı içerikte ikinci kayıt, kopyanın olmaması. Formdaki satır numarası kanıt sayılmaz. | `X20 ·` (4) |
+| X21 | Yeniden okuma kaydı belirleyen bütün alanları karşılaştırır. Yakıtta: tarih, tutar, kart, ekstre, indirim, istasyon, km, litre, tam depo, kaynak, not, durum ve varsa kimlik, bağlantı, sürüm. Giderde de karşılığı olan alanlar karşılaştırılır. Yakıt yazıldıktan sonra gider, değiştirilmeden hemen önce yeniden doğrulanır. Arada değiştiyse ya da yazım hata verdiyse "YARIM İŞLEM" bildirilir; otomatik telafi yapılmaz. | `X21 ·` (9) |
+| X22 | Tam satır boşaltma kaldırıldı. Gideri olmayan yakıt silinirken satır FORMULA görünümüyle okunur. Formül hücreleri `null` (Sheets atlar), diğer hücreler boş metin gönderilir; böylece Yakıt E/F ve Harcamalar E/G/I/J/K/O formülleri korunur. Güvenli bağlı silme ve iki dosya arası kesinti kurtarması merkezi yazıcıyla gelecek; o zamana kadar eski yolda bağlı gideri olan yakıt silinmez. | `X22 ·` (2) |
+| T10 | `fuelHarcama` ve yeni yakıttaki finans okuması `Harcamalar!A1:AZ`, `loadCar` ise `Yakıt!A1:AZ` okur: sabit 1501/2001 satır sınırı yok, sağdaki Kimlik/Bağlantı/Sürüm sütunları da okunur. Harcamalar okunamazsa işlem durur. 1502. satırdaki gider görülür. Sınır içinde bir, sınır dışında ikinci birebir eşleşme varsa sonuç `coklu` olur ve işlem durur. | `T10 ·` (3) |
+
 ## Ek sınamalar (aynı dosyada)
 
 - **T10 sentetik:**

@@ -86,6 +86,38 @@
     return anahtarlar.every(k => esit(simdiki[k], beklenen[k]));
   }
 
+  // ---------------------------------------------------------------- Eski yol güvenceleri (X20, X21, X22)
+  /** Kaydı belirleyen alanlar (X21). Yalnız sayfada var olanlar karşılaştırılır; formül sütunları listede yoktur. */
+  const YAKIT_ALANLARI = ['Tarih', 'Tutar (₩)', 'Kart', 'Ekstre tutarı (₩)', 'Diplomatik indirim (₩)', 'İstasyon', 'Km sayacı', 'Litre',
+    'Tam depo', 'Kaynak', 'Not', 'Durum', 'Kimlik', 'Bağlantı', 'Sürüm'];
+  const GIDER_ALANLARI = ['Tarih', 'Açıklama / işyeri', 'Kategori', 'Kart / hesap', 'Tutar (kart para birimi)', 'Para birimi', 'Kaynak',
+    'Not', 'Durum', 'Kimlik', 'Bağlantı', 'Sürüm'];
+  const alanlar = (basliklar, liste) => liste.filter(a => (basliklar || []).includes(a));
+
+  /** X20 · Düzenleme ya da silme seçildiği andaki kaydın değişmez kopyası. Onay satır numarasına değil bu kopyaya bağlanır. */
+  function secimKopyasi(kayit, basliklar) {
+    if (!kayit) return null;
+    const a = alanlar(basliklar, YAKIT_ALANLARI);
+    return Object.freeze({ satir: kayit._row, alanlar: Object.freeze(a.slice()), deger: Object.freeze(Object.fromEntries(a.map(k => [k, kayit[k] ?? '']))) });
+  }
+
+  /** X20 · Güncel yakıt listesinde seçimi doğrular: aynı satırda aynı kayıt olmalı ve aynı içerikte başka kayıt olmamalı. */
+  function secimDogrula(secim, yakitlar, basliklar) {
+    if (!secim) return { dur: true, neden: 'Seçilen yakıt kaydı doğrulanamadı; hiçbir şey yazılmadı, kaydı yeniden açın' };
+    if (alanlar(basliklar, YAKIT_ALANLARI).join('|') !== secim.alanlar.join('|')) return { dur: true, neden: 'Yakıt tablosunun sütunları seçimden sonra değişti; hiçbir şey yazılmadı, Yenile' };
+    const ayni = o => satirUyar(o, secim.deger, secim.alanlar);
+    const at = yakitlar.find(o => o._row === secim.satir);
+    if (!at || !ayni(at)) return { dur: true, neden: 'Seçilen yakıt kaydı seçimden sonra değişti ya da yeri kaydı (sıralama); hiçbir şey yazılmadı, Yenile' };
+    if (yakitlar.some(o => o !== at && ayni(o))) return { dur: true, neden: 'Aynı içerikte başka yakıt kaydı var; belirsiz, hiçbir şey yazılmadı' };
+    return { kayit: at };
+  }
+
+  /** X22 · Satırı boşaltırken formül hücrelerini korur: formül hücresi null (Sheets atlar), diğerleri boş metin.
+      formulSatiri: aynı satırın FORMULA görünümüyle okunmuş değerleri. */
+  function formulKoruyanBosaltma(sutunSayisi, formulSatiri) {
+    return Array.from({ length: sutunSayisi }, (_, i) => (typeof formulSatiri[i] === 'string' && formulSatiri[i].startsWith('=') ? null : ''));
+  }
+
   // ---------------------------------------------------------------- Yeni yol (merkezi yazıcı)
   // operationId = yakıt kaydının kalıcı Kimlik'i. Gider kimliği ondan türetilir (yeni sütun yok):
   //   YK-<zaman>-<rastgele>  →  HR-<zaman>-<rastgele>
@@ -263,7 +295,7 @@
   /** Uygulamadaki yeni yol girişi: kapalıyken hata verir; açılışı merkezi yazıcı hazır olunca koordinatör kararıdır. */
   function yeniYakitIslemi(ayar) { kapali(); return yakitIslemi(ayar); }
 
-  const api = { notRef, giderEsle, silmePlani, duzenlemePlani, satirUyar, yeniYolEtkin, giderKimligi, giderOlustur, yakitDogrula, istekDogrula, sayim, islemDurumu, yakitIslemi, yeniYakitIslemi, yeniSil, yeniGuncelle, bagliGider };
+  const api = { notRef, giderEsle, silmePlani, duzenlemePlani, satirUyar, YAKIT_ALANLARI, GIDER_ALANLARI, alanlar, secimKopyasi, secimDogrula, formulKoruyanBosaltma, yeniYolEtkin, giderKimligi, giderOlustur, yakitDogrula, istekDogrula, sayim, islemDurumu, yakitIslemi, yeniYakitIslemi, yeniSil, yeniGuncelle, bagliGider };
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.garajDefterdar = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
