@@ -20,7 +20,7 @@ export function mutex() {
   return { al() { let birak; const once = son; son = new Promise(r => { birak = r; }); return once.then(() => birak); } };
 }
 
-const EK_ALANLAR = ['farkli', 'asama', 'yazildi', 'hedefYazildi', 'etkilenen', 'adim', 'tamamlanan', 'kaynak'];
+const EK_ALANLAR = ['farkli', 'asama', 'yazildi', 'hedefYazildi', 'etkilenen', 'adim', 'tamamlanan', 'kaynak', 'hatalar'];
 const ekAlanlar = e => {
   const ek = {};
   for (const a of EK_ALANLAR) if (e[a] !== undefined) ek[a] = e[a];
@@ -33,7 +33,8 @@ const ekAlanlar = e => {
  * sunucuGunlugu: kalıcı sunucu günlüğü (yürütmeler arası paylaşılır).
  * isle(govde, { kesinti }) → sözleşme yanıtı; kesinti: { ad, islem: 'ekle'|'guncelle', zaman: 'once'|'sonra' }.
  */
-export function sentetikSunucu({ apiler, sunucuGunlugu = Y.bellekGunlugu(), kilit = mutex(), saat = Date.now }) {
+// formuller: { car: { Yakıt: [...] }, fin: { Harcamalar: [...] } } formül sütunları (T10). dogrula(govde): alan doğrulama kancası.
+export function sentetikSunucu({ apiler, sunucuGunlugu = Y.bellekGunlugu(), kilit = mutex(), saat = Date.now, formuller = {}, dogrula = null }) {
   const tablolar = Object.keys(apiler);
   const yanit = (g, ek) => ({ sozlesme: M.SOZLESME, istekNo: g && g.istekNo, ...ek });
 
@@ -52,7 +53,9 @@ export function sentetikSunucu({ apiler, sunucuGunlugu = Y.bellekGunlugu(), kili
         }
         return fn(...x);
       };
-      return { oku: async (...x) => { canli(); return a.oku(...x); }, ekle: sar('ekle', a.ekle.bind(a)), guncelle: sar('guncelle', a.guncelle.bind(a)) };
+      const b = { oku: async (...x) => { canli(); return a.oku(...x); }, ekle: sar('ekle', a.ekle.bind(a)), guncelle: sar('guncelle', a.guncelle.bind(a)) };
+      if (a.formulAktar) { b.formulAktar = async (...x) => { canli(); return a.formulAktar(...x); }; b.formulDurumu = async (...x) => { canli(); return a.formulDurumu(...x); }; }
+      return b;
     };
     const gunluk = {
       al: async x => { canli(); return sunucuGunlugu.al(x); },
@@ -80,6 +83,11 @@ export function sentetikSunucu({ apiler, sunucuGunlugu = Y.bellekGunlugu(), kili
         kaynakBeklenen: { ...(g.kaynak.beklenen || {}), [Y.SURUM_SUTUNU]: g.kaynak.surum },
         hedefBeklenen: { ...(g.hedef.beklenen || {}), [Y.SURUM_SUTUNU]: g.hedef.surum },
       });
+      // Bağlı güncelleme: iki sürüm ve (verildiyse) bağlı kaydın kimliği ilk yazımdan önce birlikte doğrulanır.
+      case 'bagliGuncelle': return kt[g.kaynak.tablo].bagliIslem({
+        kaynak: { sayfa: g.kaynak.sayfa, kimlik: g.kaynak.kimlik, degisenler: g.kaynak.degisenler, beklenen: { ...(g.kaynak.beklenen || {}), [Y.SURUM_SUTUNU]: g.kaynak.surum } },
+        hedef: { katman: kt[g.hedef.tablo], sayfa: g.hedef.sayfa, kimlik: g.hedef.kimlik, degisenler: g.hedef.degisenler, beklenen: { ...(g.hedef.beklenen || {}), [Y.SURUM_SUTUNU]: g.hedef.surum } },
+      });
       default: throw new Y.YazimHatasi('ISTEK_GECERSIZ', 'Bilinmeyen işlem');
     }
   }
@@ -89,12 +97,14 @@ export function sentetikSunucu({ apiler, sunucuGunlugu = Y.bellekGunlugu(), kili
     const yapisal = M.istekDenetle(govde);
     if (yapisal) return yanit(govde, { ok: false, kod: 'ISTEK_GECERSIZ', mesaj: yapisal });
     if (M.istekDenetle(govde, tablolar)) return yanit(govde, { ok: false, kod: 'TABLO_BILINMIYOR', mesaj: 'Sunucuda bu ada bağlı tablo yok' });
+    const alan = dogrula && dogrula(govde);
+    if (alan) return yanit(govde, { ok: false, kod: 'DOGRULAMA_HATASI', mesaj: alan });
     let birak;
     try { birak = await kilit.al(); } catch (e) { return yanit(govde, { ok: false, kod: 'MESGUL', mesaj: 'Kilit zamanında alınamadı' }); }
     const k = kesintiKur(kesinti);
     try {
       const kt = {};
-      for (const ad of tablolar) kt[ad] = Y.olustur({ api: k.api(ad), ad, gunluk: k.gunluk, kilitli: true, bekle: async () => {}, saat });
+      for (const ad of tablolar) kt[ad] = Y.olustur({ api: k.api(ad), ad, gunluk: k.gunluk, kilitli: true, bekle: async () => {}, saat, formuller: formuller[ad] || {} });
       for (const ad of tablolar) await kt[ad].bekleyenleriUzlastir({ katmanlar: kt });   // önce yarım kalanlar
       const sonuc = await uygula(govde, kt);
       if (k.durum.olu) throw new Kesinti();

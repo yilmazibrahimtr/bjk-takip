@@ -107,7 +107,9 @@ function setup({ sheets = {}, silentToken = '', denied = false, trips = [], simu
     sheetRequests.push({ method: options.method || 'GET', authorization: options.headers.Authorization, ranges });
     reads.push(...ranges);
     if (denied) return { ok: false, status: 403, json: async () => ({}) };
-    const valueRanges = ranges.map(range => ({ values: sheets[range] ?? (range.startsWith('Harcamalar!') ? expenses : []) }));
+    // İP-2b (T10): GARAJ okumaları sınırsız aralığa geçti; Sheets'te aynı sayfanın aynı satırlarını verdiği için eski fikstür anahtarına bağlanır.
+    const esdeger = { 'Yakıt!A1:AZ': 'Yakıt!A1:M2001', 'Harcamalar!A1:AZ': 'Harcamalar!A1:O1501' };
+    const valueRanges = ranges.map(range => ({ values: sheets[range] ?? sheets[esdeger[range]] ?? (range.startsWith('Harcamalar!') ? expenses : []) }));
     return { ok: true, json: async () => ({ valueRanges }) };
   } });
   return { window, api: window.BJKP, login, reads, sheetRequests, requests, location, renders, tripStatusChanged: window.bjkTripStatusChanged };
