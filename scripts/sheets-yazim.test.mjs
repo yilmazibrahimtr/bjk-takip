@@ -103,6 +103,8 @@ class SahteSheets {
   hucreler(ad) { const t = this.s.get(ad); return t.slice(1).map((r, i) => Object.fromEntries(t[0].map((h, j) => [h, this.#hucre(ad, i + 2, j)]))); }
 }
 
+// Belirsiz eklemeden sonra bekleme süresini sınamak için elle ilerletilen saat (karar B: kurulum güncellemesi).
+const saatKur = () => { const c = { t: 1.8e12 }; c.saat = () => c.t; c.ilerle = (ms = Y.BEKLEME + 1) => { c.t += ms; }; return c; };
 const H_BASLIK = ['Tarih', 'Açıklama / işyeri', 'Kategori', 'Kart / hesap', 'Tutar (kart para birimi)', 'Not', '₩ karşılığı', 'Durum', 'Kimlik', 'Bağlantı'];
 const katman = (tablo, ek = {}) => Y.olustur({ api: tablo, bekle: async () => {}, ...ek });
 const harcama = (kimlik, tutar, ek = {}) => ({ Kimlik: kimlik, Tarih: Y.tarihSeri('2026-12-19'), 'Açıklama / işyeri': 'Örnek market', Kategori: 'Market', 'Kart / hesap': 'Örnek kart', 'Tutar (kart para birimi)': tutar, ...ek });
@@ -167,9 +169,13 @@ test('T4 · Sunucu yazdı, yanıt kayboldu: uzlaştırma yeniden göndermez', as
   assert.equal(say(t, 'Harcamalar', o => o.Kimlik === A), 1);
 });
 
-test('T5 · Sunucu yazmadı, yanıt kayboldu: aynı kimlikle yeniden gönderilir, tek satır', async () => {
-  const t = harcamaTablosu(50), y = katman(t), A = k();
+test('T5 · Sunucu yazmadı, yanıt kayboldu: bekleme süresinden sonra aynı kimlikle yeniden gönderilir, tek satır', async () => {
+  const t = harcamaTablosu(50), c = saatKur(), y = katman(t, { saat: c.saat }), A = k();
   t.hataEkle('ekle', 'yazilmadi');
+  await assert.rejects(y.ekle('Harcamalar', harcama(A, 9)), e => e.kod === 'BELIRSIZ');  // boş okuma tek başına izin vermez (D2)
+  assert.equal(t.cagri.ekle, 1);
+  await assert.rejects(y.ekle('Harcamalar', harcama(A, 9)), e => e.kod === 'BELIRSIZ');  // süre dolmadan tekrar da gönderilmez
+  c.ilerle();
   assert.equal((await y.ekle('Harcamalar', harcama(A, 9))).durum, 'eklendi');
   assert.equal(t.cagri.ekle, 2);
   assert.equal(say(t, 'Harcamalar', o => o.Kimlik === A), 1);
@@ -327,17 +333,21 @@ test('Okuma ile yazma arasında satır kayarsa yazım sonrası denetim KAYMA bil
 });
 
 test('Denemeler tükenince BELIRSIZ; günlük sonra uzlaştırır ya da gönderir', async () => {
-  const t = harcamaTablosu(30), gunluk = Y.bellekGunlugu();
-  const y = katman(t, { gunluk, deneme: 2 }), A = k(), B = k();
+  const t = harcamaTablosu(30), gunluk = Y.bellekGunlugu(), c = saatKur();
+  const y = katman(t, { gunluk, deneme: 2, saat: c.saat }), A = k(), B = k();
   t.hataEkle('ekle', 'yanit-kaybi'); t.hataEkle('oku', 'yazilmadi');     // A yazıldı ama uzlaştırma okuması da düştü
   await assert.rejects(y.ekle('Harcamalar', harcama(A, 1)), e => e.kod === 'BELIRSIZ' || e.belirsiz);
   t.plan.length = 0;
-  t.hataEkle('ekle', 'yazilmadi'); t.hataEkle('ekle', 'yazilmadi');     // B hiç yazılmadı
+  t.hataEkle('ekle', 'yazilmadi');                                         // B hiç yazılmadı
   await assert.rejects(y.ekle('Harcamalar', harcama(B, 2)), e => e.kod === 'BELIRSIZ');
-  const rapor = await katman(t, { gunluk }).bekleyenleriUzlastir();
+  const erken = await katman(t, { gunluk, saat: c.saat }).bekleyenleriUzlastir();
+  assert.equal(say(t, 'Harcamalar', o => o.Kimlik === B), 0);             // süre dolmadan B gönderilmez
+  assert.ok(erken.bekliyor >= 1, JSON.stringify(erken));
+  c.ilerle();
+  const rapor = await katman(t, { gunluk, saat: c.saat }).bekleyenleriUzlastir();
   assert.equal(say(t, 'Harcamalar', o => o.Kimlik === A), 1);
   assert.equal(say(t, 'Harcamalar', o => o.Kimlik === B), 1);
-  assert.ok(rapor.tamam + rapor.gonderildi >= 2, JSON.stringify(rapor));
+  assert.ok(erken.tamam + rapor.tamam + rapor.gonderildi >= 2, JSON.stringify([erken, rapor]));
   for (const g of await gunluk.liste()) { assert.equal(g.durum, 'tamam'); assert.equal(g.values, undefined); }
 });
 
@@ -478,7 +488,7 @@ test('R3b · Bağlı kaydın kimliği boşsa iki kayıt da korunur', async () =>
   assert.equal(JSON.stringify([t.kayitlar('Yakıt'), t.kayitlar('Harcamalar')]), once);
 });
 
-test('R4b · Kayma istek yoldayken olursa yanlış kayda yazılan hücre geri alınır, KAYMA raporlanır', async () => {
+test('R4b · Kayma istek yoldayken olursa otomatik geri alma yapılmaz; olası etkilenen kayıt raporlanır', async () => {
   const t = harcamaTablosu(20), y = katman(t), id = k();
   await y.ekle('Harcamalar', harcama(id, 33));
   t.yazimOncesi = tb => tb.sirala('Harcamalar', 'Tutar (kart para birimi)', false); // ön denetimden sonra, yazım anında
@@ -486,11 +496,12 @@ test('R4b · Kayma istek yoldayken olursa yanlış kayda yazılan hücre geri al
   assert.equal(e && e.kod, 'KAYMA');
   assert.equal(e.asama, 'yazim-sonrasi');
   assert.equal(e.hedefYazildi, false);
-  assert.deepEqual(e.telafi.map(x => x.durum), ['geri-alindi']);
-  assert.equal(say(t, 'Harcamalar', o => o.Kategori === 'Ev'), 0);       // yanlış kayıt eski hâline döndü
-  await y.guncelle('Harcamalar', id, { Kategori: 'Ev' });                   // yeniden deneme doğru kayda gider
-  assert.equal(say(t, 'Harcamalar', o => o.Kategori === 'Ev'), 1);
-  assert.equal(t.kayitlar('Harcamalar').find(o => o.Kategori === 'Ev').Kimlik, id);
+  assert.equal(t.cagri.guncelle, 1);                                         // telafi yazımı yok (D1)
+  const yanlis = t.kayitlar('Harcamalar').filter(o => o.Kategori === 'Ev');
+  assert.equal(yanlis.length, 1);
+  assert.deepEqual(e.etkilenen.map(x => [x.kimlik, x.onceki.Kategori]), [[yanlis[0].Kimlik, 'Market']]);
+  await y.guncelle('Harcamalar', id, { Kategori: 'Ev' });                   // kendi kaydımız yeniden denemede doğru yere gider
+  assert.equal(t.kayitlar('Harcamalar').find(o => o.Kimlik === id).Kategori, 'Ev');
 });
 
 test('R4c · Yazımdan sonra kayma: doğru yazım hata sayılmaz, kimse geri alınmaz', async () => {
@@ -503,7 +514,7 @@ test('R4c · Yazımdan sonra kayma: doğru yazım hata sayılmaz, kimse geri al�
   assert.equal(t.kayitlar('Harcamalar').find(o => o.Kategori === 'Ev').Kimlik, id);
 });
 
-test('Bilinen sınır M1 · İki cihaz aynı kaydı aynı anda farklı değerle günceller', { todo: 'Sheets koşullu yazım sunmuyor; mimari karar M1 (tek yazıcı ya da sunucu tarafı kilit)' }, async () => {
+test('Bilinen sınır M1 · İki cihaz aynı kaydı aynı anda farklı değerle günceller', { todo: 'Doğrudan yolun sınırı: Sheets koşullu yazım sunmuyor. Merkezi yazıcıda çözüldü (Merkezi · M1 testi)' }, async () => {
   const t = harcamaTablosu(3), id = k(); await katman(t).ekle('Harcamalar', harcama(id, 10));
   const r = await Promise.allSettled([11, 12].map(v => katman(t).guncelle('Harcamalar', id, { 'Tutar (kart para birimi)': v }, { beklenen: { 'Tutar (kart para birimi)': 10 } })));
   assert.equal(r.filter(x => x.status === 'fulfilled').length, 1);
@@ -545,12 +556,13 @@ test('R5b · Gider yazıldı, yanıt kayboldu: uzlaşılır, gider tek', async (
 });
 
 test('R5c · İkinci yazımdan önce uygulama kapandı: yeniden başlatınca günlükten tamamlanır', async () => {
-  const T = ikiTablo(), gunluk = Y.bellekGunlugu(), d1 = cihaz(T, { gunluk, deneme: 1 });
+  const T = ikiTablo(), gunluk = Y.bellekGunlugu(), c = saatKur(), d1 = cihaz(T, { gunluk, deneme: 1, saat: c.saat });
   const yk = yakitKaydi(60000), hr = giderKaydi(60000);
   T.fin.hataEkle('ekle', 'yazilmadi');
   await assert.rejects(bagliEkle(d1, yk, hr), e => e.kod === 'YARIM' && e.neden.kod === 'BELIRSIZ');
   assert.equal(T.fin.kayitlar('Harcamalar').length, 0);
-  const d2 = cihaz(T, { gunluk });                                          // yeni süreç: bellek boş, günlük kalıcı
+  c.ilerle();                                                               // uygulama kapalıyken bekleme süresi geçti
+  const d2 = cihaz(T, { gunluk, saat: c.saat });                            // yeni süreç: bellek boş, günlük kalıcı
   assert.notEqual(d2.car.istemci, d1.car.istemci);
   const rapor = await uzlastir(d2);
   assert.ok(rapor.tamam >= 1, JSON.stringify(rapor));
@@ -562,7 +574,7 @@ test('R5c · İkinci yazımdan önce uygulama kapandı: yeniden başlatınca gü
 test('R5d · İlk yazım da belirsizken kapandı: yeniden başlatınca iki kayıt da birer kez yazılır', async () => {
   const T = ikiTablo(), gunluk = Y.bellekGunlugu(), d1 = cihaz(T, { gunluk, deneme: 1 });
   const yk = yakitKaydi(40000), hr = giderKaydi(40000);
-  T.car.hataEkle('ekle', 'yanit-kaybi');                                     // yakıt yazıldı, yanıt kayboldu, süreç kapandı
+  T.car.hataEkle('ekle', 'yanit-kaybi'); T.car.hataEkle('oku', 'yazilmadi');  // yakıt yazıldı, uzlaştırma okuması da düştü, süreç kapandı
   await assert.rejects(bagliEkle(d1, yk, hr), e => e.kod === 'YARIM');
   assert.equal(T.fin.kayitlar('Harcamalar').length, 0);
   await uzlastir(cihaz(T, { gunluk }));
@@ -616,4 +628,229 @@ test('R5h · Yarımdaki gider başka yakıta bağlanmışsa sürdürme durur, gi
   const rapor = await uzlastir(d);
   assert.equal(rapor.elle, 1);
   assert.notEqual(T.fin.kayitlar('Harcamalar')[0].Durum, 'Silindi');
+});
+
+test('D1 · Telafi bağımsız kullanıcının aynı değerli düzenlemesini korur',async()=>{
+  const t=harcamaTablosu(20), y=katman(t), id=k();
+  await y.ekle('Harcamalar',harcama(id,33));
+  const diger=t.kayitlar('Harcamalar')[3].Kimlik;
+  t.yazimOncesi=tb=>{
+    tb.sirala('Harcamalar','Tutar (kart para birimi)',false);
+    const row=tb.s.get('Harcamalar').find(r=>r[H_BASLIK.indexOf('Kimlik')]===diger);
+    row[H_BASLIK.indexOf('Kategori')]='Ev';
+  };
+  await y.guncelle('Harcamalar',id,{Kategori:'Ev'}).catch(()=>{});
+  assert.equal(t.kayitlar('Harcamalar').find(o=>o.Kimlik===diger).Kategori,'Ev');
+});
+test('D2 · İlk istek zaman aşımından ve boş okumadan sonra tamamlanır',async()=>{
+  const t=harcamaTablosu(0), id=k(), ekle=t.ekle.bind(t);
+  let geciken;
+  t.ekle=async(...args)=>{
+    if(!geciken){geciken=()=>ekle(...args); throw agHatasi();}
+    return ekle(...args);
+  };
+  await katman(t).ekle('Harcamalar',harcama(id,100)).catch(()=>{});
+  await geciken();
+  assert.equal(say(t,'Harcamalar',o=>o.Kimlik===id),1);
+});
+test('D3 · Yeni cihazda günlüksüz yarım işlem tamamlanır veya incelemeye çıkar',async()=>{
+  const T=ikiTablo(), d=cihaz(T);
+  T.fin.hataEkle('ekle','kesin');
+  await assert.rejects(bagliEkle(d,yakitKaydi(80000),giderKaydi(80000)),e=>e.kod==='YARIM');
+  assert.equal(T.car.kayitlar('Yakıt').length,1);
+  const r=await uzlastir(cihaz(T));
+  assert.ok(r.elle || r.bekliyor || T.fin.kayitlar('Harcamalar').length===1,JSON.stringify(r));
+});
+
+// ---------------------------------------------------------------- Madde 3 · Gider istenmeyen yakıt eksik işlem sayılmaz
+test('Madde 3 · Gider istenmeden eklenen yakıt yeni cihazda eksik işlem sayılmaz; gideri düşen bağlı yakıt sayılır', async () => {
+  const T = ikiTablo(), d = cihaz(T);
+  await d.car.ekle('Yakıt', yakitKaydi(15000));                              // yalnız yakıt, gider istenmedi
+  const temiz = await uzlastir(cihaz(T));
+  assert.deepEqual([temiz.elle, temiz.bekliyor, temiz.eksik.length], [0, 0, 0]);
+  T.fin.hataEkle('ekle', 'kesin');
+  const hr = giderKaydi(16000);
+  await assert.rejects(bagliEkle(d, yakitKaydi(16000), hr), e => e.kod === 'YARIM');
+  const r = await uzlastir(cihaz(T));                                       // günlüğü olmayan yeni cihaz
+  assert.deepEqual(r.eksik.map(x => [x.ad, x.sayfa, x.kimlik]), [['fin', 'Harcamalar', hr.Kimlik]]);
+  assert.equal(T.fin.cagri.guncelle + T.car.cagri.guncelle, 0);             // tespit yalnız rapor; yazım yok
+});
+
+test('Sürüm (doğrudan yol): her yazımda bir artar, eski sürümle düzenleme CAKISMA, aynı değer yeniden yazılmaz', async () => {
+  const t = new SahteSheets().sayfa('Harcamalar', [...H_BASLIK, 'Sürüm']), y = katman(t), id = k();
+  await y.ekle('Harcamalar', harcama(id, 10));
+  assert.equal(t.kayitlar('Harcamalar')[0].Sürüm, 1);
+  assert.equal((await y.guncelle('Harcamalar', id, { Kategori: 'Ev' }, { surum: 1 })).surum, 2);
+  await assert.rejects(y.guncelle('Harcamalar', id, { Kategori: 'Okul' }, { surum: 1 }), e => e.kod === 'CAKISMA');
+  assert.equal((await y.guncelle('Harcamalar', id, { Kategori: 'Ev' }, { surum: 1 })).durum, 'degismedi');
+  await assert.rejects(y.guncelle('Harcamalar', id, { Sürüm: 9 }), e => e.kod === 'SURUM_DEGISMEZ');
+  assert.equal(t.kayitlar('Harcamalar')[0].Sürüm, 2);
+});
+
+// ---------------------------------------------------------------- Merkezi yazıcı (karar A2) · istemci + sentetik sunucu
+const S = await import('./merkezi-yazici-sunucu.mjs');
+const M = require('../docs/merkezi-yazici.js');
+const SURUMLU = [...H_BASLIK, 'Sürüm'];
+function merkez() {
+  const car = new SahteSheets().sayfa('Yakıt', [...Y_BASLIK, 'Sürüm']);
+  const fin = new SahteSheets().sayfa('Harcamalar', SURUMLU).formul('Harcamalar', '₩ karşılığı', o => +o['Tutar (kart para birimi)'] || 0);
+  return { car, fin, sunucu: S.sentetikSunucu({ apiler: { car, fin } }) };
+}
+/** Ulaşım: plan sırasıyla 'once' (sunucuya ulaşmadı), 'sonra' (işlendi, yanıt kayboldu), 'gecikme' (yolda kaldı, sonra işlenir). */
+function ulasim(sunucu, plan = []) {
+  const p = [...plan], gecikenler = [];
+  const gonder = async govde => {
+    const adim = p.shift();
+    if (adim === 'once') throw agHatasi();
+    if (adim === 'gecikme') { const calistir = () => sunucu.isle(govde); calistir.govde = govde; gecikenler.push(calistir); throw agHatasi(); }
+    const kes = gonder.kesinti; gonder.kesinti = null;
+    let y;
+    try { y = await sunucu.isle(govde, { kesinti: kes }); } catch (e) { if (e instanceof S.Kesinti) throw agHatasi(); throw e; }
+    if (adim === 'sonra') throw agHatasi();
+    return y;
+  };
+  gonder.gecikenler = gecikenler;
+  return gonder;
+}
+const istemci = (gonder, ek = {}) => M.istemci({ gonder, bekle: async () => {}, ...ek });
+const mYakit = (tutar, ek) => yakitKaydi(tutar, ek);
+const mGider = (tutar, ek) => giderKaydi(tutar, ek);
+const bagliMerkez = (c, yk, hr) => c.bagliEkle({ kaynak: { tablo: 'car', sayfa: 'Yakıt', kayit: yk }, hedef: { tablo: 'fin', sayfa: 'Harcamalar', kayit: hr } });
+
+test('Merkezi · Pilot senaryosu: yürütme yakıttan sonra kesilir, sıradaki yürütme gideri tamamlar, tekrar mükerrer üretmez', async () => {
+  const { car, fin, sunucu } = merkez();
+  const gA = ulasim(sunucu), A = istemci(gA, { deneme: 1 }), B = istemci(ulasim(sunucu));
+  const yk = mYakit(82000), hr = mGider(82000);
+  gA.kesinti = { ad: 'fin', islem: 'ekle', zaman: 'once' };                  // gider yazılmadan yürütme sonlandı
+  const [ra, rb] = await Promise.allSettled([bagliMerkez(A, yk, hr), B.ekle('fin', 'Harcamalar', mGider(5000))]);
+  assert.equal(ra.reason && ra.reason.kod, 'BELIRSIZ');                      // A yanıt alamadı; istek giden kutusunda
+  assert.equal(rb.status, 'fulfilled');
+  assert.equal(fin.kayitlar('Harcamalar').filter(o => o.Kimlik === hr.Kimlik).length, 1); // B'nin yürütmesi eksik gideri tamamladı
+  assert.equal((await A.bekleyenleriGonder()).gonderildi, 1);                // üçüncü yürütme: tekrar
+  assert.equal(car.kayitlar('Yakıt').filter(o => o.Kimlik === yk.Kimlik).length, 1);
+  assert.equal(fin.kayitlar('Harcamalar').filter(o => o.Kimlik === hr.Kimlik).length, 1);
+  assert.equal(fin.kayitlar('Harcamalar').find(o => o.Kimlik === hr.Kimlik).Bağlantı, yk.Kimlik);
+  assert.equal(car.cagri.ekle, 1);
+  assert.deepEqual((await A.yedekVerisi()).istekler, []);
+});
+
+test('Merkezi · Gider yazıldıktan sonra yürütme kesildi: sonraki yürütme uzlaşır, yeniden yazmaz', async () => {
+  const { fin, sunucu } = merkez(), g = ulasim(sunucu), A = istemci(g);
+  const yk = mYakit(30000), hr = mGider(30000);
+  g.kesinti = { ad: 'fin', islem: 'ekle', zaman: 'sonra' };
+  assert.equal((await bagliMerkez(A, yk, hr)).durum, 'eklendi');             // istemci aynı istekNo ile yeniden gönderdi
+  assert.equal(fin.cagri.ekle, 1);
+  assert.equal(fin.kayitlar('Harcamalar').filter(o => o.Kimlik === hr.Kimlik).length, 1);
+});
+
+test('Merkezi · D2: ilk istek yolda kaldı, yeniden gönderim yazdı, geciken istek sonra geldi: tek satır', async () => {
+  const { fin, sunucu } = merkez(), g = ulasim(sunucu, ['gecikme']), A = istemci(g), id = k();
+  assert.equal((await A.ekle('fin', 'Harcamalar', harcama(id, 100))).durum, 'eklendi');
+  const gec = await g.gecikenler[0]();
+  assert.equal(gec.ok, true); assert.equal(gec.sonuc.durum, 'zaten-var');
+  assert.equal(say(fin, 'Harcamalar', o => o.Kimlik === id), 1);
+});
+
+test('Merkezi · D2b: sunucu günlüğü kaybolsa da geciken istek kilit altındaki kimlik denetiminden geçemez', async () => {
+  const car = new SahteSheets().sayfa('Yakıt', [...Y_BASLIK, 'Sürüm']);
+  const fin = new SahteSheets().sayfa('Harcamalar', SURUMLU);
+  const s1 = S.sentetikSunucu({ apiler: { car, fin } }), g = ulasim(s1, ['gecikme']), id = k();
+  await istemci(g).ekle('fin', 'Harcamalar', harcama(id, 100));
+  const s2 = S.sentetikSunucu({ apiler: { car, fin } });                     // aynı tablolar, boş sunucu günlüğü
+  const gec = await s2.isle(g.gecikenler[0].govde);                           // geciken ilk istek şimdi ulaşıyor
+  assert.equal(gec.sonuc.durum, 'uzlasildi');
+  assert.equal(say(fin, 'Harcamalar', o => o.Kimlik === id), 1);
+});
+
+test('Merkezi · D3: istemci günlüğü kayboldu; yarım işlem sunucu günlüğünden bir sonraki yürütmede tamamlanır', async () => {
+  const { car, fin, sunucu } = merkez(), g = ulasim(sunucu), yk = mYakit(80000), hr = mGider(80000);
+  g.kesinti = { ad: 'fin', islem: 'ekle', zaman: 'once' };
+  await assert.rejects(bagliMerkez(istemci(g, { deneme: 1 }), yk, hr), e => e.kod === 'BELIRSIZ');
+  assert.equal(fin.kayitlar('Harcamalar').length, 0);
+  const yeniCihaz = istemci(ulasim(sunucu));                                 // eski giden kutusu yok
+  assert.equal((await yeniCihaz.durum()).durum, 'hazir');                    // herhangi bir yürütme yarım işlemi tamamlar
+  assert.equal(car.kayitlar('Yakıt').length, 1);
+  assert.equal(fin.kayitlar('Harcamalar').filter(o => o.Bağlantı === yk.Kimlik).length, 1);
+});
+
+test('Merkezi · M1: aynı eski sürümle iki eşzamanlı düzenlemeden biri yazılır, diğeri CAKISMA', async () => {
+  const { fin, sunucu } = merkez(), A = istemci(ulasim(sunucu)), B = istemci(ulasim(sunucu)), id = k();
+  await A.ekle('fin', 'Harcamalar', harcama(id, 10));
+  const r = await Promise.allSettled([
+    A.guncelle('fin', 'Harcamalar', id, { 'Tutar (kart para birimi)': 11 }, { surum: 1 }),
+    B.guncelle('fin', 'Harcamalar', id, { 'Tutar (kart para birimi)': 12 }, { surum: 1 }),
+  ]);
+  assert.deepEqual(r.map(x => x.status === 'fulfilled' ? x.value.surum : x.reason.kod).sort(), [2, 'CAKISMA'].sort());
+  const kayit = fin.kayitlar('Harcamalar')[0];
+  assert.equal(kayit.Sürüm, 2);
+  assert.ok([11, 12].includes(kayit['Tutar (kart para birimi)']));
+  assert.equal((await B.bekleyenleriGonder()).reddedildi, 1);                // reddedilen düzenleme kullanıcıya gösterilmek üzere kalır
+});
+
+test('Merkezi · Aynı kimliğe farklı içerik reddedilir ve yeniden gönderilmez', async () => {
+  const { fin, sunucu } = merkez(), g = ulasim(sunucu), A = istemci(g), id = k();
+  await A.ekle('fin', 'Harcamalar', harcama(id, 100));
+  await assert.rejects(istemci(ulasim(sunucu)).ekle('fin', 'Harcamalar', harcama(id, 200)), e => e.kod === 'KIMLIK_ICERIK_FARKLI');
+  assert.equal(fin.cagri.ekle, 1);
+  assert.equal(fin.kayitlar('Harcamalar')[0]['Tutar (kart para birimi)'], 100);
+});
+
+test('Merkezi · Kilit alınamazsa MESGUL; hiçbir şey yazılmaz, istemci sonra yeniden gönderir', async () => {
+  const car = new SahteSheets().sayfa('Yakıt', Y_BASLIK), fin = new SahteSheets().sayfa('Harcamalar', SURUMLU);
+  const asil = S.mutex(); let red = 1;
+  const sunucu = S.sentetikSunucu({ apiler: { car, fin }, kilit: { al: () => (red-- > 0 ? Promise.reject(new Error('zaman aşımı')) : asil.al()) } });
+  const A = istemci(ulasim(sunucu), { deneme: 1 }), id = k();
+  await assert.rejects(A.ekle('fin', 'Harcamalar', harcama(id, 1)), e => e.kod === 'MESGUL');
+  assert.equal(fin.cagri.ekle, 0);
+  assert.equal((await A.bekleyenleriGonder()).gonderildi, 1);
+  assert.equal(say(fin, 'Harcamalar', o => o.Kimlik === id), 1);
+});
+
+test('Merkezi · Karar C: giden kutusu şifreli yedeğe girer, yeni cihazda geri yüklenip bir kez uygulanır', async () => {
+  const { fin, sunucu } = merkez(), id = k();
+  const A = istemci(ulasim(sunucu, ['sonra', 'once', 'once']));            // ilk deneme işlendi ama yanıt kayboldu
+  await assert.rejects(A.ekle('fin', 'Harcamalar', harcama(id, 7)), e => e.kod === 'BELIRSIZ');
+  const yedek = JSON.parse(JSON.stringify(await A.yedekVerisi()));
+  assert.equal(yedek.istekler.length, 1);
+  const B = istemci(ulasim(sunucu));
+  assert.equal(await B.yedektenYukle(yedek), 1);
+  assert.equal(await B.yedektenYukle(yedek), 0);                              // ikinci yükleme ezmez
+  assert.equal((await B.bekleyenleriGonder()).gonderildi, 1);
+  assert.equal((await A.bekleyenleriGonder()).gonderildi, 1);                 // eski cihaz da gönderirse yine tek satır
+  assert.equal(say(fin, 'Harcamalar', o => o.Kimlik === id), 1);
+  await assert.rejects(B.yedektenYukle({ tur: 'baska' }), e => e.kod === 'YEDEK_GECERSIZ');
+});
+
+test('Merkezi · Bağlı silme iki tabloda: sürümler artar, bağlantı doğrulanamazsa iki tarafta da yazım yok', async () => {
+  const { car, fin, sunucu } = merkez(), A = istemci(ulasim(sunucu));
+  const yk = mYakit(20000), hr = mGider(20000);
+  await bagliMerkez(A, yk, hr);
+  const yalniz = mYakit(9000); await A.ekle('car', 'Yakıt', yalniz);
+  await assert.rejects(A.bagliSil({ kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: yalniz.Kimlik }, hedef: { tablo: 'fin', sayfa: 'Harcamalar' } }), e => e.kod === 'BAGLANTI_YOK');
+  assert.equal(car.cagri.guncelle + fin.cagri.guncelle, 0);
+  await A.bagliSil({ kaynak: { tablo: 'car', sayfa: 'Yakıt', kimlik: yk.Kimlik }, hedef: { tablo: 'fin', sayfa: 'Harcamalar' } });
+  const y1 = car.kayitlar('Yakıt').find(o => o.Kimlik === yk.Kimlik), g1 = fin.kayitlar('Harcamalar').find(o => o.Kimlik === hr.Kimlik);
+  assert.deepEqual([y1.Durum, y1.Sürüm, g1.Durum, g1.Sürüm], ['Silindi', 2, 'Silindi', 2]);
+});
+
+test('Merkezi · Gider istenmeyen yakıt sunucu kurtarmasında gidere dönüşmez', async () => {
+  const { fin, sunucu } = merkez(), A = istemci(ulasim(sunucu));
+  await A.ekle('car', 'Yakıt', mYakit(12000));
+  await A.durum(); await A.durum();
+  assert.equal(fin.kayitlar('Harcamalar').length, 0);
+});
+
+test('Merkezi · Sözleşme: istek doğrulaması, bilinmeyen tablo, sürüm uyumsuzluğu ve iki ayrı spreadsheetId', async () => {
+  const { sunucu } = merkez();
+  assert.equal((await sunucu.isle({ sozlesme: 99, islem: 'durum', istekNo: 'a' })).kod, 'SOZLESME_UYUMSUZ');
+  assert.equal((await sunucu.isle({ sozlesme: 1, islem: 'ekle', istekNo: 'a', tablo: 'fin', sayfa: 'Harcamalar' })).kod, 'ISTEK_GECERSIZ');
+  assert.equal((await sunucu.isle({ sozlesme: 1, islem: 'ekle', istekNo: 'a', tablo: 'ev', sayfa: 'X', kayitlar: [{}] })).kod, 'TABLO_BILINMIYOR');
+  await assert.rejects(istemci(async g => ({ sozlesme: 2, istekNo: g.istekNo, ok: true })).durum(), e => e.kod === 'SOZLESME_UYUMSUZ');
+  await assert.rejects(istemci(async () => ({})).ekle('fin', 'Harcamalar', []), e => e.kod === 'ISTEK_GECERSIZ');
+  const urller = [];
+  const istek = async url => { urller.push(url); return { values: [] }; };
+  await Y.sheetsApi({ spreadsheetId: 'arac-ornek', istek }).oku("'Yakıt'!1:1");
+  await Y.sheetsApi({ spreadsheetId: 'fin-ornek', istek }).islemOku();
+  assert.match(urller[0], /spreadsheets\/arac-ornek\/values/);
+  assert.match(urller[1], /spreadsheets\/fin-ornek\/values\/'_TAMGA/);
 });
