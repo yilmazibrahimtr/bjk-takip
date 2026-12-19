@@ -19,9 +19,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Birleşen sürümü imzalamadan önce doğrula
+        if: github.event_name == 'push'
+        env:
+          BASE: ${{ github.event.before }}
+        run: node scripts/ergenekon-check.mjs "$BASE"
       - name: SEYİR aktarım testleri ve PC paketi
         run: |
           node --check docs/seyir.js

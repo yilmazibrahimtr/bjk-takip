@@ -1,0 +1,23 @@
+name: TAMGA PR denetimi
+on:
+  pull_request:
+    branches: [tamga-development]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Birleşecek ağacı temel dalla karşılaştır
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ergenekon-check.mjs "$BASE"
+      - run: node --test scripts/*.test.mjs
