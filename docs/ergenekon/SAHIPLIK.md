@@ -31,3 +31,7 @@ Yerelde işlemeye alınmış aday için node scripts/ergenekon-check.mjs TABAN_S
 3. Okuyucular taşınmadan eski veri akışını kesme. Botlar entegrasyon dalına yazmayı bıraktıktan sonra koruma ayarlarını ayrıca değerlendir. Başarısızlıkta son sağlam çıktıyı koru.
 
 İP-1 kodu, sürüm ve PR denetimi ile çevrimdışı veri karşılaştırmasını kapsar. Bot hedefleri ve koruma ayarları bu adımda değişmez.
+
+## APK yayını
+
+Birleştirme ve sürüm artışı otomatik yayın başlatmaz. Gönderimlerde derleme ve Actions çıktısı korunur. Ürün sahibinin ayrı yayın kararından sonra yalnız tamga-development dalında elle çalıştırılan APK akışında publish seçildiğinde, sabit imza doğrulandıysa tamga-guncel yenilenir. Varsayılan seçim kapalıdır.

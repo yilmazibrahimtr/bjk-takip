@@ -2,6 +2,12 @@ name: TAMGA Android (ayrı test APK)
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Onaylı TAMGA güncellemesini yayımla"
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [tamga-development]
     paths:
@@ -29,7 +35,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           BASE: ${{ github.event.before }}
-        run: node scripts/ergenekon-check.mjs "$BASE"
+        run: node scripts/ergenekon-check.mjs "$BASE" --push
       - name: SEYİR aktarım testleri ve PC paketi
         run: |
           node --check docs/seyir.js
@@ -109,14 +115,17 @@ jobs:
         run: cp android/app/build/outputs/apk/debug/app-debug.apk TAMGA-Test.apk
       - name: APK imzasını doğrula
         run: '"$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs TAMGA-Test.apk'
-      - name: Telefona kurulabilir güncellemeyi yayınla (imza telefondakiyle aynıysa)
+      - name: Sabit imzayı kurulu sürümle karşılaştır
         if: env.IMZA == 'sabit'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           SHA=$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs TAMGA-Test.apk | grep -m1 'SHA-1 digest' | awk '{print $NF}' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
           echo "APK SHA-1: $SHA"
           if [ "$SHA" != "7D:A5:71:61:6F:70:BC:3E:B8:08:E1:D9:61:E6:62:46:46:B2:56:B6" ]; then echo "İmza telefondaki TAMGA ile eşleşmiyor; yayınlanmadı."; exit 1; fi
+      - name: Onaylı telefon güncellemesini yayımla
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/tamga-development' && inputs.publish == true && env.IMZA == 'sabit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           cp TAMGA-Test.apk TAMGA.apk
           SURUM=$(grep -m1 'versionName' android/app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
           cp TAMGA-Test.apk "TAMGA-$SURUM.apk"
