@@ -317,6 +317,33 @@
       <div class="otag5-sik-izgara">${rotalar.map(r => kutu(r, B?.etiket?.(r) || r)).join('')}
         ${kutu('fis', 'Fiş çek', 'boru-kamera')}${kutu('bilge', 'Belge ver', 'boru-dosya')}</div></section>`;
   }
+  function muhruBagla(button, panel) {
+    if (!button || !panel || button.dataset.bagli) return;
+    button.dataset.bagli = '1';
+    let start, long = false;
+    button.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      start = e.timeStamp;
+      long = false;
+    });
+    button.addEventListener('pointercancel', () => { start = undefined; long = false; });
+    button.addEventListener('pointerup', e => {
+      if (!e.isPrimary || start === undefined) return;
+      long = e.timeStamp - start >= 550;
+      start = undefined;
+    });
+    button.addEventListener('contextmenu', e => e.preventDefault());
+    button.addEventListener('click', e => {
+      if (long && e.detail) {
+        long = false;
+        root.bjkNavigate('ekle');
+      } else if (!panel.open) panel.showModal();
+    });
+    panel.addEventListener('click', e => {
+      if (e.target.closest('button')) panel.close();
+    });
+  }
+
   function home() {
     const hava = root.TAMGA.hava;
     return `<section class="otag30 otag5" aria-labelledby="otag-baslik">
@@ -354,12 +381,32 @@
       ${sikKullanilan()}
       <div data-otag-gosterge></div>
       <div data-otag-ahval>${renderAhval(null)}</div>
+      <nav class="otag-dok" aria-label="OTAĞ kısayolları">
+        <button type="button" data-go="akis">Divan</button>
+        <button type="button" data-go="ara">Ara</button>
+        <button type="button" data-muhur aria-label="Mühür · ÖRS’ü aç, BÖRÜ için basılı tut" aria-haspopup="dialog" aria-controls="otag-ors">
+          <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" stroke="currentColor" stroke-width="2.6" fill="none">
+            <path d="M4 13V8L18 3L32 8V13L18 8L4 13ZM18 8V32M9 15L18 24L27 15M10 24L18 32L26 24"/>
+          </svg>
+        </button>
+        <button type="button" data-go="moduller">Favori</button>
+        <button type="button" data-go="ayarlar">Ayarlar</button>
+      </nav>
+      <dialog id="otag-ors" aria-labelledby="ors-baslik">
+        <h2 id="ors-baslik">ÖRS</h2><button type="button" data-kapat autofocus>Kapat</button>
+        <button type="button" data-go="finans/harcamalar">Harcamalar</button>
+        <button type="button" data-go="ajanda/takvim">Takvim</button>
+        <button type="button" data-go="notlar/notlarim">Notlarım</button>
+        <button type="button" data-go="arac/giderler">Araç giderleri</button>
+        <button type="button" data-go="ekle">BÖRÜ’yü aç</button>
+      </dialog>
     </section>`;
   }
 
   function after() {
     const node = root.document.querySelector('[data-otag-today]');
     if (!node) return;
+    muhruBagla(root.document.querySelector('[data-muhur]'), root.document.querySelector('#otag-ors'));
     paint(node);
     havaCiz();
     limited(root.BJKP?.otagAhval?.() || Promise.resolve(null), null).then(a => {
@@ -378,7 +425,7 @@
 
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.otag = home;
-  root.TAMGA.otagParca = { onayDagilim, siradaki, gunAkisi, donem, selam, kalanYazi, renderGosterge };
+  root.TAMGA.otagParca = { onayDagilim, siradaki, gunAkisi, donem, selam, muhruBagla, kalanYazi, renderGosterge };
   root.TAMGA.otagAfter = after;
   root.TAMGA.otagSummary = summary;
   root.TAMGA.otagAgenda = { load: loadAgenda, rows: calendarRows, nextAppointment, today: () => ymd.format() };

@@ -39,3 +39,24 @@ test('OTAĞ · karşılama Seul yerel saatine göre değişir',()=>{
     assert.equal(app.TAMGA.otagParca.selam(new Date('2026-12-19T'+saat+':00+09:00')),metin);
   }
 });
+test('OTAĞ · Mühür kısa basış ve klavyede ÖRS, uzun basışta yalnız BÖRÜ açar',()=>{
+  const events=[], app={bjkNavigate:r=>events.push(r)};
+  runInNewContext(read('otag.js'),app);
+  const bind=()=>({dataset:{},addEventListener(k,f){this[k]=f}});
+  const button=bind(), panel=Object.assign(bind(),{
+    showModal(){this.open=true;events.push('ÖRS')},close(){this.open=false}
+  });
+  app.TAMGA.otagParca.muhruBagla(button,panel);
+  function press(ms){
+    button.pointerdown({button:0,isPrimary:true,timeStamp:0});
+    button.pointerup({isPrimary:true,timeStamp:ms});
+    button.click({detail:1});
+  }
+  press(110);
+  assert.equal(panel.open,true);
+  panel.click({target:{closest:()=>true}});
+  press(650);
+  assert.equal(panel.open,false);
+  button.click({detail:0});
+  assert.deepEqual(events,['ÖRS','ekle','ÖRS']);
+});
