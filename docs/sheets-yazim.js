@@ -1,4 +1,4 @@
-/* TAMGA · ERGENEKON İP-2a · Kimlikli E-Tablo yazım katmanı
+/* TAMGA · ERGENEKON İP-2a · Kimlikli E-Tablo yazım katmanı (sürüm 2, PR #4 revizyonu)
    ERG-20 (sabit aralık ve üzerine yazma), ERG-61 (kısmi ve içerideki boş satırlar),
    ERG-62 (formül sütunlarının korunması), ERG-74 (kalıcı kayıt ve bağlantı kimliği).
 
@@ -6,27 +6,33 @@
    - Satır numarası kalıcı kimlik değildir. Her yazılabilir sayfada "Kimlik" sütunu bulunur; kayıt taslak açılırken
      kimlik alır ve kimlik hiç değişmez. Türetilen kayıtlar kaynağını "Bağlantı" sütununda taşır.
    - Ekleme tek çağrıdır: values:append, RAW, INSERT_ROWS. Satırı sunucu seçer; sabit aralık ve firstEmpty yoktur.
-     Tarih/saat seri sayı olarak gönderilir (tarihSeri, saatSeri), böylece iki adımlı RAW + USER_ENTERED yazım olmaz.
-   - Verilmeyen sütunlara null gönderilir. Sheets null hücreyi atlar; boş metin ('') ARRAYFORMULA taşmasını bozar.
-   - Yanıt kaybında (ağ, zaman aşımı, 429, 5xx) işlem kimliğiyle uzlaştırılır: önce Kimlik sütunu okunur,
-     kayıt varsa yeniden gönderilmez. Kesin hatada (diğer 4xx) yeniden deneme yoktur.
-   - Güncelleme ve silme kimlikle bulunur, beklenen değerler karşılaştırılır; eşleşme yoksa ya da birden fazlaysa
-     hiçbir hücre yazılmaz. Silme "Durum = Silindi" işaretidir; satır boşaltılmaz, formüller korunur.
-   - Bağlı işlem (ör. yakıt + gideri): bağlantı bulunamazsa ya da birden fazla eşleşme varsa İKİ kayıt da korunur.
-   - Arıza durumunda eski firstEmpty yoluna dönülmez (Faz 5 R2): yazım durur, bekleyen işlem günlükte kalır.
-   Bu dosya tarayıcıda window.TAMGA.sheetsYazim, Node'da module.exports olarak yüklenir. Kişisel veri içermez. */
+   - Cihazlar arası tekillik (R1, R2): her tablodaki "_TAMGA İşlem" defterine önce sahiplik satırı eklenir. Sheets
+     eklemeleri sıraya koyduğu için defterdeki ilk satır bütün okuyucular için aynıdır; yalnız o satırın sahibi veriyi
+     yazar. Aynı kimliğe farklı içerik gelirse KIMLIK_ICERIK_FARKLI ile reddedilir.
+   - Yanıt kaybında (ağ, zaman aşımı, 408, 429, 5xx) işlem kimliğiyle uzlaştırılır. Kesin hatada yeniden deneme yoktur.
+   - Güncelleme ve silme kimlikle bulunur; yazımdan hemen önce hedef satır yeniden okunur (R4). Satır kaymışsa ya da
+     değer değişmişse hiçbir hücre yazılmaz. Yazım penceresinde kayma olursa sonradan tespit edilir ve etkilenen kayıt
+     beklenen değer denetimiyle geri alınır.
+   - Bağlı işlem (yakıt + gideri): kaynak tek, bağlı kayıt tek ve bağlı kaydın kimliği bütün sayfada tek ve dolu olmalı (R3).
+     İki ayrı tabloda (IDS.car, IDS.fin) bağlı işlem tek atomik yazım olamaz; adımlar günlüğe yazılır ve yarım kalırsa
+     tamamlanan adım korunarak sürdürülür (R5).
+   - Arıza durumunda eski firstEmpty yoluna dönülmez (Faz 5 R2).
+   Tarayıcıda window.TAMGA.sheetsYazim, Node'da module.exports olarak yüklenir. Kişisel veri içermez. */
 (function (root) {
   'use strict';
 
-  const SURUM = 1;
+  const SURUM = 2;
   const KIMLIK = 'Kimlik', BAGLANTI = 'Bağlantı', DURUM = 'Durum', SILINDI = 'Silindi';
+  const ISLEM_SAYFASI = '_TAMGA İşlem';            // A Kimlik · B Özet · C İstemci · D İşlem no · E Zaman · F Sayfa
   const GUNLUK_OMUR = 7 * 864e5;
   const KIMLIK_RE = /^[A-Z]{1,4}-[0-9a-z]{6,12}-[0-9a-z]{6,16}(?:#[1-9]\d{0,2})?$/;
+  const SURDURULUR = new Set(['BELIRSIZ', 'BEKLEMEDE']);
 
   class YazimHatasi extends Error {
     constructor(kod, mesaj, ek = {}) { super(mesaj); this.name = 'YazimHatasi'; this.kod = kod; Object.assign(this, ek); }
   }
   const hata = (kod, mesaj, ek) => new YazimHatasi(kod, mesaj, ek);
+  const icerikFarkli = ek => hata('KIMLIK_ICERIK_FARKLI', 'Bu kimlikle farklı içerikte bir kayıt var; yazım yapılmadı', ek);
 
   // ---------------------------------------------------------------- Yardımcılar
   function sutunHarf(i) {
@@ -44,6 +50,15 @@
     const nx = Number(x.replace(',', '.')), ny = Number(y.replace(',', '.'));
     return x !== '' && y !== '' && Number.isFinite(nx) && Number.isFinite(ny) && Math.abs(nx - ny) < 1e-9;
   }
+  /** Kısa içerik özeti (güvenlik amaçlı değildir; aynı kimliğe farklı içerik gelip gelmediğini ayırt eder). */
+  function cyrb53(str) {
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  const ozet = (sayfa, basliklar, satir) => cyrb53(JSON.stringify([sayfa, basliklar.map((b, i) => [b, satir[i]]).filter(([b, v]) => b && v !== null && v !== undefined)]));
 
   /** Sheets seri tarihi (1899-12-30 = 0). 'YYYY-MM-DD' ya da Date kabul eder; saat dilimi kaymasız. */
   function tarihSeri(v) {
@@ -80,7 +95,7 @@
 
   /** Ağ kopması, zaman aşımı, 408, 429 ve 5xx: sunucunun yazıp yazmadığı bilinmez. */
   function belirsizMi(e) {
-    if (e instanceof YazimHatasi) return false;
+    if (e instanceof YazimHatasi) return SURDURULUR.has(e.kod);
     if (e && e.belirsiz === true) return true;
     const d = Number(e && (e.durum ?? e.status));
     if (!Number.isFinite(d) || d === 0) return true;
@@ -125,32 +140,31 @@
   }
 
   // ---------------------------------------------------------------- Google Sheets REST bağdaştırıcısı
-  /** istek(url, {method, body}) ayrıştırılmış JSON döndürür ya da { durum: HTTP kodu } taşıyan hata fırlatır. */
+  /** istek(url, {method, body}) ayrıştırılmış JSON döndürür ya da { durum: HTTP kodu } taşıyan hata fırlatır.
+      Her spreadsheetId için ayrı bağdaştırıcı kurulur (IDS.car, IDS.fin). */
   function sheetsApi({ spreadsheetId, istek, taban = 'https://sheets.googleapis.com/v4/spreadsheets/' }) {
     if (!spreadsheetId || typeof istek !== 'function') throw hata('API_EKSIK', 'Tablo kimliği ve istek işlevi gerekli');
     const kok = taban + encodeURIComponent(spreadsheetId);
+    const ekleUrl = aralik => `${kok}/values/${encodeURIComponent(aralik)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS&includeValuesInResponse=false`;
+    const okuUrl = aralik => `${kok}/values/${encodeURIComponent(aralik)}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`;
     return {
-      async oku(aralik) {
-        const r = await istek(`${kok}/values/${encodeURIComponent(aralik)}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`, { method: 'GET' });
-        return (r && r.values) || [];
-      },
-      async ekle(aralik, values) {
-        const r = await istek(`${kok}/values/${encodeURIComponent(aralik)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS&includeValuesInResponse=false`,
-          { method: 'POST', body: JSON.stringify({ values }) });
-        return (r && r.updates) || {};
-      },
-      async guncelle(data) {
-        return istek(`${kok}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data }) });
-      },
+      async oku(aralik) { const r = await istek(okuUrl(aralik), { method: 'GET' }); return (r && r.values) || []; },
+      async ekle(aralik, values) { const r = await istek(ekleUrl(aralik), { method: 'POST', body: JSON.stringify({ values }) }); return (r && r.updates) || {}; },
+      async guncelle(data) { return istek(`${kok}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data }) }); },
+      async islemOku() { const r = await istek(okuUrl(`${sayfaAdi(ISLEM_SAYFASI)}!A2:F`), { method: 'GET' }); return (r && r.values) || []; },
+      async islemEkle(values) { const r = await istek(ekleUrl(`${sayfaAdi(ISLEM_SAYFASI)}!A1:F`), { method: 'POST', body: JSON.stringify({ values }) }); return (r && r.updates) || {}; },
     };
   }
 
   // ---------------------------------------------------------------- Yazım katmanı
-  function olustur({ api, gunluk = bellekGunlugu(), deneme = 3, bekle = ms => new Promise(r => setTimeout(r, ms)), saat = Date.now, onKontrol = false } = {}) {
+  /** ad: bu tablonun kısa adı ('car', 'fin'); ortak günlükte kayıtları ayırır ve yarım bağlı işlemleri sürdürmeye yarar.
+      onKontrol eski seçenektir: sürüm 2'de her ekleme öncesinde Kimlik sütunu zaten denetlenir. */
+  function olustur({ api, ad = 'tablo', gunluk = bellekGunlugu(), deneme = 3, bekle = ms => new Promise(r => setTimeout(r, ms)), saat = Date.now } = {}) {
     if (!api || typeof api.oku !== 'function' || typeof api.ekle !== 'function' || typeof api.guncelle !== 'function') throw hata('API_EKSIK', 'oku, ekle ve guncelle gerekli');
+    const ISTEMCI = rastgele(12);
     const yolda = new Map();
-    const tamamla = k => gunluk.koy(k.anahtar, { anahtar: k.anahtar, tur: k.tur, sayfa: k.sayfa, kimlikler: k.kimlikler, durum: 'tamam', t: saat() });
     const semalar = new Map();
+    let self;
 
     const tekUcus = (anahtar, fn) => {
       if (yolda.has(anahtar)) return yolda.get(anahtar);
@@ -158,6 +172,7 @@
       yolda.set(anahtar, p);
       return p;
     };
+    const tamamla = k => gunluk.koy(k.anahtar, { anahtar: k.anahtar, tur: k.tur, ad: k.ad, sayfa: k.sayfa, kimlikler: k.kimlikler, ozetler: k.ozetler, durum: 'tamam', t: saat() });
 
     async function sema(sayfa, yenile = false) {
       if (!yenile && semalar.has(sayfa)) return semalar.get(sayfa);
@@ -169,16 +184,12 @@
       semalar.set(sayfa, s);
       return s;
     }
+    const nesne = (s, r, satir) => { const o = { _satir: satir }; s.basliklar.forEach((b, j) => { if (b) o[b] = r[j] ?? ''; }); return o; };
 
     async function tablo(sayfa) {
       const s = await sema(sayfa);
       const satirlar = await api.oku(`${sayfaAdi(sayfa)}!A1:${s.son}`);
-      const kayitlar = satirlar.slice(1).map((r, i) => {
-        const o = { _satir: i + 2 };
-        s.basliklar.forEach((b, j) => { if (b) o[b] = r[j] ?? ''; });
-        return o;
-      });
-      return { s, kayitlar };
+      return { s, kayitlar: satirlar.slice(1).map((r, i) => nesne(s, r, i + 2)) };
     }
 
     async function kimlikler(sayfa) {
@@ -202,56 +213,121 @@
     function kimlikDenetle(k) {
       if (!kimlikGecerli(k)) throw hata('KIMLIK_GECERSIZ', 'Geçerli bir kayıt kimliği gerekli (satır numarası kimlik olamaz)');
     }
+    const bul = (kayitlar, kimlik) => kayitlar.filter(o => metin(o[KIMLIK]) === kimlik);
 
-    /** Kayıt(lar)ı ekler. Hepsi tek append çağrısıdır; aynı kimlik ikinci kez eklenmez. */
+    // ---- Ekleme
+    /** Tablodaki durum: hepsi var mı, bir kısmı mı, içerik farklı mı. Önce yalnız Kimlik sütunu okunur. */
+    async function veriDurumu(sayfa, ids, values) {
+      const say = await kimlikler(sayfa);
+      if (!ids.some(id => say.has(id))) return { hepsi: false, bazi: false };
+      const { s, kayitlar } = await tablo(sayfa);
+      let var_ = 0;
+      for (let i = 0; i < ids.length; i++) {
+        const es = bul(kayitlar, ids[i]);
+        if (es.length > 1) throw hata('COKLU_ESLESME', `${sayfa} sayfasında aynı kimlikte ${es.length} kayıt var; elle kontrol gerekli`);
+        if (!es.length) continue;
+        var_++;
+        const farkli = s.basliklar.filter((b, j) => b && values[i][j] !== null && values[i][j] !== undefined && !esit(es[0][b], values[i][j]));
+        if (farkli.length) return { farkli };
+      }
+      return { hepsi: var_ === ids.length, bazi: var_ > 0 && var_ < ids.length };
+    }
+
+    async function defterOku() {
+      if (typeof api.islemOku !== 'function' || typeof api.islemEkle !== 'function') throw hata('ISLEM_DEFTERI_YOK', `"${ISLEM_SAYFASI}" defteri tanımlı değil; ekleme yapılmadı`);
+      try { return (await api.islemOku()).map(r => r.map(metin)); }
+      catch (e) {
+        if (belirsizMi(e)) throw e;
+        throw hata('ISLEM_DEFTERI_YOK', `"${ISLEM_SAYFASI}" defteri okunamadı; ekleme yapılmadı`, { neden: e });
+      }
+    }
+
+    /** Sahiplik: işlemin ilk kimliği için defterdeki ilk satırın sahibi veriyi yazar. 'biz' | 'baskasi' | 'farkli'. */
+    async function sahiplen(kayit) {
+      const bizim = r => !!r && r[2] === kayit.istemci && r[3] === kayit.no;
+      const ilk = (defter, id) => defter.find(r => r[0] === id && r[5] === kayit.sayfa);
+      let defter = await defterOku();
+      for (let n = 1; !kayit.kimlikler.every(id => defter.some(r => r[0] === id && bizim(r))); n++) {
+        if (n > deneme) throw hata('BELIRSIZ', 'İşlem defterine yazılamadı; ekleme yapılmadı, işlem günlükte bekliyor', { anahtar: kayit.anahtar });
+        try { await api.islemEkle(kayit.kimlikler.map((id, i) => [id, kayit.ozetler[i], kayit.istemci, kayit.no, saat(), kayit.sayfa])); }
+        catch (e) {
+          if (!belirsizMi(e)) throw hata('ISLEM_DEFTERI_YOK', `"${ISLEM_SAYFASI}" defterine yazılamadı; ekleme yapılmadı`, { neden: e });
+          await bekle(250 * 2 ** (n - 1));
+        }
+        defter = await defterOku();
+      }
+      for (let i = 0; i < kayit.kimlikler.length; i++) {
+        const r = ilk(defter, kayit.kimlikler[i]);
+        if (r && !bizim(r) && r[1] !== kayit.ozetler[i]) return 'farkli';
+      }
+      return bizim(ilk(defter, kayit.kimlikler[0])) ? 'biz' : 'baskasi';
+    }
+
+    async function ekleCalis(k) {
+      let kayit = k;
+      const s = await sema(kayit.sayfa), ids = kayit.kimlikler;
+      const koy = ek => { kayit = { ...kayit, ...ek }; return gunluk.koy(kayit.anahtar, kayit); };
+      for (;;) {
+        const d = await veriDurumu(kayit.sayfa, ids, kayit.values);
+        if (d.farkli) { await koy({ durum: 'cakisma' }); throw icerikFarkli({ farkli: d.farkli }); }
+        if (d.hepsi) { await tamamla(kayit); return { durum: 'uzlasildi', kimlikler: ids }; }
+        if (d.bazi) { await koy({ durum: 'kismi' }); throw hata('KISMI', 'İşlemin bir kısmı tabloda var; yeniden gönderilmedi, elle kontrol gerekli'); }
+        if (!kayit.sahip) {
+          const sh = await sahiplen(kayit);
+          if (sh === 'farkli') { await koy({ durum: 'cakisma' }); throw icerikFarkli({ kaynak: 'defter' }); }
+          if (sh === 'baskasi') {
+            for (let n = 0; n < deneme; n++) {
+              await bekle(250 * 2 ** n);
+              const d2 = await veriDurumu(kayit.sayfa, ids, kayit.values);
+              if (d2.farkli) { await koy({ durum: 'cakisma' }); throw icerikFarkli({ farkli: d2.farkli }); }
+              if (d2.hepsi) { await tamamla(kayit); return { durum: 'uzlasildi', kimlikler: ids }; }
+            }
+            await koy({ durum: 'beklemede' });
+            throw hata('BEKLEMEDE', 'Aynı kayıt başka bir cihazda yazılıyor; bu cihaz yazmadı, sonra uzlaştırılacak', { anahtar: kayit.anahtar });
+          }
+          await koy({ sahip: true });
+        }
+        try {
+          const r = await api.ekle(`${sayfaAdi(kayit.sayfa)}!A1:${s.son}`, kayit.values);
+          await tamamla(kayit);
+          return { durum: 'eklendi', kimlikler: ids, aralik: r && r.updatedRange };
+        } catch (e) {
+          if (!belirsizMi(e)) {
+            await koy({ durum: 'hata', son: String(e && e.message || e) });
+            throw hata('KESIN_HATA', 'Tablo yazımı reddetti; yeniden denenmedi', { neden: e });
+          }
+          await koy({ durum: 'belirsiz', deneme: (kayit.deneme || 0) + 1, t: saat() });
+          if (kayit.deneme >= deneme) throw hata('BELIRSIZ', 'Yanıt alınamadı; işlem günlükte bekliyor ve uzlaştırılacak', { anahtar: kayit.anahtar });
+          await bekle(250 * 2 ** (kayit.deneme - 1));
+        }
+      }
+    }
+
+    /** Kayıt(lar)ı ekler. Hepsi tek append çağrısıdır; aynı kimlik ikinci kez eklenmez, farklı içerikle reddedilir. */
     function ekle(sayfa, kayitlar) {
       const liste = Array.isArray(kayitlar) ? kayitlar : [kayitlar];
       if (!liste.length) return Promise.reject(hata('BOS', 'Eklenecek kayıt yok'));
       const ids = liste.map(k => k && k[KIMLIK]);
       try { ids.forEach(kimlikDenetle); } catch (e) { return Promise.reject(e); }
       if (new Set(ids).size !== ids.length) return Promise.reject(hata('KIMLIK_TEKRAR', 'Aynı işlemde aynı kimlik iki kez var'));
-      const anahtar = `ekle|${sayfa}|${ids.join(',')}`;
+      const anahtar = `ekle|${ad}|${sayfa}|${ids.join(',')}`;
       return tekUcus(anahtar, async () => {
-        const eski = await gunluk.al(anahtar);
-        if (eski && eski.durum === 'tamam') return { durum: 'zaten-var', kimlikler: ids };
         const s = await sema(sayfa);
         const values = liste.map(k => satirDegerleri(s, k));
-        let kayit = eski || { anahtar, tur: 'ekle', sayfa, kimlikler: ids, values, durum: 'hazir', deneme: 0, t: saat() };
-        if (!eski && onKontrol) kayit.durum = 'belirsiz';
+        const ozetler = values.map(v => ozet(sayfa, s.basliklar, v));
+        const eski = await gunluk.al(anahtar);
+        if (eski && eski.ozetler && eski.ozetler.join('|') !== ozetler.join('|')) throw icerikFarkli({ kaynak: 'gunluk' });
+        if (eski && eski.durum === 'tamam') return { durum: 'zaten-var', kimlikler: ids };
+        if (eski && eski.durum === 'cakisma') throw icerikFarkli({ kaynak: 'gunluk' });
+        if (eski && eski.durum === 'kismi') throw hata('KISMI', 'İşlemin bir kısmı tabloda var; elle kontrol gerekli');
+        const kayit = eski ? { ...eski, durum: 'belirsiz' }
+          : { anahtar, tur: 'ekle', ad, sayfa, kimlikler: ids, values, ozetler, istemci: ISTEMCI, no: rastgele(10), sahip: false, durum: 'belirsiz', deneme: 0, t: saat() };
         await gunluk.koy(anahtar, kayit);
-        for (;;) {
-          if (kayit.durum === 'belirsiz') {
-            const var_ = await kimlikler(sayfa);
-            const bulunan = ids.filter(k => var_.has(k));
-            if (bulunan.length === ids.length) {
-              await tamamla(kayit);
-              return { durum: 'uzlasildi', kimlikler: ids };
-            }
-            if (bulunan.length) {
-              await gunluk.koy(anahtar, { ...kayit, durum: 'kismi' });
-              throw hata('KISMI', 'İşlemin bir kısmı tabloda var; yeniden gönderilmedi, elle kontrol gerekli', { bulunan });
-            }
-          }
-          try {
-            const r = await api.ekle(`${sayfaAdi(sayfa)}!A1:${s.son}`, kayit.values);
-            await tamamla(kayit);
-            return { durum: 'eklendi', kimlikler: ids, aralik: r && r.updatedRange };
-          } catch (e) {
-            if (!belirsizMi(e)) {
-              await gunluk.koy(anahtar, { ...kayit, durum: 'hata', son: String(e && e.message || e) });
-              throw hata('KESIN_HATA', 'Tablo yazımı reddetti; yeniden denenmedi', { neden: e });
-            }
-            kayit = { ...kayit, durum: 'belirsiz', deneme: kayit.deneme + 1, t: saat() };
-            await gunluk.koy(anahtar, kayit);
-            if (kayit.deneme >= deneme) throw hata('BELIRSIZ', 'Yanıt alınamadı; işlem günlükte bekliyor ve uzlaştırılacak', { anahtar });
-            await bekle(250 * 2 ** (kayit.deneme - 1));
-          }
-        }
+        return ekleCalis(kayit);
       });
     }
 
-    function bul(kayitlar, kimlik) { return kayitlar.filter(o => metin(o[KIMLIK]) === kimlik); }
-
+    // ---- Güncelleme
     function hucreler(s, satir, degisenler) {
       return Object.entries(degisenler).map(([k, v]) => {
         if (!s.idx.has(k)) throw hata('BILINMEYEN_SUTUN', `${s.sayfa} sayfasında "${k}" sütunu yok`);
@@ -259,26 +335,65 @@
         return { range: `${sayfaAdi(s.sayfa)}!${sutunHarf(s.idx.get(k))}${satir}`, values: [[v === undefined ? null : v]] };
       });
     }
-    const uygulandi = (kayit, degisenler) => Object.entries(degisenler).every(([k, v]) => esit(kayit[k], v));
-    function beklenenDenetle(kayit, beklenen, ad) {
+    const uygulandi = (kayit, degisenler) => Object.entries(degisenler || {}).every(([k, v]) => esit(kayit[k], v));
+    function beklenenDenetle(kayit, beklenen, adi) {
       if (!beklenen) return;
       const farkli = Object.keys(beklenen).filter(k => !esit(kayit[k], beklenen[k]));
-      if (farkli.length) throw hata('CAKISMA', `${ad} başka yerde değişmiş (${farkli.join(', ')}); yazım yapılmadı`, { farkli });
+      if (farkli.length) throw hata('CAKISMA', `${adi} başka yerde değişmiş (${farkli.join(', ')}); yazım yapılmadı`, { farkli });
     }
-    async function kaymaDenetle(hedefler) {
-      for (const { sayfa, satir, kimlik } of hedefler) {
-        const s = await sema(sayfa), h = sutunHarf(s.idx.get(KIMLIK));
-        const [[v] = []] = await api.oku(`${sayfaAdi(sayfa)}!${h}${satir}`);
-        if (metin(v) !== kimlik) throw hata('KAYMA', `${sayfa} satırı okuma ile yazma arasında yer değiştirdi; elle kontrol gerekli`, { sayfa, satir, kimlik });
+    const anlikHaritasi = kayitlar => new Map(kayitlar.filter(o => metin(o[KIMLIK])).map(o => [metin(o[KIMLIK]), o]));
+
+    /** R4 · Yazımdan hemen önce hedef satırlar yeniden okunur. Kimlik ya da değişecek hücreler planlamadan farklıysa
+        hiçbir hücre yazılmaz. Kalan pencere tek istek süresidir; o pencerede kayma sonDenetim ile yakalanır. */
+    async function onDenetim(hedefler) {
+      for (const h of hedefler) {
+        const s = await sema(h.sayfa);
+        const [satir = []] = await api.oku(`${sayfaAdi(h.sayfa)}!A${h.satir}:${s.son}${h.satir}`);
+        const o = nesne(s, satir, h.satir);
+        if (metin(o[KIMLIK]) !== h.kimlik) throw hata('KAYMA', `${h.sayfa} sayfasında satırlar okumadan sonra yer değiştirdi; yazım yapılmadan durduruldu`, { asama: 'yazim-oncesi', yazildi: false, sayfa: h.sayfa, kimlik: h.kimlik });
+        const farkli = Object.keys(h.degisenler).filter(k => !esit(o[k], h.anlik[k]));
+        if (farkli.length) throw hata('CAKISMA', `${h.sayfa} kaydı okumadan sonra değişti (${farkli.join(', ')}); yazım yapılmadı`, { farkli });
       }
     }
 
+    /** Yazımdan sonra hedef satırın kimliği denetlenir. Satır kaymışsa yanlış kayda yazılan hücreler planlama anındaki
+        değerlerine, beklenen değer denetimiyle geri alınır; sonuç KAYMA hatasında raporlanır. */
+    async function sonDenetim(plan) {
+      const sorunlu = [];
+      for (const h of plan.hedefler) {
+        const s = await sema(h.sayfa), hc = sutunHarf(s.idx.get(KIMLIK));
+        const [[v] = []] = await api.oku(`${sayfaAdi(h.sayfa)}!${hc}${h.satir}`);
+        if (metin(v) !== h.kimlik) sorunlu.push(h);
+      }
+      if (!sorunlu.length) return;
+      const telafi = []; let hedefYazildi = true;
+      for (const h of sorunlu) {
+        const { kayitlar } = await tablo(h.sayfa);
+        const biz = bul(kayitlar, h.kimlik);
+        if (!(biz.length === 1 && uygulandi(biz[0], h.degisenler))) hedefYazildi = false;
+        const anlik = plan.anliklar[h.sayfa];
+        for (const o of kayitlar) {
+          const k = metin(o[KIMLIK]); if (!k || k === h.kimlik) continue;
+          const eski = anlik.get(k); if (!eski) continue;
+          const geri = {}, bek = {};
+          for (const [c, yeni] of Object.entries(h.degisenler)) if (esit(o[c], yeni) && !esit(eski[c], yeni)) { geri[c] = eski[c] ?? ''; bek[c] = yeni; }
+          if (!Object.keys(geri).length) continue;
+          try { await guncelleIc(h.sayfa, k, geri, { beklenen: bek }); telafi.push({ sayfa: h.sayfa, kimlik: k, durum: 'geri-alindi', alanlar: Object.keys(geri) }); }
+          catch (e) { telafi.push({ sayfa: h.sayfa, kimlik: k, durum: 'yapilamadi', alanlar: Object.keys(geri), eski: geri, kod: e.kod }); }
+        }
+      }
+      if (hedefYazildi && !telafi.length) return;     // satır yazımdan sonra kaydı; yazım doğru yere gitti
+      throw hata('KAYMA', 'Satırlar yazım sırasında yer değiştirdi; etkilenen kayıtlar geri alınmaya çalışıldı, elle kontrol gerekli',
+        { asama: 'yazim-sonrasi', yazildi: true, hedefYazildi, telafi });
+    }
+
     /** Hedefleri okur, tek eşleşme ve beklenen değerleri denetler, tek batchUpdate ile yazar. Belirsiz hatada baştan uzlaştırır. */
-    async function yaz(planla, anahtar) {
+    function yaz(planla, anahtar) {
       return tekUcus(anahtar, async () => {
         for (let n = 1; ; n++) {
           const plan = await planla();
           if (plan.tamam) return { durum: 'degismedi' };
+          await onDenetim(plan.hedefler);
           try {
             await api.guncelle(plan.data);
           } catch (e) {
@@ -287,15 +402,20 @@
             await bekle(250 * 2 ** (n - 1));
             continue;
           }
-          await kaymaDenetle(plan.hedefler);
+          await sonDenetim(plan);
           return { durum: 'guncellendi' };
         }
       });
     }
 
     /** Tek kaydı kimliğiyle günceller. beklenen: yazımdan önce değişmemiş olması gereken alanlar. */
-    function guncelle(sayfa, kimlik, degisenler, { beklenen } = {}) {
+    function guncelle(sayfa, kimlik, degisenler, opt) {
       try { kimlikDenetle(kimlik); } catch (e) { return Promise.reject(e); }
+      return guncelleIc(sayfa, kimlik, degisenler, opt);
+    }
+    /** Telafi yolu: tablodan okunan kimlik biçimce eski olabilir; tam eşleşme, tekillik ve beklenen değer denetimi aynen geçerli. */
+    function guncelleIc(sayfa, kimlik, degisenler, { beklenen } = {}) {
+      if (!metin(kimlik)) return Promise.reject(hata('KIMLIK_GECERSIZ', 'Kimlik boş olamaz'));
       if (!degisenler || !Object.keys(degisenler).length) return Promise.reject(hata('BOS', 'Değişiklik yok'));
       return yaz(async () => {
         const { s, kayitlar } = await tablo(sayfa);
@@ -304,85 +424,176 @@
         if (es.length > 1) throw hata('COKLU_ESLESME', `${sayfa} sayfasında aynı kimlikte ${es.length} kayıt var; yazım yapılmadı`);
         if (uygulandi(es[0], degisenler)) return { tamam: true };
         beklenenDenetle(es[0], beklenen, 'Kayıt');
-        return { data: hucreler(s, es[0]._satir, degisenler), hedefler: [{ sayfa, satir: es[0]._satir, kimlik }] };
+        return {
+          data: hucreler(s, es[0]._satir, degisenler),
+          hedefler: [{ sayfa, satir: es[0]._satir, kimlik, degisenler, anlik: es[0] }],
+          anliklar: { [sayfa]: anlikHaritasi(kayitlar) },
+        };
       }, `guncelle|${sayfa}|${kimlik}`);
+    }
+
+    async function durumSutunu(y, sayfa, mesaj) {
+      const s = await y.sema(sayfa);
+      if (!s.idx.has(DURUM)) throw hata('DURUM_SUTUNU_YOK', `${sayfa} sayfasında "${DURUM}" sütunu yok; ${mesaj}`);
     }
 
     /** Silme işareti: Durum = Silindi. Satır boşaltılmaz; formüller ve diğer hücreler korunur. */
     async function sil(sayfa, kimlik, { beklenen } = {}) {
-      const s = await sema(sayfa);
-      if (!s.idx.has(DURUM)) throw hata('DURUM_SUTUNU_YOK', `${sayfa} sayfasında "${DURUM}" sütunu yok; silme yapılmadı`);
+      await durumSutunu(self, sayfa, 'silme yapılmadı');
       return guncelle(sayfa, kimlik, { [DURUM]: SILINDI }, { beklenen });
     }
 
+    // ---- Bağlı işlemler
+    /** İki tarafı okur ve bütün koşulları denetler; koşul tutmazsa hiçbir yazım olmadan hata fırlatır. */
+    async function bagliDogrula(kaynak, hedef, hy) {
+      const K = await tablo(kaynak.sayfa), H = await hy.tablo(hedef.sayfa);
+      if (!H.s.idx.has(BAGLANTI)) throw hata('BAGLANTI_SUTUNU_YOK', `${hedef.sayfa} sayfasında "${BAGLANTI}" sütunu yok; işlem yapılmadı`);
+      const ks = bul(K.kayitlar, kaynak.kimlik);
+      if (!ks.length) throw hata('BULUNAMADI', `${kaynak.sayfa} kaydı bulunamadı; iki kayıt da korundu`);
+      if (ks.length > 1) throw hata('COKLU_ESLESME', `${kaynak.sayfa} sayfasında aynı kimlikte ${ks.length} kayıt var; iki taraf da korundu`);
+      // Silinmiş bağlı kayıtlar sayılmaz; yalnız aynı işlemin yarım kalmış tekrarında (zaten uygulanmış) kayıt geçerli sayılır.
+      const etkin = H.kayitlar.filter(o => metin(o[BAGLANTI]) === kaynak.kimlik && (metin(o[DURUM]) !== SILINDI || uygulandi(o, hedef.degisenler)));
+      if (!etkin.length) throw hata('BAGLANTI_YOK', `${hedef.sayfa} sayfasında bağlı kayıt bulunamadı; iki kayıt da korundu`);
+      if (etkin.length > 1) throw hata('BAGLANTI_COKLU', `${hedef.sayfa} sayfasında ${etkin.length} bağlı kayıt var; iki kayıt da korundu`);
+      const k = ks[0], h = etkin[0], hk = metin(h[KIMLIK]);
+      // R3 · Bağlı kaydın kimliği dolu, geçerli ve bütün hedef sayfada tek olmalı.
+      if (!kimlikGecerli(hk)) throw hata('HEDEF_KIMLIK_YOK', `${hedef.sayfa} sayfasındaki bağlı kaydın kimliği boş ya da geçersiz; iki kayıt da korundu`);
+      const ayni = bul(H.kayitlar, hk).length;
+      if (ayni !== 1) throw hata('HEDEF_KIMLIK_COKLU', `${hedef.sayfa} sayfasında bağlı kaydın kimliği ${ayni} satırda var; iki kayıt da korundu`);
+      if (uygulandi(k, kaynak.degisenler) && uygulandi(h, hedef.degisenler)) return { tamam: true };
+      beklenenDenetle(k, kaynak.beklenen, 'Kaynak kayıt');
+      beklenenDenetle(h, hedef.beklenen, 'Bağlı kayıt');
+      return { K, H, k, h, hk };
+    }
+
     /** Bağlı işlem: kaynak kayıt ve ona Bağlantı ile bağlı TEK hedef kayıt birlikte yazılır.
-        Bağlantı yoksa, birden fazla bağlı kayıt varsa ya da beklenen değerler uymuyorsa İKİSİ DE korunur. */
+        hedef.katman verilmezse ya da aynı tablo ise tek batchUpdate; başka tablo ise (IDS.car → IDS.fin) günlüklü iki adım. */
     function bagliIslem({ kaynak, hedef }) {
       try { kimlikDenetle(kaynak && kaynak.kimlik); } catch (e) { return Promise.reject(e); }
+      const hy = hedef.katman || self;
+      if (hy !== self) return bagliCoklu(kaynak, hedef, hy);
       return yaz(async () => {
-        const K = await tablo(kaynak.sayfa), H = await tablo(hedef.sayfa);
-        if (!H.s.idx.has(BAGLANTI)) throw hata('BAGLANTI_SUTUNU_YOK', `${hedef.sayfa} sayfasında "${BAGLANTI}" sütunu yok; işlem yapılmadı`);
-        const ks = bul(K.kayitlar, kaynak.kimlik);
-        if (!ks.length) throw hata('BULUNAMADI', `${kaynak.sayfa} kaydı bulunamadı; iki kayıt da korundu`);
-        if (ks.length > 1) throw hata('COKLU_ESLESME', `${kaynak.sayfa} sayfasında aynı kimlikte ${ks.length} kayıt var; iki taraf da korundu`);
-        // Silinmiş bağlı kayıtlar sayılmaz; yalnız aynı işlemin yarım kalmış tekrarında (zaten uygulanmış) kayıt geçerli sayılır.
-        const etkin = H.kayitlar.filter(o => metin(o[BAGLANTI]) === kaynak.kimlik && (metin(o[DURUM]) !== SILINDI || uygulandi(o, hedef.degisenler)));
-        if (!etkin.length) throw hata('BAGLANTI_YOK', `${hedef.sayfa} sayfasında bağlı kayıt bulunamadı; iki kayıt da korundu`);
-        if (etkin.length > 1) throw hata('BAGLANTI_COKLU', `${hedef.sayfa} sayfasında ${etkin.length} bağlı kayıt var; iki kayıt da korundu`);
-        const k = ks[0], h = etkin[0];
-        if (uygulandi(k, kaynak.degisenler) && uygulandi(h, hedef.degisenler)) return { tamam: true };
-        beklenenDenetle(k, kaynak.beklenen, 'Kaynak kayıt');
-        beklenenDenetle(h, hedef.beklenen, 'Bağlı kayıt');
+        const v = await bagliDogrula(kaynak, hedef, self);
+        if (v.tamam) return v;
         return {
-          data: [...hucreler(K.s, k._satir, kaynak.degisenler), ...hucreler(H.s, h._satir, hedef.degisenler)],
-          hedefler: [{ sayfa: kaynak.sayfa, satir: k._satir, kimlik: kaynak.kimlik }, { sayfa: hedef.sayfa, satir: h._satir, kimlik: metin(h[KIMLIK]) }],
+          data: [...hucreler(v.K.s, v.k._satir, kaynak.degisenler), ...hucreler(v.H.s, v.h._satir, hedef.degisenler)],
+          hedefler: [
+            { sayfa: kaynak.sayfa, satir: v.k._satir, kimlik: kaynak.kimlik, degisenler: kaynak.degisenler, anlik: v.k },
+            { sayfa: hedef.sayfa, satir: v.h._satir, kimlik: v.hk, degisenler: hedef.degisenler, anlik: v.h },
+          ],
+          anliklar: { [kaynak.sayfa]: anlikHaritasi(v.K.kayitlar), [hedef.sayfa]: anlikHaritasi(v.H.kayitlar) },
         };
       }, `bagli|${kaynak.sayfa}|${kaynak.kimlik}|${hedef.sayfa}`);
     }
 
-    /** Bağlı silme (ör. yakıt ve gideri). İki sayfada da Durum sütunu gerekir. */
-    async function bagliSil(kaynak, hedefSayfa, { kaynakBeklenen, hedefBeklenen } = {}) {
-      for (const sayfa of [kaynak.sayfa, hedefSayfa]) {
-        const s = await sema(sayfa);
-        if (!s.idx.has(DURUM)) throw hata('DURUM_SUTUNU_YOK', `${sayfa} sayfasında "${DURUM}" sütunu yok; iki kayıt da korundu`);
-      }
-      return bagliIslem({
-        kaynak: { sayfa: kaynak.sayfa, kimlik: kaynak.kimlik, degisenler: { [DURUM]: SILINDI }, beklenen: kaynakBeklenen },
-        hedef: { sayfa: hedefSayfa, degisenler: { [DURUM]: SILINDI }, beklenen: hedefBeklenen },
+    /** R5 · İki ayrı tablo: önce iki taraf doğrulanır, adımlar günlüğe yazılır, sonra kaynak ve hedef sırayla yazılır.
+        Hedef adımında bağlantının hâlâ aynı kaynağı gösterdiği ayrıca beklenir. Yarım kalırsa tamamlanan adım korunur. */
+    function bagliCoklu(kaynak, hedef, hy) {
+      const anahtar = `bagli|${ad}|${kaynak.sayfa}|${kaynak.kimlik}|${hy.ad}|${hedef.sayfa}`;
+      return tekUcus(anahtar, async () => {
+        let is = await gunluk.al(anahtar);
+        if (!is || is.durum === 'tamam') {
+          const v = await bagliDogrula(kaynak, hedef, hy);
+          if (v.tamam) return { durum: 'degismedi' };
+          is = {
+            anahtar, tur: 'bagli', durum: 'yarim', t: saat(), adimlar: [
+              { ad, tur: 'guncelle', sayfa: kaynak.sayfa, kimlik: kaynak.kimlik, degisenler: kaynak.degisenler, beklenen: kaynak.beklenen || null, bitti: false },
+              { ad: hy.ad, tur: 'guncelle', sayfa: hedef.sayfa, kimlik: v.hk, degisenler: hedef.degisenler, beklenen: { ...(hedef.beklenen || {}), [BAGLANTI]: kaynak.kimlik }, bitti: false },
+            ],
+          };
+          await gunluk.koy(anahtar, is);
+        }
+        return sagaCalis(is, { [ad]: self, [hy.ad]: hy });
       });
     }
 
-    /** Günlükteki belirsiz eklemeleri uzlaştırır (açılışta ve bağlantı dönünce). Eski kayıtları budar. */
-    async function bekleyenleriUzlastir() {
+    async function sagaCalis(is, katmanlar) {
+      for (let i = 0; i < is.adimlar.length; i++) {
+        const a = is.adimlar[i];
+        if (a.bitti) continue;
+        const y = katmanlar[a.ad];
+        try {
+          if (!y) throw hata('KATMAN_YOK', `"${a.ad}" tablosu bu oturumda bağlı değil`);
+          if (a.tur === 'ekle') await y.ekle(a.sayfa, a.kayit);
+          else await y.guncelle(a.sayfa, a.kimlik, a.degisenler, { beklenen: a.beklenen || undefined });
+        } catch (e) {
+          const hicbiri = !is.adimlar.some(x => x.bitti);
+          if (hicbiri && !belirsizMi(e) && e.kod !== 'KATMAN_YOK') { await gunluk.sil(is.anahtar); throw e; } // hiçbir şey yazılmadı
+          await gunluk.koy(is.anahtar, { ...is, durum: 'yarim', son: e.kod || String(e && e.message || e), t: saat() });
+          throw hata('YARIM', `İlişkili işlemin ${i + 1}. adımı tamamlanamadı; tamamlanan adımlar korunuyor ve işlem günlükte bekliyor`,
+            { anahtar: is.anahtar, adim: i + 1, tamamlanan: is.adimlar.filter(x => x.bitti).length, neden: e });
+        }
+        is = { ...is, adimlar: is.adimlar.map((x, j) => (j === i ? { ...x, bitti: true } : x)) };
+        await gunluk.koy(is.anahtar, is);
+      }
+      await gunluk.koy(is.anahtar, { anahtar: is.anahtar, tur: is.tur, durum: 'tamam', t: saat() });
+      return { durum: is.tur === 'bagli-ekle' ? 'eklendi' : 'guncellendi' };
+    }
+
+    /** Bağlı silme (ör. yakıt ve gideri). İki sayfada da Durum sütunu gerekir. hedefKatman: gider başka tablodaysa. */
+    async function bagliSil(kaynak, hedefSayfa, { kaynakBeklenen, hedefBeklenen, hedefKatman } = {}) {
+      await durumSutunu(self, kaynak.sayfa, 'iki kayıt da korundu');
+      await durumSutunu(hedefKatman || self, hedefSayfa, 'iki kayıt da korundu');
+      return bagliIslem({
+        kaynak: { sayfa: kaynak.sayfa, kimlik: kaynak.kimlik, degisenler: { [DURUM]: SILINDI }, beklenen: kaynakBeklenen },
+        hedef: { katman: hedefKatman, sayfa: hedefSayfa, degisenler: { [DURUM]: SILINDI }, beklenen: hedefBeklenen },
+      });
+    }
+
+    /** Bağlı ekleme (ör. yakıt + gideri). Önce kaynak, sonra Bağlantı = kaynak kimliği taşıyan hedef eklenir. */
+    function bagliEkle({ kaynak, hedef }) {
+      const hy = hedef.katman || self;
+      const kk = kaynak && kaynak.kayit && kaynak.kayit[KIMLIK];
+      try { kimlikDenetle(kk); kimlikDenetle(hedef.kayit && hedef.kayit[KIMLIK]); } catch (e) { return Promise.reject(e); }
+      if (hedef.kayit[BAGLANTI] !== undefined && hedef.kayit[BAGLANTI] !== kk) return Promise.reject(hata('BAGLANTI_UYUSMAZ', 'Bağlı kaydın Bağlantı değeri kaynak kimliğiyle aynı değil'));
+      const anahtar = `bagli-ekle|${ad}|${kaynak.sayfa}|${kk}|${hy.ad}|${hedef.sayfa}`;
+      return tekUcus(anahtar, async () => {
+        let is = await gunluk.al(anahtar);
+        if (!is || is.durum === 'tamam') {
+          is = {
+            anahtar, tur: 'bagli-ekle', durum: 'yarim', t: saat(), adimlar: [
+              { ad, tur: 'ekle', sayfa: kaynak.sayfa, kayit: kaynak.kayit, bitti: false },
+              { ad: hy.ad, tur: 'ekle', sayfa: hedef.sayfa, kayit: { ...hedef.kayit, [BAGLANTI]: kk }, bitti: false },
+            ],
+          };
+          await gunluk.koy(anahtar, is);
+        }
+        return sagaCalis(is, { [ad]: self, [hy.ad]: hy });
+      });
+    }
+
+    /** Günlükteki bekleyen işlemleri uzlaştırır (açılışta ve bağlantı dönünce). katmanlar: { car, fin } gibi diğer tablolar. */
+    async function bekleyenleriUzlastir({ katmanlar = {} } = {}) {
       const rapor = { tamam: 0, gonderildi: 0, bekliyor: 0, elle: 0 };
+      const hepsi = { ...katmanlar, [ad]: self };
       for (const k of await gunluk.liste()) {
         if (k.durum === 'tamam' || k.durum === 'hata') { if (saat() - (k.t || 0) > GUNLUK_OMUR) await gunluk.sil(k.anahtar); continue; }
-        if (k.tur !== 'ekle' || k.durum === 'kismi') { rapor.elle++; continue; }
-        try {
-          const var_ = await kimlikler(k.sayfa);
-          const n = k.kimlikler.filter(x => var_.has(x)).length;
-          if (n === k.kimlikler.length) { await tamamla(k); rapor.tamam++; continue; }
-          if (n) { await gunluk.koy(k.anahtar, { ...k, durum: 'kismi' }); rapor.elle++; continue; }
-          await gunluk.koy(k.anahtar, { ...k, durum: 'belirsiz', deneme: 0 });
-          const sonuc = await ekleGunluktenDevam(k);
-          if (sonuc) rapor.gonderildi++; else rapor.bekliyor++;
-        } catch (e) { rapor.bekliyor++; }
+        if (k.tur === 'ekle') {
+          if (k.ad !== ad) continue;
+          if (k.durum === 'kismi' || k.durum === 'cakisma') { rapor.elle++; continue; }
+          try {
+            const r = await ekleCalis({ ...k, durum: 'belirsiz' });
+            if (r.durum === 'eklendi') rapor.gonderildi++; else rapor.tamam++;
+          } catch (e) { if (belirsizMi(e)) rapor.bekliyor++; else rapor.elle++; }
+          continue;
+        }
+        if (k.tur === 'bagli' || k.tur === 'bagli-ekle') {
+          if (!k.adimlar.some(a => a.ad === ad) || !k.adimlar.every(a => hepsi[a.ad])) { rapor.bekliyor++; continue; }
+          try { await sagaCalis(k, hepsi); rapor.tamam++; }
+          catch (e) { if (e.kod === 'YARIM' && belirsizMi(e.neden)) rapor.bekliyor++; else rapor.elle++; }
+          continue;
+        }
+        rapor.elle++;
       }
       return rapor;
     }
-    async function ekleGunluktenDevam(k) {
-      const s = await sema(k.sayfa);
-      try { await api.ekle(`${sayfaAdi(k.sayfa)}!A1:${s.son}`, k.values); }
-      catch (e) { await gunluk.koy(k.anahtar, { ...k, durum: belirsizMi(e) ? 'belirsiz' : 'hata', deneme: (k.deneme || 0) + 1, t: saat() }); return false; }
-      await tamamla(k);
-      return true;
-    }
 
-    return { ekle, guncelle, sil, bagliIslem, bagliSil, bekleyenleriUzlastir, sema, tablo, kimlikler, semaTemizle: () => semalar.clear() };
+    self = { ad, istemci: ISTEMCI, ekle, guncelle, sil, bagliIslem, bagliSil, bagliEkle, bekleyenleriUzlastir, sema, tablo, kimlikler, semaTemizle: () => semalar.clear() };
+    return self;
   }
 
   const api = {
-    SURUM, KIMLIK, BAGLANTI, DURUM, SILINDI, YazimHatasi,
+    SURUM, KIMLIK, BAGLANTI, DURUM, SILINDI, ISLEM_SAYFASI, YazimHatasi,
     olustur, sheetsApi, bellekGunlugu, idbGunlugu,
     yeniKimlik, kimlikGecerli, parcaKimligi, tarihSeri, saatSeri, sutunHarf, belirsizMi,
   };
