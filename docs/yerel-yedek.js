@@ -133,8 +133,14 @@
         const say = A.stats ? await A.stats().catch(() => null) : null;
         await yukle(t, `TAMGA-YEREL-${gun}.tamgayerel`, yerel, kid, { tur: 'yerel', sifreli: 1, ...(say ? { kayit: say.kayit, ek: say.ek } : {}) });
         sonuc.yerelBoyut = yerel.size; sonuc.yerelKayit = say?.kayit ?? null;
-        const geziler = S ? await S.listTrips().catch(() => []) : [];
-        if (S && SA && geziler.length) {
+        let geziler = null;
+        try {
+          if (S && SA) geziler = await S.listTrips();
+        } catch { /* Okuma hatası boş liste sayılmaz. */ }
+        if (!Array.isArray(geziler)) {
+          Object.assign(sonuc, { seyirAtlandi: true, seyirBoyut: 0, seyirSayi: null, seyirFoto: null, seyirSifreli: null,
+            uyari: 'SEYİR yedeği bugün alınmadı. Gezi listesi okunamadı veya arşiv modülü hazır değil. Önceki yedekler korundu.' });
+        } else if (geziler.length) {
           const acik = YS ? await seyirAnahtari(A, YS) : null;
           if (!acik) {
             // ERG-01: şifresiz SEYİR yüklenmez; önceki SEYİR yedekleri Drive'da kalır
@@ -146,7 +152,8 @@
             sonuc.seyirBoyut = paket.size; sonuc.seyirSayi = geziler.length; sonuc.seyirFoto = anlik.photos.length; sonuc.seyirSifreli = true; sonuc.seyirAtlandi = false;
           }
         }
-        const plan = await budama(t, await listele(t, kid));
+        // SEYİR anahtarı eski arşivlerden birinde olabilir. İki türü de koru.
+        const plan = sonuc.seyirAtlandi ? { sil: [], durdu: '' } : await budama(t, await listele(t, kid));
         if (plan.durdu) sonuc.uyari = [sonuc.uyari, plan.durdu].filter(Boolean).join(' · ');
         yaz(sonuc);
         return sonuc;

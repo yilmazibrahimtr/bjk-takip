@@ -305,3 +305,28 @@ test('ERG-64: okuma ile yazma arasında arşiv değişirse geri yükleme yazmaz'
   assert.deepEqual(await basliklar(B.T), ['Araya giren 0']);
   B.context.crypto.subtle.encrypt = asil;
 });
+
+for (const neden of ['anahtar', 'okuma']) test('B1 · SEYİR atlanınca budama durur · ' + neden, async () => {
+  const drive = sahteDrive(), A = telefon({ drive });
+  await A.T.localArchive.unlock(PAROLA_A, true);
+  await seyirKur(A.T);
+  await A.T.yedek.yedekle({ zorla: true });
+  const [ilk] = drive.yedekler('.tamgaseyir');
+  assert.ok(ilk);
+  for (let i = 1; i <= 10; i++) {
+    const id = 'demo' + i;
+    drive.dosyalar.set(id, { ...ilk, id, createdTime: new Date(Date.UTC(2025, 0, i)).toISOString() });
+  }
+  const once = drive.yedekler('.tamgaseyir').map(f => f.id);
+  if (neden === 'anahtar') {
+    A.ls.delete(LS_ANAHTAR);
+    A.T.localArchive.lock();
+  } else {
+    A.T.seyirStore = { ...A.T.seyirStore, listTrips: async () => { throw Error('okunamadı'); } };
+  }
+  const r = await A.T.yedek.yedekle({ zorla: true });
+  assert.equal(drive.yedekler('.tamgayerel').length, 2);
+  assert.equal(r.seyirAtlandi, true);
+  assert.match(r.uyari, /SEYİR/);
+  assert.deepEqual(drive.yedekler('.tamgaseyir').map(f => f.id), once);
+});
