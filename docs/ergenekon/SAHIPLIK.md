@@ -13,7 +13,7 @@ Hedef yalnız tamga-development. main ve Kafkas Kartalı değişmez. İş sahibi
 
 ## Ortak dosya sırası
 
-- docs/kisisel.js kilidi: boş. Yazım geçişinde ilk sıra Claude. Aynı anda tek değişiklik. Yeni özellikler ayrı dosyaya gider.
+- docs/kisisel.js kilidi: **Claude · tamga-3-claude · İP-2b (GARAJ–DEFTERDAR yazım geçişi) · PR #5 · bitiş 2026-12-22T08:00Z** (koordinatör onayı bekleniyor). Aynı anda tek değişiklik. Yeni özellikler ayrı dosyaya gider.
 - Koordinatör kilidi bu satırda dal, PR bağlantısı ve UTC bitişiyle kaydeder. Süre dolduğunda açık farklar kontrol edilmeden kilit devredilmez.
 - Her PR tek konu, değişen dosyalar, taban SHA, kabul kanıtı, denenmeyen alanlar ve geri dönüş yolunu içerir. Güncel tabana geçerken başka dalın çalışmasını ezme. Sır ve kişisel veriyi rapora, çıktıya veya test örneğine koyma.
 
