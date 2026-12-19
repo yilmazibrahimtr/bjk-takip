@@ -169,10 +169,20 @@
       async yedektenYukle(veri) {
         if (!veri || veri.tur !== 'tamga-giden-kutusu' || !Array.isArray(veri.istekler)) throw hata('YEDEK_GECERSIZ', 'Giden kutusu yedeği tanınmadı');
         if (veri.surum !== 1) throw hata('YEDEK_GECERSIZ', `Giden kutusu yedek sürümü desteklenmiyor (${veri.surum})`);
+        const icerikler = new Map();
         for (const k of veri.istekler) {
           const g = k && k.govde;
           if (!k || k.tur !== 'merkezi' || !g || istekDenetle(g)) throw hata('YEDEK_GECERSIZ', 'Yedekte geçersiz istek var; hiçbir şey yüklenmedi');
           if (k.anahtar !== g.istekNo || g.istekNo !== istekNo(g)) throw hata('YEDEK_GECERSIZ', 'Yedekte gövdeyle uyuşmayan anahtar var; hiçbir şey yüklenmedi');
+          const icerik = kararli(g);
+          const eski = await gunluk.al(k.anahtar);
+          const yoldaki = yolda.get(k.anahtar);
+          if ((icerikler.has(k.anahtar) && icerikler.get(k.anahtar) !== icerik) ||
+              (eski && (eski.tur !== 'merkezi' || kararli(eski.govde) !== icerik)) ||
+              (yoldaki && yoldaki.icerik !== icerik)) {
+            throw hata('KIMLIK_ICERIK_FARKLI', 'Aynı işlem için farklı içerik bulundu. Yedek yüklenmedi.', { istekNo: k.anahtar });
+          }
+          icerikler.set(k.anahtar, icerik);
         }
         let n = 0;
         for (const k of veri.istekler) {

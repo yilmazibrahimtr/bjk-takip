@@ -993,3 +993,18 @@ test('Yedek denetimi · Desteklenmeyen sürüm, gövdeyle uyuşmayan anahtar ve 
   assert.equal(await bos(), 0);                                               // hiçbiri yazılmadı
   assert.equal(await B.yedektenYukle(yedek), 1);
 });
+
+for (const yerel of [true, false]) test('F1 · Yedek çakışması, ilk yazımdan önce durur · ' + (yerel ? 'yerel kutu' : 'tek yedek'), async () => {
+  const { sunucu } = merkez(), id = k();
+  const kutu = () => istemci(ulasim(sunucu, ['once', 'once']), { deneme: 1 });
+  const A = kutu(), B = kutu(), C = yerel ? A : kutu();
+  for (const [c, kimlik, tutar] of [[A, id, 100], [B, k(), 300], [B, id, 200]]) {
+    await assert.rejects(c.ekle('fin', 'Harcamalar', harcama(kimlik, tutar)));
+  }
+  const a = await A.yedekVerisi(), b = await B.yedekVerisi();
+  assert.equal(b.istekler.length, 2);
+  const once = structuredClone(await C.yedekVerisi());
+  if (!yerel) b.istekler.push(...a.istekler);
+  await assert.rejects(C.yedektenYukle(b), e => e.kod === 'KIMLIK_ICERIK_FARKLI');
+  assert.deepEqual(await C.yedekVerisi(), once);
+});
