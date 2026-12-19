@@ -98,6 +98,12 @@
   // ---------- OTAĞ 2.5: şimdi ne var, ne onay bekliyor, bugün ne bitecek ----------
   const hm = v => { const [h, m] = String(v || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
   const hmYaz = d => String(Math.floor(((d % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((d % 60) + 60) % 60).padStart(2, '0');
+  function selam(now = new Date()) {
+    const dakika = hm(seoulTime.format(now));
+    if (dakika < 300 || dakika >= 1380) return 'İyi geceler';
+    if (dakika < 720) return 'Günaydın';
+    return dakika < 1080 ? 'İyi günler' : 'İyi akşamlar';
+  }
   function donem(now = new Date()) {
     const h = hm(seoulTime.format(now)) / 60;
     return h < 12 ? ['sabah', 'Günü planla'] : h >= 18 ? ['aksam', 'Günü kapat, yarına bak'] : ['gun', 'Bugün'];
@@ -182,9 +188,14 @@
       ${yarinListe.length ? `<h3 class="otag5-alt-baslik">Yarın</h3><ol>${yarinListe.map(r => satir({ ...r, bitti: false })).join('')}</ol>` : ''}
       ${void ad || ''}</div>`;
   }
-  function renderBaglam(rows, trips, privatePreview, now = new Date()) {
+  function macKartlari(rows, now) {
+    const today = ymd.format(now);
+    return rows.filter(r => r.due === today && r.kind === 'mac')
+      .sort((a,b) => Number(b.match?.state === 'live') - Number(a.match?.state === 'live')).slice(0, 2);
+  }
+  function renderBaglam(rows, trips, privatePreview, now = new Date(), cards = macKartlari(rows, now)) {
     const today = ymd.format(now), kartlar = [];
-    for (const m of rows.filter(r => r.due === today && r.kind === 'mac').slice(0, 2)) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-spor" data-go="${esc(m.route)}">${root.TAMGA.logoSecim?.al(m.match?.opp, m.match?.sport) ? `<img src="${root.TAMGA.logoSecim.al(m.match.opp, m.match.sport)}" alt="" width="40" height="40">` : '<img src="img/simge/spor.webp" alt="" width="40" height="40">'}<span><small>SERENCEBEY · maç günü</small><strong>${esc(m.title)}</strong><small>${esc([m.time, m.label].filter(Boolean).join(' · '))}</small></span></button>`);
+    for (const m of cards) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-spor" data-canli="${m.match?.state === 'live'}" data-go="${esc(m.route)}">${root.TAMGA.logoSecim?.al(m.match?.opp, m.match?.sport) ? `<img src="${root.TAMGA.logoSecim.al(m.match.opp, m.match.sport)}" alt="" width="40" height="40">` : '<img src="img/simge/spor.webp" alt="" width="40" height="40">'}<span><small>SERENCEBEY · ${m.match?.state === 'live' ? 'CANLI' : 'Maç günü'}</small><strong>${esc(m.title)}</strong><small>${esc([m.time, m.label].filter(Boolean).join(' · '))}</small></span></button>`);
     const kontrol = rows.find(r => r.due === today && r.health);
     if (kontrol) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-ocak" data-go="ocak/kontroller"><img src="img/simge/saglik.webp" alt="" width="40" height="40"><span><small>OCAK · kontrol günü</small><strong>${esc(privatePreview ? 'Sağlık kontrolü' : kontrol.title)}</strong><small>${esc(kontrol.time || 'Bugün')}</small></span></button>`);
     for (const t of (trips || []).filter(t => t.start && t.start <= today && (t.end || t.start) >= today).slice(0, 1)) kartlar.push(`<button type="button" class="otag5-baglam otag5-b-seyir" data-go="seyahat/ziyaretler?ziyaret=${encodeURIComponent(t.id)}"><img src="img/simge/seyahat.webp" alt="" width="40" height="40"><span><small>SEYİR · yoldasın</small><strong>${esc([t.city, t.country].filter(Boolean).join(', '))}</strong><small>${esc(t.end && t.end !== t.start ? 'dönüş ' + t.end.split('-').reverse().slice(0, 2).join('.') : 'bugün')}</small></span></button>`);
@@ -248,10 +259,19 @@
         if (!node.isConnected || paints.get(node) !== paintId) return;
         const rows = calendarRows(data.items, data.matches, privatePreview, new Date());
         const baglam = node.closest('.otag5')?.querySelector('[data-otag-baglam]');
-        if (baglam) baglam.innerHTML = renderBaglam(rows, data.trips, privatePreview);
+        const an = new Date();
+        const cards = baglam ? macKartlari(rows, an) : [];
+        const program = rows.filter(row => !cards.includes(row));
+        if (baglam) {
+          const content = renderBaglam(rows, data.trips, privatePreview, an, cards);
+          if (renderedSummaries.get(baglam) !== content) {
+            baglam.innerHTML = content;
+            renderedSummaries.set(baglam, content);
+          }
+        }
         const baslik = node.closest('.otag30-today')?.querySelector('[data-otag-donem]');
         if (baslik) baslik.textContent = donem()[1];
-        const html = renderOnay(data, privatePreview) + renderSiradaki(rows, data.appointments, privatePreview) + renderAkis(rows, privatePreview);
+        const html = renderOnay(data, privatePreview) + renderSiradaki(program, data.appointments, privatePreview, an) + renderAkis(program, privatePreview, an);
         if (html !== renderedSummaries.get(node)) {
           node.innerHTML = html;
           renderedSummaries.set(node, html);
@@ -292,6 +312,8 @@
       const nodes = root.document.querySelectorAll('[data-clk]');
       if (!nodes.length) { clearInterval(tick); return; }
       for (const node of nodes) node.textContent = clock(node.dataset.clk);
+      const greeting = root.document.querySelector('[data-otag-selam]');
+      if (greeting && greeting.textContent !== selam()) greeting.textContent = selam();
       refreshVisibleSummary?.();
     }, 20000);
   }
@@ -309,6 +331,33 @@
       <div class="otag5-sik-izgara">${rotalar.map(r => kutu(r, B?.etiket?.(r) || r)).join('')}
         ${kutu('fis', 'Fiş çek', 'boru-kamera')}${kutu('bilge', 'Belge ver', 'boru-dosya')}</div></section>`;
   }
+  function muhruBagla(button, panel) {
+    if (!button || !panel || button.dataset.bagli) return;
+    button.dataset.bagli = '1';
+    let start, long = false;
+    button.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      start = e.timeStamp;
+      long = false;
+    });
+    button.addEventListener('pointercancel', () => { start = undefined; long = false; });
+    button.addEventListener('pointerup', e => {
+      if (!e.isPrimary || start === undefined) return;
+      long = e.timeStamp - start >= 550;
+      start = undefined;
+    });
+    button.addEventListener('contextmenu', e => e.preventDefault());
+    button.addEventListener('click', e => {
+      if (long && e.detail) {
+        long = false;
+        root.bjkNavigate('ekle');
+      } else if (!panel.open) panel.showModal();
+    });
+    panel.addEventListener('click', e => {
+      if (e.target.closest('button')) panel.close();
+    });
+  }
+
   function home() {
     const hava = root.TAMGA.hava;
     return `<section class="otag30 otag5" aria-labelledby="otag-baslik">
@@ -319,6 +368,20 @@
         <div class="otag5-saatler" role="group" aria-label="Yerel saatler">
           <span><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></span>
           <span><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span>
+        </div>
+        <div class="otag-manzara">
+          <strong data-otag-selam>${selam()}</strong>
+          <svg viewBox="0 0 220 80" aria-hidden="true" focusable="false">
+            <circle cx="147" cy="35" r="22" fill="var(--gunes)"/>
+            <g class="otag-yorunge" fill="none" stroke="#c1bdff" transform="rotate(-22 147 35)">
+              <ellipse cx="147" cy="35" rx="60" ry="11"/><ellipse cx="147" cy="35" rx="75" ry="16"/>
+            </g>
+            <path fill="var(--dag)" d="M0 80L43 58 54 60 99 26 116 42 131 39 158 54 193 30 220 42V80Z"/>
+            <path fill="var(--tepe)" d="M0 80L55 68 87 51 117 61 167 44 185 53 220 41V80Z"/>
+            <path class="otag-kule" d="M160 52l2-22h-2v-6h3V9h1v15h3v6h-2l2 22Z"/>
+            <path class="otag-cam" d="M168 74l10-17h-6l9-17h-4l8-18 8 18h-4l9 17h-6l10 17Z"/>
+            <path d="M24 80Q94 63 133 68T220 55V80Z"/>
+          </svg>
         </div>
       </header>
       <div class="otag5-hava" data-otag-hava>${hava ? hava.serit(hava.oku(), havaAcik) : ''}</div>
@@ -332,12 +395,32 @@
       ${sikKullanilan()}
       <div data-otag-gosterge></div>
       <div data-otag-ahval>${renderAhval(null)}</div>
+      <nav class="otag-dok" aria-label="OTAĞ kısayolları">
+        <button type="button" data-go="akis">Divan</button>
+        <button type="button" data-go="ara">Ara</button>
+        <button type="button" data-muhur aria-label="Mühür · ÖRS’ü aç, BÖRÜ için basılı tut" aria-haspopup="dialog" aria-controls="otag-ors">
+          <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" stroke="currentColor" stroke-width="2.6" fill="none">
+            <path d="M4 13V8L18 3L32 8V13L18 8L4 13ZM18 8V32M9 15L18 24L27 15M10 24L18 32L26 24"/>
+          </svg>
+        </button>
+        <button type="button" data-go="moduller">Favori</button>
+        <button type="button" data-go="ayarlar">Ayarlar</button>
+      </nav>
+      <dialog id="otag-ors" aria-labelledby="ors-baslik">
+        <h2 id="ors-baslik">ÖRS</h2><button type="button" data-kapat autofocus>Kapat</button>
+        <button type="button" data-go="finans/harcamalar">Harcamalar</button>
+        <button type="button" data-go="ajanda/takvim">Takvim</button>
+        <button type="button" data-go="notlar/notlarim">Notlarım</button>
+        <button type="button" data-go="arac/giderler">Araç giderleri</button>
+        <button type="button" data-go="ekle">BÖRÜ’yü aç</button>
+      </dialog>
     </section>`;
   }
 
   function after() {
     const node = root.document.querySelector('[data-otag-today]');
     if (!node) return;
+    muhruBagla(root.document.querySelector('[data-muhur]'), root.document.querySelector('#otag-ors'));
     paint(node);
     havaCiz();
     limited(root.BJKP?.otagAhval?.() || Promise.resolve(null), null).then(a => {
@@ -356,7 +439,7 @@
 
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.otag = home;
-  root.TAMGA.otagParca = { onayDagilim, siradaki, gunAkisi, donem, kalanYazi, renderGosterge };
+  root.TAMGA.otagParca = { onayDagilim, siradaki, gunAkisi, donem, selam, muhruBagla, macKartlari, renderBaglam, kalanYazi, renderGosterge };
   root.TAMGA.otagAfter = after;
   root.TAMGA.otagSummary = summary;
   root.TAMGA.otagAgenda = { load: loadAgenda, rows: calendarRows, nextAppointment, today: () => ymd.format() };
