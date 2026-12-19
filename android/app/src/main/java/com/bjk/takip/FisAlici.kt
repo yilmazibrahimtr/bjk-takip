@@ -32,7 +32,7 @@ object FisAlici {
         val p = prefs(a).edit().putString("tag", tag)
         if (mode == "camera") {
             val dir = File(a.cacheDir, "fis").apply { mkdirs() }
-            val f = File(dir, "fis-" + System.currentTimeMillis() + ".jpg")
+            val f = File(dir, "fis-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().take(8) + ".jpg")
             p.putString("cam", f.absolutePath).commit()
             val uri = FileProvider.getUriForFile(a, a.packageName + ".files", f)
             val cam = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
@@ -155,11 +155,21 @@ object FisAlici {
         if (b.outWidth <= 0) return false
         var s = 1; while (maxOf(b.outWidth, b.outHeight) / (s * 2) >= 2200) s *= 2
         var bmp = open(a, u).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) } ?: return false
-        val k = 2200f / maxOf(bmp.width, bmp.height)
-        if (k < 1f) bmp = Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true)
-        val rot = try { open(a, u).use { when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f } } } catch (_: Exception) { 0f }
-        if (rot != 0f) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(rot) }, true)
-        out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 86, it) }
-        return out.length() > 0
+        return try {
+            val k = 2200f / maxOf(bmp.width, bmp.height)
+            if (k < 1f) {
+                val scaled = Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true)
+                if (scaled !== bmp) { bmp.recycle(); bmp = scaled }
+            }
+            val rot = try { open(a, u).use { when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f } } } catch (_: Exception) { 0f }
+            if (rot != 0f) {
+                val rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(rot) }, true)
+                if (rotated !== bmp) { bmp.recycle(); bmp = rotated }
+            }
+            out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 86, it) }
+            out.length() > 0
+        } finally {
+            if (!bmp.isRecycled) bmp.recycle()
+        }
     }
 }

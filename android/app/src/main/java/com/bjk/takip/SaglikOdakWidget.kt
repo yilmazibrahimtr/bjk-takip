@@ -61,9 +61,9 @@ open class SaglikOdakWidget : TamgaHomeWidget() {
             WidgetIkonlar.bitmap("sg_adim")?.let { setImageViewBitmap(R.id.sg_ik_adim, it) }
             WidgetIkonlar.bitmap("sg_uyku")?.let { setImageViewBitmap(R.id.sg_ik_uyku, it) }
             WidgetIkonlar.bitmap("sg_ilac")?.let { setImageViewBitmap(R.id.sg_ik_ilac, it) }
-            val open = Intent(context, MainActivity::class.java)
+            val open = ShellLaunchGuard.stampInternalIntent(context, Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("hash", "saglik")
+                .putExtra("hash", "saglik"))
             setOnClickPendingIntent(R.id.sg_root, PendingIntent.getActivity(context, 0x5301, open,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             setOnClickPendingIntent(R.id.sg_yenile, PendingIntent.getActivity(context, 0x5302,

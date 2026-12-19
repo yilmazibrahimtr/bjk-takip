@@ -37,6 +37,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
+import java.util.ArrayDeque
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import java.io.File
 import java.net.HttpURLConnection
@@ -67,6 +69,12 @@ class MainActivity : Activity() {
     private val sharedFile = AtomicReference<SharedCapture?>(null)
     private val shareError = AtomicReference("")
     private var shareGeneration = 0
+    private val pendingActions = ArrayDeque<ShellLaunchGuard.PendingAction>()
+    private var webPageReady = false
+    private var pageGeneration = 0
+    private var actionRunning = false
+    private var receiverRegistered = false
+    private var launchExtrasConsumed = false
     private val sheetsScope = Scope("https://www.googleapis.com/auth/spreadsheets")
     private val scopes = listOf(sheetsScope, Scope("https://www.googleapis.com/auth/drive"))
     private val gmailScope = Scope(UlakGmail.SCOPE)
@@ -80,7 +88,22 @@ class MainActivity : Activity() {
         runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("window.$fn && window.$fn($a)", null) }
     }
 
+    // Shared across Fold activity recreation, never stores route or user data.
+    private companion object {
+        val delivered = linkedSetOf<String>()
+        fun claimOnce(id: String): Boolean = synchronized(delivered) {
+            if (!delivered.add(id)) return@synchronized false
+            if (delivered.size > 256) delivered.remove(delivered.first())
+            true
+        }
+    }
+    @Volatile private var activeDelivery: String? = null
+
     inner class Bridge {
+        @JavascriptInterface
+        fun claimWidgetDelivery(id: String): Boolean =
+            activeDelivery == id && claimOnce(id)
+
         // DEFTERDAR fiş alıcı (kamera / dosya); WebView dosya seçicisinden bağımsız
         @JavascriptInterface
         fun setWidgetData(json: String) { try { TamgaWidgetData.put(this@MainActivity, json) } catch (_: Exception) { } }
@@ -284,7 +307,7 @@ class MainActivity : Activity() {
                 if (boruDocument != null) { aiJs("bjkBoruDocument", id, "", "Bir belge zaten okunuyor."); return@runOnUiThread }
                 try {
                     val dir = File(cacheDir, "fis").apply { mkdirs() }
-                    val file = File(dir, "boru-" + System.currentTimeMillis() + ".jpg")
+                    val file = File(dir, "boru-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().take(8) + ".jpg")
                     val uri = FileProvider.getUriForFile(this@MainActivity, packageName + ".files", file)
                     val cam = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
                         putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
@@ -373,7 +396,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun deleteCarPhoto(id: String) { if (id.matches(Regex("\\d+\\.jpg"))) java.io.File(photoDir(), id).delete() }
+        fun deleteCarPhoto(id: String) { if (id.matches(Regex("\\d+(?:-[a-f0-9]{8})?\\.jpg"))) java.io.File(photoDir(), id).delete() }
 
         @JavascriptInterface
         fun openVault() { runOnUiThread { startActivity(Intent(this@MainActivity, VaultActivity::class.java)) } }
@@ -424,6 +447,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        wakeQueue()
         ulak?.refresh()
         if (packageName == "com.tamga.otag") TamgaWidgetData.updateAll(this)
         if (::web.isInitialized) web.evaluateJavascript("window.bjkTripStatusChanged && window.bjkTripStatusChanged()", null)
@@ -497,12 +521,23 @@ class MainActivity : Activity() {
                 contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
                 var sample = 1; while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= 1400) sample *= 2
                 var bmp = contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) } ?: continue
-                // EXIF yönünü uygula
-                val rot = try { contentResolver.openInputStream(u)?.use { androidx.exifinterface.media.ExifInterface(it).rotationDegrees } ?: 0 } catch (_: Exception) { 0 }
-                if (rot != 0) { val m = android.graphics.Matrix(); m.postRotate(rot.toFloat()); bmp = android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true) }
-                val sc = 1400.0 / maxOf(bmp.width, bmp.height)
-                if (sc < 1) bmp = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * sc).toInt(), (bmp.height * sc).toInt(), true)
-                java.io.File(photoDir(), "${System.currentTimeMillis()}.jpg").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }
+                try {
+                    // EXIF yönünü uygula
+                    val rot = try { contentResolver.openInputStream(u)?.use { androidx.exifinterface.media.ExifInterface(it).rotationDegrees } ?: 0 } catch (_: Exception) { 0 }
+                    if (rot != 0) {
+                        val m = android.graphics.Matrix(); m.postRotate(rot.toFloat())
+                        val rotated = android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+                        if (rotated !== bmp) { bmp.recycle(); bmp = rotated }
+                    }
+                    val sc = 1400.0 / maxOf(bmp.width, bmp.height)
+                    if (sc < 1) {
+                        val scaled = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * sc).toInt(), (bmp.height * sc).toInt(), true)
+                        if (scaled !== bmp) { bmp.recycle(); bmp = scaled }
+                    }
+                    java.io.File(photoDir(), "${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(8)}.jpg").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }
+                } finally {
+                    if (!bmp.isRecycled) bmp.recycle()
+                }
             } catch (_: Exception) { }
             runOnUiThread { web.evaluateJavascript("window.bjkCarPhotosChanged && window.bjkCarPhotosChanged()", null) }
         }.start()
@@ -628,6 +663,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         web = WebView(this)
         ContextCompat.registerReceiver(this, tripChangedReceiver, IntentFilter(TripService.CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        receiverRegistered = true
         seyirFiles = SeyirFiles(this).also { it.attach(web) }
         if (packageName == "com.tamga.otag") {
             personalFiles = PersonalFiles(this).also { it.attach(web) }
@@ -655,7 +691,7 @@ class MainActivity : Activity() {
                     return try {
                         if (fileChooserParams?.isCaptureEnabled == true) {
                             val dir = java.io.File(cacheDir, "fis").apply { mkdirs() }
-                            val file = java.io.File(dir, "fis-" + System.currentTimeMillis() + ".jpg")
+                            val file = java.io.File(dir, "fis-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().take(8) + ".jpg")
                             cameraUri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
                             val cam = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
                                 putExtra(android.provider.MediaStore.EXTRA_OUTPUT, cameraUri)
@@ -702,6 +738,21 @@ class MainActivity : Activity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
         web.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                pageGeneration++
+                activeDelivery = null
+                retryProbe()
+                webPageReady = false
+                actionRunning = false
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                if (url?.substringBefore('#') == Config.SITE && view.url?.substringBefore('#') == Config.SITE) {
+                    wakeQueue()
+                }
+            }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 return assetLoader.shouldInterceptRequest(request.url)
             }
@@ -715,6 +766,7 @@ class MainActivity : Activity() {
                     try {
                         val it = Intent.parseUri(url.toString(), Intent.URI_INTENT_SCHEME)
                         it.addCategory(Intent.CATEGORY_BROWSABLE); it.component = null; it.selector = null
+                        if (it.`package` == packageName) return true
                         try { startActivity(it) } catch (_: android.content.ActivityNotFoundException) {
                             val fb = it.getStringExtra("browser_fallback_url")
                             if (fb != null && (fb.startsWith("https://") || fb.startsWith("http://"))) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fb)))
@@ -728,13 +780,32 @@ class MainActivity : Activity() {
             }
         }
         val share = intent?.action == Intent.ACTION_SEND
-        if (!share && intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
-        if (savedInstanceState == null && !share) widgetEylem(intent)
-        val start = if (share) null else intent?.getStringExtra("hash")
+        var start: String? = null
+        if (savedInstanceState != null) {
+            launchExtrasConsumed = savedInstanceState.getBoolean("launchExtrasConsumed", false)
+            ShellLaunchGuard.deserializeQueue(savedInstanceState.getString("pendingActions"))
+                .forEach { pendingActions.addLast(it) }
+            ShellLaunchGuard.consumeExtras(intent)
+        } else if (!share && !launchExtrasConsumed) {
+            val authorized = ShellLaunchGuard.isAuthorizedInternalIntent(this, intent)
+            if (authorized) {
+                if (intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
+                widgetEylem(intent)
+                start = intent?.getStringExtra("hash")?.takeIf { ShellLaunchGuard.isSafeRoute(it) }
+            }
+            ShellLaunchGuard.consumeExtras(intent)
+            launchExtrasConsumed = true
+        }
         val preview = packageName == "com.tamga.otag.seyirpreview"
-        if (savedInstanceState != null) web.restoreState(savedInstanceState)
-        else if (preview) web.loadUrl(Config.SITE.substringBeforeLast('/') + "/seyir.html")
-        else web.loadUrl(Config.SITE + (if (start != null) "#$start" else ""))
+        if (savedInstanceState != null) {
+            if (web.restoreState(savedInstanceState) == null) {
+                web.loadUrl(if (preview) Config.SITE.substringBeforeLast('/') + "/seyir.html" else Config.SITE)
+            }
+        } else if (preview) {
+            web.loadUrl(Config.SITE.substringBeforeLast('/') + "/seyir.html")
+        } else {
+            web.loadUrl(Config.SITE + (if (start != null) "#$start" else ""))
+        }
         if (!preview) {
             WidgetWorker.schedule(this)
             WidgetWorker.runNow(this)
@@ -744,16 +815,28 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        if (intent != null) setIntent(intent)
         if (intent?.action == Intent.ACTION_SEND) {
             if (packageName == "com.tamga.otag") paylasim(intent)
             return
         }
-        if (intent?.getBooleanExtra("startTrip", false) == true) try { TripService.start(this) } catch (_: Exception) { }
+        val authorized = ShellLaunchGuard.isAuthorizedInternalIntent(this, intent)
+        val rawHash = intent?.getStringExtra("hash")
+        val shouldStartTrip = intent?.getBooleanExtra("startTrip", false) == true
+        if (!authorized) {
+            ShellLaunchGuard.consumeExtras(intent)
+            return
+        }
+        if (shouldStartTrip) try { TripService.start(this) } catch (_: Exception) { }
         widgetEylem(intent)
-        val h = intent?.getStringExtra("hash") ?: return
-        val page = web.url
-        if (page == null || page == "about:blank") web.loadUrl(Config.SITE + "#" + h)
-        else web.evaluateJavascript("(window.bjkNavigate || function(route) { location.hash = route; })(" + JSONObject.quote(h) + ")", null)
+        val h = rawHash?.takeIf { ShellLaunchGuard.isSafeRoute(it) }
+        ShellLaunchGuard.consumeExtras(intent)
+        launchExtrasConsumed = true
+        if (h != null) {
+            // onCreate owns the initial URL. A later route has only one delivery path.
+            enqueueAction(ShellLaunchGuard.PendingAction(ShellLaunchGuard.KIND_HASH, h))
+        }
+        if (webPageReady) flushPendingActions() else wakeQueue()
     }
 
     private fun paylasim(incoming: Intent) {
@@ -785,29 +868,123 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Hızlı eylem widget'ı: fiş kamerası doğrudan açılır; diğer eylemler sayfa yüklenince JS'e iletilir. */
+    /** Hızlı eylem widget'ı: sabit gecikme yerine WebView hazır olunca tekil tüketilen pendingActions kuyruğuna alınır. */
     private fun widgetEylem(i: Intent?) {
         if (i == null) return
         if (i.getBooleanExtra("fisKamera", false)) {
             i.removeExtra("fisKamera")
-            web.postDelayed({ try { FisAlici.start(this, "camera", "") } catch (_: Exception) { } }, 400)
+            enqueueAction(ShellLaunchGuard.PendingAction(ShellLaunchGuard.KIND_FIS_KAMERA, ""))
         }
-        val e = i.getStringExtra("eylem") ?: return
+        val e = i.getStringExtra("eylem")
         i.removeExtra("eylem")
-        web.postDelayed({ web.evaluateJavascript("window.bjkEylem && bjkEylem(" + JSONObject.quote(e) + ")", null) }, 1800)
+        if (ShellLaunchGuard.isAllowedAction(e)) {
+            enqueueAction(ShellLaunchGuard.PendingAction(ShellLaunchGuard.KIND_EYLEM, e!!))
+        }
+    }
+
+    private fun enqueueAction(action: ShellLaunchGuard.PendingAction) {
+        if (pendingActions.any { it.kind == action.kind && it.value == action.value }) return
+        pendingActions.addLast(action)
+    }
+
+    private var attempts = 0
+    private val probe = android.os.Handler(android.os.Looper.getMainLooper()) {
+        checkPage()
+        true
+    }
+
+    private fun wakeQueue() {
+        attempts = 0
+        probe.removeMessages(1)
+        checkPage()
+    }
+
+    private fun retryProbe() {
+        if (pendingActions.isEmpty() || probe.hasMessages(1) || isDestroyed || isFinishing) return
+        if (attempts >= 15) {
+            android.widget.Toast.makeText(this, "Widget bekliyor. Uygulamaya tekrar dönün.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val wait = minOf(1000L, 50L shl attempts++)
+        probe.sendEmptyMessageDelayed(1, wait)
+    }
+
+    private fun checkPage() {
+        if (!::web.isInitialized || pendingActions.isEmpty() || actionRunning ||
+            isDestroyed || isFinishing || packageName == "com.tamga.otag.seyirpreview") return
+        if (web.url?.substringBefore('#') != Config.SITE) {
+            retryProbe()
+            return
+        }
+        val generation = pageGeneration
+        web.evaluateJavascript("document.readyState === 'complete'") { ready ->
+            if (generation != pageGeneration || isDestroyed || isFinishing) return@evaluateJavascript
+            if (ready == "true" && web.url?.substringBefore('#') == Config.SITE) {
+                webPageReady = true
+                flushPendingActions()
+            } else retryProbe()
+        }
+    }
+
+    private fun flushPendingActions() {
+        if (!::web.isInitialized || !webPageReady || actionRunning ||
+            web.url?.substringBefore('#') != Config.SITE || isFinishing || isDestroyed) return
+        val action = pendingActions.firstOrNull() ?: return
+        if (action.kind == ShellLaunchGuard.KIND_FIS_KAMERA) {
+            pendingActions.removeFirst()
+            if (claimOnce(action.delivery)) try { FisAlici.start(this, "camera", "") } catch (_: Exception) { }
+            flushPendingActions()
+            return
+        }
+        val arg = JSONObject.quote(action.value)
+        val ticket = JSONObject.quote(action.delivery)
+        val script = when (action.kind) {
+            ShellLaunchGuard.KIND_EYLEM ->
+                "(function(){if(typeof window.bjkEylem!=='function')return false;if(!window.Android.claimWidgetDelivery($ticket))return true;window.bjkEylem($arg);return true;})()"
+            ShellLaunchGuard.KIND_HASH ->
+                "(function(){if(typeof window.bjkNavigate!=='function')return false;if(!window.Android.claimWidgetDelivery($ticket))return true;window.bjkNavigate($arg);return true;})()"
+            else -> return
+        }
+        val generation = pageGeneration
+        actionRunning = true
+        activeDelivery = action.delivery
+        web.evaluateJavascript(script) { result ->
+            if (generation != pageGeneration || isDestroyed) return@evaluateJavascript
+            actionRunning = false
+            if (result == "true" && pendingActions.firstOrNull() == action) {
+                pendingActions.removeFirst()
+                activeDelivery = null
+                attempts = 0
+                flushPendingActions()
+            } else if (result == "false") retryProbe()
+            else android.widget.Toast.makeText(this, "Widget eylemi doğrulanamadı", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("launchExtrasConsumed", launchExtrasConsumed)
+        outState.putString("pendingActions", ShellLaunchGuard.serializeQueue(pendingActions))
         web.saveState(outState)
     }
 
     override fun onDestroy() {
-        unregisterReceiver(tripChangedReceiver)
+        probe.removeMessages(1)
+        activeDelivery = null
+        if (receiverRegistered) {
+            try { unregisterReceiver(tripChangedReceiver) } catch (_: Exception) { }
+            receiverRegistered = false
+        }
+        webFileCallback?.onReceiveValue(null)
+        webFileCallback = null
         aiScope.cancel()
         if (::seyirFiles.isInitialized) seyirFiles.close()
         personalFiles?.close()
         ulak?.close()
+        if (::web.isInitialized) {
+            web.stopLoading()
+            web.destroy()
+        }
         super.onDestroy()
     }
 

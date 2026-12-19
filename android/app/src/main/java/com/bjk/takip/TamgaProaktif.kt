@@ -209,7 +209,7 @@ internal object TamgaAlarm {
     }.getOrDefault(mutableListOf())
 
     private fun pending(c: Context, kind: String, code: Int) = PendingIntent.getBroadcast(c, code,
-        Intent(c, TamgaAlarmReceiver::class.java).setAction(ACTION).setData(Uri.parse("tamga-alarm://$kind")).putExtra("tur", kind),
+        ShellLaunchGuard.stampInternalIntent(c, Intent(c, TamgaAlarmReceiver::class.java).setAction(ACTION).setData(Uri.parse("tamga-alarm://$kind")).putExtra("tur", kind)),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     /** Zamanı gelmiş hatırlatmaları bildirir, bir sonrakine alarm kurar. Hata widget'ı etkilemesin diye sessiz. */
@@ -254,10 +254,10 @@ internal object TamgaAlarm {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Program hatırlatmaları", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Yola çıkış, ziyaretçi ve maç öncesi hatırlatmalar"
             })
-        val open = PendingIntent.getActivity(c, h.key.hashCode(), Intent(c, MainActivity::class.java)
+        val open = PendingIntent.getActivity(c, h.key.hashCode(), ShellLaunchGuard.stampInternalIntent(c, Intent(c, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .setData(Uri.Builder().scheme("tamga-widget").authority("bildirim").appendPath(h.key).build())
-            .putExtra("hash", h.route), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            .putExtra("hash", h.route)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = android.app.Notification.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(h.baslik).setContentText(h.metin)
@@ -270,9 +270,9 @@ internal object TamgaAlarm {
 
 class TamgaAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val ok = intent.action == TamgaAlarm.ACTION || intent.action == Intent.ACTION_BOOT_COMPLETED ||
-            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
-        if (!ok) return
+        val isCustom = intent.action == TamgaAlarm.ACTION && ShellLaunchGuard.isAuthorizedInternalIntent(context, intent)
+        val isSystem = intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (!isCustom && !isSystem) return
         TamgaWidgetData.updateAll(context)
         TamgaAlarm.planla(context)
     }

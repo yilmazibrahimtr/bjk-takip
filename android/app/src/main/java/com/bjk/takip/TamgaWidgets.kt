@@ -166,6 +166,7 @@ abstract class TamgaHomeWidget : AppWidgetProvider() {
             .setData(Uri.Builder().scheme("tamga-widget").authority("open").appendPath(request.toString()).appendQueryParameter("route", route).build())
             .putExtra("hash", route)
         if (action != null) intent.putExtra("eylem", action)
+        ShellLaunchGuard.stampInternalIntent(context, intent)
         setOnClickPendingIntent(view, PendingIntent.getActivity(context, request, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }

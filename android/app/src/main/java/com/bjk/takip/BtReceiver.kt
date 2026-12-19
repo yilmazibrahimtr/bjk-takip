@@ -24,7 +24,7 @@ class BtReceiver : BroadcastReceiver() {
 
     private fun askToStart(ctx: Context) {
         TripService.channel(ctx)
-        val pi = PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java).putExtra("hash", "arac").putExtra("startTrip", true),
+        val pi = PendingIntent.getActivity(ctx, 2, ShellLaunchGuard.stampInternalIntent(ctx, Intent(ctx, MainActivity::class.java).putExtra("hash", "arac").putExtra("startTrip", true)),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, TripService.CH).setContentTitle("Araca bağlandınız")
             .setContentText("Yolculuk kaydını başlatmak için dokunun").setSmallIcon(android.R.drawable.ic_menu_mylocation)
