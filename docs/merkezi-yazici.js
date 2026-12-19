@@ -18,7 +18,7 @@
   if (!Y) throw new Error('sheets-yazim.js önce yüklenmeli');
 
   const SOZLESME = 1;
-  const ISLEMLER = ['durum', 'ekle', 'guncelle', 'sil', 'bagliEkle', 'bagliSil'];
+  const ISLEMLER = ['durum', 'ekle', 'guncelle', 'sil', 'bagliEkle', 'bagliGuncelle', 'bagliSil'];
   /** Sunucunun döndürebileceği hata kodları ve istemcideki anlamı. surdur: istek güvenle yeniden gönderilebilir. */
   const KODLAR = {
     MESGUL: { surdur: true, anlam: 'Kilit zamanında alınamadı; hiçbir şey yazılmadı' },
@@ -26,6 +26,9 @@
     BELIRSIZ: { surdur: true, anlam: 'Sunucu tablodan yanıt alamadı; kimlikle yeniden gönderim güvenli' },
     YARIM: { surdur: true, anlam: 'Bağlı işlemin bir adımı sunucu günlüğünde bekliyor; sunucu tamamlayacak' },
     BEKLEMEDE: { surdur: true, anlam: 'Aynı kayıt başka yürütmede yazılıyor' },
+    CEVRIMDISI: { surdur: true, anlam: 'Bağlantı yok; istek gönderilmedi, giden kutusunda bekliyor' },
+    FORMUL_BEKLIYOR: { surdur: true, anlam: 'Kayıt yazıldı, formül aktarımı doğrulanamadı; sunucu yeniden dener' },
+    DOGRULAMA_HATASI: { surdur: false, anlam: 'Alan doğrulaması başarısız; hiçbir şey yazılmadı' },
     SOZLESME_UYUMSUZ: { surdur: false, anlam: 'İstemci ve sunucu sözleşme sürümü farklı' },
     ISTEK_GECERSIZ: { surdur: false, anlam: 'İstek alanları eksik ya da hatalı' },
     TABLO_BILINMIYOR: { surdur: false, anlam: 'Sunucuda bu ada bağlı tablo yok' },
@@ -57,12 +60,14 @@
     if (g.islem === 'durum') return null;
     const tabloVar = t => typeof t === 'string' && (!tablolar || tablolar.includes(t));
     const sayfaVar = s => typeof s === 'string' && s.trim() !== '';
-    if (g.islem === 'bagliEkle' || g.islem === 'bagliSil') {
+    const korunan = d => !d || typeof d !== 'object' || !Object.keys(d).length || [Y.KIMLIK, Y.SURUM_SUTUNU, Y.BAGLANTI].some(k => k in d);
+    if (g.islem === 'bagliEkle' || g.islem === 'bagliSil' || g.islem === 'bagliGuncelle') {
       if (!g.kaynak || !g.hedef || !tabloVar(g.kaynak.tablo) || !tabloVar(g.hedef.tablo) || !sayfaVar(g.kaynak.sayfa) || !sayfaVar(g.hedef.sayfa)) return 'kaynak ve hedef tablo/sayfa gerekli';
       if (g.islem === 'bagliEkle' && (!g.kaynak.kayit || !g.hedef.kayit)) return 'kaynak.kayit ve hedef.kayit gerekli';
-      if (g.islem === 'bagliSil') {
+      if (g.islem === 'bagliGuncelle' && (korunan(g.kaynak.degisenler) || korunan(g.hedef.degisenler))) return 'kaynak.degisenler ve hedef.degisenler gerekli; Kimlik, Sürüm ve Bağlantı değiştirilemez';
+      if (g.islem === 'bagliSil' || g.islem === 'bagliGuncelle') {
         if (!Y.kimlikGecerli(g.kaynak.kimlik)) return 'kaynak.kimlik gerekli';
-        if (!surumGecerli(g.kaynak.surum) || !surumGecerli(g.hedef.surum)) return 'Bağlı silmede kaynak.surum ve hedef.surum gerekli';
+        if (!surumGecerli(g.kaynak.surum) || !surumGecerli(g.hedef.surum)) return 'Bağlı silme ve güncellemede kaynak.surum ve hedef.surum gerekli';
         if (g.hedef.kimlik !== undefined && !Y.kimlikGecerli(g.hedef.kimlik)) return 'hedef.kimlik geçersiz';
       }
       return null;
@@ -81,6 +86,7 @@
       case 'ekle': return `ekle|${g.tablo}|${g.sayfa}|${g.kayitlar.map(k => k[Y.KIMLIK]).join(',')}`;
       case 'guncelle': case 'sil': return `${g.islem}|${g.tablo}|${g.sayfa}|${g.kimlik}|${g.surum ?? ''}|${ozetle([g.degisenler || null, g.beklenen || null])}`;
       case 'bagliEkle': return `bagliEkle|${g.kaynak.tablo}|${g.kaynak.kayit[Y.KIMLIK]}|${g.hedef.tablo}|${g.hedef.kayit[Y.KIMLIK]}`;
+      case 'bagliGuncelle': return `bagliGuncelle|${g.kaynak.tablo}|${g.kaynak.kimlik}|${g.hedef.tablo}|${g.hedef.sayfa}|${g.kaynak.surum}|${g.hedef.surum}|${ozetle([g.kaynak.degisenler, g.hedef.degisenler, g.hedef.kimlik || null])}`;
       case 'bagliSil': return `bagliSil|${g.kaynak.tablo}|${g.kaynak.kimlik}|${g.hedef.tablo}|${g.hedef.sayfa}|${g.kaynak.surum}|${g.hedef.surum}`;
       default: return `durum|${Date.now()}`;
     }
@@ -98,6 +104,8 @@
         try {
           yanit = await gonder(JSON.parse(JSON.stringify(kayit.govde)));
         } catch (e) {
+          // İstek ağa hiç çıkmadıysa (çevrimdışı, bağlantı reddi) belirsizlik yoktur: deneme sayılmaz, istek kuyrukta bekler.
+          if (e && e.ulasmadi === true) { await koy({ durum: 'bekliyor', son: 'CEVRIMDISI', t: saat() }); throw hata('CEVRIMDISI', 'Bağlantı yok; istek gönderilmedi, giden kutusunda bekliyor', { ulasmadi: true }); }
           if (!Y.belirsizMi(e)) { await koy({ durum: 'reddedildi', son: String(e && e.message || e), t: saat() }); throw hata('KESIN_HATA', 'Merkezi yazıcı isteği reddetti', { neden: e }); }
           await koy({ durum: 'bekliyor', deneme: (kayit.deneme || 0) + 1, t: saat() });
           if (n >= deneme) throw hata('BELIRSIZ', 'Merkezi yazıcıdan yanıt alınamadı; istek giden kutusunda, aynı kimlikle yeniden gönderilecek', { anahtar: kayit.anahtar });
@@ -146,6 +154,7 @@
       sil: (tablo, sayfa, kimlik, { surum, beklenen } = {}) => gonderIslem({ islem: 'sil', tablo, sayfa, kimlik, surum, beklenen }),
       bagliEkle: ({ kaynak, hedef }) => gonderIslem({ islem: 'bagliEkle', kaynak, hedef }),
       bagliSil: ({ kaynak, hedef }) => gonderIslem({ islem: 'bagliSil', kaynak, hedef }),
+      bagliGuncelle: ({ kaynak, hedef }) => gonderIslem({ islem: 'bagliGuncelle', kaynak, hedef }),
       durum: () => gonderIslem({ islem: 'durum' }),
       /** Giden kutusundaki istekleri aynı istekNo ile yeniden gönderir (açılışta ve bağlantı dönünce). */
       async bekleyenleriGonder() {

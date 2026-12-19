@@ -32,7 +32,8 @@
   const ISLEM_SAYFASI = '_TAMGA İşlem';            // A Kimlik · B Özet · C İstemci · D İşlem no · E Zaman · F Sayfa
   const GUNLUK_OMUR = 7 * 864e5;
   const KIMLIK_RE = /^[A-Z]{1,4}-[0-9a-z]{6,12}-[0-9a-z]{6,16}(?:#[1-9]\d{0,2})?$/;
-  const SURDURULUR = new Set(['BELIRSIZ', 'BEKLEMEDE']);
+  const SURDURULUR = new Set(['BELIRSIZ', 'BEKLEMEDE', 'FORMUL_BEKLIYOR']);
+  const HATA_DEGERI = /^#(?:REF!|N\/A|VALUE!|DIV\/0!|NAME\?|NUM!|NULL!|ERROR!|SPILL!|CALC!)/;
 
   class YazimHatasi extends Error {
     constructor(kod, mesaj, ek = {}) { super(mesaj); this.name = 'YazimHatasi'; this.kod = kod; Object.assign(this, ek); }
@@ -166,7 +167,9 @@
   /** ad: bu tablonun kısa adı ('car', 'fin'); ortak günlükte kayıtları ayırır ve yarım bağlı işlemleri sürdürmeye yarar.
       kilitli: çağıran bütün yazımları tek kilitle sıraya koyuyor (merkezi yazıcı). İşlem defteri ve bekleme süresi gerekmez.
       onKontrol eski seçenektir: her ekleme öncesinde Kimlik sütunu zaten denetlenir. */
-  function olustur({ api, ad = 'tablo', gunluk = bellekGunlugu(), deneme = 3, bekle = ms => new Promise(r => setTimeout(r, ms)), saat = Date.now, kilitli = false, beklemeSuresi = BEKLEME } = {}) {
+  /** formuller (yalnız kilitli): { [sayfa]: [formül sütunları] }. append formül taşımadığı için (T10) yeni satırlara kilit altında
+      açık formül aktarımı yapılır ve doğrulanır: hücrenin R1C1 biçimi kaynak satırınkiyle aynı olmalı, değer hata olmamalı. */
+  function olustur({ api, ad = 'tablo', gunluk = bellekGunlugu(), deneme = 3, bekle = ms => new Promise(r => setTimeout(r, ms)), saat = Date.now, kilitli = false, beklemeSuresi = BEKLEME, formuller = {} } = {}) {
     if (!api || typeof api.oku !== 'function' || typeof api.ekle !== 'function' || typeof api.guncelle !== 'function') throw hata('API_EKSIK', 'oku, ekle ve guncelle gerekli');
     const ISTEMCI = rastgele(12);
     const yolda = new Map();
@@ -235,7 +238,7 @@
         if (!es.length) continue;
         var_++;
         const farkli = s.basliklar.filter((b, j) => b && values[i][j] !== null && values[i][j] !== undefined && !esit(es[0][b], values[i][j]));
-        if (farkli.length) return { farkli };
+        if (farkli.length) return { farkli, mevcut: es[0], i };
       }
       return { hepsi: var_ === ids.length, bazi: var_ > 0 && var_ < ids.length };
     }
@@ -270,14 +273,40 @@
       return bizim(ilk(defter, kayit.kimlikler[0])) ? 'biz' : 'baskasi';
     }
 
+    /** T10 · Yeni satırlara formül aktarımı ve doğrulama (yalnız kilitli). Doğrulanamazsa FORMUL_BEKLIYOR: kayıt yazılmış kalır,
+        günlük tamamlanmaz ve sıradaki yürütme yeniden dener. */
+    async function formulTamamla(sayfa, ids) {
+      const sutunlar = (kilitli && formuller[sayfa]) || [];
+      if (!sutunlar.length) return;
+      if (typeof api.formulAktar !== 'function' || typeof api.formulDurumu !== 'function') throw hata('FORMUL_DESTEGI_YOK', 'Sunucu formül aktarımını desteklemiyor');
+      const { kayitlar } = await tablo(sayfa);
+      const satirlar = ids.map(id => (bul(kayitlar, id)[0] || {})._satir).filter(Boolean);
+      let durum = await api.formulDurumu(sayfa, satirlar, sutunlar);
+      const eksik = durum.filter(h => !h.r1c1);
+      if (eksik.length) {
+        await api.formulAktar(sayfa, [...new Set(eksik.map(h => h.satir))], [...new Set(eksik.map(h => h.sutun))]);
+        durum = await api.formulDurumu(sayfa, satirlar, sutunlar);
+      }
+      const hatalar = durum.filter(h => !h.kaynakR1c1 || h.r1c1 !== h.kaynakR1c1 || HATA_DEGERI.test(String(h.deger)))
+        .map(h => ({ satir: h.satir, sutun: h.sutun, neden: !h.kaynakR1c1 ? 'kaynak formül yok' : h.r1c1 !== h.kaynakR1c1 ? 'formül uyarlanmadı' : 'hata değeri' }));
+      if (hatalar.length) throw hata('FORMUL_BEKLIYOR', 'Formül aktarımı doğrulanamadı; kayıt yazıldı, formül sunucuda yeniden denenecek', { hatalar });
+    }
+
     async function ekleCalis(k) {
       let kayit = k;
       const s = await sema(kayit.sayfa), ids = kayit.kimlikler;
       const koy = ek => { kayit = { ...kayit, ...ek }; return gunluk.koy(kayit.anahtar, kayit); };
       for (;;) {
         const d = await veriDurumu(kayit.sayfa, ids, kayit.values);
+        // K06 · Kilit altında dar onarım: tek kayıt, yalnız Bağlantı farklı ve tablodaki Bağlantı boş, kayıt silinmemiş.
+        if (d.farkli && kilitli && ids.length === 1 && d.farkli.length === 1 && d.farkli[0] === BAGLANTI
+          && !metin(d.mevcut[BAGLANTI]) && metin(d.mevcut[DURUM]) !== SILINDI) {
+          await guncelle(kayit.sayfa, ids[0], { [BAGLANTI]: kayit.values[0][s.idx.get(BAGLANTI)] }, { beklenen: { [BAGLANTI]: '' } });
+          await formulTamamla(kayit.sayfa, ids);
+          await tamamla(kayit); return { durum: 'onarildi', kimlikler: ids };
+        }
         if (d.farkli) { await koy({ durum: 'cakisma' }); throw icerikFarkli({ farkli: d.farkli }); }
-        if (d.hepsi) { await tamamla(kayit); return { durum: 'uzlasildi', kimlikler: ids }; }
+        if (d.hepsi) { await formulTamamla(kayit.sayfa, ids); await tamamla(kayit); return { durum: 'uzlasildi', kimlikler: ids }; }
         if (d.bazi) { await koy({ durum: 'kismi' }); throw hata('KISMI', 'İşlemin bir kısmı tabloda var; yeniden gönderilmedi, elle kontrol gerekli'); }
         if (!kayit.sahip && kilitli) await koy({ sahip: true });
         if (!kayit.sahip) {
@@ -302,9 +331,12 @@
         }
         try {
           const r = await api.ekle(`${sayfaAdi(kayit.sayfa)}!A1:${s.son}`, kayit.values);
+          await koy({ durum: 'belirsiz', gonderildi: true });          // formül adımı düşerse kurtarma veriyi bulur, yeniden eklemez
+          await formulTamamla(kayit.sayfa, ids);
           await tamamla(kayit);
           return { durum: 'eklendi', kimlikler: ids, aralik: r && r.updatedRange };
         } catch (e) {
+          if (e instanceof YazimHatasi && e.kod === 'FORMUL_BEKLIYOR') throw e;
           if (!belirsizMi(e)) {
             await koy({ durum: 'hata', son: String(e && e.message || e) });
             throw hata('KESIN_HATA', 'Tablo yazımı reddetti; yeniden denenmedi', { neden: e });

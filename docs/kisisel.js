@@ -2722,14 +2722,15 @@
   async function addFuelExpense(H, fuel) {
     fuelExpenseSchema(H);
     const { g, e, dsc } = fuelParts(fuel);
+    // X19: not tek başına "var" sayılmaz; başka yakıtı gösteren notlu satır bu yakıtın karşılığı değildir.
     const exists = H.list.some(o => o['Kategori'] === 'Yakıt' && (
-      fuelExpenseRef(o) === String(fuel._row) || (!fuelExpenseRef(o)
-        && !['Onay bekliyor', 'Reddedildi'].includes(o['Durum']) && (!o['Para birimi'] || o['Para birimi'] === 'KRW')
+      (!fuelExpenseRef(o) || fuelExpenseRef(o) === String(fuel._row))
+        && !['Onay bekliyor', 'Reddedildi', 'Silindi'].includes(o['Durum']) && (!o['Para birimi'] || o['Para birimi'] === 'KRW')
         && kartAnahtar(o['Kart / hesap']) === kartAnahtar(fuel['Kart'])
         && typeof o['Tarih'] === 'number' && num(o['Tutar (kart para birimi)']) === e
         && (+serialDate(o['Tarih']) === +fuel.d || (fuel['İstasyon']
           && categoryName(o['Açıklama / işyeri']) === categoryName(fuel['İstasyon'])
-          && Math.abs(serialDate(o['Tarih']) - fuel.d) <= 4 * 864e5)))
+          && Math.abs(serialDate(o['Tarih']) - fuel.d) <= 4 * 864e5))
     ));
     if (exists) return false;
     await write(IDS.fin, cellsFor('Harcamalar', H.h, firstEmpty(H.list, 'Tarih'), {
@@ -2740,16 +2741,26 @@
     STATE.fin = null;
     return true;
   }
-  // Önce kayıt bağlantısı, eski kayıtlar için yalnızca benzersiz tarih/kart/tutar eşleşmesi.
-  async function fuelHarcama(x) {
-    const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h), e = fuelParts(x).e;
-    const rows = H.list.filter(o => o['Kategori'] === 'Yakıt');
-    const linked = rows.find(o => fuelExpenseRef(o) === String(x._row));
-    if (linked) return { H, r: linked };
-    const candidates = rows.filter(o => !fuelExpenseRef(o) && typeof o['Tarih'] === 'number' && +serialDate(o['Tarih']) === +x.d
-      && num(o['Tutar (kart para birimi)']) === e && x['Kart'] && kartAnahtar(o['Kart / hesap']) === kartAnahtar(x['Kart']));
-    return { H, r: candidates.length === 1 ? candidates[0] : null };
+  // X19 / ERG-74: "GARAJ yakıt #N" notu tek başına bağlantı sayılmaz (satır numarası sıralamayla kayar).
+  // Eşleşme TAMGA.garajDefterdar.giderEsle ile: Bağlantı sütunu ya da tarih + kart + ekstre tutarı birebir TEK aday.
+  // durum: 'tam' (r dolu) · 'yok' · 'coklu' · 'belirsiz' (son ikisinde silme/düzenleme durur, iki kayıt da korunur).
+  async function fuelHarcama(x, C = null) {
+    const GD = window.TAMGA && window.TAMGA.garajDefterdar;
+    if (!GD) throw new Error('GARAJ–DEFTERDAR eşleştirmesi yüklenmedi; Harcamalar’a dokunulmadı');
+    const [h] = await read(IDS.fin, ['Harcamalar!A1:O1501']); const H = objs(h);
+    const gunOf = o => (typeof o['Tarih'] === 'number' ? +serialDate(o['Tarih']) : NaN);
+    const diger = C ? C.fuel.filter(o => o._row !== x._row).map(o => ({ satir: o._row, gun: +o.d, kart: o['Kart'], ekstre: fuelParts(o).e })) : null;
+    const esle = GD.giderEsle({ yakit: { satir: x._row, gun: +x.d, kart: x['Kart'], ekstre: fuelParts(x).e, kimlik: x['Kimlik'] || '' },
+      harcamalar: H.list, basliklar: H.h, kartAnahtar, gunOf, tutarOf: o => num(o['Tutar (kart para birimi)']), digerYakitlar: diger });
+    return { H, r: esle.durum === 'tam' ? esle.kayit : null, esle };
   }
+  // Satır yazımından hemen önce yeniden okur: satır hâlâ aynı kayıt değilse yazım yapılmaz (araya sıralama/ekleme girmiş olabilir).
+  async function satirHalaAyni(id, sayfa, basliklar, beklenen, alanlar) {
+    const [v] = await read(id, [`'${sayfa}'!A${beklenen._row}:${colL(basliklar.length - 1)}${beklenen._row}`]);
+    const o = {}; basliklar.forEach((b, i) => { o[b] = ((v && v[0]) || [])[i] ?? ''; });
+    return window.TAMGA.garajDefterdar.satirUyar(o, beklenen, alanlar);
+  }
+  const YAKIT_ALAN = ['Tarih', 'Tutar (₩)', 'Kart'], GIDER_ALAN = ['Tarih', 'Kategori', 'Kart / hesap', 'Tutar (kart para birimi)'];
   function cexpForm(C) {
     return `<form class="card pform" data-form="cexp">
       <div class="sel2">${field('Tarih', `<input type="date" name="date" required value="${ymd(new Date())}">`)}${field('Tür', `<select name="type">${C.types.map(t => `<option>${esc(t)}</option>`).join('')}</select>`)}</div>
@@ -2781,13 +2792,21 @@
     if (!['Tarih', 'Tutar (₩)', 'Kart', 'Kaynak', 'Ekstre tutarı (₩)', 'Diplomatik indirim (₩)'].every(key => C.Y.h.includes(key))) {
       throw Error('Yakıt tablosunda tutar, indirim ve kartı kaydetmek için gereken sütunlar eksik.');
     }
+    let duz = null;
+    if (eski) {   // X19: eşleşme ve karar yazımdan ÖNCE; belirsizse hiçbir şey yazılmaz
+      const { H, r, esle } = await fuelHarcama(eski, C);
+      const plan = window.TAMGA.garajDefterdar.duzenlemePlani(esle, f.toexp.checked);
+      if (plan.dur) throw new Error(plan.neden);
+      if (!await satirHalaAyni(IDS.car, 'Yakıt', C.Y.h, eski, YAKIT_ALAN)) throw new Error('Yakıt satırı okumadan sonra değişti; hiçbir şey yazılmadı, Yenile');
+      if (r && !await satirHalaAyni(IDS.fin, 'Harcamalar', H.h, r, GIDER_ALAN)) throw new Error('Harcamalar satırı okumadan sonra değişti; hiçbir şey yazılmadı, Yenile');
+      duz = { H, r, not: plan.not };
+    }
     await write(IDS.car, cellsFor('Yakıt', C.Y.h, row, v));
     STATE.car = null;
     if (eski) {
       let not = '';
-      if (f.toexp.checked) { const { H, r } = await fuelHarcama(eski);
-        if (r) { await write(IDS.fin, cellsFor('Harcamalar', H.h, r._row, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kart / hesap': card, 'Tutar (kart para birimi)': ekstre })); STATE.fin = null; not = ' · Harcamalar da güncellendi'; }
-        else not = ' · Harcamalar’da eşleşen kayıt bulunamadı, oraya dokunulmadı'; }
+      if (duz.r) { await write(IDS.fin, cellsFor('Harcamalar', duz.H.h, duz.r._row, { 'Tarih': trDate(f.date.value), 'Açıklama / işyeri': f.station.value.trim() || 'Yakıt', 'Kart / hesap': card, 'Tutar (kart para birimi)': ekstre })); STATE.fin = null; not = ' · Harcamalar da güncellendi'; }
+      else if (f.toexp.checked) not = ' · ' + (duz.not || 'Harcamalar’da eşleşen kayıt bulunamadı, oraya dokunulmadı');
       STATE.car = null; STATE.form = null; STATE.fuelEdit = null; toast('Yakıt kaydı güncellendi' + not); return;
     }
     const added = f.toexp.checked && await addFuelExpense(H, { ...v, _row: row, d: new Date(f.date.value + 'T00:00:00') });
@@ -3031,7 +3050,11 @@
       const r = +t.dataset.v; if (STATE.silOnay !== r) { STATE.silOnay = r; rerender(); return; }
       t.disabled = true;
       (async () => { try { const C = await loadCar(true), x = C.fuel.find(o => o._row === r); if (!x) throw new Error('Kayıt bulunamadı');
-        const { H, r: hr } = await fuelHarcama(x);
+        const { H, r: hr, esle } = await fuelHarcama(x, C);
+        const plan = window.TAMGA.garajDefterdar.silmePlani(esle);   // X19: belirsiz ya da çoklu eşleşmede iki kayıt da korunur
+        if (plan.dur) throw new Error(plan.neden);
+        if (!await satirHalaAyni(IDS.car, 'Yakıt', C.Y.h, x, YAKIT_ALAN)) throw new Error('Yakıt satırı okumadan sonra değişti; hiçbir şey silinmedi, Yenile');
+        if (hr && !await satirHalaAyni(IDS.fin, 'Harcamalar', H.h, hr, GIDER_ALAN)) throw new Error('Harcamalar satırı okumadan sonra değişti; hiçbir şey silinmedi, Yenile');
         await write(IDS.car, [{ range: `'Yakıt'!A${r}:${colL(C.Y.h.length - 1)}${r}`, values: [C.Y.h.map(() => '')] }]);
         if (hr) { await write(IDS.fin, [{ range: `'Harcamalar'!A${hr._row}:${colL(H.h.length - 1)}${hr._row}`, values: [H.h.map(() => '')] }]); STATE.fin = null; }
         STATE.car = null; STATE.form = null; STATE.fuelEdit = null; STATE.silOnay = null; toast('Yakıt kaydı silindi' + (hr ? ' · Harcamalar’daki karşılığı da silindi' : '')); rerender();
