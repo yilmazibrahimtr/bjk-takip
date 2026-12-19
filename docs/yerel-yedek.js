@@ -159,7 +159,22 @@
   const kaynaklar = new Map();
   function kaynakEkle(ad, kaynak) {
     if (ad !== 'gidenKutusu' || typeof kaynak?.al !== 'function' || typeof kaynak?.yukle !== 'function') throw Error('Yedek kaynağı tanınmadı.');
+    if (canliIstemci) throw Error('Canlı giden kutusu değiştirilemez.');
     kaynaklar.set(ad, kaynak);
+  }
+  // İP-2c: yalnız uygulama bir gönderici sağladığında etkinleşir. Tek canlı kuyruk.
+  let canliIstemci = null;
+  function yaziciBagla(gonder) {
+    if (typeof gonder !== 'function') throw Error('Gönderici gerekli.');
+    if (canliIstemci) {
+      if (canliIstemci.gonder !== gonder) throw Error('Başka bir gönderici bağlı.');
+      return canliIstemci.istemci;
+    }
+    if (kaynaklar.has('gidenKutusu')) throw Error('Giden kutusu zaten bağlı.');
+    const istemci = root.TAMGA.merkeziYazici.istemci({ gonder, gunluk: root.TAMGA.sheetsYazim.idbGunlugu() });
+    kaynakEkle('gidenKutusu', { al: () => istemci.yedekVerisi(), yukle: v => istemci.yedektenYukle(v) });
+    canliIstemci = { gonder, istemci };
+    return istemci;
   }
   let pasifIstemci = null;
   /** Kaynak bağlanmadıysa giden kutusu IndexedDB 'tamga-islem' günlüğünden okunur. Bu istemci hiçbir isteği göndermez. */
@@ -283,8 +298,8 @@
             }
           }
         } catch (e) { ekAtlandi = true; uyar('Ek yedek alınamadı: ' + e.message); }
-        // SEYİR atlandıysa anahtar eski arşivlerden birinde olabilir: hiçbir tür budanmaz (B1). Ek atlandıysa ek yedekler budanmaz.
-        const plan = sonuc.seyirAtlandi ? { sil: [], durdu: '' } : await budama(t, (await listele(t, kid)).filter(f => !(ekAtlandi && f.tur === 'ek')));
+        // SEYİR atlandıysa anahtar eski arşivlerden birinde olabilir: hiçbir tür budanmaz (B1). Ek atlandıysa eş arşivleri de koru (B2).
+        const plan = (sonuc.seyirAtlandi || ekAtlandi) ? { sil: [], durdu: '' } : await budama(t, await listele(t, kid));
         if (plan.durdu) uyar(plan.durdu);
         yaz(sonuc);
         return sonuc;
@@ -406,6 +421,6 @@
   }
 
   root.TAMGA ||= {};
-  root.TAMGA.yedek = { yedekle, durum, durumKarti, geriYukleKarti, listeHtml, saglik, budamaPlani, kaynakEkle, ekTopla, ekAc, ekGeriYukle, ekDenetle, TERCIHLER, DISARIDA };
+  root.TAMGA.yedek = { yedekle, durum, durumKarti, geriYukleKarti, listeHtml, saglik, budamaPlani, yaziciBagla, kaynakEkle, ekTopla, ekAc, ekGeriYukle, ekDenetle, TERCIHLER, DISARIDA };
   if (typeof module === 'object' && module.exports) module.exports = { budamaPlani, TERCIHLER, DISARIDA };
 })(typeof window !== 'undefined' ? window : globalThis);

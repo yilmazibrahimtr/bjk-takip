@@ -272,3 +272,46 @@ test('Eski sürüm: İP-3b öncesi arşiv modülü (özet ve açık kayıt API�
   assert.equal(drive.yedekler('.tamgayerel')[0].appProperties.kayit, '2');
   assert.equal(drive.yedekler('.tamgaek')[0].appProperties.acik, '0');
 });
+
+test('B2 · Ek kaynak okunamazsa eski ek yedeğinin arşiv çifti korunur', async () => {
+  const { A, drive } = await kurulu();
+  A.ls.set('tamga:adim:hedef', '9000');
+  await A.T.yedek.yedekle({ zorla: true });
+  const [ilk] = drive.yedekler('.tamgayerel');
+  const [ek] = drive.yedekler('.tamgaek');
+  assert.equal(ilk.appProperties.cift, ek.appProperties.cift);
+  ilk.createdTime = '2025-03-02T00:00:00Z';
+  for (let i = 1; i <= 12; i++) {
+    const id = 'demo' + i;
+    drive.dosyalar.set(id, { ...ilk, id, createdTime: new Date(Date.UTC(2025, 2, i * 2 - 1)).toISOString(),
+      appProperties: { ...ilk.appProperties, cift: id } });
+  }
+  A.T.yedek.kaynakEkle('gidenKutusu', { al: async () => { throw Error('okuma'); }, yukle() {} });
+  const r = await A.T.yedek.yedekle({ zorla: true });
+  assert.match(r.uyari, /Ek yedek alınamadı/);
+  assert.ok(drive.yedekler('.tamgaek').some(f => f.id === ek.id));
+  assert.ok(drive.yedekler('.tamgayerel').some(f => f.id === ilk.id), 'Ek yedeğin eş arşivi çöpe taşındı');
+});
+
+test('B3 · Bağlı istemcide uçuşta kalan istek F1 ile korunur', async () => {
+  const { A } = await kurulu();
+  let basla, bitir;
+  const basladi = new Promise(r => { basla = r; });
+  const yanit = new Promise(r => { bitir = r; });
+  const gonder = async g => { basla(g); return yanit; };
+  const y = A.T.yedek, c = y.yaziciBagla(gonder);
+  assert.equal(y.yaziciBagla(gonder), c);
+  assert.throws(() => y.yaziciBagla(async () => {}));
+  const p = c.ekle('fin', 'Harcamalar', { Kimlik: 'HR-yapay-0000000001', Tarih: 46375, 'Tutar (kart para birimi)': 100 });
+  const g = await basladi;
+  try {
+    const ek = dizi(await y.ekTopla());
+    assert.equal(ek.gidenKutusu.istekler.length, 1);
+    ek.gidenKutusu.istekler[0].govde.kayitlar[0]['Tutar (kart para birimi)'] = 200;
+    await A.T.sheetsYazim.idbGunlugu().sil(g.istekNo);
+    await assert.rejects(y.ekGeriYukle(ek), e => e.kod === 'KIMLIK_ICERIK_FARKLI');
+  } finally {
+    bitir({ sozlesme: 1, istekNo: g.istekNo, ok: true, sonuc: { durum: 'eklendi' } });
+    await p;
+  }
+});
