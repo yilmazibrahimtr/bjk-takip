@@ -201,9 +201,9 @@ abstract class ListWidget : AppWidgetProvider() {
     /** 2.36: görünüm ayrı kurulur; TAMGA yığını aynı görünümü kendi içine yerleştirir. */
     internal fun views(ctx: Context, id: Int, gen: Int, yuk: Int): RemoteViews {
         val v = RemoteViews(ctx.packageName, R.layout.widget_list)
-        val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = ShellLaunchGuard.stampInternalIntent(ctx, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .setData(Uri.Builder().scheme("tamga-widget").authority("list-open").appendPath(id.toString())
-                .appendQueryParameter("route", openHash(ctx, id)).build()).putExtra("hash", openHash(ctx, id))
+                .appendQueryParameter("route", openHash(ctx, id)).build()).putExtra("hash", openHash(ctx, id)))
         val openPending = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val j = WidgetData.json(ctx) ?: if (needsWidgetJson) null else JSONObject()
         if (j == null) {

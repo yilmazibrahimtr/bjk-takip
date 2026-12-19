@@ -125,9 +125,9 @@ class GunlukWidget : TamgaHomeWidget() {
             visible(R.id.g_liste, loaded)
             visible(R.id.g_bos, !loaded)
             if (loaded) {
-                val open = Intent(context, MainActivity::class.java)
+                val open = ShellLaunchGuard.stampInternalIntent(context, Intent(context, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .setData(Uri.parse("tamga-widget://gunluk/$id"))
+                    .setData(Uri.parse("tamga-widget://gunluk/$id")))
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                 setPendingIntentTemplate(R.id.g_liste, PendingIntent.getActivity(context, 7703, open, flags))

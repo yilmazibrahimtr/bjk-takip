@@ -445,9 +445,9 @@ abstract class BesiktasOdakWidget : AppWidgetProvider() {
                 oyuncu -> "b-kadro"
                 else -> "b-fikstur"
             }
-            val open = Intent(context, MainActivity::class.java)
+            val open = ShellLaunchGuard.stampInternalIntent(context, Intent(context, MainActivity::class.java)
                 .setData(Uri.parse("tamga-widget://besiktas-ac/$route/$id"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("hash", route)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("hash", route))
             setOnClickPendingIntent(R.id.bjk_open, PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         }
