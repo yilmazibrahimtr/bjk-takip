@@ -98,6 +98,12 @@
   // ---------- OTAĞ 2.5: şimdi ne var, ne onay bekliyor, bugün ne bitecek ----------
   const hm = v => { const [h, m] = String(v || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
   const hmYaz = d => String(Math.floor(((d % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((d % 60) + 60) % 60).padStart(2, '0');
+  function selam(now = new Date()) {
+    const dakika = hm(seoulTime.format(now));
+    if (dakika < 300 || dakika >= 1380) return 'İyi geceler';
+    if (dakika < 720) return 'Günaydın';
+    return dakika < 1080 ? 'İyi günler' : 'İyi akşamlar';
+  }
   function donem(now = new Date()) {
     const h = hm(seoulTime.format(now)) / 60;
     return h < 12 ? ['sabah', 'Günü planla'] : h >= 18 ? ['aksam', 'Günü kapat, yarına bak'] : ['gun', 'Bugün'];
@@ -292,6 +298,8 @@
       const nodes = root.document.querySelectorAll('[data-clk]');
       if (!nodes.length) { clearInterval(tick); return; }
       for (const node of nodes) node.textContent = clock(node.dataset.clk);
+      const greeting = root.document.querySelector('[data-otag-selam]');
+      if (greeting && greeting.textContent !== selam()) greeting.textContent = selam();
       refreshVisibleSummary?.();
     }, 20000);
   }
@@ -319,6 +327,20 @@
         <div class="otag5-saatler" role="group" aria-label="Yerel saatler">
           <span><small>Seul</small><b data-clk="Asia/Seoul">${clock('Asia/Seoul')}</b></span>
           <span><small>İstanbul</small><b data-clk="Europe/Istanbul">${clock('Europe/Istanbul')}</b></span>
+        </div>
+        <div class="otag-manzara">
+          <strong data-otag-selam>${selam()}</strong>
+          <svg viewBox="0 0 220 80" aria-hidden="true" focusable="false">
+            <circle cx="147" cy="35" r="22" fill="var(--gunes)"/>
+            <g class="otag-yorunge" fill="none" stroke="#c1bdff" transform="rotate(-22 147 35)">
+              <ellipse cx="147" cy="35" rx="60" ry="11"/><ellipse cx="147" cy="35" rx="75" ry="16"/>
+            </g>
+            <path fill="var(--dag)" d="M0 80L43 58 54 60 99 26 116 42 131 39 158 54 193 30 220 42V80Z"/>
+            <path fill="var(--tepe)" d="M0 80L55 68 87 51 117 61 167 44 185 53 220 41V80Z"/>
+            <path class="otag-kule" d="M160 52l2-22h-2v-6h3V9h1v15h3v6h-2l2 22Z"/>
+            <path class="otag-cam" d="M168 74l10-17h-6l9-17h-4l8-18 8 18h-4l9 17h-6l10 17Z"/>
+            <path d="M24 80Q94 63 133 68T220 55V80Z"/>
+          </svg>
         </div>
       </header>
       <div class="otag5-hava" data-otag-hava>${hava ? hava.serit(hava.oku(), havaAcik) : ''}</div>
@@ -356,7 +378,7 @@
 
   root.TAMGA = root.TAMGA || {};
   root.TAMGA.otag = home;
-  root.TAMGA.otagParca = { onayDagilim, siradaki, gunAkisi, donem, kalanYazi, renderGosterge };
+  root.TAMGA.otagParca = { onayDagilim, siradaki, gunAkisi, donem, selam, kalanYazi, renderGosterge };
   root.TAMGA.otagAfter = after;
   root.TAMGA.otagSummary = summary;
   root.TAMGA.otagAgenda = { load: loadAgenda, rows: calendarRows, nextAppointment, today: () => ymd.format() };

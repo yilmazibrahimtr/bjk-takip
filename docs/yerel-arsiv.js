@@ -330,6 +330,144 @@
     return written;
   }
 
+  // ---------- İP-3c · Seçili modülleri geri yükleme ----------
+  // Modül = kapsamın ilk parçası, sınır tam eşleşir: 'kasa' → 'kasa' ve 'kasa/…'; 'kasa2/…' değil.
+  const MODULLER = Object.freeze({
+    kasa: 'KASA', kunye: 'ACUN (Künye)', saglik: 'SAĞLIK', ocak: 'OCAK', finans: 'DEFTERDAR', arac: 'GARAJ', ajanda: 'VAKANÜVİS',
+    notlar: 'NOTLAR', seyahat: 'SEYİR planları', gundem: 'AHVAL', bilge: 'BÖRÜ', spor: 'Spor', ulak: 'ULAK', sistem: 'Yedek anahtarı',
+  });
+  const modulOf = scope => String(scope).split('/')[0];
+  const planlar = new WeakMap(), uygulanan = new WeakSet();
+
+  async function oturumDogrula(profile) {
+    const key = session;
+    if (!key || !profile) throw Error('Seçili modülleri geri yüklemek için önce bu cihazdaki arşivin kilidini aç.');
+    try { if (decode.decode(await unseal(key, 'profile:v1', profile.check)) !== profileMessage) throw Error(); } catch { throw Error('Yerel arşiv kilitlendi. Yeniden aç ve planı yeniden çıkar.'); }
+    return key;
+  }
+
+  /** Salt okunur plan: hiçbir şey yazmaz. Yedeğin tamamı doğrulanır (bozuk kayıt varsa plan çıkmaz).
+      secenek.moduller: MODULLER anahtarları (boş ya da tanınmayan seçim hata verir; tam geri yüklemeye dönüşmez).
+      secenek.seyirVar: async (kimlikler) => Set — KÜNYE kayıtlarının bağlı olduğu SEYİR ziyaretlerinden cihazda olanlar. */
+  async function geriYuklemePlani(file, password, { moduller, seyirVar } = {}) {
+    if (!Array.isArray(moduller) || !moduller.length) throw Error('Geri yüklenecek modül seçilmedi.');
+    const secim = [...new Set(moduller)];
+    if (secim.some(m => !Object.prototype.hasOwnProperty.call(MODULLER, m))) throw Error('Geçersiz modül seçimi; hiçbir şey yapılmadı.');
+    if (!file?.size || file.size > MAX_BACKUP_BYTES) throw Error('En fazla 64 MB boyutunda bir TAMGA yerel yedeği seç.');
+    let data; try { data = JSON.parse(await file.text()); } catch { throw Error('Bu dosya TAMGA yerel arşiv yedeği değil.'); }
+    if (data?.format !== 'tamga-yerel' || data.version !== 1 || !Array.isArray(data.entries)) throw Error('Bu dosya TAMGA yerel arşiv yedeği değil.');
+    const salt = bytes(data.salt, 16);
+    if (salt.length !== 16) throw Error('Yedek dosyası geçersiz.');
+    const yedekAnahtari = await derive(password, salt);
+    try { if (decode.decode(await unseal(yedekAnahtari, 'profile:v1', deserialize(data.check, 100))) !== profileMessage) throw Error(); } catch { throw Error('Yedek parolası yanlış veya dosya okunamadı.'); }
+    const once = await arsivAnlik();
+    const key = await oturumDogrula(once.profile);
+    // Cihazdaki kayıtlar: kimlik → sürüm, belge anahtarı (kapsam|documentKey) → kimlik
+    const cihaz = new Map(), belgeler = new Map();
+    for (const row of once.records) {
+      cihaz.set(row.id, row.revision);
+      const r = row.encrypted ? JSON.parse(decode.decode(await unseal(key, `record:${row.id}`, row.value))) : row.value;
+      if (r.documentKey) belgeler.set(`${r.scope}|${r.documentKey}`, row.id);
+    }
+    const ids = new Set(), adaylar = [];
+    for (const entry of data.entries) {
+      const { id, revision } = entry;
+      if (!/^[a-f0-9-]{36}$/.test(id) || ids.has(id) || !Number.isSafeInteger(revision) || revision < 1) throw Error('Yedek dosyası geçersiz.');
+      ids.add(id);
+      const duz = await unseal(yedekAnahtari, `record:${id}`, deserialize(entry.record, MAX_RECORD_BYTES));
+      const record = JSON.parse(decode.decode(duz));
+      if (record.id !== id || record.revision !== revision || !record.encrypted || typeof record.scope !== 'string' || typeof record.values?.title !== 'string') throw Error('Yedekte geçersiz kayıt var.');
+      const attached = entry.file ? deserialize(entry.file, MAX_FILE_BYTES) : null;
+      if (Boolean(attached) !== Boolean(record.attachment)) throw Error('Yedekte belge eki eksik.');
+      let icerik = null;
+      if (attached) { icerik = await unseal(yedekAnahtari, `file:${id}`, attached); if (icerik.byteLength !== record.attachment.size) throw Error('Yedekte belge eki bozuk.'); }
+      adaylar.push({ id, revision, record, duz, icerik });
+    }
+    const sayim = () => ({ eklenecek: 0, korunacak: 0, cakisan: 0, ek: 0 });
+    const toplam = sayim(), modulSayim = {}, cakismalar = [], ekle = [], ekModulAdaylari = new Map();
+    const durumOf = a => {
+      if (cihaz.has(a.id)) return cihaz.get(a.id) === a.revision ? 'korunacak' : 'cakisan';
+      if (a.record.documentKey && belgeler.has(`${a.record.scope}|${a.record.documentKey}`)) return 'cakisan';
+      return 'eklenecek';
+    };
+    for (const a of adaylar) {
+      const m = modulOf(a.record.scope), d = durumOf(a);
+      if (secim.includes(m)) {
+        const ms = modulSayim[m] ||= sayim();
+        ms[d]++; toplam[d]++;
+        if (d === 'eklenecek') { ekle.push(a); if (a.icerik) { ms.ek++; toplam.ek++; } }
+        if (d === 'cakisan') cakismalar.push({ modul: m, baslik: MODULLER[m],
+          neden: cihaz.has(a.id) ? 'Aynı kayıt cihazda farklı sürümde' : 'Aynı belge anahtarı cihazda başka kayıtta' });
+      } else if (m === 'sistem' && d === 'eklenecek') {
+        // Seçilen modüllerle birlikte önerilir, onaysız eklenmez: SEYİR ve ek yedeklerini açan anahtar
+        ekModulAdaylari.set(a.id, a);
+      }
+    }
+    // KÜNYE–SEYİR: eklenecek KÜNYE kayıtlarının bağlı olduğu SEYİR ziyaretleri cihazda olmalı
+    const eksikBagimlilik = [];
+    const bagli = ekle.filter(a => modulOf(a.record.scope) === 'kunye' && a.record.values?.seyirId);
+    if (bagli.length) {
+      let var_ = null;
+      try { var_ = seyirVar ? await seyirVar([...new Set(bagli.map(a => a.record.values.seyirId))]) : null; } catch { var_ = null; }
+      const eksik = var_ ? bagli.filter(a => !var_.has(a.record.values.seyirId)).length : bagli.length;
+      if (eksik) eksikBagimlilik.push({ tur: 'seyir', sayi: eksik, neden: var_ ? 'Bağlı SEYİR ziyareti bu cihazda yok. Önce SEYİR yedeğini geri yükle.' : 'SEYİR ziyaretleri okunamadı; bağlar doğrulanamadı.' });
+    }
+    const ekModuller = ekModulAdaylari.size ? [{ modul: 'sistem', ad: MODULLER.sistem, sayi: ekModulAdaylari.size, neden: 'SEYİR ve ek yedeklerini açan anahtar. Cihazdaki anahtarlar ezilmez.' }] : [];
+    const plan = Object.freeze({
+      moduller: secim, sayim: toplam, modulSayim, cakismalar, eksikBagimlilik, ekModuller,
+      uygulanabilir: !cakismalar.length && !eksikBagimlilik.length,
+    });
+    planlar.set(plan, { key, ekle, seyirVar, baglar: [...new Set(bagli.map(a => a.record.values.seyirId))], ekModul: [...ekModulAdaylari.values()], salt: base64(once.profile.salt), iz: parmakIzi(once.records), dosyalar: once.files.join('|') });
+    return plan;
+  }
+
+  /** Planı uygular: hedef plandan bu yana değişmediyse yalnız eksikleri tek işlemde ekler. Aynı plan ikinci kez uygulanmaz.
+      secenek.ekModuller: planın önerdiği ek modüllerden onaylananlar (yalnız 'sistem'). */
+  async function planiUygula(plan, { ekModuller = [] } = {}) {
+    const ic = planlar.get(plan);
+    if (!ic) throw Error('Plan tanınmadı; yeniden plan çıkar.');
+    if (uygulanan.has(plan)) throw Error('Bu plan zaten uygulandı. Yeni bir plan çıkarırsan yalnız eksikler görünür.');
+    if (!plan.uygulanabilir) throw Error(plan.cakismalar.length ? 'Çakışan kayıtlar var; hiçbir şey yazılmadı.' : 'Eksik bağımlılık var; hiçbir şey yazılmadı.');
+    if (ekModuller.some(m => !plan.ekModuller.some(x => x.modul === m))) throw Error('Planda olmayan modül onaylanamaz.');
+    const key = session;
+    if (!key || key !== ic.key) throw Error('Yerel arşiv kilitlendi ya da değişti. Yeniden aç ve planı yeniden çıkar.');
+    uygulanan.add(plan); // eşzamanlı ikinci onay da burada reddedilir
+    try {
+      return await planYaz(plan, ic, key, ekModuller);
+    } catch (e) {
+      uygulanan.delete(plan); // hiçbir şey yazılmadı; hedef değişmediyse aynı plan yeniden denenebilir
+      throw e;
+    }
+  }
+  async function planYaz(plan, ic, key, ekModuller) {
+    const yazilacak = [...ic.ekle, ...(ekModuller.includes('sistem') ? ic.ekModul : [])];
+    const hazir = [];
+    for (const a of yazilacak) hazir.push({ id: a.id, revision: a.revision, encrypted: true, value: await seal(key, `record:${a.id}`, a.duz), attached: a.icerik ? await seal(key, `file:${a.id}`, a.icerik) : null });
+    if (ic.baglar.length) {
+      let mevcut;
+      try { mevcut = await ic.seyirVar([...ic.baglar]); }
+      catch { throw Error('SEYİR doğrulanamadı. Hiçbir kayıt yazılmadı.'); }
+      if (!mevcut || ic.baglar.some(id => !mevcut.has(id)))
+        throw Error('Bağlı SEYİR ziyareti bulunamadı. Planı yeniden çıkar.');
+    }
+    if (session !== key) throw Error('Yerel arşiv kilitlendi. Hiçbir kayıt yazılmadı.');
+    {
+      const n = await transaction(['profile', 'records', 'files'], 'readwrite', (tx, done, fail) => {
+        const p = tx.objectStore('profile').get('v1'), records = tx.objectStore('records'), files = tx.objectStore('files');
+        const r = records.getAll(), f = files.getAllKeys();
+        f.onsuccess = () => {
+          if (!p.result || base64(p.result.salt) !== ic.salt || parmakIzi(r.result) !== ic.iz || f.result.join('|') !== ic.dosyalar) {
+            fail(Error('Arşiv plandan sonra değişti. Hiçbir kayıt yazılmadı; planı yeniden çıkar.'));
+            return;
+          }
+          for (const { attached, ...row } of hazir) { records.add(row); if (attached) files.add(attached, row.id); }
+          done(hazir.length);
+        };
+      });
+      return { eklenen: n, ek: hazir.filter(h => h.attached).length };
+    }
+  }
+
   /** ERG-04: şifresiz ("public") kayıtlar arşiv yedeğine girmiyordu. Ek yedek (yerel-yedek.js, şifreli kap) için dışa aktarılır. */
   async function acikKayitlar() {
     return (await get('records')).filter(r => !r.encrypted).map(r => r.value);
@@ -367,5 +505,6 @@
   root.addEventListener?.('pagehide', lock);
   root.TAMGA ||= {};
   root.TAMGA.localArchive = { available, hasProfile, unlock, unlocked, lock, list, save, remove, attachment, exportBackup, restoreBackup, stats, sonGeriYukleme: () => sonGeri,
-    disaAktarimOzeti: blob => disaAktarimOzeti.get(blob) || null, acikKayitlar, acikKayitlariYukle, MAX_RECORD_BYTES };
+    disaAktarimOzeti: blob => disaAktarimOzeti.get(blob) || null, acikKayitlar, acikKayitlariYukle, MAX_RECORD_BYTES,
+    geriYuklemePlani, planiUygula, MODULLER };
 })(globalThis);

@@ -157,3 +157,28 @@
   .otag5 > [data-otag-gosterge] {grid-area:stats}
   .otag5 > [data-otag-ahval] {grid-area:news}
 }
+
+.otag-manzara {
+  --ufuk:#773847; --gunes:#ffc47c; --dag:#99515a; --tepe:#592b3c;
+  --vadi:#291d2a; --golge:#271c23; --yazi:#ffecd0;
+  grid-column:1/-1; position:relative; isolation:isolate; overflow:hidden;
+  background:linear-gradient(105deg,var(--golge) 45%,var(--ufuk));
+  border-radius:12px; padding:16px; min-height:80px; box-sizing:border-box;
+  display:flex; align-items:center;
+}
+[data-palette="orhun"] .otag-manzara {
+  --ufuk:#d7bb96; --gunes:#fff1c9; --dag:#c09d77; --tepe:#927961;
+  --vadi:#50493d; --golge:#f4f0e9; --yazi:#433429;
+}
+[data-palette="ultra"] .otag-manzara {
+  --ufuk:#51429d; --gunes:#989bff; --dag:#534bac; --tepe:#302865;
+  --vadi:#181938; --golge:#161631; --yazi:#f0ebff;
+}
+[data-palette="minimal"] .otag-manzara {
+  --ufuk:#e0efff; --gunes:#fff; --dag:#b9d9f9; --tepe:#8ebae7;
+  --vadi:#5687c2; --golge:#f6faff; --yazi:#193d6b;
+}
+.otag-manzara strong {color:var(--yazi); font:700 1.32rem/1.2 'Bricolage Grotesque',Inter,sans-serif; max-width:54%; overflow-wrap:anywhere}
+.otag-manzara svg {position:absolute; bottom:0; right:0; width:min(55%,220px); height:auto; fill:var(--vadi); z-index:-1}
+.otag-manzara :is(.otag-yorunge,.otag-cam,.otag-kule) {display:none}
+[data-palette="ultra"] .otag-yorunge, [data-palette="orhun"] .otag-cam, [data-palette="koz"] .otag-kule {display:inline}

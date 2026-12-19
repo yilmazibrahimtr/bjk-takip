@@ -32,3 +32,10 @@ test('OTAĞ · depolama kapalıyken görünüm yalnız oturumda değişir',()=>{
   const app=start('dark',true);
   assert.equal(app.theme.set('orhun'),false);assert.equal(app.data.palette,'orhun');assert.equal(app.stored(),'dark');
 });
+test('OTAĞ · karşılama Seul yerel saatine göre değişir',()=>{
+  const app={};
+  runInNewContext(read('otag.js'),app);
+  for(const [saat,metin] of [['04:59','İyi geceler'],['05:00','Günaydın'],['12:00','İyi günler'],['18:00','İyi akşamlar'],['23:00','İyi geceler']]){
+    assert.equal(app.TAMGA.otagParca.selam(new Date('2026-12-19T'+saat+':00+09:00')),metin);
+  }
+});
